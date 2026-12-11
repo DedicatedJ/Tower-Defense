@@ -268,3 +268,12 @@ function love.gamepadreleased(joystick, button)
         Gamestate.current():keyreleased(key)
     end
 end
+
+-- Checks: love . --test [suite ...] (tests/run.lua; not in the browser build)
+do
+    local Run = nil
+    for _, a in ipairs(arg or {}) do
+        if a == "--test" then Run = require('tests.run') end
+    end
+    if Run then Run.install(arg) end
+end

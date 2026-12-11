@@ -1,0 +1,226 @@
+-- champion: health, holding foes, falling and returning, healing, experience
+-- and levels, saved champion state.
+-- Run with: love . --test champion
+return function(T)
+    local Gamestate = require 'libs.hump.gamestate'
+    local check = T.check
+
+    local function near(a, b, tol) return math.abs(a - b) <= (tol or 0.01) end
+
+    local function setup(hero)
+      local Save = require 'systems.save'
+      require('systems.prefs').set("autoCallWaves", false)
+      Save.setCurrentSlot(1)
+      Save.updateFactionSelection("radiant")
+      Save.updateHeroSelection(hero or "galahad")
+    end
+    local function newGame(level, hero)
+      local Selection = require 'utils.selection'
+      local g = require('states.game').new()
+      g:setup(Selection.resolveFaction("radiant"), hero or "galahad", level or "sunlit_meadows")
+      Gamestate.switch(g)
+      return g
+    end
+    local function sim(g, sec) for _ = 1, math.floor(sec * 60) do g:simulate(1 / 60); if g.isGameOver then return end end end
+    local function spawn(g, t)
+      g.waveEnemies = { t }; g:spawnEnemy()
+      local e = g.enemies[#g.enemies]
+      return e
+    end
+    local function at(e, h) e.x, e.y = h.x, h.y end
+    local function notices(g)
+      local out = {}
+      for _, m in ipairs(g.errorMessages or {}) do out[#out + 1] = m.message end
+      return table.concat(out, " | ")
+    end
+
+    local function test()
+      setup()
+      local HL = require 'systems.hero_level'
+      local Save = require 'systems.save'
+      -- 1. curve
+      check(HL.fromXp(0) == 1 and select(3, HL.fromXp(0)) == 60, "level 1 at 0 xp, needs 60")
+      local l, into, need = HL.fromXp(200)
+      check(l == 3 and into == 20 and need == 180, "200 xp is level 3, 20/180: " .. l .. " " .. into .. "/" .. need)
+      check(HL.fromXp(2700) == 10 and HL.fromXp(2699) == 9, "level 10 at 2700 xp")
+      check(select(3, HL.fromXp(99999)) == 0, "cap needs nothing")
+
+      -- 2. fresh champion
+      local g = newGame()
+      local h = g.hero
+      check(h.level == 1 and h.maxHealth == 480 and h.health == 480, "Galahad level 1 with 480 health")
+      check(h.hold == 3, "Galahad holds 3")
+
+      -- 3. holding: a zombie walked into the hero stops and fights
+      local z = spawn(g, "zombie"); at(z, h)
+      sim(g, 0.05)
+      check(z.engagedBy == h and #h.held == 1, "zombie held")
+      h.attack = { damage = 0, range = 1, interval = 99 } -- keep it alive for the test
+      sim(g, 0.6)
+      local zx, zy = z.x, z.y
+      check(math.abs(zx - h.x) + math.abs(zy - h.y) > 10, "held foe steps out in front of the hero")
+      sim(g, 1.4)
+      check(near(z.x, zx) and near(z.y, zy), "held zombie does not walk")
+      check(h.health < 480 and h.health >= 480 - 8 * 3, "zombie strikes the hero: " .. h.health)
+      -- stunned foes do not strike
+      local hp = h.health
+      z:applySlowEffect(1, 3)
+      sim(g, 2.5)
+      check(h.health == hp, "stunned held foe does not strike")
+      sim(g, 1.5)
+
+      -- 4. hold cap
+      local extra = {}
+      for i = 1, 4 do extra[i] = spawn(g, "skeleton"); at(extra[i], h) end
+      sim(g, 0.05)
+      local heldN = 0
+      for _, e in ipairs(extra) do if e.engagedBy == h then heldN = heldN + 1 end end
+      check(#h.held == 3 and heldN == 2, "holds at most 3 (zombie + 2 skeletons), got " .. #h.held)
+      sim(g, 1)
+      local walked = 0
+      for _, e in ipairs(extra) do if not e.engagedBy and (math.abs(e.x - h.x) + math.abs(e.y - h.y)) > 10 then walked = walked + 1 end end
+      check(walked == 2, "the rest walk on: " .. walked)
+
+      -- 5. moving lets them go
+      h:moveTo(h.x + 60, h.y)
+      sim(g, 0.05)
+      check(#h.held == 0 and z.engagedBy == nil, "moving releases held foes")
+      sim(g, 1)
+
+      -- 6. dragons are not held
+      local g2 = newGame()
+      local h2 = g2.hero
+      local d = spawn(g2, "dragon"); at(d, h2)
+      sim(g2, 0.1)
+      check(d.engagedBy == nil, "dragon flies over the champion")
+
+      -- 7. falling and returning
+      local g3 = newGame()
+      local h3 = g3.hero
+      h3.attack = { damage = 0, range = 1, interval = 99 }
+      local o = spawn(g3, "orc"); at(o, h3)
+      h3:moveTo(h3.x + 40, h3.y); sim(g3, 0.6); at(o, h3)
+      sim(g3, 0.05)
+      check(o.engagedBy == h3, "orc held")
+      h3.health = 5
+      sim(g3, 1.3)
+      check(h3:isDown() and h3.health == 0, "champion falls at 0 health")
+      check(o.engagedBy == nil and #h3.held == 0, "fallen champion lets go")
+      check(notices(g3):find("has fallen") ~= nil, "fall notice: " .. notices(g3))
+      check((g3.stats.heroFalls or 0) == 1, "fall counted")
+      local ok, why = h3:cast(1)
+      check(not ok and why:find("has fallen") ~= nil, "cannot cast while fallen: " .. tostring(why))
+      check(not h3:contains(h3.x, h3.y), "fallen champion cannot be picked")
+      g3:toggleHeroSelected()
+      check(not g3.heroSelected, "cannot select a fallen champion")
+      local cd1 = h3.cooldowns[1]
+      sim(g3, 14)
+      check(h3:isDown(), "still down at 14s")
+      sim(g3, 1.2)
+      check(not h3:isDown() and h3.health == h3.maxHealth, "back with full health after 15s")
+      check(near(h3.x, h3.homeX) and near(h3.y, h3.homeY), "back at the starting point")
+      check(notices(g3):find("is back at the keep") ~= nil, "return notice")
+
+      -- 8. healing out of combat
+      local g4 = newGame()
+      local h4 = g4.hero
+      h4:moveTo(h4.x, h4.y - 70); sim(g4, 1)
+      h4.health = 200; h4.lastHurt = h4.time
+      sim(g4, 3)
+      check(h4.health == 200, "no healing for 4s after a hit")
+      sim(g4, 2)
+      check(h4.health > 200 and h4.health < 260, "heals after: " .. math.floor(h4.health))
+
+      -- 9. experience: kills, assists, waves, victory; level up live
+      local g5 = newGame()
+      local h5 = g5.hero
+      local z5 = spawn(g5, "zombie"); z5.health = 1; at(z5, h5)
+      sim(g5, 1.5)
+      check(z5.dead and h5.xpGained == 3, "a zombie felled by the champion gives 3 xp: " .. h5.xpGained)
+      local s5 = spawn(g5, "skeleton"); s5.x, s5.y = h5.x + 30, h5.y
+      s5:takeDamage(9999)
+      sim(g5, 0.05)
+      check(h5.xpGained == 4, "tower kill in reach gives 1 xp: " .. h5.xpGained)
+      h5:gainXp(56)
+      check(h5.level == 2 and h5.maxHealth == math.floor(480 * 1.08 + 0.5), "level 2 at 60 xp, health " .. h5.maxHealth)
+      sim(g5, 0.05)
+      check(notices(g5):find("reached level 2") ~= nil, "level up notice: " .. notices(g5))
+      check(near(h5:power(), 1.06), "level 2 hits 6% harder")
+      g5.waveInProgress = true; g5.wave = 1; g5.waveEnemies = {}
+      for _, e in ipairs(g5.enemies) do e.dead = true; e.removed = true end
+      g5:waveCleared()
+      check(h5.xpGained == 70, "a held wave gives 10: " .. h5.xpGained)
+      g5.wave = g5.maxWaves
+      g5:gameOver(true)
+      check(HL.xp("galahad") == 110, "victory banks 40 more, total 110: " .. HL.xp("galahad"))
+      check(g5.heroReport and g5.heroReport.gained == 110 and g5.heroReport.level == 2, "report")
+      local found
+      for _, c in ipairs(g5.resultsData.spoils) do if c.kind == "hero" then found = c end end
+      check(found and found.title == "+110 experience" and found.note:find("reached level 2"), "results chip: " .. tostring(found and found.note))
+
+      -- 10. the next battle starts at the banked level
+      local g6 = newGame()
+      check(g6.hero.level == 2 and g6.hero.health == g6.hero.maxHealth, "next battle starts at level 2")
+      -- defeat banks too
+      g6.hero:gainXp(20)
+      g6:gameOver(false)
+      check(HL.xp("galahad") == 130, "defeat keeps experience: " .. HL.xp("galahad"))
+
+      -- 11. battle save keeps health, experience, a fall
+      local BS = require 'systems.battle_save'
+      local g7 = newGame()
+      g7:startNextWave()
+      g7.hero:gainXp(15); g7.hero.health = 300
+      BS.write(g7)
+      local r7 = BS.resume()
+      check(r7.hero.xpGained == 15 and r7.hero.health == 300, "save keeps health 300 and 15 xp")
+      r7.hero:fall(); BS.write(r7)
+      local r8 = BS.resume()
+      check(r8.hero:isDown() and near(r8.hero.down, 15, 0.1), "save keeps a fall")
+      -- abandon tells what is lost
+      local p = require('states.pause').new(r8)
+      local _, facts = p:battleFacts()
+      local lost = facts[1] and facts[1].text or ""
+      check(lost:find("15 experience for Sir Galahad") ~= nil, "abandon names the experience: " .. lost)
+      BS.clear()
+
+      -- 12. other heroes
+      local g9 = newGame(nil, "celestia")
+      check(g9.hero.maxHealth == 300 and g9.hero.hold == 1 and g9.hero.level == 1, "Celestia 300 health, holds 1, level 1")
+      local a, b = spawn(g9, "zombie"), spawn(g9, "zombie"); at(a, g9.hero); at(b, g9.hero)
+      sim(g9, 0.05)
+      check(#g9.hero.held == 1, "Celestia holds one")
+
+      -- 13. hero select shows level and health
+      local hs = require('states.hero_select').new(); hs:setup("radiant", "galahad", "change")
+      check(hs.text.level == 2 and hs.text.tiles[1][2] == "Health" and hs.text.tiles[1][1] == tostring(math.floor(480 * 1.08 + 0.5)),
+        "hero select: level 2, health " .. tostring(hs.text.tiles[1][1]))
+    end
+
+
+    local function stress()
+      setup(nil or "galahad")
+      for _, hid in ipairs({ "galahad", "celestia" }) do
+        local g = newGame("sunlit_meadows", hid)
+        g.lives = 999; g.maxLives = 999
+        local taken, lastH = 0, g.hero.health
+        local maxHeld = 0
+        local guard = 0
+        while not g.isGameOver and g.wave < 8 and guard < 60 * 60 * 20 do
+          if not g.waveInProgress then g:startNextWave() end
+          g:simulate(1 / 60); guard = guard + 1
+          if g.hero.health < lastH then taken = taken + (lastH - g.hero.health) end
+          lastH = g.hero.health
+          maxHeld = math.max(maxHeld, #g.hero.held)
+        end
+        print(string.format("STRESS %s waves %d falls %d taken %d kills %d leaks %d level %d maxHeld %d", hid, g.wave, g.hero.falls, taken, g.hero.kills, g.stats.totalLeaks, g.hero.level, maxHeld))
+      end
+    end
+
+    local function run()
+      if T.mode == "stress" then return stress() end
+      test()
+    end
+
+    run()
+end

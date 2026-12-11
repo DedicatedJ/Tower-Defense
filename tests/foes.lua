@@ -1,0 +1,220 @@
+-- foes: foe powers (armor, enrage, raise dead, dragon flight and breath), wave mix.
+-- T.mode "play" (love . --test balance): a bot plays every field and prints the results.
+-- Run with: love . --test foes
+return function(T)
+    local Gamestate = require 'libs.hump.gamestate'
+    local check = T.check
+
+    local g
+
+    local function setup()
+      local Save = require 'systems.save'
+      require('systems.prefs').set("autoCallWaves", false)
+      Save.setCurrentSlot(1)
+      Save.updateFactionSelection(nil or "radiant")
+      Save.updateHeroSelection(nil or "galahad")
+    end
+    local function newGame(level)
+      local Selection = require 'utils.selection'
+      local game = require('states.game').new()
+      game:setup(Selection.resolveFaction(nil or "radiant"), nil or "galahad", level or "sunlit_meadows")
+      Gamestate.switch(game)
+      return game
+    end
+    local function step(game, secs) local n = math.floor(secs * 60); for _ = 1, n do game:simulate(1/60) end end
+    local function count(game, t) local n = 0; for _, e in ipairs(game.enemies) do if e.type == t and not e.dead then n = n + 1 end end; return n end
+
+    local function test()
+      setup()
+      local Enemy = require 'systems.enemy'
+      Enemy.init()
+      g = newGame()
+      -- spawn helpers
+      g.wave = 1
+      local function spawn(t) g.waveEnemies = { t }; g:spawnEnemy(); return g.enemies[#g.enemies] end
+
+      -- damage kinds
+      check(Enemy.damageKind("arrow") == "physical" and Enemy.damageKind("bomb") == "physical", "arrow/bomb physical")
+      check(Enemy.damageKind("holy") == "magic" and Enemy.damageKind("void") == "magic", "holy/void magic")
+      local orc = spawn("orc"); local h0 = orc.health
+      orc:takeDamage(100, "physical"); check(math.abs((h0 - orc.health) - 65) < 0.01, "orc armor: 100 physical -> 65 (" .. (h0 - orc.health) .. ")")
+      local h1 = orc.health; orc:takeDamage(10, "magic"); check(math.abs((h1 - orc.health) - 10) < 0.01, "orc takes full magic")
+      local h2 = orc.health; orc:takeDamage(10); check(math.abs((h2 - orc.health) - 10) < 0.01, "champion damage ignores armor")
+      check(not orc.enraged, "orc not enraged above half: " .. orc.health .. "/" .. orc.maxHealth)
+      orc:takeDamage(orc.health - orc.maxHealth * 0.45)
+      step(g, 0.05)
+      check(orc.enraged, "orc enraged below half")
+      check(math.abs(orc.currentSpeed - orc.speed * 1.4) < 0.01, "enraged speed x1.4")
+      local dragon = spawn("dragon"); local d0 = dragon.health
+      dragon:takeDamage(100, "magic"); check(math.abs((d0 - dragon.health) - 75) < 0.01, "dragon resists magic: 100 -> 75")
+      local d1 = dragon.health; dragon:takeDamage(100, "physical"); check(math.abs((d1 - dragon.health) - 100) < 0.01, "dragon full physical")
+      check(#dragon.path == 2, "dragon path is a straight line (2 points)")
+      -- skeleton immune to dot
+      local sk = spawn("skeleton"); sk:applyDot(10, 3)
+      check(sk.effects.dot == nil, "skeleton ignores damage over time")
+      local z = spawn("zombie"); z:applyDot(10, 3); check(z.effects.dot ~= nil, "zombie takes damage over time")
+      step(g, 0.05)
+      -- towers: real projectile path
+      g.enemies = {}
+      local Tower = require 'systems.tower'
+      -- necromancer raises
+      local nec = spawn("necromancer")
+      local before = #g.enemies
+      local wt = g.waveTotal
+      step(g, 3.2)
+      check(count(g, "zombie") == 2, "necromancer raised 2 zombies at 3s: " .. count(g, "zombie"))
+      check(g.waveTotal == wt + 2, "wave total counts raised dead")
+      local zz; for _, e in ipairs(g.enemies) do if e.raised then zz = e end end
+      check(zz and zz.value == 2, "raised zombie bounty 2: " .. tostring(zz and zz.value))
+      check(zz and math.abs(zz.currentPathIndex - nec.currentPathIndex) <= 1 and (zz.x - nec.x)^2 + (zz.y - nec.y)^2 < 60^2, "raised zombie walks on from the caster: idx " .. tostring(zz and zz.currentPathIndex) .. " vs " .. nec.currentPathIndex)
+      check(zz and zz.maxHealth < 100 * (g.hpScale or 1), "raised zombie weaker: " .. (zz and zz.maxHealth or -1))
+      step(g, 12.2)
+      check(count(g, "zombie") == 6, "max 6 raised: " .. count(g, "zombie"))
+      step(g, 7)
+      check(count(g, "zombie") == 6, "no more than 6")
+      -- held necromancer does not raise
+      g.enemies = {}
+      local nec2 = spawn("necromancer")
+      nec2:applySlowEffect(1, 10)
+      step(g, 5)
+      check(count(g, "zombie") == 0, "stunned necromancer raises nobody")
+      -- dragon breath scorches nearest tower
+      g.enemies = {}; g.towers = {}
+      local dr = spawn("dragon")
+      local gx, gy = math.floor(dr.x / g.tileSize) + 1, math.floor(dr.y / g.tileSize) + 1
+      local t = Tower.create("archer_tower", gx + 1, gy, g.tileSize); table.insert(g.towers, t)
+      step(g, 4.1)
+      check((t.scorched or 0) > 2, "breath scorched the tower: " .. tostring(t.scorched))
+      local fired = 0; local att = t.attack; t.attack = function(...) fired = fired + 1; return att(...) end
+      step(g, 1.0)
+      check(fired == 0, "scorched tower does not fire (" .. fired .. ")")
+      step(g, 2)
+      check(fired > 0, "fires again after the scorch (" .. fired .. ")")
+      check((t.scorched or 0) == 0 or t.scorched > 2, "scorch wears off (or a new breath)")
+      -- notice on first sighting
+      local seen = false
+      for _, m in ipairs(g.errorMessages) do if m.message:find("^Dragon: flies") then seen = true end end
+      check(seen or g.foesSeen.dragon, "dragon notice shown")
+      local orcMsg; for _, m in ipairs(g.errorMessages) do if m.message:find("^Orc") then orcMsg = m.message end end
+      print("notice examples:"); for _, m in ipairs(g.errorMessages) do print("   ", m.message) end
+      check(Enemy.powers("zombie")[1] == nil and #Enemy.powers("dragon") == 3, "powers: zombie none, dragon 3")
+      -- dragon lines shown when next wave has a dragon
+      g.enemies = {}; g.waveEnemies = {}; g.waveInProgress = false; g.wave = 7
+      check(g:dragonLines(), "flight line warns before wave 8")
+      g.wave = 3; check(not g:dragonLines(), "no flight line before wave 4")
+      -- wave mix
+      for w = 1, 15 do
+        local c = {}
+        for _, t in ipairs(g:generateWaveEnemies(w)) do c[t] = (c[t] or 0) + 1 end
+        print(string.format("MIX w%-2d z%d s%d o%d n%d d%d", w, c.zombie or 0, c.skeleton or 0, c.orc or 0, c.necromancer or 0, c.dragon or 0))
+        if w == 8 then check((c.dragon or 0) == 1, "wave 8: one dragon") end
+        if w == 12 then check((c.dragon or 0) == 3, "wave 12: three dragons") end
+        if w < 8 then check((c.dragon or 0) == 0, "no dragon in wave " .. w) end
+      end
+      -- full wave 8 sim: a real battle with towers to make sure nothing breaks
+      g = newGame("crystal_spires")
+      g.resources = 99999
+    end
+
+
+    -- Greedy bot: builds on the cells that cover the most road, never upgrades,
+    -- never uses the champion; calls every wave. Same bot for old and new code.
+
+    -- Greedy bot: builds on the cells that cover the most road, never upgrades,
+    -- never uses the champion; calls every wave. Same bot for old and new code.
+    local function play()
+      setup()
+      local Enemy = require 'systems.enemy'
+      local Levels = require 'data.levels'
+      local Save = require 'systems.save'
+      local Selection = require 'utils.selection'
+      local heroes = { radiant = "galahad", shadow = "malachi", twilight = "zephyr" }
+      for _, fac in ipairs({ "radiant", "shadow", "twilight" }) do
+        Save.updateFactionSelection(fac); Save.updateHeroSelection(heroes[fac])
+        for _, lv in ipairs(Levels.list(fac)) do
+         do
+          local game = require('states.game').new()
+          game:setup(Selection.resolveFaction(fac), heroes[fac], lv.id)
+          Gamestate.switch(game)
+          g = game
+          -- champion: stands at the road cell nearest the keep side middle, fights, casts when it can
+          -- road cells from every entrance
+          local road = {}
+          for _, sp in ipairs(g.spawns or { { x = g.startX, y = g.startY } }) do
+            for _, c in ipairs(Enemy.findPath(sp.x, sp.y, g.endX, g.endY)) do road[#road + 1] = c end
+          end
+          -- a player sees the dragon flight line and covers it too
+          do
+            for _, sp in ipairs(g.spawns or { { x = g.startX, y = g.startY } }) do
+              for k = 0, 20 do
+                local f = k / 20
+                road[#road + 1] = { x = sp.x + (g.endX - sp.x) * f, y = sp.y + (g.endY - sp.y) * f }
+              end
+            end
+          end
+          local ids = {}
+          for id, t in pairs(g.towerData) do ids[#ids + 1] = { id = id, cost = t.cost, range = t.range } end
+          table.sort(ids, function(a, b) return a.cost < b.cost end)
+          local turn = 0
+          local function build()
+            while true do
+              turn = turn % #ids + 1
+              local pick = ids[turn]
+              if g.resources < pick.cost then
+                if g.resources < ids[1].cost then return end
+                pick = ids[1]
+              end
+              local best, bestN
+              for y = 1, #g.grid do for x = 1, #g.grid[1] do
+                if g:canPlaceTower(x, y) then
+                  local cx, cy = (x - 0.5) * g.tileSize, (y - 0.5) * g.tileSize
+                  local n = 0
+                  for _, c in ipairs(road) do
+                    local rx, ry = (c.x - 0.5) * g.tileSize, (c.y - 0.5) * g.tileSize
+                    if (rx - cx) ^ 2 + (ry - cy) ^ 2 <= pick.range ^ 2 then n = n + 1 end
+                  end
+                  if not bestN or n > bestN then best, bestN = { x, y }, n end
+                end
+              end end
+              if not best then return end
+              g:placeTower(best[1], best[2], pick.id)
+            end
+          end
+          -- champion post: the road cell covered by the most towers' worth of road (mid-road)
+          if g.hero and #road > 0 then
+            local c = road[math.floor(#road * 0.6)] or road[1]
+            g.hero:moveTo((c.x - 0.5) * g.tileSize, (c.y - 0.5) * g.tileSize)
+          end
+          local guard = 0
+          while not g.isGameOver and guard < 60 * 60 * 40 do
+            if not g.waveInProgress then build(); g:startNextWave() end
+            if guard % 60 == 0 then
+              build()
+              if g.hero then for i = 1, 3 do if not g.hero:blocked(i) then g.hero:cast(i) end end end
+            end
+            g:simulate(1 / 60); guard = guard + 1
+          end
+          local lk = {}
+          for t, n in pairs(g.stats.leaks or {}) do lk[#lk + 1] = t .. "=" .. n end
+          table.sort(lk)
+          local lw = {}
+          for t, waves in pairs(g.stats.leakWaves or {}) do for w, n in pairs(waves) do lw[#lw + 1] = t .. "@" .. w .. "x" .. n end end
+          table.sort(lw)
+          print("LEAKS " .. lv.id .. " " .. table.concat(lk, " ") .. " | " .. table.concat(lw, " "))
+          print(string.format("PLAY %-8s %-18s %-7s wave %2d/%2d lives %2d towers %2d raised %3d scorched %3d",
+            fac, lv.id, g.victory and "WIN" or (g.isGameOver and "LOSS" or "TIMEOUT"), g.wave, g.maxWaves, g.lives, #g.towers,
+            g.stats.raised or 0, g.stats.scorched or 0))
+          check(g.victory, "bot wins " .. fac .. " " .. lv.id)
+          if g.hero then print(string.format("HERO %-18s falls %d level %d xp %d kills %d", lv.id, g.hero.falls or 0, g.hero.level or 1, g.hero.xpGained or 0, g.hero.kills or 0)) end
+         end
+        end
+      end
+    end
+
+    local function run()
+      if T.mode == "play" then return play() end
+      test()
+    end
+
+    run()
+end

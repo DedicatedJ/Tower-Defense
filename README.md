@@ -75,6 +75,7 @@ Tower Defense/
 │   └── pause.lua
 ├── libs/
 │   └── hump/
+├── tests/            (love . --test; see Tests)
 ├── main.lua
 └── README.md
 ```
@@ -86,6 +87,18 @@ Tower Defense/
    ```bash
    love .
    ```
+
+## Tests
+
+The checks drive the real game in-process (`tests/run.lua`, one file per suite) and print `ok` / `FAIL` lines with a summary table. They save under their own identity, so your campaigns are never touched.
+
+```bash
+tools/test.sh
+```
+
+- `tools/test.sh guide foes` runs only those suites; `tools/test.sh balance` has a bot play every field (not in the default set).
+- Without a display the script uses `xvfb-run` (Fedora: `sudo dnf install xorg-x11-server-Xvfb`).
+- Same thing by hand: `love . --test [suite ...]`. Exit code 0 means every check passed.
 
 ## Development
 

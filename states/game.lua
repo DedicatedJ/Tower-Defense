@@ -24,6 +24,7 @@ local Heroes = require 'data.heroes'
 local Selection = require 'utils.selection'
 local Treasury = require 'systems.treasury'
 local Wares = require 'data.wares'
+local Tiers = require 'data.tower_tiers'
 
 -- Rules the player was told about (UX brief)
 GameState.SPEEDS = { 1, 2, 3 }
@@ -163,6 +164,11 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
 
     -- Relics from the Quartermaster (systems/treasury.lua)
     self.bonuses = Treasury.bonuses()
+    -- Ranks unlocked in the Workshop, read once per battle
+    self.unlockedRanks = {}
+    for id in pairs(GameState.towersFor(self.selectedFaction)) do
+        self.unlockedRanks[id] = Treasury.towerRank(id)
+    end
     self.frost = 0
 
     -- Load tower data
@@ -1078,13 +1084,26 @@ function GameState:drawInfoCard()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
+-- Refund: a share of the build cost plus every upgrade paid for it
 function GameState:sellValue(tower)
-    return math.floor((tower.cost or 0) * GameState.SELL_RATE)
+    return math.floor((tower.invested or tower.cost or 0) * GameState.SELL_RATE)
 end
 
--- Towers have no upgrade tiers in systems/tower.lua (no `upgrades` lists).
+-- The next rank of a built tower and whether it can be raised now:
+-- tier (or nil at the top), state = "ok" | "locked" | "gold" | "max".
+-- Ranks are unlocked in the Workshop (crowns); raising one costs gold.
+function GameState:nextRank(tower)
+    local rank = tower.level or 1
+    local tier = Tiers.next(tower.id, rank)
+    if not tier then return nil, "max" end
+    if (self.unlockedRanks and self.unlockedRanks[tower.id] or 1) <= rank then return tier, "locked" end
+    if self.resources < tier.gold then return tier, "gold" end
+    return tier, "ok"
+end
+
 function GameState:upgradeAvailable(tower)
-    return type(tower.upgrades) == "table" and #tower.upgrades > 0
+    local _, state = self:nextRank(tower)
+    return state == "ok"
 end
 
 function GameState:drawSelectedCard(card)
@@ -1097,12 +1116,14 @@ function GameState:drawSelectedCard(card)
     Theme.setColor(Theme.colors.ink)
     Theme.printTracked(shortTowerName(t.name or "Tower"):upper(), tx, card.y + 16, Theme.font("caps", 16), 1.4)
     Theme.setColor(Theme.colors.inkMuted)
-    Theme.print("Rank " .. Theme.roman(t.level or 1), tx, card.y + 36, Theme.font("italic", 15))
+    Theme.print("Rank " .. Theme.roman(t.level or 1) .. " of " .. Theme.roman(#Tiers.get(t.id) + 1),
+        tx, card.y + 36, Theme.font("italic", 15))
 
     -- stat chips
+    local function round(v) return type(v) == "number" and tostring(math.floor(v + 0.5)) or "-" end
     local chips = {
-        { tostring(t.damage or "-"), "Damage" },
-        { tostring(t.range or "-"), "Range" },
+        { round(t.damage), "Damage" },
+        { round(t.range), "Range" },
         { tostring(t.kills or 0), "Slain" },
     }
     local cw, gap = 54, 5
@@ -1116,16 +1137,21 @@ function GameState:drawSelectedCard(card)
         Theme.print(c[2], x + cw / 2, y + 24, Theme.font("body", 13), "center")
     end
 
-    -- Upgrade: disabled with the honest reason
+    -- Upgrade to the next rank for gold, or disabled with the reason
     local up = self.ui.upgradeBtn
-    if self:upgradeAvailable(t) then
-        Theme.giltButton(up, "Upgrade", { hover = self:isMouseOver(up), size = 12 })
+    local tier, state = self:nextRank(t)
+    if state == "ok" then
+        Theme.giltButton(up, "Rank " .. Theme.roman(tier.rank) .. " · " .. tier.gold, { hover = self:isMouseOver(up), size = 12 })
     else
+        local reason = state == "max" and "Highest rank"
+            or state == "locked" and "Unlock in the Workshop"
+            or ("Need " .. (tier.gold - self.resources) .. " more gold")
         Theme.ghostButton(up, "", { onLight = true, disabled = true })
         Theme.setColor(Theme.colors.ink, 0.55)
         local f = Theme.font("caps", 11)
-        Theme.printTracked("UPGRADE", up.x + up.width / 2, up.y + 6, f, 1.2, "center")
-        Theme.print("No upgrade tiers yet", up.x + up.width / 2, up.y + 20, Theme.font("italic", 13), "center")
+        Theme.printTracked(state == "max" and "UPGRADE" or ("RANK " .. Theme.roman(tier.rank) .. " · " .. tier.gold),
+            up.x + up.width / 2, up.y + 6, f, 1.2, "center")
+        Theme.print(reason, up.x + up.width / 2, up.y + 20, Theme.font("italic", 13), "center")
     end
     Theme.keycap(Input.label("upgrade"), up.x + up.width + 2, up.y - 6, { light = true, align = "right", size = 9, height = 15, minWidth = 15 })
 
@@ -1789,10 +1815,32 @@ function GameState:tryUpgrade()
         self:showError("Select a tower to upgrade first", "info")
         return
     end
-    if not self:upgradeAvailable(self.selectedPlaced) then
+    local t = self.selectedPlaced
+    local tier, state = self:nextRank(t)
+    if state == "max" then
         Sfx.play("error")
-        self:showError("Towers have no upgrade tiers yet", "info")
+        self:showError((t.name or "Tower") .. " is at its highest rank", "info")
+        return false
+    elseif state == "locked" then
+        Sfx.play("error")
+        self:showError("Unlock rank " .. Theme.roman(tier.rank) .. " (" .. tier.name .. ") in the Workshop first", "info")
+        return false
+    elseif state == "gold" then
+        Sfx.play("error")
+        self:showError("Need " .. (tier.gold - self.resources) .. " more gold")
+        return false
     end
+    self.resources = self.resources - tier.gold
+    t.invested = (t.invested or t.cost or 0) + tier.gold
+    t.level = tier.rank
+    Tiers.apply(t, t.id, tier.rank - 1, tier.rank)
+    self:applyTowerBonuses(t)
+    self.stats.upgrades = (self.stats.upgrades or 0) + 1
+    local cx, cy = t:getCenter()
+    self.fx:spark(cx, cy - 12)
+    Sfx.play("build")
+    self:showError((t.name or "Tower") .. " raised to rank " .. Theme.roman(tier.rank) .. ": " .. tier.name, "info")
+    return true
 end
 
 function GameState:beginSell(source)
@@ -2774,6 +2822,7 @@ function GameState:placeTower(gridX, gridY, type)
     local Tower = require("systems.tower")
     local tower = Tower.create(type, gridX, gridY, self.tileSize)
     tower.kills = 0
+    tower.invested = towerData.cost
     self:applyTowerBonuses(tower)
 
     -- Add tower to the game

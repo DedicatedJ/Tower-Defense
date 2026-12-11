@@ -7,14 +7,17 @@
 --   Treasury.owns(id) / stock(id)    relic owned / supplies held
 --   Treasury.useSupply(id)           takes one supply; true when there was one
 --   Treasury.bonuses()               relic bonuses for battle setup
+--   Treasury.towerRank(id)           highest rank unlocked for a tower (1-3)
+--   Treasury.unlockRank(id)          unlocks the next rank; ok, message
 --   Treasury.payBattle(record, result)  pays the battle reward; returns
 --                                    { total, lines = { {amount, text} } }
 --
 -- Profile fields: crowns, crownsEarned, relics = {id = true},
--- supplies = {id = count}.
+-- supplies = {id = count}, towerUpgrades = {towerId = rank}.
 
 local Save = require 'systems.save'
 local Wares = require 'data.wares'
+local Tiers = require 'data.tower_tiers'
 
 local Treasury = {}
 
@@ -42,6 +45,11 @@ local function profile()
     end
     p.relics = p.relics or {}
     p.supplies = p.supplies or {}
+    -- Older builds wrote nothing (or a table per tower) here: keep numbers
+    p.towerUpgrades = type(p.towerUpgrades) == "table" and p.towerUpgrades or {}
+    for k, v in pairs(p.towerUpgrades) do
+        if type(v) ~= "number" then p.towerUpgrades[k] = nil end
+    end
     return p
 end
 
@@ -92,6 +100,28 @@ function Treasury.useSupply(id)
     p.supplies[id] = p.supplies[id] - 1
     save(p)
     return true
+end
+
+function Treasury.towerRank(id)
+    local p = profile()
+    local rank = p and p.towerUpgrades[id] or 1
+    return math.max(1, math.min(Tiers.MAX_RANK, math.floor(rank)))
+end
+
+-- Unlocks the next rank of a tower for its crown price.
+function Treasury.unlockRank(id)
+    local p = profile()
+    if not p then return false, "Start a campaign to unlock ranks" end
+    local rank = Treasury.towerRank(id)
+    local tier = Tiers.next(id, rank)
+    if not tier then return false, "Highest rank already unlocked" end
+    if p.crowns < tier.crowns then
+        return false, "Need " .. (tier.crowns - p.crowns) .. " more crowns"
+    end
+    p.crowns = p.crowns - tier.crowns
+    p.towerUpgrades[id] = rank + 1
+    save(p)
+    return true, tier
 end
 
 function Treasury.bonuses()

@@ -911,12 +911,20 @@ function TowerInstance:draw()
         love.graphics.rectangle("line", x + 4, y + 4, 24, 24)
     end
     
-    -- Draw tower level if greater than 1
+    -- Rank II and III: gold chevrons stacked at the tower's base
     if self.level and self.level > 1 then
-        love.graphics.setColor(1, 1, 0, 1)
-        love.graphics.circle("fill", x + 24, y + 8, 8)
-        love.graphics.setColor(0, 0, 0, 1)
-        love.graphics.print(self.level, x + 21, y + 3)
+        local cx, cy = self:getCenter()
+        love.graphics.setLineJoin("miter")
+        for i = 1, self.level - 1 do
+            local by = cy + 13 - (i - 1) * 5
+            love.graphics.setColor(0.17, 0.11, 0.06, 0.9)
+            love.graphics.setLineWidth(4.5)
+            love.graphics.line(cx - 7, by - 3, cx, by + 1.5, cx + 7, by - 3)
+            love.graphics.setColor(1, 0.86, 0.45, 1)
+            love.graphics.setLineWidth(2.2)
+            love.graphics.line(cx - 7, by - 3, cx, by + 1.5, cx + 7, by - 3)
+        end
+        love.graphics.setLineWidth(1)
     end
     
     -- Reset color

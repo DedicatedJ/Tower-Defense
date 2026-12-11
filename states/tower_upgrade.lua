@@ -2,11 +2,9 @@
 -- chosen tower's stats and upgrade tiers on the right. Laid out at
 -- 1024 x 768 (Theme.designTransform scales it to the window).
 --
--- NOTE: the purse (self.resources) is a placeholder, and upgrades only live
--- in this screen instance (nothing is read from or saved to the profile's
--- towerUpgrades). The towers the game really uses (GameState.towersFor)
--- define no upgrade tiers, so every tower shows its tier track with the
--- Coming soon treatment (hatch + SOON seals), and the purse is hidden.
+-- Ranks II and III (data/tower_tiers.lua) are unlocked here once, for
+-- crowns (systems/treasury.lua keeps them in profile.towerUpgrades). In
+-- battle, a built tower is raised to an unlocked rank for battle gold.
 
 local TowerUpgradeState = {}
 TowerUpgradeState.__index = TowerUpgradeState
@@ -18,6 +16,8 @@ local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
+local Treasury = require 'systems.treasury'
+local Tiers = require 'data.tower_tiers'
 
 local LIST = { x = 40, y = 136, width = 300, height = 548 }
 local DETAIL = { x = 364, y = 136, width = 620, height = 548 }
@@ -34,7 +34,7 @@ function TowerUpgradeState.new()
     self.title = "Tower Upgrades"
     self.towers = {}
     self.selectedTower = nil
-    self.resources = 1000 -- Placeholder for player's resources
+    self.resources = Treasury.balance()
     self.notice = nil
     self.focus = Focus.new()
     self.hoverTick = Sfx.hoverTracker()
@@ -73,242 +73,44 @@ end
 
 function TowerUpgradeState:loadTowers()
     self.towers = {}
-    -- Load towers based on faction
-    local Tower = require('systems.tower')
-    if not Tower or not self.selectedFaction then
+    self.resources = Treasury.balance()
+    if not self.selectedFaction then
         Error.handle(Error.TYPES.GAME, "MISSING_FACTION", "Cannot load towers")
         return
     end
 
-    -- Get tower types from the Tower module
-    local towerTypes = {}
-
     -- The towers this faction builds in battle (same source as the hub and
-    -- the game). Entries are copied: upgrades here must not change the
-    -- shared tables the battle reads.
+    -- the game). Entries are copied: the battle reads the shared tables.
     local ok, set = pcall(function()
         return require('states.game').towersFor(self.selectedFaction)
     end)
-    if ok and type(set) == "table" and next(set) then
-        for id, data in pairs(set) do
-            local copy = {}
-            for k, v in pairs(data) do copy[k] = v end
-            copy.id = copy.id or id
-            table.insert(towerTypes, copy)
-        end
-    elseif Tower.getTowersByFaction then
-        -- Takes the faction table (it reads faction.id); passing the id string crashed
-        towerTypes = Tower.getTowersByFaction(self.selectedFaction)
-    else
-        -- Fallback tower definitions
-        if self.selectedFaction.id == "radiant" then
-            towerTypes = {
-                {
-                    id = "archer",
-                    name = "Archer Tower",
-                    description = "Basic ranged tower",
-                    damage = 10,
-                    range = 150,
-                    attackSpeed = 1.0,
-                    cost = 100,
-                    upgradeLevel = 1,
-                    maxLevel = 3,
-                    upgrades = {
-                        {
-                            level = 2,
-                            name = "Enhanced Arrows",
-                            damage = 15,
-                            range = 170,
-                            attackSpeed = 1.2,
-                            cost = 150
-                        },
-                        {
-                            level = 3,
-                            name = "Sharpshooter",
-                            damage = 25,
-                            range = 200,
-                            attackSpeed = 1.5,
-                            cost = 250
-                        }
-                    }
-                },
-                {
-                    id = "mage",
-                    name = "Mage Tower",
-                    description = "Magical damage tower",
-                    damage = 15,
-                    range = 120,
-                    attackSpeed = 0.8,
-                    cost = 150,
-                    upgradeLevel = 1,
-                    maxLevel = 3,
-                    upgrades = {
-                        {
-                            level = 2,
-                            name = "Arcane Focus",
-                            damage = 25,
-                            range = 140,
-                            attackSpeed = 0.9,
-                            cost = 200
-                        },
-                        {
-                            level = 3,
-                            name = "Elemental Mastery",
-                            damage = 40,
-                            range = 160,
-                            attackSpeed = 1.0,
-                            cost = 300
-                        }
-                    }
-                }
-            }
-        elseif self.selectedFaction.id == "shadow" then
-            towerTypes = {
-                {
-                    id = "necromancer",
-                    name = "Necromancer Tower",
-                    description = "Summons skeletons to fight",
-                    damage = 8,
-                    range = 130,
-                    attackSpeed = 0.7,
-                    cost = 120,
-                    upgradeLevel = 1,
-                    maxLevel = 3,
-                    upgrades = {
-                        {
-                            level = 2,
-                            name = "Bone Legion",
-                            damage = 12,
-                            range = 150,
-                            attackSpeed = 0.8,
-                            cost = 180
-                        },
-                        {
-                            level = 3,
-                            name = "Death Lord",
-                            damage = 20,
-                            range = 180,
-                            attackSpeed = 0.9,
-                            cost = 270
-                        }
-                    }
-                },
-                {
-                    id = "shadow_archer",
-                    name = "Shadow Archer",
-                    description = "Ranged tower with poison damage",
-                    damage = 12,
-                    range = 160,
-                    attackSpeed = 1.0,
-                    cost = 130,
-                    upgradeLevel = 1,
-                    maxLevel = 3,
-                    upgrades = {
-                        {
-                            level = 2,
-                            name = "Venom Tips",
-                            damage = 17,
-                            range = 180,
-                            attackSpeed = 1.1,
-                            cost = 190
-                        },
-                        {
-                            level = 3,
-                            name = "Plague Bearer",
-                            damage = 28,
-                            range = 210,
-                            attackSpeed = 1.3,
-                            cost = 280
-                        }
-                    }
-                }
-            }
-        elseif self.selectedFaction.id == "twilight" then
-            towerTypes = {
-                {
-                    id = "balance_mage",
-                    name = "Balance Mage",
-                    description = "Deals both physical and magical damage",
-                    damage = 12,
-                    range = 140,
-                    attackSpeed = 0.9,
-                    cost = 140,
-                    upgradeLevel = 1,
-                    maxLevel = 3,
-                    upgrades = {
-                        {
-                            level = 2,
-                            name = "Duality Focus",
-                            damage = 18,
-                            range = 160,
-                            attackSpeed = 1.0,
-                            cost = 210
-                        },
-                        {
-                            level = 3,
-                            name = "Twilight Master",
-                            damage = 30,
-                            range = 190,
-                            attackSpeed = 1.2,
-                            cost = 320
-                        }
-                    }
-                },
-                {
-                    id = "time_mage",
-                    name = "Time Mage",
-                    description = "Slows enemies in its range",
-                    damage = 8,
-                    range = 120,
-                    attackSpeed = 0.7,
-                    cost = 160,
-                    upgradeLevel = 1,
-                    maxLevel = 3,
-                    upgrades = {
-                        {
-                            level = 2,
-                            name = "Chronos Touch",
-                            damage = 12,
-                            range = 140,
-                            attackSpeed = 0.8,
-                            cost = 240
-                        },
-                        {
-                            level = 3,
-                            name = "Temporal Anchor",
-                            damage = 20,
-                            range = 170,
-                            attackSpeed = 0.9,
-                            cost = 350
-                        }
-                    }
-                }
-            }
-        end
+    if not ok or type(set) ~= "table" then
+        Error.handle(Error.TYPES.GAME, "MISSING_TOWERS", "Cannot load towers: " .. tostring(set))
+        return
     end
-    
-    for _, tower in ipairs(towerTypes) do
+    for id, data in pairs(set) do
+        local tower = {}
+        for k, v in pairs(data) do tower[k] = v end
+        tower.id = tower.id or id
+        for k, v in pairs(type(data.special) == "table" and data.special or {}) do
+            if tower[k] == nil then tower[k] = v end
+        end
+        tower.upgrades = Tiers.get(tower.id)
+        tower.maxLevel = #tower.upgrades + 1
+        tower.upgradeLevel = math.min(tower.maxLevel, Treasury.towerRank(tower.id))
+        -- Stats shown are those of the highest unlocked rank
+        Tiers.apply(tower, tower.id, 1, tower.upgradeLevel)
+
         -- Optional per-tower icon file (none ship today; Tower.drawIcon is used)
         local iconPath = "assets/towers/" .. tower.id .. ".png"
         if love.filesystem.getInfo(iconPath) then
-            local success = Error.pcall(function()
-                tower.icon = love.graphics.newImage(iconPath)
-            end)
-            if not success then
-                tower.icon = nil
-            end
+            local loaded, img = pcall(love.graphics.newImage, iconPath)
+            if loaded then tower.icon = img end
         end
-
-        -- Tower.getTowersByFaction returns no upgrade data; treat such towers
-        -- as rank 1 of 1 instead of crashing on nil comparisons.
-        tower.upgrades = tower.upgrades or {}
-        tower.upgradeLevel = tower.upgradeLevel or 1
-        tower.maxLevel = tower.maxLevel or (#tower.upgrades + 1)
-
         table.insert(self.towers, tower)
     end
 
-    -- getTowersByFaction comes from pairs(): give it a stable order
+    -- pairs() order is unspecified: give the list a stable order
     table.sort(self.towers, function(a, b)
         if (a.cost or 0) ~= (b.cost or 0) then return (a.cost or 0) < (b.cost or 0) end
         return tostring(a.id) < tostring(b.id)
@@ -386,6 +188,14 @@ function TowerUpgradeState:tryUpgrade()
         self:refreshFocus()
     else
         Sfx.play("error")
+        local t = self.selectedTower
+        if t and t.upgradeLevel < t.maxLevel then
+            self.notice = {
+                text = Treasury.hasProfile() and ("Need " .. (self:getUpgradeCost() - self.resources) .. " more crowns")
+                    or "Start a campaign to unlock ranks",
+                timer = 2.5,
+            }
+        end
     end
 end
 
@@ -393,7 +203,7 @@ end
 function TowerUpgradeState:canUpgrade()
     local t = self.selectedTower
     return t ~= nil and t.upgradeLevel < t.maxLevel and t.upgrades[t.upgradeLevel] ~= nil
-        and self.resources >= self:getUpgradeCost()
+        and Treasury.hasProfile() and self.resources >= self:getUpgradeCost()
 end
 
 function TowerUpgradeState:getUpgradeCost()
@@ -404,45 +214,30 @@ function TowerUpgradeState:getUpgradeCost()
 
     local nextUpgrade = self.selectedTower.upgrades[self.selectedTower.upgradeLevel]
     if nextUpgrade then
-        return nextUpgrade.cost
+        return nextUpgrade.crowns
     end
 
     return 0
 end
 
 function TowerUpgradeState:upgradeTower()
-    if not self.selectedTower or
-       self.selectedTower.upgradeLevel >= self.selectedTower.maxLevel then
+    local t = self.selectedTower
+    if not t or t.upgradeLevel >= t.maxLevel then return end
+
+    local ok, result = Treasury.unlockRank(t.id)
+    self.resources = Treasury.balance()
+    if not ok then
+        self.notice = { text = result or "Cannot unlock", timer = 2.5 }
         return
     end
-
-    local upgradeCost = self:getUpgradeCost()
-    if self.resources < upgradeCost then
-        Error.handle(Error.TYPES.GAME, "INSUFFICIENT_RESOURCES", "Not enough resources to upgrade")
-        return
-    end
-
-    -- Perform the upgrade
-    local nextLevel = self.selectedTower.upgradeLevel + 1
-    local upgrade = self.selectedTower.upgrades[self.selectedTower.upgradeLevel]
-
-    if upgrade then
-        -- Update stats
-        self.selectedTower.upgradeLevel = nextLevel
-        self.selectedTower.damage = upgrade.damage
-        self.selectedTower.range = upgrade.range
-        self.selectedTower.attackSpeed = upgrade.attackSpeed
-
-        -- Deduct resources
-        self.resources = self.resources - upgradeCost
-
-        -- Show upgrade animation
-        self:playUpgradeAnimation()
-        self.notice = {
-            text = (self.selectedTower.name or "Tower") .. " raised to rank " .. Theme.roman(nextLevel),
-            timer = 2.5,
-        }
-    end
+    local from = t.upgradeLevel
+    t.upgradeLevel = from + 1
+    Tiers.apply(t, t.id, from, t.upgradeLevel)
+    self:playUpgradeAnimation()
+    self.notice = {
+        text = result.name .. " unlocked: raise " .. (t.name or "towers") .. "s in battle for " .. result.gold .. " gold",
+        timer = 3.5,
+    }
 end
 
 function TowerUpgradeState:playUpgradeAnimation()
@@ -535,24 +330,6 @@ local function selectedRing(r, accent, radius)
     Theme.outline(r.x, r.y, r.width, r.height, radius, accent, 1.5)
 end
 
--- Purse capsule, same look as the battle top bar's gold readout.
-local function drawPurse(amount)
-    local num = Theme.font("caps", 17)
-    local label = Theme.font("capsSemi", 10)
-    local text = tostring(amount)
-    local w = 68 + num:getWidth(text) + Theme.trackedWidth("PURSE", label, 1.6)
-    local h = 44
-    local x, y = Theme.DESIGN_W - 40 - w, 30
-    Theme.glass(x, y, w, h, h / 2)
-    local cy = y + h / 2
-    Theme.coin(x + 24, cy, 9)
-    Theme.setColor(Theme.colors.goldPale)
-    Theme.print(text, x + 40, cy - num:getHeight() / 2 - 1, num)
-    Theme.setColor(Theme.colors.textMuted)
-    Theme.printTracked("PURSE", x + w - 18, cy - label:getHeight() / 2, label, 1.6, "right")
-    love.graphics.setColor(1, 1, 1, 1)
-end
-
 local function fmt(v)
     if type(v) ~= "number" then return "-" end
     if v == math.floor(v) then return tostring(v) end
@@ -591,7 +368,7 @@ function TowerUpgradeState:drawTowerList(mx, my)
             Theme.setColor(selected and Theme.colors.textBright or Theme.colors.text)
             Theme.printTracked((tower.name or tower.id or "?"):upper(), r.x + 84, r.y + 18, nameFont, 0.8)
             Theme.setColor(Theme.colors.textMuted)
-            local rank = #tower.upgrades == 0 and "No upgrades yet"
+            local rank = #tower.upgrades == 0 and "No upgrade ranks"
                 or ("Rank " .. Theme.roman(tower.upgradeLevel) .. " of " .. Theme.roman(tower.maxLevel))
             Theme.print(rank, r.x + 84, r.y + 42, rankFont)
         end
@@ -631,7 +408,8 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
     Theme.printTracked((tower.name or tower.id or "?"):upper(), tx, d.y + 52, Theme.font("caps", 24), 1.2)
     Theme.setColor(Theme.colors.textMuted)
     local rank = #tower.upgrades == 0 and "Rank I  ·  no upgrade tiers"
-        or ("Rank " .. Theme.roman(tower.upgradeLevel) .. " of " .. Theme.roman(tower.maxLevel))
+        or tower.upgradeLevel == 1 and ("Rank I of " .. Theme.roman(tower.maxLevel) .. "  ·  no ranks unlocked yet")
+        or ("Unlocked to rank " .. Theme.roman(tower.upgradeLevel) .. " of " .. Theme.roman(tower.maxLevel))
     Theme.print(rank, tx, d.y + 88, Theme.font("italic", 16))
     Theme.setColor(BODY)
     for i = 1, math.min(#(tower.descLines or {}), 2) do
@@ -645,6 +423,12 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
         { "RANGE", tower.range, nextTier and nextTier.range, "" },
         { "SPEED", tower.attackSpeed, nextTier and nextTier.attackSpeed, "s" },
     }
+    if tower.slowAmount then
+        stats[4] = { "SLOWS", math.floor(tower.slowAmount * 100 + 0.5),
+            nextTier and nextTier.slowAmount and math.floor(nextTier.slowAmount * 100 + 0.5), "%" }
+    elseif tower.aoeRadius then
+        stats[4] = { "SPLASH", tower.aoeRadius, nextTier and nextTier.aoeRadius, "" }
+    end
     local sy = d.y + 178
     Theme.solid(d.x + 24, sy, d.width - 48, 84, 16, { 0, 0, 0, 0.22 })
     Theme.outline(d.x + 24, sy, d.width - 48, 84, 16, { 0.83, 0.67, 0.31, 0.25 }, 1)
@@ -660,8 +444,9 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
         local total = w + (deltaText and (8 + delta:getWidth(deltaText)) or 0)
         Theme.print(valueText, cx - total / 2, sy + 14, num)
         if deltaText then
-            -- Damage and range up are better; speed is a cooldown, so neutral
-            Theme.setColor(i < 3 and (change > 0 and Theme.colors.success or Theme.colors.danger) or Theme.colors.goldPale)
+            -- Speed is the time between shots: lower is better
+            local better = (i == 3) and change < 0 or (i ~= 3 and change > 0)
+            Theme.setColor(better and Theme.colors.success or Theme.colors.danger)
             Theme.print(deltaText, cx - total / 2 + w + 8, sy + 20, delta)
         end
         Theme.setColor(Theme.colors.textMuted)
@@ -679,8 +464,8 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
     if #tower.upgrades == 0 then
         local f = Theme.font("italic", 16)
         Theme.setColor(Theme.colors.textMuted)
-        Theme.print("Coming soon", lineEnd, d.y + 284, f, "right")
-        lineEnd = lineEnd - f:getWidth("Coming soon") - 14
+        Theme.print("None", lineEnd, d.y + 284, f, "right")
+        lineEnd = lineEnd - f:getWidth("None") - 14
     elseif tower.upgradeLevel >= tower.maxLevel then
         local f = Theme.font("italic", 16)
         Theme.setColor(Theme.colors.goldPale)
@@ -691,29 +476,9 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
     love.graphics.line(d.x + 190, d.y + 294, lineEnd, d.y + 294)
 
     if #tower.upgrades == 0 then
-        -- No tower has upgrade tiers yet: the tier track is Coming soon
-        -- (hatched rows, SOON seals, nothing to click).
-        local nameFont, infoFont = Theme.font("caps", 15), Theme.font("italic", 15)
-        local numFont = Theme.font("caps", 13)
-        for i = 1, 2 do
-            local r = self:rowRect(i)
-            local cy = r.y + r.height / 2
-            Theme.hatch(r.x, r.y, r.width, r.height, 16)
-            Theme.outline(r.x, r.y, r.width, r.height, 16, { 0.94, 0.82, 0.48, 0.35 }, 1.5)
-            love.graphics.setColor(0.83, 0.67, 0.31, 0.55)
-            love.graphics.setLineWidth(1.5)
-            love.graphics.circle("line", r.x + 34, cy, 18, 40)
-            love.graphics.setLineWidth(1)
-            Theme.setColor(Theme.colors.textMuted)
-            Theme.print(Theme.roman(i + 1), r.x + 34, cy - numFont:getHeight() / 2, numFont, "center")
-            Theme.printTracked(("Rank " .. Theme.roman(i + 1)):upper(), r.x + 66, r.y + 12, nameFont, 0.8)
-            Theme.setColor(BODY, 0.65)
-            Theme.print("Upgrade tiers arrive in a later update", r.x + 66, r.y + 34, infoFont)
-            Theme.soonSeal(r.x + r.width - 36, cy, 19)
-        end
-        local cx = d.x + d.width / 2
+        -- A tower with no entry in data/tower_tiers.lua
         Theme.setColor(Theme.colors.textMuted)
-        Theme.print("Towers fight with the stats above until tiers are built.", cx, self:rowRect(3).y + 14,
+        Theme.print("This tower has no upgrade ranks.", d.x + d.width / 2, self:rowRect(1).y + 14,
             Theme.font("italic", 16), "center")
         love.graphics.setColor(1, 1, 1, 1)
         return
@@ -734,9 +499,19 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
         local alpha = (learned or isNext) and 1 or 0.6
         Theme.setColor(Theme.colors.textBright, alpha)
         Theme.printTracked((tier.name or ("Tier " .. i)):upper(), r.x + 66, r.y + 12, nameFont, 0.8)
+        -- Battle price beside the name, shortened to clear the crown price
+        local nameW = Theme.trackedWidth((tier.name or ("Tier " .. i)):upper(), nameFont, 0.8)
+        local noteFont, noteX = Theme.font("italic", 14), r.x + 66 + nameW + 10
+        local room = self:rowButtonRect(i).x - 90 - noteX
+        local note = "·  " .. tier.gold .. " gold a tower in battle"
+        if noteFont:getWidth(note) > room then note = "·  " .. tier.gold .. " gold in battle" end
+        if noteFont:getWidth(note) > room then note = "·  " .. tier.gold .. " gold" end
+        Theme.setColor(Theme.colors.textMuted, alpha)
+        Theme.print(note, noteX, r.y + 12, noteFont)
         Theme.setColor(BODY, alpha)
-        Theme.print("Damage " .. fmt(tier.damage) .. "  ·  Range " .. fmt(tier.range) .. "  ·  Speed " .. fmt(tier.attackSpeed) .. "s",
-            r.x + 66, r.y + 34, infoFont)
+        local special = Tiers.special(tier)
+        Theme.print("Damage " .. fmt(tier.damage) .. "  ·  Range " .. fmt(tier.range) .. "  ·  "
+            .. (special or ("Speed " .. fmt(tier.attackSpeed) .. "s")), r.x + 66, r.y + 34, infoFont)
 
         local b = self:rowButtonRect(i)
         if learned then
@@ -744,19 +519,19 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
             love.graphics.setLineWidth(2.5)
             love.graphics.line(b.x + 30, cy, b.x + 36, cy + 6, b.x + 47, cy - 6)
             love.graphics.setLineWidth(1)
-            Theme.printTracked("LEARNED", b.x + 56, cy - Theme.font("capsSemi", 12):getHeight() / 2, Theme.font("capsSemi", 12), 1.6)
+            Theme.printTracked("UNLOCKED", b.x + 56, cy - Theme.font("capsSemi", 12):getHeight() / 2, Theme.font("capsSemi", 12), 1.6)
         else
             -- Cost, then the button (or lock)
-            local costText = tostring(tier.cost or 0)
+            local costText = tostring(tier.crowns or 0)
             local cw = costFont:getWidth(costText)
-            local afford = self.resources >= (tier.cost or 0)
+            local afford = self.resources >= (tier.crowns or 0)
             local costX = b.x - 18 - cw
-            Theme.coin(costX - 12, cy, 8)
+            Theme.crown(costX - 14, cy, 9)
             Theme.setColor(afford and Theme.colors.goldPale or Theme.colors.danger, alpha)
             Theme.print(costText, costX, cy - costFont:getHeight() / 2 - 1, costFont)
             if isNext then
                 if afford then
-                    Theme.giltButton(b, "Upgrade", { hover = Theme.hit(b, mx, my), size = 13 })
+                    Theme.giltButton(b, "Unlock", { hover = Theme.hit(b, mx, my), size = 13 })
                 else
                     Theme.giltButton(b, "Can't afford", { disabled = true, size = 12 })
                 end
@@ -784,8 +559,7 @@ function TowerUpgradeState:draw()
     Theme.backButton(self.backRect, "Camp", Theme.hit(self.backRect, mx, my))
     local title = FactionArt.title(self.selectedFaction)
     Theme.header(Theme.DESIGN_W / 2, (title and (title .. " · ") or "") .. "Workshop", "Tower Upgrades")
-    -- The purse is a placeholder; only show it when there is something to buy
-    if self:anyTiers() then drawPurse(self.resources) end
+    Theme.crownPurse(self.resources)
 
     self:drawTowerList(mx, my)
     self:drawTowerDetails(mx, my)
@@ -801,13 +575,14 @@ function TowerUpgradeState:draw()
         Theme.printTracked(self.notice.text:upper(), cx, 700, Theme.font("caps", 15), 1.6, "center")
     else
         Theme.setColor(Theme.colors.textMuted)
-        local hint = self:anyTiers() and "Arrows choose   ·   Enter selects   ·   U  upgrade   ·   Esc  camp"
+        local hint = self:anyTiers() and "Arrows choose   ·   Enter selects   ·   U  unlock   ·   Esc  camp"
             or "Arrows choose a tower   ·   Esc  camp"
         Theme.print(hint, cx, 700, Theme.font("italic", 15), "center")
     end
     if self:anyTiers() then
         Theme.setColor(Theme.colors.textMuted)
-        Theme.print("Upgrades are not kept after you leave the workshop yet", cx, 722, Theme.font("italic", 14), "center")
+        Theme.print("Towers are built at rank I. In battle, select one and Upgrade it to any unlocked rank for gold.",
+            cx, 722, Theme.font("italic", 14), "center")
     end
 
     love.graphics.pop()

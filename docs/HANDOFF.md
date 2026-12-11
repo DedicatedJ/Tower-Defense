@@ -24,8 +24,8 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 
 1. **Save foundation** (section 1): one save API, settings that persist, slot handling. Everything else writes into it.
 2. **Campaign progression** (section 2): record wins, real per-level maps, unlocks from progress.
-3. **Economy** (section 3): done (crowns, wares, wave rewards); tower upgrades still need tiers that spend crowns (3.3).
-4. **Tower upgrade data** (section 3), **audio** (section 5). Heroes in battle are done (section 4).
+3. **Economy** (section 3): done (crowns, wares, wave rewards, tower ranks).
+4. **Audio** (section 5). Heroes in battle (section 4) and tower upgrade data (3.3) are done.
 5. **Window scaling, tests, cleanup** (sections 6 to 8; window scaling is done).
 6. **UX follow-ups** (section 10.4).
 
@@ -60,9 +60,9 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 |---|---|---|---|---|
 | 3.1 | **Fixed.** Crowns are the campaign currency, kept in the profile (`systems/treasury.lua`: `crowns`, `crownsEarned`, `relics`, `supplies`). Battles pay them at the end: 60 a victory, 20 a star, 100 for a first clear, 8 per wave held in a defeat; the results scroll lists the payout. Profiles from before the treasury get back pay for past victories by the same rules, once. Battle gold stays per battle. The shop and hub show the crowns purse. Left over: tower upgrades (3.3) do not spend crowns yet. | | | |
 | 3.2 | **Fixed.** Wares live in `data/wares.lua`. Relics (bought once) add tower damage, range, fire rate and hero damage, ability recharge and walk speed in every battle (`GameState:applyTowerBonuses`, `GameState:initHero`). Supplies stack: Gold Potion is used when a battle begins; Repair Kit and Freeze Potion are used from the battle's Satchel (R / T or click). `systems/store.lua` and `systems/economy.lua` remain unused; delete them. | | | |
-| 3.3 | No tower has upgrade tiers. The towers the game uses (HUMAN/ELF/DWARF sets in `systems/tower.lua`) define no `upgrades`; `data/factions.lua` has `upgradePaths` for towers the game never builds, in a different format. `profile.towerUpgrades` is never read or written; battle never applies upgrades. | `systems/tower.lua` (~20-107, `TowerInstance:upgrade`); `states/tower_upgrade.lua` | Write tiers as `{level, name, damage, range, attackSpeed, cost}` for archer, cannon, magic, frost, crossbow, bombard. Persist ranks in `profile.towerUpgrades`; apply in `GameState:loadTowerData`. | M |
+| 3.3 | **Fixed.** `data/tower_tiers.lua` gives the six built towers ranks II and III (damage, range, attack interval; frost slow and bombard splash grow too). A rank is unlocked once in the Workshop (`states/tower_upgrade.lua`) for crowns and saved in `profile.towerUpgrades = { towerId = rank }` (`Treasury.unlockRank`). Towers are built at rank I; in battle, Upgrade raises one to an unlocked rank for gold (`GameState:nextRank`, `tryUpgrade`); relic bonuses stack on top. The old `upgrades`/`appliedUpgrades` path in `systems/tower.lua` and `upgradePaths` in `data/factions.lua` are unused; delete them. | | | |
 | 3.4 | **Fixed.** A cleared wave pays 15 + 3 x wave battle gold (shown on the cleared banner and in the results gold); foes gain 5% health per wave after the first, on top of the level's `hpScale` (`GameState.WAVE_*`). Reward/elite/boss logic in `systems/wave.lua` stays unused. | | | |
-| 3.5 | **Partly fixed:** click or Tab selects a built tower; its card shows stats and hold-to-sell (70% refund). Upgrade stays disabled with "No upgrade tiers yet" until 3.3. In-battle tower select / upgrade / sell does not exist. | `states/game.lua` | Click a built tower to show its card with Upgrade/Sell (the info card in the HUD is ready for it). | M |
+| 3.5 | **Fixed.** Click or Tab selects a built tower; its card shows rank, stats, Upgrade (gold, or the reason it is refused: locked in the Workshop, short of gold, highest rank) and hold-to-sell. The refund is 70% of everything paid for the tower, upgrades included. Built towers show gold chevrons for ranks II and III. | | | |
 
 ## 4. Heroes and factions
 
@@ -180,7 +180,6 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 
 | Coming soon marker | Where | Remove when |
 |---|---|---|
-| Tower rank track; Upgrade disabled | `states/tower_upgrade.lua`, battle tower card | 3.3 |
 | Prestige card and hub stat | `states/menu.lua`, `states/hub.lua` | 2.4 |
 | Achievements banner, `hero_legend` / `tower_synergy` | `states/achievement.lua` `SOON_IDS` | 2.5; hero levels for `hero_legend` |
 
@@ -221,7 +220,7 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 
 - All drawing goes through `systems/theme.lua` (buttons, panels, fonts, colors, scaling). New screens should copy `states/hub.lua` (full screen) or `states/pause.lua` (overlay).
 - Screens are laid out at 1024x768 and scaled with `Theme.pushDesign()` / `Theme.toDesign()`.
-- Honest placeholders are in the UI where features are missing (for example "No upgrade tiers are defined for this tower yet", "Purchases are not kept after you leave the shop yet"). Remove them when the feature lands.
+- Honest placeholders are in the UI where features are missing (for example the Prestige SOON seal on the hub). Remove them when the feature lands.
 - Fonts are SIL OFL 1.1 (`fonts/licenses/`). Cinzel Decorative is shipped unmodified because its license reserves the font name.
 
 ## Browser build (love.js)

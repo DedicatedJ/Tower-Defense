@@ -34,8 +34,8 @@ function TutorialState.new()
     self.title = "How to Play"
     self.currentPage = 1
     -- Content follows the game as it plays today: towers are bought in the
-    -- Armory, waves are called by the player, and towers are not upgraded
-    -- or sold during a battle.
+    -- Armory, waves are called by the player, ranks are unlocked in the
+    -- Workshop for crowns and raised in battle for gold.
     self.pages = {
         {
             title = "Welcome to Tower Defense",
@@ -64,12 +64,12 @@ function TutorialState.new()
         },
         {
             title = "Gold and Lives",
-            content = "Defeat enemies to earn gold, and spend it in the Armory on more towers. Every enemy that reaches the end of the road costs lives; lose them all and the battle is lost.",
+            content = "Defeat enemies and clear waves to earn gold, and spend it on towers and upgrades. Every enemy that reaches the end of the road costs lives; lose them all and the battle is lost.",
             illustration = "resources",
         },
         {
             title = "Between Battles",
-            content = "Towers cannot be upgraded or sold during a battle. Between battles, the War Camp offers Tower Upgrades and a Shop.",
+            content = "Battles pay crowns. In the War Camp, spend them in the Shop or unlock tower ranks in Tower Upgrades. In battle, click a tower, then Upgrade (" .. Input.label("upgrade") .. ") or Sell it.",
             illustration = "camp",
         },
         {

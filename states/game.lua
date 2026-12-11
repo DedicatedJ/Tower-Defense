@@ -830,7 +830,7 @@ function GameState:update(dt)
         
         -- Check if enemy reached the end
         if enemy.state == "attacking" then
-            self.lives = self.lives - enemy.damage
+            self.lives = math.max(0, self.lives - enemy.damage)
             table.remove(self.enemies, i)
             
             -- Check game over condition
@@ -1303,8 +1303,9 @@ function GameState:gameOver(victory)
         resources = self.resources,
         lives = self.lives,
         towerCount = #self.towers,
-        faction = self.selectedFaction,
-        hero = self.selectedHero
+        -- Profiles store ids (see utils/selection.lua), never whole tables
+        faction = factionId(self.selectedFaction),
+        hero = type(self.selectedHero) == "table" and self.selectedHero.id or self.selectedHero
     })
     
     -- Show game over dialog

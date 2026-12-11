@@ -1,6 +1,7 @@
 -- Onboarding: the steps after starting a new campaign in a save slot.
 --   1 Name      commander name (typed, or the dice suggests one)
---   2 Training  read the field manual first (states/tutorial.lua), or not
+--   2 Training  the field manual (states/tutorial.lua) and a guided first
+--               battle (systems/battle_guide.lua), or neither
 --   3 Faction   states/faction_select.lua (its own screen)
 -- Switched to by states/load_game.lua with the fresh profile, unsaved:
 --   Gamestate.switch(require('states.onboarding').new({ slot = 2, profile = p }))
@@ -165,9 +166,9 @@ function OnboardingState:layout()
         local descFont = Theme.font("body", 15)
         self.options = {
             { id = "ropes", title = "Show me the ropes", tag = "SUGGESTED", icon = "book",
-              desc = "Read the field manual first: towers, waves and gold." },
+              desc = "Read the field manual, then a guided first battle." },
             { id = "skip", title = "I know the way", icon = "arrow",
-              desc = "Go straight to choosing a faction." },
+              desc = "Go straight to choosing a faction; no guided battle." },
         }
         for i, o in ipairs(self.options) do
             o.x, o.y, o.width, o.height, o.radius = x + (i - 1) * (cw + 12), y + 122, cw, 152, 18
@@ -504,11 +505,17 @@ function OnboardingState:choose(kind)
     self.choice = kind
     Prefs.set("onboarded", true)
     Prefs.save()
+    -- The guided first battle (systems/battle_guide.lua) follows this choice
+    local profile = Save.getCurrentProfile()
+    if profile then
+        profile.guidedBattle = kind == "ropes"
+        Save.saveProfile(profile)
+    end
     Sfx.play("click")
     if kind == "ropes" then
         -- The manual pops itself when closed; resume() then moves on
         self.afterTutorial = true
-        Gamestate.push(require('states.tutorial').new())
+        Gamestate.push(require('states.tutorial').new({ back = "Continue" }))
     else
         self:goFactionSelect()
     end

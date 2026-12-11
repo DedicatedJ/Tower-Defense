@@ -70,14 +70,24 @@ function PauseState:layout()
             { id = "settings", text = "Settings", action = function() self:openSettings() end },
             { id = "mainmenu", text = "Main Menu", action = function() self:confirmMainMenu() end },
         }
+        -- During the guided first battle (systems/battle_guide.lua)
+        local guide = self.previousState and self.previousState.guide
+        if guide and guide.active then
+            table.insert(options, 5, { id = "skiptraining", text = "Skip Training", action = function()
+                guide:skip()
+                self:resumeGame()
+            end })
+        end
+        local tight = #options > 5
+        local gap = tight and 8 or 12
         local y = top + 144
         for i, option in ipairs(options) do
-            local h = option.primary and 50 or 44
+            local h = option.primary and 50 or (tight and 40 or 44)
             self.buttons[i] = {
                 id = option.id, text = option.text, primary = option.primary,
                 x = cx - 120, y = y, width = 240, height = h, action = option.action,
             }
-            y = y + h + 12
+            y = y + h + gap
         end
     end
     for _, b in ipairs(self.buttons) do

@@ -7,7 +7,7 @@ Line numbers are approximate (files moved during the restyle). Function names ar
 ## Screen flow today
 
 ```
-first launch (no profile) -> load_game -> onboarding (name, optional tutorial) -> faction_select -> hero_select -> hub
+first launch (no profile) -> load_game -> onboarding (name, optional manual + guided first battle) -> faction_select -> hero_select -> hub
 menu -> Continue -> hub (or straight into a saved battle)            menu -> New/Load -> load_game (delete / overwrite ask first)
 hub -> level_select -> game -> (pause) -> results scroll -> next battlefield / replay / hub
 hub -> tower_upgrade | shop        menu/pause -> settings (overlay)
@@ -191,7 +191,7 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 | 10.4.1 | **Fixed.** A gamepad plays the whole battle (`GameState:gamepadpressed`, `updatePad`): the left stick moves a cursor on the field (gold cell brackets; the build ghost and range follow it), A acts at the cursor (build, select a tower, select or send the champion), B cancels then pauses, Start pauses, X upgrades, Y calls the wave or sells the selected tower (hold), LB / RB cycle the armory, LT / RT / RS cast abilities 1-3, LS selects the champion, D-pad up / down use Repair Kit / Freeze Potion, D-pad left / right change speed, the right stick flicks between towers, Back opens the key card. Hints switch to pad buttons while a pad is in use; moving the mouse switches back. Pad buttons are fixed (keys rebind). Not done: rumble, and no real controller has been tried (tested with a simulated pad). | | | |
 | 10.4.2 | No text size option (Interface scale only grows everything up to the window). | `systems/theme.lua` `Theme.font` | Add a text-size multiplier in Prefs applied in `Theme.font`; recheck wrapping on every screen. | M |
 | 10.4.3 | **Fixed.** Menu, level select and battle read `data/levels.lua`. | | | |
-| 10.4.4 | The tutorial is a 9-page manual, not a guided first battle; its back pill says "Menu" even when opened from onboarding. | `states/tutorial.lua` | Optional guided battle using Prefs `showTutorial`; label the pill from the caller. | M |
+| 10.4.4 | **Fixed.** Guided first battle (`systems/battle_guide.lua`): a coach card with a pointer and pulsing highlight on the real HUD element walks seven steps (pick a tower, raise it on a suggested spot, call the wave, move the champion, cast an ability, hold the line, spend the spoils), each moving on when the player does it; wording follows the device (mouse, touch, gamepad). Runs when Show tutorial is on and the profile wants it (`guidedBattle`: set by the onboarding choice; unset profiles get it only before their first recorded battle). Backspace or the card skips, Enter is Got it, the pause menu has Skip Training; finishing, skipping or the battle ending clears the flag. The manual's back pill reads Continue when opened from onboarding. | | | |
 | 10.4.5 | **Fixed.** Hero names come from `data/heroes.lua` everywhere. | | | |
 | 10.4.6 | **Fixed** with 4.3: armories have 4 towers (keys 1-4). | | | |
 | 10.4.7 | Helpers are duplicated across screens: text ellipsis, parchment card, Coming soon panel, purse chip, "Last saved" text, star, gilt tag, check seal, keycap hint row, outlined text, checkbox, segmented control, ribbon banner. | menu, hub, shop, tower_upgrade, achievement, level_select, load_game, onboarding, pause, battle_fx | Promote to `systems/theme.lua` and replace the copies. | M |

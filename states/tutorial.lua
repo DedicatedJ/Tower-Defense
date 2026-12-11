@@ -28,8 +28,11 @@ local FACTION_INK = {
     twilight = Theme.hex("#F4B0EC"),
 }
 
-function TutorialState.new()
+-- opts.back: label of the back pill ("Menu" by default; onboarding passes
+-- "Continue" since closing moves on to faction select)
+function TutorialState.new(opts)
     local self = setmetatable({}, TutorialState)
+    self.backLabel = (opts and opts.back) or "Menu"
 
     self.title = "How to Play"
     self.currentPage = 1
@@ -108,7 +111,8 @@ end
 function TutorialState:layout()
     local cx = SHEET.x + SHEET.width / 2
     local by = SHEET.y + 440
-    self.backRect = { x = 40, y = 30, width = 104, height = 44 }
+    local backW = Theme.trackedWidth(self.backLabel:upper(), Theme.font("capsSemi", 12), 1) + 36 + 20
+    self.backRect = { x = 40, y = 30, width = math.max(104, math.ceil(backW)), height = 44 }
     self.prevRect = { x = cx - 170, y = by, width = 150, height = 44 }
     self.nextRect = { x = cx + 20, y = by, width = 150, height = 44 }
 
@@ -419,7 +423,7 @@ function TutorialState:draw()
     local mx, my = Theme.toDesign(love.mouse.getPosition())
     Theme.pushDesign()
 
-    Theme.backButton(self.backRect, "Menu", Theme.hit(self.backRect, mx, my))
+    Theme.backButton(self.backRect, self.backLabel, Theme.hit(self.backRect, mx, my))
     self:drawSheet()
 
     local page = self.pages[self.currentPage]

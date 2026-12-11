@@ -27,6 +27,7 @@ local Treasury = require 'systems.treasury'
 local Wares = require 'data.wares'
 local Tiers = require 'data.tower_tiers'
 local Achievement = require 'systems.achievement'
+local Guide = require 'systems.battle_guide'
 
 -- Rules the player was told about (UX brief)
 GameState.SPEEDS = { 1, 2, 3 }
@@ -186,6 +187,9 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts
     end
     -- A new battle replaces any saved one
     BattleSave.clear()
+
+    -- Guided first battle (systems/battle_guide.lua)
+    self.guide = Guide.start(self)
 
     -- Supplies used automatically when a battle begins
     for _, ware in ipairs(Wares.list) do
@@ -1725,6 +1729,8 @@ function GameState:mousepressed(x, y, button)
         return
     end
 
+    if button == 1 and self.guide and self.guide:mousepressed(dx, dy) then return end
+
     -- Right click cancels placement / selection
     if button == 2 then
         self.heroSelected = false
@@ -1904,6 +1910,8 @@ function GameState:keypressed(key)
         Sfx.play("select")
         return
     end
+
+    if self.guide and self.guide:keypressed(key) then return end
 
     local pauseKey = Input.is(key, "pause") or (key == "p" and not Input.actionFor("p"))
     if pauseKey then
@@ -2138,6 +2146,7 @@ function GameState:update(dt)
 
     self.stats.time = self.stats.time + dt
     self:updatePad(dt)
+    if self.guide then self.guide:update(dt) end
 
     -- Game speed multiplies simulated time, stepped in small slices so fast
     -- projectiles still hit at 3x.
@@ -2621,6 +2630,7 @@ function GameState:draw()
     -- HUD
     Theme.pushDesign()
     self.ui.draw()
+    if self.guide then self.guide:draw() end
     if self.showKeys then self:drawKeyHelp() end
     if self.isGameOver then
         self:drawResults()
@@ -3326,6 +3336,7 @@ end
 function GameState:gameOver(victory)
     if self.isGameOver then return end
     self.isGameOver = true
+    if self.guide then self.guide:finish(true) end
     -- The battle is over: nothing left to resume
     require('systems.battle_save').clear()
     self.victory = victory

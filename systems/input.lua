@@ -16,26 +16,34 @@ local Prefs = require 'systems.prefs'
 local Input = {}
 
 -- Order is the order shown in Settings > Controls.
+-- pad: how a gamepad does it in battle (fixed, see GameState:gamepadpressed)
 Input.actions = {
     { id = "pause",     name = "Pause",                 key = "escape", pad = "Start" },
     { id = "callWave",  name = "Call next wave",        key = "space",  pad = "Y" },
-    { id = "speed",     name = "Game speed",            key = "f",      pad = "RB" },
-    { id = "ability1",  name = "Hero ability 1",        key = "q",      pad = "LB" },
-    { id = "ability2",  name = "Hero ability 2",        key = "w",      pad = "Not mapped" },
-    { id = "ability3",  name = "Hero ability 3",        key = "e",      pad = "Not mapped" },
-    { id = "hero",      name = "Select champion",       key = "h",      pad = "Not mapped" },
-    { id = "supply1",   name = "Use Repair Kit",        key = "r",      pad = "Not mapped" },
-    { id = "supply2",   name = "Use Freeze Potion",     key = "t",      pad = "Not mapped" },
-    { id = "upgrade",   name = "Upgrade tower",         key = "u",      pad = "Not mapped" },
-    { id = "sell",      name = "Sell tower",            key = "s",      pad = "X" },
-    { id = "nextTower", name = "Next tower on the map", key = "tab",    pad = "RS" },
+    { id = "speed",     name = "Game speed",            key = "f",      pad = "D-pad L/R" },
+    { id = "ability1",  name = "Hero ability 1",        key = "q",      pad = "LT" },
+    { id = "ability2",  name = "Hero ability 2",        key = "w",      pad = "RT" },
+    { id = "ability3",  name = "Hero ability 3",        key = "e",      pad = "RS" },
+    { id = "hero",      name = "Select champion",       key = "h",      pad = "LS" },
+    { id = "supply1",   name = "Use Repair Kit",        key = "r",      pad = "D-pad Up" },
+    { id = "supply2",   name = "Use Freeze Potion",     key = "t",      pad = "D-pad Down" },
+    { id = "upgrade",   name = "Upgrade tower",         key = "u",      pad = "X" },
+    { id = "sell",      name = "Sell tower",            key = "s",      pad = "Y on a tower" },
+    { id = "nextTower", name = "Next tower on the map", key = "tab",    pad = "Right stick" },
     { id = "keyHelp",   name = "Key reference",         key = "f1",     pad = "Back" },
-    { id = "tower1",    name = "Armory slot 1",         key = "1",      pad = "Not mapped" },
-    { id = "tower2",    name = "Armory slot 2",         key = "2",      pad = "Not mapped" },
-    { id = "tower3",    name = "Armory slot 3",         key = "3",      pad = "Not mapped" },
-    { id = "tower4",    name = "Armory slot 4",         key = "4",      pad = "Not mapped" },
-    { id = "tower5",    name = "Armory slot 5",         key = "5",      pad = "Not mapped" },
-    { id = "tower6",    name = "Armory slot 6",         key = "6",      pad = "Not mapped" },
+    { id = "tower1",    name = "Armory slot 1",         key = "1",      pad = "LB / RB" },
+    { id = "tower2",    name = "Armory slot 2",         key = "2",      pad = "LB / RB" },
+    { id = "tower3",    name = "Armory slot 3",         key = "3",      pad = "LB / RB" },
+    { id = "tower4",    name = "Armory slot 4",         key = "4",      pad = "LB / RB" },
+    { id = "tower5",    name = "Armory slot 5",         key = "5",      pad = "LB / RB" },
+    { id = "tower6",    name = "Armory slot 6",         key = "6",      pad = "LB / RB" },
+}
+
+-- Short button names drawn in keycaps while a gamepad is in use
+Input.padCap = {
+    pause = "Start", callWave = "Y", speed = "D-pad", ability1 = "LT", ability2 = "RT", ability3 = "RS",
+    hero = "LS", supply1 = "Up", supply2 = "Down", upgrade = "X", sell = "Y", nextTower = "R stick",
+    keyHelp = "Back",
 }
 
 local byId = {}
@@ -85,6 +93,16 @@ end
 
 function Input.label(action)
     return Input.keyName(Input.keyFor(action))
+end
+
+-- What to show on a hint: the pad button while a gamepad is in use, else
+-- the bound key. Armory slots have no single pad button (LB / RB cycle).
+function Input.hint(action)
+    if Input.lastDevice == "gamepad" then
+        if action:match("^tower%d$") then return "" end
+        return Input.padCap[action] or Input.label(action)
+    end
+    return Input.label(action)
 end
 
 function Input.padLabel(action)
@@ -138,14 +156,21 @@ function Input.navigating()
 end
 
 -- Gamepad buttons are translated to keys so every screen works with a pad.
--- "@action" means "whatever key that action is bound to".
+-- "@action" means "whatever key that action is bound to". The battle takes
+-- its buttons first (GameState:gamepadpressed) and leaves the rest here.
 Input.padToKey = {
-    a = "return", b = "escape", x = "@sell", y = "@callWave",
+    a = "return", b = "escape", x = "@upgrade", y = "@callWave",
     start = "@pause", back = "@keyHelp",
     dpup = "up", dpdown = "down", dpleft = "left", dpright = "right",
-    leftshoulder = "@ability1", rightshoulder = "@speed",
-    rightstick = "@nextTower",
 }
+
+-- The first connected gamepad, or nil
+function Input.gamepad()
+    if not (love.joystick and love.joystick.getJoysticks) then return nil end
+    for _, j in ipairs(love.joystick.getJoysticks()) do
+        if j:isGamepad() then return j end
+    end
+end
 
 function Input.keyForPad(button)
     local k = Input.padToKey[button]

@@ -301,15 +301,20 @@ function love.focus(focused)
 end
 
 -- Gamepads drive the same code paths as the keyboard.
+-- A screen with its own gamepad handling (the battle) gets the button first.
 function love.gamepadpressed(joystick, button)
     Input.notePad()
+    local state = Gamestate.current()
+    if state and state.gamepadpressed and state:gamepadpressed(button) then return end
     local key = Input.keyForPad(button)
-    if key and Gamestate.current() and Gamestate.current().keypressed then
-        Gamestate.current():keypressed(key)
+    if key and state and state.keypressed then
+        state:keypressed(key)
     end
 end
 
 function love.gamepadreleased(joystick, button)
+    local state = Gamestate.current()
+    if state and state.gamepadreleased and state:gamepadreleased(button) then return end
     local key = Input.keyForPad(button)
     if key and Gamestate.current() and Gamestate.current().keyreleased then
         Gamestate.current():keyreleased(key)

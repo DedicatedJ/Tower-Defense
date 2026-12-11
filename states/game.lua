@@ -540,6 +540,217 @@ function GameState:mouseDesign()
     return Theme.toDesign(love.mouse.getPosition())
 end
 
+------------------------------------------------------------------------
+-- Gamepad: a cursor on the field, moved by the left stick
+--
+--   left stick      move the cursor          A    act at the cursor (build,
+--   right stick     previous / next tower         select a tower, select or
+--   LB / RB         armory slot back / next       send the champion)
+--   LT / RT / RS    abilities 1 / 2 / 3      B    cancel, then pause
+--   LS (click)      select the champion      X    upgrade the selected tower
+--   D-pad up/down   Repair Kit / Freeze      Y    call the wave; on a
+--   D-pad L / R     slower / faster               selected tower, sell it
+--   Start           pause (B cancels first)   Back  key reference
+------------------------------------------------------------------------
+
+GameState.PAD_SPEED = 300   -- cursor speed at full tilt, map pixels a second
+GameState.PAD_DEAD = 0.22   -- stick dead zone
+
+function GameState:padActive()
+    return Input.lastDevice == "gamepad" and self.padCursor ~= nil
+end
+
+function GameState:ensurePadCursor()
+    if self.padCursor then return end
+    local h = self.hero
+    if h then
+        self.padCursor = { x = h.x, y = h.y }
+    else
+        self.padCursor = { x = #self.grid[1] * self.tileSize / 2, y = #self.grid * self.tileSize / 2 }
+    end
+end
+
+-- Screen position the field reacts to: the gamepad cursor while a pad is in
+-- use, else the mouse
+function GameState:pointer()
+    if self:padActive() then return self:worldToScreen(self.padCursor.x, self.padCursor.y) end
+    return love.mouse.getPosition()
+end
+
+function GameState:movePadCursor(x, y)
+    self:ensurePadCursor()
+    local ts = self.tileSize
+    self.padCursor.x = math.max(2, math.min(#self.grid[1] * ts - 2, x))
+    self.padCursor.y = math.max(2, math.min(#self.grid * ts - 2, y))
+end
+
+-- Sticks and triggers are axes: poll them (real time, not game speed)
+function GameState:updatePad(dt)
+    local pad = Input.gamepad()
+    if not pad then return end
+    local lx, ly = pad:getGamepadAxis("leftx"), pad:getGamepadAxis("lefty")
+    local mag = math.sqrt(lx * lx + ly * ly)
+    if mag > GameState.PAD_DEAD then
+        Input.notePad()
+        self:ensurePadCursor()
+        local k = math.min(1, (mag - GameState.PAD_DEAD) / (1 - GameState.PAD_DEAD))
+        local v = GameState.PAD_SPEED * k * k / mag
+        self:movePadCursor(self.padCursor.x + lx * v * dt, self.padCursor.y + ly * v * dt)
+    end
+    -- Triggers and the right stick act once per push
+    self.padAxes = self.padAxes or {}
+    local function edge(name, on)
+        local was = self.padAxes[name]
+        self.padAxes[name] = on
+        return on and not was
+    end
+    if edge("lt", pad:getGamepadAxis("triggerleft") > 0.5) then self:gamepadpressed("triggerleft") end
+    if edge("rt", pad:getGamepadAxis("triggerright") > 0.5) then self:gamepadpressed("triggerright") end
+    local rx = pad:getGamepadAxis("rightx")
+    if edge("rl", rx < -0.6) then self:gamepadpressed("rightstickleft") end
+    if edge("rr", rx > 0.6) then self:gamepadpressed("rightstickright") end
+end
+
+function GameState:cycleArmory(dir)
+    local buttons = self:getTowerButtons()
+    if #buttons == 0 then return end
+    local idx = 0
+    for i, b in ipairs(buttons) do if b.id == self.selectedTower then idx = i end end
+    idx = idx + dir
+    if idx < 1 then idx = #buttons elseif idx > #buttons then idx = 1 end
+    if self.selectedTower == buttons[idx].id then return end
+    self.selectedTower = nil
+    self:selectTowerType(buttons[idx].id)
+end
+
+-- Tower on the map before / after the selected one; the cursor goes to it
+function GameState:padCycleTowers(dir)
+    if #self.towers == 0 then
+        Sfx.play("error")
+        self:showError("No towers on the map yet", "info")
+        return
+    end
+    local idx = dir > 0 and 0 or 1
+    for i, t in ipairs(self.towers) do if t == self.selectedPlaced then idx = i end end
+    idx = (idx - 1 + dir) % #self.towers + 1
+    self.selectedTower = nil
+    self.towerPreview = nil
+    self.heroSelected = false
+    self.hold = nil
+    self.selectedPlaced = self.towers[idx]
+    local cx, cy = self.selectedPlaced:getCenter()
+    self:movePadCursor(cx, cy)
+    Sfx.play("select")
+end
+
+function GameState:stepSpeed(dir)
+    local idx = 1
+    for i, sp in ipairs(GameState.SPEEDS) do if sp == self.speed then idx = i end end
+    local n = math.max(1, math.min(#GameState.SPEEDS, idx + dir))
+    if n == idx then Sfx.play("error"); return end
+    self:setSpeed(GameState.SPEEDS[n])
+end
+
+-- Battle buttons; returns true when handled (else main.lua sends the
+-- button's menu key: A Enter, B Esc, Start pause, Back key reference)
+function GameState:gamepadpressed(button)
+    if self.isGameOver or self.showKeys then return false end
+    Input.notePad()
+    self:ensurePadCursor()
+    if button == "start" then
+        -- B cancels first; Start always pauses
+        self.hold = nil
+        self:pauseGame()
+    elseif button == "a" then
+        local sx, sy = self:worldToScreen(self.padCursor.x, self.padCursor.y)
+        self:mousepressed(sx, sy, 1)
+    elseif button == "x" then
+        self:tryUpgrade()
+    elseif button == "y" then
+        if self.selectedPlaced then
+            self:beginSell("pad")
+        elseif self:canCallWave() then
+            self:callWave()
+        else
+            Sfx.play("error")
+        end
+    elseif button == "leftshoulder" then
+        self:cycleArmory(-1)
+    elseif button == "rightshoulder" then
+        self:cycleArmory(1)
+    elseif button == "triggerleft" then
+        self:castAbility(1)
+    elseif button == "triggerright" then
+        self:castAbility(2)
+    elseif button == "rightstick" then
+        self:castAbility(3)
+    elseif button == "leftstick" then
+        if self.hero and not self.hero:isDown() then self:movePadCursor(self.hero.x, self.hero.y) end
+        self:toggleHeroSelected()
+    elseif button == "dpup" or button == "dpdown" then
+        local want = button == "dpup" and "supply1" or "supply2"
+        for _, ware in ipairs(Wares.satchel()) do
+            if ware.action == want then self:useSupply(ware) end
+        end
+    elseif button == "dpleft" then
+        self:stepSpeed(-1)
+    elseif button == "dpright" then
+        self:stepSpeed(1)
+    elseif button == "rightstickleft" then
+        self:padCycleTowers(-1)
+    elseif button == "rightstickright" then
+        self:padCycleTowers(1)
+    else
+        return false
+    end
+    return true
+end
+
+function GameState:gamepadreleased(button)
+    if button == "y" and self.hold and self.hold.source == "pad" then
+        self.hold = nil
+        return true
+    end
+    return false
+end
+
+-- Cursor: corner brackets on the cell, a dot on the exact point
+function GameState:drawPadCursor()
+    if not self:padActive() or self.isGameOver then return end
+    local c, ts = self.padCursor, self.tileSize
+    local gx, gy = math.floor(c.x / ts), math.floor(c.y / ts)
+    local x, y = gx * ts, gy * ts
+    local pulse = 0.75 + 0.25 * math.sin(self.clock * 5)
+    -- Champion selected: where A would send it
+    local h = self.hero
+    if self.heroSelected and h and not h:isDown() then
+        love.graphics.setColor(h.color[1], h.color[2], h.color[3], 0.5)
+        love.graphics.setLineWidth(1.5)
+        love.graphics.line(h.x, h.y, c.x, c.y)
+        love.graphics.ellipse("line", c.x, c.y, 9, 4.5, 20)
+        love.graphics.setLineWidth(1)
+    end
+    local L = 8
+    love.graphics.setLineWidth(3)
+    love.graphics.setColor(0.1, 0.07, 0.04, 0.6)
+    for pass = 1, 2 do
+        if pass == 2 then
+            Theme.setColor(Theme.colors.goldLight, pulse)
+            love.graphics.setLineWidth(2)
+        end
+        love.graphics.line(x, y + L, x, y, x + L, y)
+        love.graphics.line(x + ts - L, y, x + ts, y, x + ts, y + L)
+        love.graphics.line(x, y + ts - L, x, y + ts, x + L, y + ts)
+        love.graphics.line(x + ts - L, y + ts, x + ts, y + ts, x + ts, y + ts - L)
+    end
+    love.graphics.setLineWidth(1)
+    love.graphics.setColor(0.1, 0.07, 0.04, 0.7)
+    love.graphics.circle("fill", c.x, c.y, 4, 16)
+    Theme.setColor(Theme.colors.goldLight)
+    love.graphics.circle("fill", c.x, c.y, 2.5, 16)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 -- "Archer Tower" -> "Archer": the Armory already says these are towers.
 local function shortTowerName(name)
     return (name:gsub("%s+Tower$", ""))
@@ -835,8 +1046,8 @@ function GameState:drawArmory()
         Theme.print(tostring(tower.cost), tx + 18, b.y + 41 - costFont:getHeight() / 2 - 1, costFont)
 
         -- hotkey on the cost row, clear of the name
-        if i <= 6 then
-            Theme.keycap(Input.label("tower" .. i), b.x + b.width - 10, b.y + 32, { align = "right" })
+        if i <= 6 and Input.hint("tower" .. i) ~= "" then
+            Theme.keycap(Input.hint("tower" .. i), b.x + b.width - 10, b.y + 32, { align = "right" })
         end
     end
 
@@ -901,7 +1112,7 @@ function GameState:drawSatchel()
         Theme.printTracked(label, b.x + 34, b.y + 8, Theme.font("capsSemi", 10), 1)
         Theme.setColor(n > 0 and Theme.colors.goldPale or Theme.colors.textMuted)
         Theme.print("x" .. n, b.x + 34, b.y + 21, Theme.font("medium", 15))
-        Theme.keycap(Input.label(b.ware.action), b.x + b.width - 8, b.y + b.height - 21, { align = "right", size = 9, height = 15, minWidth = 15 })
+        Theme.keycap(Input.hint(b.ware.action), b.x + b.width - 8, b.y + b.height - 21, { align = "right", size = 9, height = 15, minWidth = 15 })
         if hover then
             self.satchelHover = { ware = b.ware, rect = b, stock = n }
         end
@@ -1034,7 +1245,7 @@ function GameState:drawCallButton()
         end
         Theme.giltButton(btn, "Call Wave " .. (self.wave + 1), {
             hover = self:isMouseOver(btn), size = 14, sub = sub })
-        Theme.keycap(Input.label("callWave"), btn.x + btn.width - 6, btn.y - 8, { align = "right" })
+        Theme.keycap(Input.hint("callWave"), btn.x + btn.width - 6, btn.y - 8, { align = "right" })
     else
         Theme.ghostButton(btn, self.waveInProgress and "Wave in progress" or "All waves called",
             { size = 13, disabled = true })
@@ -1086,7 +1297,11 @@ function GameState:drawInfoCard()
         local showTip = Prefs.get("showTutorial") ~= false
         if showTip then
             local f = Theme.font("italic", 17)
-            local lines = Theme.wrap("Choose a tower from the Armory, then click open ground to raise it. Click a tower to select it.", f, card.width - 40)
+            local tip = "Choose a tower from the Armory, then click open ground to raise it. Click a tower to select it."
+            if Input.lastDevice == "gamepad" then
+                tip = "LB and RB choose a tower; the left stick aims and A raises it. A on a tower selects it."
+            end
+            local lines = Theme.wrap(tip, f, card.width - 40)
             for i = 1, math.min(2, #lines) do
                 Theme.print(lines[i], cx, card.y + 38 + (i - 1) * 20, f, "center")
             end
@@ -1097,6 +1312,13 @@ function GameState:drawInfoCard()
             { Input.label("speed"), "speed" },
             { Input.label("keyHelp"), "all keys" },
         }
+        if Input.lastDevice == "gamepad" then
+            hints = {
+                { "Y", "call wave" },
+                { "D-pad", "speed" },
+                { "Back", "all buttons" },
+            }
+        end
         local hf = Theme.font("body", 14)
         local total = 0
         for _, h in ipairs(hints) do
@@ -1135,9 +1357,10 @@ function GameState:drawInfoCard()
     elseif self.selectedTower == id then
         Theme.setColor(Theme.colors.goldDeep)
         -- two short lines: the stat column starts right after textW
-        Theme.print(Input.touch and "Tap the map to aim" or "Click to build", tx, card.y + 80, Theme.font("medium", 14))
+        local pad = Input.lastDevice == "gamepad"
+        Theme.print(pad and "Aim, then A builds" or Input.touch and "Tap the map to aim" or "Click to build", tx, card.y + 80, Theme.font("medium", 14))
         Theme.setColor(Theme.colors.inkMuted)
-        Theme.print(Input.touch and "Tap again to build" or "Right-click cancels", tx, card.y + 98, Theme.font("body", 13))
+        Theme.print(pad and "B cancels" or Input.touch and "Tap again to build" or "Right-click cancels", tx, card.y + 98, Theme.font("body", 13))
     end
 
     -- Stats
@@ -1231,7 +1454,7 @@ function GameState:drawSelectedCard(card)
             up.x + up.width / 2, up.y + 6, f, 1.2, "center")
         Theme.print(reason, up.x + up.width / 2, up.y + 20, Theme.font("italic", 13), "center")
     end
-    Theme.keycap(Input.label("upgrade"), up.x + up.width + 2, up.y - 6, { light = true, align = "right", size = 9, height = 15, minWidth = 15 })
+    Theme.keycap(Input.hint("upgrade"), up.x + up.width + 2, up.y - 6, { light = true, align = "right", size = 9, height = 15, minWidth = 15 })
 
     -- Sell, with hold-to-sell progress
     local sb = self.ui.sellBtn
@@ -1252,7 +1475,7 @@ function GameState:drawSelectedCard(card)
     Theme.setColor(Theme.colors.ink)
     local label = holding and "HOLD TO SELL" or ("SELL · " .. value)
     Theme.printTracked(label, sb.x + sb.width / 2, sb.y + (sb.height - f:getHeight()) / 2, f, 1.2, "center")
-    Theme.keycap(Input.label("sell"), sb.x + sb.width + 2, sb.y - 6, { light = true, align = "right", size = 9, height = 15, minWidth = 15 })
+    Theme.keycap(Input.hint("sell"), sb.x + sb.width + 2, sb.y - 6, { light = true, align = "right", size = 9, height = 15, minWidth = 15 })
     if Prefs.get("holdToSell") and not holding then
         Theme.setColor(Theme.colors.inkMuted)
         Theme.print("hold", sb.x + 18, sb.y + sb.height / 2 - 8, Theme.font("italic", 13))
@@ -1353,7 +1576,7 @@ function GameState:drawHeroPlate()
     else
         Theme.outline(px, py, pw, ph, 12, { 0.94, 0.82, 0.48, 0.7 }, 1)
     end
-    Theme.keycap(Input.label("hero"), px + pw - 2, py + 3, { size = 9, height = 15, minWidth = 15, align = "right" })
+    Theme.keycap(Input.hint("hero"), px + pw - 2, py + 3, { size = 9, height = 15, minWidth = 15, align = "right" })
 
     local tx = px + pw + 12
     local accent = Theme.factionColors[self:factionKey()] or Theme.colors.gold
@@ -1420,7 +1643,7 @@ function GameState:drawHeroPlate()
             love.graphics.circle("line", cx, cy, 15 + (1 - flash) * 8, 32)
             love.graphics.setLineWidth(1)
         end
-        Theme.keycap(Input.label("ability" .. i), cx + 18, cy + 2, { size = 9, height = 15, minWidth = 15 })
+        Theme.keycap(Input.hint("ability" .. i), cx + 18, cy + 2, { size = 9, height = 15, minWidth = 15 })
     end
 
     -- Fallen: abilities wait for the champion's return
@@ -1437,9 +1660,11 @@ function GameState:drawHeroPlate()
     elseif hero and hero.empower then
         note = "Empowered for " .. math.ceil(hero.empower.t) .. "s"
     elseif self.heroSelected then
-        note = "Click the field to send " .. (data and data.name or "the champion")
+        note = (Input.lastDevice == "gamepad" and "Aim and press A to send " or "Click the field to send ")
+            .. (data and data.name or "the champion")
     else
-        note = Input.label("hero") .. " or click the champion to move"
+        note = Input.lastDevice == "gamepad" and "LS selects the champion, A sends it"
+            or (Input.label("hero") .. " or click the champion to move")
     end
     Theme.setColor(Theme.colors.textMuted)
     local f = Theme.font("italic", 13)
@@ -2079,6 +2304,7 @@ function GameState:update(dt)
     end
 
     self.stats.time = self.stats.time + dt
+    self:updatePad(dt)
 
     -- Game speed multiplies simulated time, stepped in small slices so fast
     -- projectiles still hit at 3x.
@@ -2094,7 +2320,7 @@ function GameState:update(dt)
     -- Update tower preview: under the mouse, or on the tapped cell (touch)
     if not self.towerPreview then self.touchAim = nil end
     if self.towerPreview then
-        local gridX, gridY = self:pixelToGrid(love.mouse.getPosition())
+        local gridX, gridY = self:pixelToGrid(self:pointer())
         local aim = Input.touch and self.touchAim
         if aim then gridX, gridY = aim.x, aim.y end
         self.towerPreview.hidden = Input.touch and not aim
@@ -2860,7 +3086,7 @@ function GameState:drawWorld()
     local hero = self.hero
     local heroHover = false
     if hero and not self.isGameOver then
-        local hmx, hmy = self:screenToWorld(love.mouse.getPosition())
+        local hmx, hmy = self:screenToWorld(self:pointer())
         heroHover = hero:contains(hmx, hmy) and not self.towerPreview
         hero:drawGround(self.heroSelected, heroHover, self.clock)
     end
@@ -2922,8 +3148,8 @@ function GameState:drawWorld()
     end
     self:drawBreathFx()
 
-    -- Range of the tower under the mouse
-    local mx, my = love.mouse.getPosition()
+    -- Range of the tower under the mouse (or the gamepad cursor)
+    local mx, my = self:pointer()
     local mdx, mdy = Theme.toDesign(mx, my)
     local inField = self:pointInRect(mdx, mdy, self.ui.field)
     if not self.towerPreview and inField and not self.isGameOver then
@@ -2989,6 +3215,7 @@ function GameState:drawWorld()
     if self.towerPreview and not self.towerPreview.hidden and (inField or aimed) and not self.isGameOver then
         self:drawPlacement()
     end
+    self:drawPadCursor()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -3118,18 +3345,20 @@ function GameState:keyHelpRows()
     end
     local towerLabel = sequential and "1-6" or table.concat(towerKeys, " ")
     return {
+        { "Click", "Build, select, send the champion", "A at the cursor" },
         { towerLabel, "Pick tower from Armory", Input.padLabel("tower1") },
         { Input.label("ability1") .. " " .. Input.label("ability2") .. " " .. Input.label("ability3"),
-            "Hero abilities", Input.padLabel("ability1") },
+            "Hero abilities", "LT  RT  RS" },
         { Input.label("hero"), "Select champion, then click to move", Input.padLabel("hero") },
-        { Input.label("supply1") .. " " .. Input.label("supply2"), "Use Repair Kit, Freeze Potion", Input.padLabel("supply1") },
+        { Input.label("supply1") .. " " .. Input.label("supply2"), "Use Repair Kit, Freeze Potion", "D-pad Up / Down" },
         { Input.label("upgrade"), "Upgrade selected tower", Input.padLabel("upgrade") },
         { Input.label("sell"), Prefs.get("holdToSell") and "Sell selected tower (hold)" or "Sell selected tower", Input.padLabel("sell") },
         { Input.label("speed"), "Cycle speed 1×, 2×, 3×", Input.padLabel("speed") },
         { Input.label("callWave"), "Call next wave early", Input.padLabel("callWave") },
         { Input.label("nextTower"), "Next tower on the map", Input.padLabel("nextTower") },
-        { Input.label("pause"), "Cancel, then pause", Input.padLabel("pause") },
+        { Input.label("pause"), "Cancel, then pause", "B; Start pauses" },
         { Input.label("keyHelp"), "Show or hide this card", Input.padLabel("keyHelp") },
+        { "Mouse", "Aim on the field", "Left stick" },
     }
 end
 
@@ -3138,7 +3367,7 @@ function GameState:drawKeyHelp()
     love.graphics.setColor(0.055, 0.04, 0.024, 0.55)
     love.graphics.rectangle("fill", b.left, b.top, b.right - b.left, b.bottom - b.top)
     local rows = self:keyHelpRows()
-    local w, rowH = 420, 30
+    local w, rowH = 500, 28
     local h = 86 + #rows * rowH + 44
     local x, y = 512 - w / 2, 384 - h / 2
     Theme.glass(x, y, w, h, 22, { fill = { 30 / 255, 22 / 255, 16 / 255, 0.92 } })
@@ -3146,6 +3375,8 @@ function GameState:drawKeyHelp()
     Theme.printTracked("KEY REFERENCE", 512, y + 22, Theme.font("caps", 12), 3, "center")
     Theme.setColor(Theme.hex("#FBE7A6"))
     Theme.print("Battle keys", 512, y + 40, Theme.font("caps", 22), "center")
+    Theme.setColor(Theme.colors.textMuted, 0.8)
+    Theme.printTracked("GAMEPAD", x + w - 24, y + 70, Theme.font("capsSemi", 10), 1.6, "right")
     local body = Theme.font("body", 16)
     local small = Theme.font("italic", 13)
     for i, r in ipairs(rows) do

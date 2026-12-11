@@ -51,7 +51,7 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 | 2.1 | **Fixed.** `Save.recordLevelResult(levelId, result)` stores stars, best lives/time/kills, wins, attempts, `completedLevels`, `currentLevel`. Hub, menu, level select and load game read it. | | | |
 | 2.2 | **Fixed.** `data/levels.lua` is the one level source: road waypoints, waves, start gold, foe toughness (`hpScale`), color grade, per level (12 levels, 3 per territory). `GameState:setup` and `loadMap(level)` read it; the pathfinder route matches the road cell for cell. Levels without a painted plate get one built at load by `systems/plate.lua` from the Sunlit Meadows painting (about 30 ms). 9 of 12 levels now have painted plates (`sprites/maps/*.png|jpg`); their roads were refitted to the paintings (`painted = true`), which adds second entrances (`branches`, waves alternate between entrances), dead-end painted road (`spurs`) and painted obstacles (`blocked`, grid value 3, no building). Left over: `systems/map.lua` MAP_PRESETS and `systems/level.lua` are superseded (see 8.1); no fog, real portals (teleport) or destructibles. | `data/levels.lua`, `systems/plate.lua` | Optional: painted plates for celestial_citadel, training_grounds, wilderness (art pipeline section 8). A teleport link would make the rejected two-road necropolis painting usable (see `art/manifest.md`). | - |
 | 2.3 | **Fixed.** Unlocks come from `Save.isLevelCompleted`; the level list is `data/levels.lua` (`Levels.list(faction)`, `Levels.nextAfter(id)`). | | | |
-| 2.4 | Prestige can never be earned. `Prestige.prestige` has no callers; `calculatePrestigePoints` reads fields no profile has (`waveNumber`, `hero.level`) and would crash; the reset uses lives 3 / gold 100 instead of the battle's 20 / 200. | `systems/prestige.lua` | Define the trigger (for example all levels cleared), store `prestigeLevel` on the profile, apply the bonuses (`Prestige.getBonus`) in battle setup. | M |
+| 2.4 | **Fixed.** Prestige rewritten: win every battlefield of the faction, then prestige in camp (`states/prestige.lua`, hub stat or P). Up to V; each level adds one boon (start gold, tower cost, champion cooldowns, crown pay, lives), foes +15% health per level, and a crown grant of 250 x level. Results and stars reset; crowns, relics, ranks and deeds are kept. Applied in `GameState:setup`, `loadTowerData`, `Treasury.reward` and the level select tiles. | `systems/prestige.lua` | Done. | M |
 | 2.5 | **Fixed.** `systems/achievement.lua` rewritten: eight deeds with conditions the battle can check, earned once per player and kept in `save/achievements.json` (with progress counters: most towers at once, most gold, champion casts, factions won). The battle reports events (`GameState:noteDeed`: tower placed or upgraded, gold, wave cleared, victory, cast); a new deed shows a toast and pays its crowns into the active campaign (`Treasury.grant`), and the results scroll lists them. Hero Legend is now "cast 50 champion abilities" and Tower Synergy "every tower type at rank II or higher in one battle" (hero levels and synergies do not exist). The Hall of Deeds shows rewards and progress bars. | | | |
 
 ## 3. Economy, shop and tower upgrades
@@ -109,7 +109,7 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 | 8.5 | `states/hero_select.lua` is superseded and unreachable, and uses `continue` as an identifier (fails `luac5.1 -p`; LuaJIT tolerates it). | `states/hero_select.lua` | Delete it and its require in main.lua. | S |
 | 8.6 | Error utility: `Error.pcall` always toasts "Invalid operation" and callers then toast again (two toasts per failure); the type/code args passed to it are forwarded to the wrapped function instead; `Error.show` is always SYSTEM. No INFO/SUCCESS type (screens show success on their own). | `utils/error.lua` | `Error.pcall(f, type, code)`, `Error.show(msg, type)`, add INFO. | S |
 | 8.7 | `systems/tutorial.lua` (in-battle tutorial steps, including an "upgrade_tower" step and `map:getFirstTowerSpot`) is unused and describes features that do not exist. | `systems/tutorial.lua` | Delete, or rebuild once 3.5 and 4.1 exist. | S |
-| 8.8 | **`conf.lua` version fixed.** Minor: `prestige.lua` drawPrestigeMenu concatenates a nil global; `hero.lua` typo `abilitReady`; `conf.lua` `t.version = "11.4"` (target 11.5); `level_select` creates an `assets/levels` folder in the save dir; `scripts/generate_placeholders.lua` writes paths nothing uses. | various | Clean up. | S |
+| 8.8 | **`conf.lua` version fixed.** Minor: `hero.lua` typo `abilitReady`; `conf.lua` `t.version = "11.4"` (target 11.5); `level_select` creates an `assets/levels` folder in the save dir; `scripts/generate_placeholders.lua` writes paths nothing uses. | various | Clean up. | S |
 
 ## 9. Assets
 
@@ -180,7 +180,7 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 
 | Coming soon marker | Where | Remove when |
 |---|---|---|
-| Prestige card and hub stat | `states/menu.lua`, `states/hub.lua` | 2.4 |
+| (none right now) | | |
 
 ### 10.4 Still missing
 
@@ -224,7 +224,7 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 
 - All drawing goes through `systems/theme.lua` (buttons, panels, fonts, colors, scaling). New screens should copy `states/hub.lua` (full screen) or `states/pause.lua` (overlay).
 - Screens are laid out at 1024x768 and scaled with `Theme.pushDesign()` / `Theme.toDesign()`.
-- Honest placeholders are in the UI where features are missing (for example the Prestige SOON seal on the hub). Remove them when the feature lands.
+- Honest placeholders go in the UI where features are missing. Remove them when the feature lands (Prestige SOON seals are gone).
 - Fonts are SIL OFL 1.1 (`fonts/licenses/`). Cinzel Decorative is shipped unmodified because its license reserves the font name.
 
 ## Browser build (love.js)

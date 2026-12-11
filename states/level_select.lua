@@ -483,7 +483,12 @@ function LevelSelectState:drawHeader(mx, my)
     local x = self.backRect.x + self.backRect.width + 18
     local title = FactionArt.title(self.selectedFaction)
     Theme.setColor(Theme.colors.gold)
-    Theme.printTracked(((title and (title .. " · ") or "") .. "Territories"):upper(), x, 24, Theme.font("caps", 11), 3.3, "left")
+    -- After a prestige the eyebrow says how much tougher foes are
+    local P = require('systems.prestige')
+    local plevel = P.level()
+    local tail = plevel > 0 and (" · Prestige " .. Theme.roman(plevel) .. ", foes +"
+        .. math.floor((P.healthMult(plevel) - 1) * 100 + 0.5) .. "% health") or ""
+    Theme.printTracked(((title and (title .. " · ") or "") .. "Territories" .. tail):upper(), x, 24, Theme.font("caps", 11), 3.3, "left")
     Theme.printShadowed("Choose a Battlefield", x, 40, Theme.font("caps", 28), Theme.hex("#FBE7A6"))
 
     -- Stars pill: this faction's stars / possible
@@ -548,11 +553,15 @@ function LevelSelectState:drawPanel(mx, my)
     y = y + 10
 
     -- Waves / start gold / lives / foe health
+    -- Prestige boons and tougher foes apply here, as they do in battle
+    local P = require('systems.prestige')
+    local plevel = P.level()
+    local pb = P.bonuses(plevel)
     local tiles = {
         { level.waves or 10, "Waves" },
-        { level.startGold or 200, "Start gold" },
-        { level.lives or 20, "Lives" },
-        { math.floor((level.hpScale or 1) * 100 + 0.5) .. "%", "Foe health" },
+        { math.floor((level.startGold or 200) * (1 + pb.startGold) + 0.5), "Start gold" },
+        { (level.lives or 20) + pb.lives, "Lives" },
+        { math.floor((level.hpScale or 1) * P.healthMult(plevel) * 100 + 0.5) .. "%", "Foe health" },
     }
     local tw = (w - 6 * (#tiles - 1)) / #tiles
     for i, t in ipairs(tiles) do

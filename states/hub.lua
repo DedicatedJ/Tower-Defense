@@ -57,12 +57,16 @@ function HubState:layout()
     self.upgradeRect = { x = RIGHT_X, y = 440, width = half, height = 52 }
     self.shopRect = { x = RIGHT_X + half + 16, y = 440, width = half, height = 52 }
     self.armoryRect = { x = RIGHT_X, y = 516, width = RIGHT_W, height = 160 }
+    -- The PRESTIGE stat on the faction card opens the Prestige screen
+    local colW = RIGHT_W / 4
+    self.prestigeRect = { x = RIGHT_X + colW * 3 + 6, y = 136 + 116, width = colW - 12, height = 64 }
 
     -- Keyboard / pad focus (March to Battle first)
     self.targets = {
         { id = "battle", rect = self.battleRect, action = self.goToLevelSelect },
         { id = "upgrade", rect = self.upgradeRect, action = self.goToTowerUpgrades },
         { id = "shop", rect = self.shopRect, action = self.goToShop },
+        { id = "prestige", rect = self.prestigeRect, action = self.goToPrestige },
         { id = "back", rect = self.backRect, action = self.goBack, back = true },
     }
     local items = {}
@@ -182,6 +186,12 @@ function HubState:goToShop()
     end
 end
 
+function HubState:goToPrestige()
+    local state = require('states.prestige').new()
+    state:setup(self.selectedFaction, self.selectedHero)
+    Gamestate.switch(state)
+end
+
 function HubState:activate(t)
     Sfx.play(t.back and "back" or "click")
     t.action(self)
@@ -196,6 +206,7 @@ function HubState:enter()
     self.timer:clear()
     self.profile = Save.getCurrentProfile()
     self.stars = Save.totalStars()
+    self.prestigeReady = require('systems.prestige').canAscend(self.profile)
 end
 
 function HubState:update(dt)
@@ -325,20 +336,34 @@ function HubState:drawFactionCard()
         { tostring(p.currentLevel or 1), "LEVEL" },
         { tostring(countEntries(p.completedLevels)), "VICTORIES" },
         { tostring(self.stars or 0), "STARS" },
-        -- Prestige cannot be earned yet (Coming soon seal instead of a value)
-        { prestige > 0 and Theme.roman(prestige) or nil, "PRESTIGE" },
+        { prestige > 0 and Theme.roman(prestige) or "0", "PRESTIGE" },
     }
     local colW = r.width / #stats
     for i, st in ipairs(stats) do
         local cx = r.x + colW * (i - 0.5)
         Theme.setColor(Theme.colors.textBright)
-        if st[1] then
-            Theme.print(st[1], cx, r.y + 124, Theme.font("caps", 22), "center")
+        if i == 4 and self.prestigeReady then
+            -- Ready to prestige: a pulsing gold seal instead of the number
+            local pulse = Theme.reduceMotion() and 1 or (0.75 + 0.25 * math.sin(love.timer.getTime() * 3))
+            love.graphics.setColor(0.94, 0.82, 0.48, 0.35 * pulse)
+            love.graphics.setLineWidth(4)
+            love.graphics.circle("line", cx, r.y + 139, 19, 40)
+            love.graphics.setLineWidth(1)
+            Theme.orb(cx, r.y + 139, 15)
+            Theme.crown(cx, r.y + 139, 8)
         else
-            Theme.soonSeal(cx, r.y + 139, 15)
+            Theme.print(st[1], cx, r.y + 124, Theme.font("caps", 22), "center")
         end
         Theme.setColor(Theme.colors.textMuted)
-        Theme.printTracked(st[2], cx, r.y + 158, Theme.font("capsSemi", 10), 1.8, "center")
+        if i == 4 then
+            -- clickable: label in gold, READY when a prestige is waiting
+            local hover = self.focus:current() and self.focus:current().id == "prestige"
+            Theme.setColor((self.prestigeReady or hover) and Theme.colors.goldLight or Theme.colors.textMuted)
+            Theme.printTracked(self.prestigeReady and "READY" or st[2], cx, r.y + 158,
+                Theme.font("capsSemi", 10), 1.8, "center")
+        else
+            Theme.printTracked(st[2], cx, r.y + 158, Theme.font("capsSemi", 10), 1.8, "center")
+        end
         if i > 1 then
             love.graphics.setColor(0.94, 0.82, 0.48, 0.18)
             love.graphics.line(r.x + colW * (i - 1), r.y + 126, r.x + colW * (i - 1), r.y + 172)
@@ -378,7 +403,11 @@ function HubState:drawArmory()
         else
             Theme.printTracked(name:upper(), cx, r.y + 108, nameFont, 1, "center")
         end
-        local costText = tostring(t.data.cost or 0)
+        -- Battle price, with the Prestige II discount when earned
+        local cost = t.data.cost or 0
+        local disc = require('systems.prestige').bonuses().towerCost
+        if disc > 0 then cost = math.floor(cost * (1 - disc) / 5 + 0.5) * 5 end
+        local costText = tostring(cost)
         local w = 16 + costFont:getWidth(costText)
         Theme.coin(cx - w / 2 + 6, r.y + 138, 6)
         Theme.setColor(Theme.colors.goldPale)
@@ -436,7 +465,7 @@ function HubState:draw()
     self.focus:draw()
 
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print("Arrows choose   ·   Enter opens   ·   U  upgrades   ·   S  shop   ·   Esc  main menu",
+    Theme.print("Arrows choose   ·   Enter opens   ·   U  upgrades   ·   S  shop   ·   P  prestige   ·   Esc  main menu",
         Theme.DESIGN_W / 2, 712, Theme.font("italic", 15), "center")
 
     love.graphics.pop()
@@ -482,6 +511,9 @@ function HubState:keypressed(key)
     elseif key == "s" then
         Sfx.play("click")
         self:goToShop()
+    elseif key == "p" then
+        Sfx.play("click")
+        self:goToPrestige()
     else
         self.focus:keypressed(key)
     end

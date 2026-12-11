@@ -1,121 +1,117 @@
+-- Prestige: once every battlefield of the faction's territory is won, the
+-- campaign can be restarted one prestige level higher. Each level grants a
+-- lasting boon and makes foes tougher.
+--
+--   Prestige.level()            prestige level of the active profile (0-5)
+--   Prestige.progress()         won, total, missing = { level, ... }
+--   Prestige.canAscend()        ok, reason
+--   Prestige.ascend()           ok, info = { level, boon, grant } or reason
+--   Prestige.bonuses(level)     boons for battle setup (cumulative)
+--   Prestige.healthMult(level)  foe health factor
+--   Prestige.getBonus(i)        boon i: { level, name, description }
+--
+-- Restarts: battlefield results and stars (profile.levelResults,
+-- completedLevels, currentLevel). Kept: crowns, relics, supplies, tower
+-- ranks and deeds. Profile field: prestigeLevel.
+
+local Save = require 'systems.save'
+local Levels = require 'data.levels'
+
 local Prestige = {}
 
--- Prestige bonuses
-local prestigeBonuses = {
-    {
-        level = 1,
-        name = "Resource Boost",
-        description = "+10% starting resources",
-        effect = function(gameState)
-            gameState.resources = math.floor(gameState.resources * 1.1)
-        end
-    },
-    {
-        level = 2,
-        name = "Tower Discount",
-        description = "-5% tower costs",
-        effect = function(gameState)
-            gameState.towerCostMultiplier = 0.95
-        end
-    },
-    {
-        level = 3,
-        name = "Hero Experience",
-        description = "+20% hero experience gain",
-        effect = function(gameState)
-            gameState.heroExperienceMultiplier = 1.2
-        end
-    },
-    {
-        level = 4,
-        name = "Wave Rewards",
-        description = "+15% wave completion rewards",
-        effect = function(gameState)
-            gameState.waveRewardMultiplier = 1.15
-        end
-    },
-    {
-        level = 5,
-        name = "Prestige Points",
-        description = "+25% prestige points gained",
-        effect = function(gameState)
-            gameState.prestigePointMultiplier = 1.25
-        end
-    }
+Prestige.HEALTH_STEP = 0.15   -- foes +15% health per prestige level
+Prestige.GRANT = 250          -- crowns paid on ascending, times the new level
+
+-- Boons, earned in order and kept for good
+local BOONS = {
+    { level = 1, name = "War Chest", description = "+10% starting gold", startGold = 0.10 },
+    { level = 2, name = "Guild Rates", description = "Towers cost 5% less", towerCost = 0.05 },
+    { level = 3, name = "Quickened Will", description = "Champion abilities recharge 10% faster", heroCooldown = 0.10 },
+    { level = 4, name = "Royal Favor", description = "Battles pay 15% more crowns", crownPay = 0.15 },
+    { level = 5, name = "Bastion", description = "The keep holds 3 more lives", lives = 3 },
 }
 
--- Bonus table for one prestige level ({level, name, description}), or nil.
+Prestige.MAX_LEVEL = #BOONS
+
 function Prestige.getBonus(level)
-    return prestigeBonuses[level]
+    return BOONS[level]
 end
 
-Prestige.MAX_LEVEL = #prestigeBonuses
-
-function Prestige.calculatePrestigePoints(gameState)
-    local points = 0
-    points = points + (gameState.waveNumber * 100)
-    points = points + (gameState.hero.level * 50)
-    points = points + (gameState.resources * 0.1)
-    points = points + (#gameState.towers * 25)
-    
-    return math.floor(points * (gameState.prestigePointMultiplier or 1))
+local function profile()
+    local ok, p = pcall(Save.getCurrentProfile)
+    return ok and type(p) == "table" and p or nil
 end
 
-function Prestige.prestige(gameState)
-    local points = Prestige.calculatePrestigePoints(gameState)
-    gameState.prestigeLevel = gameState.prestigeLevel + 1
-    gameState.prestigePoints = (gameState.prestigePoints or 0) + points
-    
-    -- Apply prestige bonuses
-    for _, bonus in ipairs(prestigeBonuses) do
-        if gameState.prestigeLevel >= bonus.level then
-            bonus.effect(gameState)
-        end
+function Prestige.level(p)
+    p = p or profile()
+    return math.max(0, math.min(Prestige.MAX_LEVEL, tonumber(p and p.prestigeLevel) or 0))
+end
+
+-- Battlefields of the profile's territory won since the last prestige
+function Prestige.progress(p)
+    p = p or profile()
+    local list = p and Levels.list(p.selectedFaction) or nil
+    local won, missing = 0, {}
+    for _, level in ipairs(list or {}) do
+        local r = p.levelResults and p.levelResults[level.id]
+        if r and (r.wins or 0) > 0 then won = won + 1 else missing[#missing + 1] = level end
     end
-    
-    -- Reset game state
-    gameState.currentArea = 1
-    gameState.currentMap = 1
-    gameState.resources = 100
-    gameState.lives = 3
-    gameState.currentWave = 1
-    gameState.towers = {}
-    gameState.mapTowers = {}
-    
-    -- Keep hero but reset level
-    gameState.hero.level = 1
-    gameState.hero.experience = 0
-    
-    playSound('sfx', 'prestige')
-    return points
+    return won, #(list or {}), missing
 end
 
-function Prestige.getAvailableBonuses(gameState)
-    local available = {}
-    for _, bonus in ipairs(prestigeBonuses) do
-        if gameState.prestigeLevel >= bonus.level then
-            table.insert(available, bonus)
-        end
+function Prestige.canAscend(p)
+    p = p or profile()
+    if not p then return false, "Start a campaign first" end
+    if Prestige.level(p) >= Prestige.MAX_LEVEL then return false, "Highest prestige reached" end
+    local won, total, missing = Prestige.progress(p)
+    if total == 0 then return false, "No battlefields for this faction" end
+    if won < total then
+        local names = {}
+        for _, l in ipairs(missing) do names[#names + 1] = l.name end
+        local list = #names == 1 and names[1]
+            or (table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names])
+        return false, "Win " .. list .. " first"
     end
-    return available
+    return true
 end
 
-function Prestige.drawPrestigeMenu(x, y)
-    love.graphics.setFont(fonts.title)
-    love.graphics.setColor(1, 1, 1)
-    love.graphics.print("Prestige Level: " .. gameState.prestigeLevel, x, y)
-    
-    love.graphics.setFont(fonts.main)
-    love.graphics.print("Prestige Points: " .. (gameState.prestigePoints or 0), x, y + 40)
-    
-    -- Draw available bonuses
-    local available = Prestige.getAvailableBonuses(gameState)
-    for i, bonus in ipairs(available) do
-        love.graphics.setColor(0.8, 0.8, 0.8)
-        love.graphics.print(bonus.name, x, y + 80 + (i-1) * 30)
-        love.graphics.setColor(0.6, 0.6, 0.6)
-        love.graphics.print(bonus.description, x + 20, y + 100 + (i-1) * 30)
+-- Restart the campaign one level higher. Pays Prestige.GRANT x new level.
+function Prestige.ascend()
+    -- Let the treasury settle an older profile's crowns first
+    pcall(function() require('systems.treasury').balance() end)
+    local p = profile()
+    local ok, why = Prestige.canAscend(p)
+    if not ok then return false, why end
+    local level = Prestige.level(p) + 1
+    local grant = Prestige.GRANT * level
+    p.prestigeLevel = level
+    p.levelResults = {}
+    p.completedLevels = {}
+    p.currentLevel = 1
+    p.lastPlayedLevel = nil
+    p.crowns = (tonumber(p.crowns) or 0) + grant
+    p.crownsEarned = (tonumber(p.crownsEarned) or 0) + grant
+    p.prestigedAt = p.prestigedAt or {}
+    p.prestigedAt[level] = os.time()
+    p.timestamp = os.time()
+    Save.saveProfile(p, Save.activeSlot())
+    return true, { level = level, boon = BOONS[level], grant = grant }
+end
+
+-- Every boon up to `level`, summed: { startGold, towerCost, heroCooldown,
+-- crownPay, lives }
+function Prestige.bonuses(level)
+    level = level or Prestige.level()
+    local b = { startGold = 0, towerCost = 0, heroCooldown = 0, crownPay = 0, lives = 0 }
+    for i = 1, math.min(level, Prestige.MAX_LEVEL) do
+        for k in pairs(b) do b[k] = b[k] + (BOONS[i][k] or 0) end
     end
+    return b
 end
 
-return Prestige 
+function Prestige.healthMult(level)
+    level = level or Prestige.level()
+    return 1 + Prestige.HEALTH_STEP * level
+end
+
+return Prestige

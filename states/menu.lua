@@ -562,12 +562,22 @@ function MenuState:drawPrestige()
         sub = nextBonus and ("Next boon: " .. nextBonus.description) or "Every boon earned"
         Theme.seal(x + 13 + 32, y + h / 2, 32, Theme.roman(level), Theme.font("display", 21))
     else
-        -- Prestige cannot be earned yet: Coming soon treatment
-        local radius = self.showBoons and 24 or h / 2 - 6
-        Theme.hatch(x + 6, y + 6, w - 12, r.height - 12, radius, { 0.54, 0.42, 0.2, 0.08 }, 12)
-        Theme.soonSeal(x + 13 + 32, y + h / 2, 30)
-        main = "Not earnable yet"
-        sub = "Boons arrive in a later update"
+        -- Not prestiged yet: how far the campaign is from it
+        Theme.orb(x + 13 + 32, y + h / 2, 28)
+        Theme.crown(x + 13 + 32, y + h / 2, 12)
+        local profile = self.profile
+        local won, total = 0, 0
+        if profile then won, total = Prestige.progress(profile) end
+        if profile and total > 0 and won >= total then
+            main = "Ready to prestige"
+            sub = "Open the camp and press P"
+        elseif profile and total > 0 then
+            main = "Win every battlefield"
+            sub = won .. " of " .. total .. " won, then restart stronger"
+        else
+            main = "Win every battlefield"
+            sub = "Then restart the campaign stronger"
+        end
     end
 
     Theme.setColor(INK_MUTED)
@@ -578,7 +588,7 @@ function MenuState:drawPrestige()
     Theme.print(fitText(sub, subFont, w - 95 - 22), tx, ty + capsFont:getHeight() + mainFont:getHeight() - 4, subFont)
 
     if self.showBoons then
-        -- The boons a prestige would grant, all still to come
+        -- The boons prestige grants, one per level
         local ly = y + h + 4
         love.graphics.setColor(0.54, 0.42, 0.2, 0.35)
         love.graphics.line(x + 26, ly, x + w - 26, ly)

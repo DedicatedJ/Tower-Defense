@@ -16,6 +16,7 @@ local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
 local Prefs = require 'systems.prefs'
 local Input = require 'systems.input'
+local Prestige = require 'systems.prestige'
 local Sfx = require 'systems.sfx'
 local Fx = require 'systems.battle_fx'
 local Levels = require 'data.levels'
@@ -167,6 +168,15 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
 
     -- Relics from the Quartermaster (systems/treasury.lua)
     self.bonuses = Treasury.bonuses()
+    -- Prestige (systems/prestige.lua): lasting boons, tougher foes
+    self.prestigeLevel = Prestige.level()
+    local pb = Prestige.bonuses(self.prestigeLevel)
+    self.prestigeBonuses = pb
+    self.resources = math.floor(self.resources * (1 + pb.startGold) + 0.5)
+    self.lives = self.lives + pb.lives
+    self.maxLives = self.maxLives + pb.lives
+    self.hpScale = self.hpScale * Prestige.healthMult(self.prestigeLevel)
+    self.bonuses.heroCooldown = (self.bonuses.heroCooldown or 0) + pb.heroCooldown
     -- Ranks unlocked in the Workshop, read once per battle
     self.unlockedRanks = {}
     for id in pairs(GameState.towersFor(self.selectedFaction)) do
@@ -1474,9 +1484,12 @@ end
 
 function GameState:loadTowerData()
     self.towerData = {}
+    local discount = self.prestigeBonuses and self.prestigeBonuses.towerCost or 0
     for id, data in pairs(GameState.towersFor(self.selectedFaction)) do
         local copy = {}
         for k, v in pairs(data) do copy[k] = v end
+        -- Prestige II: cheaper towers, rounded to 5 gold
+        if discount > 0 then copy.cost = math.floor(copy.cost * (1 - discount) / 5 + 0.5) * 5 end
         self.towerData[id] = self:applyTowerBonuses(copy)
     end
 end

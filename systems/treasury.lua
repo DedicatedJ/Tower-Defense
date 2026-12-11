@@ -165,6 +165,14 @@ function Treasury.reward(record, result)
     end
     local total = 0
     for _, l in ipairs(lines) do total = total + l[1] end
+    -- Prestige IV: battles pay more
+    local okP, Prestige = pcall(require, 'systems.prestige')
+    local extra = okP and Prestige.bonuses().crownPay or 0
+    if extra > 0 and total > 0 then
+        local bonus = math.floor(total * extra + 0.5)
+        lines[#lines + 1] = { bonus, "Royal Favor" }
+        total = total + bonus
+    end
     return { total = total, lines = lines }
 end
 

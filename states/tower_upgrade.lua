@@ -503,8 +503,7 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
         local nameW = Theme.trackedWidth((tier.name or ("Tier " .. i)):upper(), nameFont, 0.8)
         local noteFont, noteX = Theme.font("italic", 14), r.x + 66 + nameW + 10
         local room = self:rowButtonRect(i).x - 90 - noteX
-        local note = "·  " .. tier.gold .. " gold a tower in battle"
-        if noteFont:getWidth(note) > room then note = "·  " .. tier.gold .. " gold in battle" end
+        local note = "·  " .. tier.gold .. " gold in battle"
         if noteFont:getWidth(note) > room then note = "·  " .. tier.gold .. " gold" end
         Theme.setColor(Theme.colors.textMuted, alpha)
         Theme.print(note, noteX, r.y + 12, noteFont)

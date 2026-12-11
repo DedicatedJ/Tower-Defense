@@ -1,7 +1,7 @@
--- Faction and hero select: three faction cards side by side, each with its
--- towers and hero portraits. Picking a faction and a hero, then "March to
--- War", saves both and goes to the hub (this screen replaces the old
--- faction carousel + hero carousel pair).
+-- Faction select: three faction cards side by side, each with its towers
+-- and hero portraits. Picking a faction (and a portrait to start on), then
+-- "Choose Champion", opens states/hero_select.lua, which shows the heroes
+-- in full and saves the choice.
 
 local FactionSelectState = {}
 FactionSelectState.__index = FactionSelectState
@@ -54,7 +54,8 @@ end
 
 function FactionSelectState:enter()
     -- Start on the saved choice when there is one
-    local profile = gameState
+    -- (or on what the champion screen passed back)
+    local profile = self.preset and { selectedFaction = self.preset.faction, selectedHero = self.preset.hero } or gameState
     if profile and profile.selectedFaction then
         for i, f in ipairs(self.factions) do
             if f.id == profile.selectedFaction then
@@ -77,12 +78,34 @@ end
 -- Layout (design coordinates)
 ------------------------------------------------------------------------
 
+-- The towers this faction builds in battle (systems/tower.lua), cheapest first
 local function towerLine(faction)
+    local ok, set = pcall(function() return require('states.game').towersFor(faction.id) end)
+    local list = {}
+    for id, t in pairs(ok and set or {}) do list[#list + 1] = { id = id, name = t.name or id, cost = t.cost or 0 } end
+    table.sort(list, function(a, b)
+        if a.cost ~= b.cost then return a.cost < b.cost end
+        return a.id < b.id
+    end)
     local parts = {}
-    for _, t in ipairs(faction.towers) do
-        parts[#parts + 1] = t.name .. " " .. tostring(t.cost)
+    for _, t in ipairs(list) do parts[#parts + 1] = (t.name:gsub("%s+Tower$", "")) end
+    return parts
+end
+
+-- Wrap whole names only, so "Holy Guardian" never splits across lines
+local function wrapNames(names, font, width)
+    local lines, cur = {}, nil
+    for _, n in ipairs(names) do
+        local try = cur and (cur .. " · " .. n) or n
+        if cur and font:getWidth(try) > width then
+            lines[#lines + 1] = cur
+            cur = n
+        else
+            cur = try
+        end
     end
-    return table.concat(parts, " · ")
+    if cur then lines[#lines + 1] = cur end
+    return lines
 end
 
 function FactionSelectState:layout()
@@ -93,8 +116,7 @@ function FactionSelectState:layout()
     local blurbLines, towerLines = 1, 1
     for _, f in ipairs(self.factions) do
         f.blurbLines = Theme.wrap(f.art.blurb, blurbFont, inner)
-        f.towerText = towerLine(f)
-        f.towerLines = Theme.wrap(f.towerText, towerFont, inner)
+        f.towerLines = wrapNames(towerLine(f), towerFont, inner)
         blurbLines = math.max(blurbLines, #f.blurbLines)
         towerLines = math.max(towerLines, #f.towerLines)
     end
@@ -125,7 +147,7 @@ function FactionSelectState:layout()
     self.backRect = { x = 40, y = 30, width = 104, height = 44 }
 
     local btnFont = Theme.font("caps", 15)
-    local btnW = Theme.trackedWidth("MARCH TO WAR", btnFont, 1.8) + 68 + 28
+    local btnW = Theme.trackedWidth("CHOOSE CHAMPION", btnFont, 1.8) + 68
     self.marchRect = { x = (DESIGN_W - btnW) / 2, y = 682, width = btnW, height = 52 }
 
     -- Keyboard / pad focus: every hero portrait (moving onto one picks it),
@@ -270,20 +292,6 @@ function FactionSelectState:drawCard(i, f, hoverX, hoverY)
     end
 end
 
-local function drawSwords(cx, cy, color)
-    Theme.setColor(color)
-    love.graphics.setLineWidth(2)
-    love.graphics.setLineStyle("smooth")
-    -- two crossed blades with guards
-    love.graphics.line(cx - 7, cy - 7, cx + 6, cy + 6)
-    love.graphics.line(cx + 7, cy - 7, cx - 6, cy + 6)
-    love.graphics.line(cx + 2, cy + 7, cx + 7, cy + 2)
-    love.graphics.line(cx - 2, cy + 7, cx - 7, cy + 2)
-    love.graphics.line(cx + 6, cy + 6, cx + 9, cy + 9)
-    love.graphics.line(cx - 6, cy + 6, cx - 9, cy + 9)
-    love.graphics.setLineWidth(1)
-end
-
 function FactionSelectState:draw()
     Theme.background(self.background, {
         stops = { { 0.055, 0.04, 0.03, 0.74 }, { 0.055, 0.04, 0.03, 0.86 } },
@@ -323,11 +331,8 @@ function FactionSelectState:draw()
     local marchHover = Theme.hit(m, mx, my)
     Theme.giltButton(m, "", { hover = marchHover })
     local font = Theme.font("caps", 15)
-    local textW = Theme.trackedWidth("MARCH TO WAR", font, 1.8)
-    local groupX = m.x + (m.width - (textW + 28)) / 2
-    drawSwords(groupX + 9, m.y + m.height / 2, Theme.colors.inkButton)
     Theme.setColor(Theme.colors.inkButton)
-    Theme.printTracked("MARCH TO WAR", groupX + 28, m.y + (m.height - font:getHeight()) / 2, font, 1.8, "left")
+    Theme.printTracked("CHOOSE CHAMPION", m.x + m.width / 2, m.y + (m.height - font:getHeight()) / 2, font, 1.8, "center")
 
     local midY = m.y + m.height / 2
     Theme.setColor(Theme.colors.gold)
@@ -417,14 +422,10 @@ function FactionSelectState:confirm()
         return
     end
 
-    local Save = require('systems.save')
-    Save.updateFactionSelection(f.id)
-    Save.updateHeroSelection(hero.id or hero.name)
-
-    local faction = { id = f.id, name = f.name, description = f.description, color = f.color, heroes = f.heroes }
-    local hubState = require('states.hub').new()
-    hubState:setup(faction, hero)
-    Gamestate.switch(hubState)
+    -- Full details and the final pick on the champion screen
+    local state = require('states.hero_select').new()
+    state:setup(f.id, hero.id, "new")
+    Gamestate.switch(state)
 end
 
 function FactionSelectState:goBack()

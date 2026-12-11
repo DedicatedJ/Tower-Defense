@@ -7,7 +7,7 @@ Line numbers are approximate (files moved during the restyle). Function names ar
 ## Screen flow today
 
 ```
-first launch (no profile) -> load_game -> onboarding (name, optional tutorial) -> faction_select -> hub
+first launch (no profile) -> load_game -> onboarding (name, optional tutorial) -> faction_select -> hero_select -> hub
 menu -> Continue -> hub            menu -> New/Load -> load_game (delete / overwrite ask first)
 hub -> level_select -> game -> (pause) -> results scroll -> next battlefield / replay / hub
 hub -> tower_upgrade | shop        menu/pause -> settings (overlay)
@@ -16,7 +16,8 @@ window loses focus in battle -> pause (focus card)
 menu -> tutorial | credits (overlays)
 launch -> splash -> menu (or load_game on first launch)
 menu -> achievements (overlay; shows definitions, nothing unlocks yet, see 2.5)
-unreachable: hero_select (superseded by faction_select)
+hub champion card (or C) -> hero_select (change mode) -> hub
+hub P or Prestige stat -> prestige -> confirm dialog
 battle: H or click the champion, click the field to move it; Q / W / E cast abilities
 ```
 
@@ -106,7 +107,7 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 | 8.2 | Libraries used only by dead modules: `libs/loveframes` (2.4 MB), jumper, sti; `bump` required but unused in tower.lua. | `libs/` | Remove once 8.1 is settled. | S |
 | 8.3 | Dead code in `states/game.lua`: `initMap`, `createDefaultMap`, `drawDefaultMap`, unused fields (`heroes`, `currentHero`, `buttons`, `tooltip`, `waveTimer`, `waveDelay`, `timer`), `self.fonts` built from undefined `gFonts` (3 fonts per battle, unused). In tower.lua: `drawPreview`, flame/nature/cone code for towers that do not exist. | `states/game.lua`; `systems/tower.lua` | Delete. | S |
 | 8.4 | `main.lua` requires state modules into unused locals; its global `gameState` holds battle fields (lives 3, resources 100) that conflict with the battle (20 / 200) and are misread as a profile by `faction_select` preselect and the menu fallback. | `main.lua` (~5-40) | Keep only settings in a dedicated table; screens use `Save.getCurrentProfile()`. | S |
-| 8.5 | `states/hero_select.lua` is superseded and unreachable, and uses `continue` as an identifier (fails `luac5.1 -p`; LuaJIT tolerates it). | `states/hero_select.lua` | Delete it and its require in main.lua. | S |
+| 8.5 | **Fixed.** `states/hero_select.lua` rewritten as the champion screen (faction select -> champions in full -> camp; also opened from the camp to switch heroes). | `states/hero_select.lua` | Done. | S |
 | 8.6 | Error utility: `Error.pcall` always toasts "Invalid operation" and callers then toast again (two toasts per failure); the type/code args passed to it are forwarded to the wrapped function instead; `Error.show` is always SYSTEM. No INFO/SUCCESS type (screens show success on their own). | `utils/error.lua` | `Error.pcall(f, type, code)`, `Error.show(msg, type)`, add INFO. | S |
 | 8.7 | `systems/tutorial.lua` (in-battle tutorial steps, including an "upgrade_tower" step and `map:getFirstTowerSpot`) is unused and describes features that do not exist. | `systems/tutorial.lua` | Delete, or rebuild once 3.5 and 4.1 exist. | S |
 | 8.8 | **`conf.lua` version fixed.** Minor: `hero.lua` typo `abilitReady`; `conf.lua` `t.version = "11.4"` (target 11.5); `level_select` creates an `assets/levels` folder in the save dir; `scripts/generate_placeholders.lua` writes paths nothing uses. | various | Clean up. | S |

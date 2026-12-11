@@ -67,6 +67,7 @@ function HubState:layout()
         { id = "upgrade", rect = self.upgradeRect, action = self.goToTowerUpgrades },
         { id = "shop", rect = self.shopRect, action = self.goToShop },
         { id = "prestige", rect = self.prestigeRect, action = self.goToPrestige },
+        { id = "champion", rect = LEFT, action = self.goToChampion },
         { id = "back", rect = self.backRect, action = self.goBack, back = true },
     }
     local items = {}
@@ -192,6 +193,13 @@ function HubState:goToPrestige()
     Gamestate.switch(state)
 end
 
+-- The champion card opens the champion screen to compare or switch heroes
+function HubState:goToChampion()
+    local state = require('states.hero_select').new()
+    state:setup(self.selectedFaction, self.selectedHero, "change")
+    Gamestate.switch(state)
+end
+
 function HubState:activate(t)
     Sfx.play(t.back and "back" or "click")
     t.action(self)
@@ -258,6 +266,11 @@ function HubState:drawChampion()
     local tx = px + pw + 20
     Theme.setColor(accent)
     Theme.printTracked("CHAMPION", tx, py + 10, Theme.font("caps", 11), 2.4)
+    -- The whole card opens the champion screen
+    local cur = self.focus:current()
+    local on = cur and cur.id == "champion"
+    Theme.setColor(on and Theme.colors.goldLight or Theme.colors.textMuted)
+    Theme.printTracked("CHANGE", r.x + r.width - 24, py + 11, Theme.font("capsSemi", 10), 1.8, "right")
     if not hero then
         Theme.setColor(Theme.colors.textMuted)
         Theme.print("No champion chosen", tx, py + 32, Theme.font("italic", 17))
@@ -465,7 +478,7 @@ function HubState:draw()
     self.focus:draw()
 
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print("Arrows choose   ·   Enter opens   ·   U  upgrades   ·   S  shop   ·   P  prestige   ·   Esc  main menu",
+    Theme.print("Arrows choose  ·  Enter opens  ·  C  champion  ·  U  upgrades  ·  S  shop  ·  P  prestige  ·  Esc  menu",
         Theme.DESIGN_W / 2, 712, Theme.font("italic", 15), "center")
 
     love.graphics.pop()
@@ -514,6 +527,9 @@ function HubState:keypressed(key)
     elseif key == "p" then
         Sfx.play("click")
         self:goToPrestige()
+    elseif key == "c" then
+        Sfx.play("click")
+        self:goToChampion()
     else
         self.focus:keypressed(key)
     end

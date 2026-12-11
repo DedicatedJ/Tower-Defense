@@ -282,8 +282,21 @@ return function(T)
     end
 
 
+    -- art: every champion has a portrait file, and the menu backdrops exist
+    local function art()
+      local FactionArt = require 'data.faction_art'
+      for _, h in ipairs(require('data.heroes').list) do
+        local path = FactionArt.portrait(h.id)
+        check(path and love.filesystem.getInfo(path) ~= nil, "portrait file for " .. tostring(h.id))
+      end
+      for _, f in ipairs({ "sprites/ui/backgrounds/menu.jpg", "sprites/ui/backgrounds/faction_select.jpg" }) do
+        check(love.filesystem.getInfo(f) ~= nil, "backdrop " .. f)
+      end
+    end
+
     local function run()
       test()
+      art()
     end
 
     run()

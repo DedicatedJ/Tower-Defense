@@ -129,12 +129,10 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 **On disk but unused**
 
 - `Tower Defense assets/` (235 PNG), `sprites/towers/{magic,melee,ranged}/` (93 PNG, likely the faction towers), `sprites/enemies/{air,ground}/` (90 sheets), `sprites/details` (24), `sprites/landscape` (40), `sprites/tiles/terrain.png`.
-- Lady Celestia and Morgana portraits; `assets/backgrounds/pause.png`; `sprites/ui/backgrounds/pause.jpg`; `splash.jpg` and `sprites/ui/achievements/*` (not used).
+- `assets/backgrounds/pause.png`.
 
 **Must replace before publishing**
 
-- Hero portraits and some backdrops carry a "Grok" watermark (visible bottom-right of `sprites/ui/backgrounds/menu.jpg`, used by the menu, splash, credits and achievements). See `art/README.md`.
-- `sprites/ui/backgrounds/splash.jpg` has a different game title ("Fantasy Towers") baked in and is not used.
 - Credits have role headings but no real names (made-up placeholder names were removed); README "Credits" still says "[Your Name/Team]".
 
 ---

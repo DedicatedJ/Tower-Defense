@@ -87,5 +87,6 @@ thing: [the change]. Keep everything else exactly." Rewriting the whole prompt l
 
 ## Rights
 
-The anime hero portraits and some backdrops already in the repo carry a "Grok" watermark. They should be
-replaced before anything is published. Higgsfield's terms on ownership and training were not reviewed here.
+The Grok-watermarked hero portraits and backdrops were replaced on 2026-12-11 with Higgsfield art (see the
+"Watermark replacements" section of `manifest.md`); the old files are gone from the repo (still in git history).
+Higgsfield's terms on ownership and training were not reviewed here.

@@ -34,8 +34,7 @@ function SplashState:init()
     self:loadResources()
 end
 
--- The painted splash.jpg has a different title ("Fantasy Towers") baked in,
--- so the menu painting is used and the title is drawn as text.
+-- The menu painting, with the title drawn as text.
 function SplashState:loadResources()
     self.logo = Theme.image("sprites/ui/backgrounds/menu.jpg")
 end

@@ -59,3 +59,18 @@ stretched onto its cell centers (at most 0.6 cell), saved as JPEG q92 at 1536x11
 | `01_064711_c0bf07b9` | portrait (archangel) | zombie sheet (wrong reference) | not used | Strong painting, but no playable archangel hero exists (`archangel_michael` in systems/faction.lua is not in data/factions.lua). Ready for a hero portrait slot once one exists. |
 | `04_062829_57f3c8f8` | tower (holy) | none | not used | Gold domed shrine tower on black, not transparent. Superseded: the Holy Guardian uses `tower_holy_guardian_v1.png`. |
 | `07_060522_ce976e30` | walk sheet (angel archer) | none | not used | 3x4 on black, not transparent; figures drift in size and facing between frames. No angel enemy or unit in the game. Rerun on transparent at 3:4 if one is added. |
+
+### Watermark replacements (2026-12-11)
+
+Replace the Grok-watermarked portraits and menu backdrops (removed from the repo). All Seedream 5 Pro, 2K, 4:3, with `assets/backgrounds/hub_background.png` attached as a style reference only. Originals in `art/incoming/rights/` (not committed); the job id fetches each again.
+
+| File | Asset | Source | Reference | Status | Notes |
+|---|---|---|---|---|---|
+| `portrait_galahad_v1.png` | portrait_galahad | Higgsfield job 18ec4b31-fee1-49b5-91ab-81009d8830ae, 2352x1760 RGB | hub backdrop (style) | accepted | Blond paladin in white and gold plate, sun pauldrons, gold wings, white tower behind. Center-cropped to 4:3. Runtime: `assets/heroes/galahad.jpg` 1024x768. |
+| `portrait_celestia_v1.png` | portrait_celestia | Higgsfield job 57bc8c93-ccd1-4da7-a88d-7039bcd7aaa6, 2352x1760 RGB | hub backdrop (style) | accepted | Silver hair, white and gold robe, pale blue cape, sun staff. Center-cropped to 4:3. Runtime: `assets/heroes/celestia.jpg` 1024x768. |
+| `portrait_malachi_v1.png` | portrait_malachi | Higgsfield job 4ec47477-7d02-44d6-a791-b888a48399c0, 2352x1760 RGB | hub backdrop (style) | accepted | Gaunt, silver hair, spiked dark armor with red runes, skull staff with red crystal. Head close to the top edge; the top crop still clears it. Center-cropped to 4:3. Runtime: `assets/heroes/malachi.jpg` 1024x768. |
+| `portrait_morgana_v1.png` | portrait_morgana | Higgsfield job 9d830b88-1b8a-477b-9f1e-a7ed6048a705, 2352x1760 RGB | hub backdrop (style) | accepted | Black hair, black rune robe with crescent moons, gold moon staff, ruined tower behind. Center-cropped to 4:3. Runtime: `assets/heroes/morgana.jpg` 1024x768. |
+| `portrait_zephyr_v1.png` | portrait_zephyr | Higgsfield job d4301585-4fcd-45b7-aa32-6c49ccad410d, 2352x1760 RGB | hub backdrop (style) | accepted | Silver plate over red, upright sword with blue lightning. Reads younger than asked (teen); redo if wanted. Center-cropped to 4:3. Runtime: `assets/heroes/zephyr.jpg` 1024x768. |
+| `portrait_lyra_v1.png` | portrait_lyra | Higgsfield job ceb53521-7269-4401-bcd2-74a8d8331680, 2352x1760 RGB | hub backdrop (style) | accepted | Chin-length silver hair, blue star and moon cloak, ring staff with orb. Face right of center, inside the square top crop. Center-cropped to 4:3. Runtime: `assets/heroes/lyra.jpg` 1024x768. |
+| `bg_menu_v1.png` | bg_menu | Higgsfield job 2361004a-c952-44f0-86f5-97232c4798d5, 2352x1760 RGB | hub backdrop (style) | accepted | Stone watchtower on a misty hill, blue morning. Used by menu, splash, credits, achievements. Center-cropped to 4:3. Runtime: `sprites/ui/backgrounds/menu.jpg` 1280x960. |
+| `bg_faction_select_v1.png` | bg_faction_select | Higgsfield job db972bb9-5bbf-4de4-bac8-1f39df4b9c3e, 2352x1760 RGB | hub backdrop (style) | accepted | Rune circle at night with gold, violet-green and blue light. Used by faction and champion select. Center-cropped to 4:3. Runtime: `sprites/ui/backgrounds/faction_select.jpg` 1280x960. |

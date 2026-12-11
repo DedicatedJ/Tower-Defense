@@ -27,12 +27,12 @@ FactionArt.factions = {
 }
 
 FactionArt.portraits = {
-    galahad  = "assets/hero images/radiant order/Galahad/Sir Galahad.jpg",
-    celestia = "assets/hero images/radiant order/Celestia/Lady Celestia.jpg",
-    malachi  = "assets/hero images/shadow covenant/Malachi/Malachi.jpg",
-    morgana  = "assets/hero images/shadow covenant/Morgana/Morgana.jpg",
-    zephyr   = "assets/hero images/twilight balance/Zephyr/Zephyr.jpg",
-    lyra     = "assets/hero images/twilight balance/Lyra/Lyra.jpg",
+    galahad  = "assets/heroes/galahad.jpg",
+    celestia = "assets/heroes/celestia.jpg",
+    malachi  = "assets/heroes/malachi.jpg",
+    morgana  = "assets/heroes/morgana.jpg",
+    zephyr   = "assets/heroes/zephyr.jpg",
+    lyra     = "assets/heroes/lyra.jpg",
 }
 
 -- Display title for a faction id or table ("radiant" -> "Radiant Order").

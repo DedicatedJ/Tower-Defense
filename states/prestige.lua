@@ -137,13 +137,6 @@ local function panel(r)
     Theme.glass(r.x, r.y, r.width, r.height, 20, { fill = { 30 / 255, 22 / 255, 16 / 255, 0.84 } })
 end
 
-local function check(cx, cy, color)
-    Theme.setColor(color)
-    love.graphics.setLineWidth(2.5)
-    love.graphics.line(cx - 6, cy, cx - 2, cy + 4, cx + 6, cy - 5)
-    love.graphics.setLineWidth(1)
-end
-
 local function pct(v) return math.floor(v * 100 + 0.5) .. "%" end
 
 function PrestigeState:drawLeft()
@@ -177,7 +170,7 @@ function PrestigeState:drawLeft()
         if f.won then
             love.graphics.setColor(0.3, 0.55, 0.28, 0.9)
             love.graphics.circle("fill", mx, y + 20, 10, 24)
-            check(mx, y + 20, { 1, 1, 1, 1 })
+            Theme.checkMark(mx, y + 20, 1.4, { 1, 1, 1, 1 }, 2.5)
         else
             love.graphics.setColor(0.94, 0.82, 0.48, 0.5)
             love.graphics.setLineWidth(1.5)

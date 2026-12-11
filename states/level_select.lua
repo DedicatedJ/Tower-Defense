@@ -366,65 +366,14 @@ end
 -- Drawing helpers
 ------------------------------------------------------------------------
 
--- Five-pointed star (fan of triangles so the concave shape fills right).
-local function star(cx, cy, r, color, filled)
-    local pts = {}
-    for i = 0, 9 do
-        local a = -math.pi / 2 + i * math.pi / 5
-        local rr = (i % 2 == 0) and r or r * 0.45
-        pts[#pts + 1] = cx + math.cos(a) * rr
-        pts[#pts + 1] = cy + math.sin(a) * rr
-    end
-    Theme.setColor(color)
-    if filled then
-        for i = 1, 10 do
-            local j = i % 10 + 1
-            love.graphics.polygon("fill", cx, cy, pts[i * 2 - 1], pts[i * 2], pts[j * 2 - 1], pts[j * 2])
-        end
-    else
-        love.graphics.setLineWidth(1.2)
-        love.graphics.setLineJoin("bevel")
-        love.graphics.polygon("line", pts)
-        love.graphics.setLineJoin("miter")
-        love.graphics.setLineWidth(1)
-    end
-    love.graphics.setColor(1, 1, 1, 1)
-end
-
 -- Row of three stars ending at x (right aligned). Returns its width.
 local function starRow(rightX, cy, r, earned, onColor, offColor)
     local step = r * 2 + 4
     local x0 = rightX - step * 3 + step / 2
     for i = 1, 3 do
-        star(x0 + (i - 1) * step, cy, r, i <= earned and onColor or offColor, i <= earned)
+        Theme.star(x0 + (i - 1) * step, cy, r, i <= earned and onColor or offColor, i <= earned)
     end
     return step * 3
-end
-
--- Red wax seal with a check mark (completed level).
-local function checkSeal(cx, cy, r)
-    Theme.seal(cx, cy, r)
-    Theme.setColor(Theme.colors.wax)
-    love.graphics.setLineWidth(3)
-    love.graphics.setLineJoin("bevel")
-    love.graphics.line(cx - r * 0.42, cy, cx - r * 0.1, cy + r * 0.32, cx + r * 0.45, cy - r * 0.3)
-    love.graphics.setLineJoin("miter")
-    love.graphics.setLineWidth(1)
-    love.graphics.setColor(1, 1, 1, 1)
-end
-
--- Small gilt tag ("NEW", "SUGGESTED").
-local function giltTag(text, x, y)
-    local font = Theme.font("caps", 11)
-    local w = Theme.trackedWidth(text, font, 1.5) + 20
-    local h = 20
-    Theme.shadow(x, y, w, h, h / 2, { alpha = 0.3, spread = 4, offsetY = 2 })
-    Theme.fill(x, y, w, h, h / 2, Theme.stops.gilt)
-    Theme.outline(x, y, w, h, h / 2, Theme.colors.goldEdge, 1)
-    Theme.setColor(Theme.colors.inkButton)
-    Theme.printTracked(text, x + w / 2, y + (h - font:getHeight()) / 2, font, 1.5, "center")
-    love.graphics.setColor(1, 1, 1, 1)
-    return w
 end
 
 local function foeDot(cx, cy, colors)
@@ -489,12 +438,12 @@ function LevelSelectState:drawCard(card, hover)
         Theme.padlock(r.x + r.width / 2, r.y + th / 2 - 4, 30, Theme.hex("#E9DCC0"))
     end
     if level.completed then
-        checkSeal(r.x + r.width - 27, r.y + 27, 17)
+        Theme.checkSeal(r.x + r.width - 27, r.y + 27, 17)
     end
     if self.saved and self.saved.levelId == level.id then
-        giltTag("SAVED · WAVE " .. (self.saved.wave or 0), r.x + 10, r.y + 10)
+        Theme.giltTag("SAVED · WAVE " .. (self.saved.wave or 0), r.x + 10, r.y + 10)
     elseif level.isNew then
-        giltTag("NEW", r.x + 10, r.y + 10)
+        Theme.giltTag("NEW", r.x + 10, r.y + 10)
     end
 
     -- Roman numeral + name, stars on the right
@@ -543,7 +492,7 @@ function LevelSelectState:drawHeader(mx, my)
     local w = 16 + 18 + 8 + numFont:getWidth(num) + 8 + wordFont:getWidth("stars") + 16
     local px, py, ph = PANEL.x + PANEL.width - w, 24, 44
     Theme.glass(px, py, w, ph, ph / 2, { fill = { 40 / 255, 30 / 255, 22 / 255, 0.82 } })
-    star(px + 16 + 9, py + ph / 2, 9, Theme.hex("#D9B158"), true)
+    Theme.star(px + 16 + 9, py + ph / 2, 9, Theme.hex("#D9B158"), true)
     Theme.setColor(Theme.colors.text)
     Theme.print(num, px + 16 + 18 + 8, py + (ph - numFont:getHeight()) / 2, numFont)
     Theme.setColor(Theme.colors.textMuted)
@@ -703,21 +652,8 @@ function LevelSelectState:drawPanel(mx, my)
 
     -- Key hints
     local m = self.marchRect
-    local hf = Theme.font("italic", 14)
-    local hy = m.y - 30
-    local parts = { { "ARROWS", "choose" }, { "ENTER", "marches" }, { "ESC", "camp" } }
-    local total = 0
-    for _, part in ipairs(parts) do
-        part.kw = Theme.keycapWidth(part[1])
-        total = total + part.kw + 5 + hf:getWidth(part[2]) + 14
-    end
-    local hx = x + (w - (total - 14)) / 2
-    for _, part in ipairs(parts) do
-        Theme.keycap(part[1], hx, hy + 1, { light = true })
-        Theme.setColor(Theme.colors.inkMuted)
-        Theme.print(part[2], hx + part.kw + 5, hy, hf)
-        hx = hx + part.kw + 5 + hf:getWidth(part[2]) + 14
-    end
+    Theme.keyHints({ { "ARROWS", "choose" }, { "ENTER", "marches" }, { "ESC", "camp" } }, x + w / 2, m.y - 30,
+        { font = Theme.font("italic", 14), color = Theme.colors.inkMuted, light = true, gap = 5, spacing = 14 })
 
     -- March
     local enabled = self:canBegin()

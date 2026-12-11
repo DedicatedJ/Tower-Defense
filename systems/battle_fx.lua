@@ -471,13 +471,6 @@ end
 --   kind "poor"    dotted ring + "!" badge + "Need N more"
 ------------------------------------------------------------------------
 
-local function check(cx, cy, s, color)
-    Theme.setColor(color)
-    love.graphics.setLineWidth(2)
-    love.graphics.line(cx - 4 * s, cy, cx - 1 * s, cy + 3 * s, cx + 4.5 * s, cy - 3.5 * s)
-    love.graphics.setLineWidth(1)
-end
-Fx.check = check
 
 -- part: "ring" (ring only), "badge" (badge and label only), nil (all)
 -- `maxX` (optional): right edge of the map, so the label stays on it
@@ -514,7 +507,7 @@ function Fx.placement(kind, cx, cy, label, part, maxX)
         love.graphics.circle("fill", bx, by, 10.5, 24)
         Theme.setColor(hex("#2E6A2A"))
         love.graphics.circle("fill", bx, by, 9, 24)
-        check(bx, by, 1, { 1, 1, 1, 1 })
+        Theme.checkMark(bx, by, 1, { 1, 1, 1, 1 })
     elseif kind == "blocked" then
         love.graphics.setColor(1, 0.88, 0.85, 1)
         love.graphics.circle("fill", bx, by, 10.5, 24)
@@ -656,30 +649,11 @@ end
 
 -- Star shape (results), filled or outlined.
 function Fx.star(cx, cy, r, filled)
-    local pts = {}
-    for i = 0, 9 do
-        local ang = -math.pi / 2 + i * math.pi / 5
-        local rr = (i % 2 == 0) and r or r * 0.45
-        pts[#pts + 1] = cx + math.cos(ang) * rr
-        pts[#pts + 1] = cy + math.sin(ang) * rr
-    end
     if filled then
-        Theme.setColor(hex("#D9B158"))
-        local tris = love.math.triangulate(pts)
-        for _, t in ipairs(tris) do love.graphics.polygon("fill", t) end
-        Theme.setColor(hex("#7A5618"))
+        Theme.star(cx, cy, r, hex("#D9B158"), true, { line = hex("#7A5618"), lineWidth = 1.4 })
     else
-        love.graphics.setColor(0.54, 0.42, 0.2, 0.18)
-        local tris = love.math.triangulate(pts)
-        for _, t in ipairs(tris) do love.graphics.polygon("fill", t) end
-        love.graphics.setColor(0.48, 0.34, 0.09, 0.6)
+        Theme.star(cx, cy, r, { 0.54, 0.42, 0.2, 0.18 }, true, { line = { 0.48, 0.34, 0.09, 0.6 }, lineWidth = 1.4 })
     end
-    love.graphics.setLineWidth(1.4)
-    love.graphics.setLineJoin("bevel")
-    love.graphics.polygon("line", pts)
-    love.graphics.setLineJoin("miter")
-    love.graphics.setLineWidth(1)
-    love.graphics.setColor(1, 1, 1, 1)
 end
 
 return Fx

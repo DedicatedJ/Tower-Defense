@@ -725,19 +725,9 @@ local function drawSwatches(y)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Paper key cap like the spec's <kbd>. Cinzel draws "1" like "I", so labels
--- with digits use EB Garamond. Returns the width.
+-- Paper key cap like the spec's <kbd>. Returns the width.
 local function drawKeycap(label, x, y, h, size)
-    local hasDigit = label:find("%d") ~= nil
-    local font = hasDigit and Theme.font("medium", (size or 12) + 4) or Theme.font("caps", size or 12)
-    local w = math.max(h, font:getWidth(label) + 16)
-    Theme.solid(x, y + 2, w, h, 7, EDGE)
-    Theme.solid(x, y, w, h, 7, PAPER)
-    Theme.outline(x, y, w, h, 7, EDGE, 1)
-    Theme.setColor(INK)
-    Theme.print(label, x + w / 2, y + (h - font:getHeight()) / 2 - (hasDigit and 1 or 0), font, "center")
-    love.graphics.setColor(1, 1, 1, 1)
-    return w
+    return Theme.keycap(label, x, y, { paper = true, height = h, size = size or 12, minWidth = h })
 end
 
 -- Label (Cinzel) with an italic note under it, vertically centered on cy.
@@ -804,8 +794,8 @@ end
 
 function SettingsState:drawFrame(hit)
     Theme.shadow(DX, DY, DW, DH, 26, { alpha = 0.6, spread = 26, offsetY = 18 })
-    Theme.parchment(DX, DY, DW, DH, 26, { shadow = false, hairline = false })
-    Theme.outline(DX, DY, DW, DH, 26, { EDGE[1], EDGE[2], EDGE[3], 0.5 }, 1, 8)
+    Theme.parchment(DX, DY, DW, DH, 26, { shadow = false, hairlineInset = 8,
+        hairlineColor = { EDGE[1], EDGE[2], EDGE[3], 0.5 } })
 
     -- Tab column tint, clipped to the dialog's rounded corner
     Theme.withMask(function()

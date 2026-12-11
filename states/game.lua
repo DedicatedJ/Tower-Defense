@@ -1102,7 +1102,7 @@ function GameState:drawAutoCall()
     if on then
         Theme.fill(bx, by, 18, 18, 4, Theme.stops.gilt)
         Theme.outline(bx, by, 18, 18, 4, Theme.colors.goldEdge, 1)
-        Fx.check(bx + 9, by + 9, 1, Theme.colors.inkButton)
+        Theme.checkMark(bx + 9, by + 9, 1, Theme.colors.inkButton)
     else
         Theme.solid(bx, by, 18, 18, 4, { 0, 0, 0, 0.3 })
         Theme.outline(bx, by, 18, 18, 4, { 0.94, 0.82, 0.48, hover and 0.9 or 0.6 }, 1.5)
@@ -1156,20 +1156,8 @@ function GameState:drawInfoCard()
                 { "Back", "all buttons" },
             }
         end
-        local hf = Theme.font("body", 14)
-        local total = 0
-        for _, h in ipairs(hints) do
-            total = total + Theme.keycapWidth(h[1]) + 6 + hf:getWidth(h[2]) + 18
-        end
-        local x = cx - (total - 18) / 2
-        local y = showTip and card.y + 88 or card.y + 60
-        for _, h in ipairs(hints) do
-            local w = Theme.keycap(h[1], x, y, { light = true })
-            Theme.setColor(Theme.colors.inkMuted)
-            Theme.print(h[2], x + w + 6, y + 9 - hf:getHeight() / 2 - 1, hf)
-            x = x + w + 6 + hf:getWidth(h[2]) + 18
-        end
-        love.graphics.setColor(1, 1, 1, 1)
+        Theme.keyHints(hints, cx, (showTip and card.y + 88 or card.y + 60) - 1,
+            { font = Theme.font("body", 14), color = Theme.colors.inkMuted, light = true })
         return
     end
 

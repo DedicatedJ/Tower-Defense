@@ -251,23 +251,6 @@ local function dashedRoundRect(x, y, w, h, r, color, dash, gap)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Filled five-pointed star (fan of triangles: the shape is concave).
-local function star(cx, cy, r, color)
-    local pts = {}
-    for i = 0, 9 do
-        local a = -math.pi / 2 + i * math.pi / 5
-        local rr = (i % 2 == 0) and r or r * 0.45
-        pts[#pts + 1] = cx + math.cos(a) * rr
-        pts[#pts + 1] = cy + math.sin(a) * rr
-    end
-    Theme.setColor(color)
-    for i = 1, 10 do
-        local j = i % 10 + 1
-        love.graphics.polygon("fill", cx, cy, pts[i * 2 - 1], pts[i * 2], pts[j * 2 - 1], pts[j * 2])
-    end
-    love.graphics.setColor(1, 1, 1, 1)
-end
-
 function LoadGameState:drawFilledCard(slot, selected, hover)
     local r = slot.rect
     local accent = slot.accent or Theme.colors.goldLight
@@ -325,7 +308,7 @@ function LoadGameState:drawFilledCard(slot, selected, hover)
         local num = tostring(slot.stars or 0)
         Theme.setColor(Theme.colors.text)
         Theme.print(num, rx, r.y + 37, numFont, "right")
-        star(rx - numFont:getWidth(num) - 13, r.y + 47, 8, Theme.hex("#D9B158"))
+        Theme.star(rx - numFont:getWidth(num) - 13, r.y + 47, 8, Theme.hex("#D9B158"), true)
     end
 end
 
@@ -426,22 +409,9 @@ function LoadGameState:draw()
     self.focus:draw()
 
     -- Key hints
-    local f = Theme.font("italic", 15)
     local parts = { { "UP / DOWN", "choose" }, { "ENTER", "confirms" } }
     if self.canGoBack then parts[#parts + 1] = { "ESC", "menu" } end
-    local total = 0
-    for _, part in ipairs(parts) do
-        part.kw = Theme.font("caps", 10):getWidth(part[1]) + 10
-        total = total + part.kw + 6 + f:getWidth(part[2]) + 18
-    end
-    local hx = 512 - (total - 18) / 2
-    local hy = self.primaryRect.y + self.primaryRect.height + 16
-    for _, part in ipairs(parts) do
-        Theme.keycap(part[1], hx, hy + 1)
-        Theme.setColor(Theme.colors.textMuted, 0.85)
-        Theme.print(part[2], hx + part.kw + 6, hy, f)
-        hx = hx + part.kw + 6 + f:getWidth(part[2]) + 18
-    end
+    Theme.keyHints(parts, 512, self.primaryRect.y + self.primaryRect.height + 16, { alpha = 0.85 })
 
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)

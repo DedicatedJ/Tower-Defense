@@ -183,13 +183,7 @@ function PauseState:drawScroll(mx, my)
         Theme.print(self.notice.text, cx, hy, Theme.font("medium", 15), "center")
     else
         -- "[Esc] to resume"
-        local f = Theme.font("italic", 15)
-        local kw = Theme.font("caps", 10):getWidth("ESC") + 10
-        local w = kw + 6 + f:getWidth("to resume")
-        local x = cx - w / 2
-        Theme.keycap("ESC", x, hy + 1, { light = true })
-        Theme.setColor(Theme.colors.inkMuted)
-        Theme.print("to resume", x + kw + 6, hy, f, "left")
+        Theme.keyHints({ { "ESC", "to resume" } }, cx, hy, { color = Theme.colors.inkMuted, light = true })
     end
     if self.saveLine then
         Theme.setColor(Theme.colors.inkMuted)

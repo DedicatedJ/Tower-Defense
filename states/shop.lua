@@ -310,10 +310,6 @@ function ShopState:factionId()
     return f and f.id and f.id:lower() or nil
 end
 
-local function drawPurse(amount)
-    Theme.crownPurse(amount)
-end
-
 -- Small vector glyph for an item effect, drawn inside the stone orb.
 local function drawGlyph(item, cx, cy)
     local ink = { 0.42, 0.29, 0.1, 1 }
@@ -520,7 +516,7 @@ function ShopState:draw()
     Theme.backButton(self.backRect, "Camp", Theme.hit(self.backRect, mx, my))
     local title = FactionArt.title(self.selectedFaction)
     Theme.header(Theme.DESIGN_W / 2, (title and (title .. " · ") or "") .. "Merchant", "The Quartermaster")
-    drawPurse(self.resources)
+    Theme.crownPurse(self.resources)
 
     -- Category tabs
     for _, tab in ipairs(self.tabs) do

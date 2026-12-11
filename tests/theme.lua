@@ -1,0 +1,55 @@
+-- theme: shared drawing helpers in systems/theme.lua (text fitting, save
+-- time text, key hint rows, stars) and that each draws without error.
+-- Run with: love . --test theme
+return function(T)
+    local check = T.check
+    local Theme = require 'systems.theme'
+
+    -- ellipsize
+    local f = Theme.font("body", 14)
+    check(Theme.ellipsize("Short", f, 500) == "Short", "ellipsize: text that fits is unchanged")
+    local long = string.rep("Keep ", 40)
+    local cut = Theme.ellipsize(long, f, 120)
+    check(cut:sub(-3) == "..." and f:getWidth(cut) <= 120, "ellipsize: long text ends in ... and fits")
+
+    -- savedText
+    local now = os.time()
+    check(Theme.savedText(nil) == nil, "savedText: no timestamp, no text")
+    check((Theme.savedText(now) or ""):find("^Last saved today at %d%d:%d%d$") ~= nil, "savedText: today")
+    check((Theme.savedText(now - 86400) or ""):find("^Last saved yesterday at") ~= nil, "savedText: yesterday")
+    local old = Theme.savedText(now - 40 * 86400) or ""
+    check(old:find("^Last saved %d") ~= nil and not old:find("^Last saved 0"), "savedText: older dates, no leading zero")
+
+    -- key hints: width matches the parts, one hint has no trailing spacing
+    local parts = { { "ENTER", "confirms" }, { "ESC", "back" } }
+    local hf = Theme.font("italic", 15)
+    local want = Theme.keycapWidth("ENTER") + 6 + hf:getWidth("confirms") + 18 + Theme.keycapWidth("ESC") + 6 + hf:getWidth("back")
+    check(math.abs(Theme.keyHintsWidth(parts) - want) < 0.01, "keyHintsWidth adds caps, words and spacing")
+    check(math.abs(Theme.keyHintsWidth({ { "ESC", "back" } }) - (Theme.keycapWidth("ESC") + 6 + hf:getWidth("back"))) < 0.01,
+        "keyHintsWidth: no spacing after the last hint")
+
+    -- star points: ten points, tips on the radius
+    local pts = Theme.starPoints(0, 0, 10)
+    check(#pts == 20 and math.abs(pts[2] + 10) < 1e-6, "starPoints: 10 points, first tip straight up")
+
+    -- every helper draws (onto a canvas, so a bad call shows up here)
+    local canvas = love.graphics.newCanvas(400, 300)
+    local ok, err = pcall(function()
+        love.graphics.setCanvas(canvas)
+        Theme.keyHints(parts, 200, 20)
+        Theme.keyHints(parts, 10, 50, { light = true, align = "left", font = Theme.font("body", 14) })
+        Theme.keycap("1-6", 10, 80, { paper = true, height = 30, size = 13, minWidth = 34 })
+        Theme.star(30, 130, 10, Theme.hex("#D9B158"), true)
+        Theme.star(60, 130, 10, Theme.hex("#D9B158"), false)
+        Theme.star(90, 130, 10, { 1, 1, 1, 0.2 }, true, { line = { 0, 0, 0, 1 }, lineWidth = 1.4 })
+        Theme.checkMark(120, 130, 1, { 1, 1, 1, 1 })
+        Theme.checkSeal(160, 130, 17)
+        local w = Theme.giltTag("NEW", 200, 120)
+        check(w > 0, "giltTag returns its width")
+        Theme.giltTag("SUGGESTED", 390, 150, { size = 10, height = 18, tracking = 1.2, pad = 16, align = "right", shadow = false })
+        Theme.parchment(10, 180, 200, 100, 20, { hairlineInset = 7 })
+        love.graphics.setCanvas()
+    end)
+    love.graphics.setCanvas()
+    check(ok, "helpers draw without error" .. (ok and "" or (": " .. tostring(err))))
+end

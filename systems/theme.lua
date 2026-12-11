@@ -340,6 +340,8 @@ function Theme.glass(x, y, w, h, r, opts)
 end
 
 -- Parchment card: radial paper, aged edges, thin outer line, inset hairline.
+-- opts: shadow (false to skip), hairline (false to skip), hairlineInset
+-- (px, default 5), hairlineColor.
 function Theme.parchment(x, y, w, h, r, opts)
     opts = opts or {}
     if opts.shadow ~= false then
@@ -351,7 +353,7 @@ function Theme.parchment(x, y, w, h, r, opts)
     })
     Theme.outline(x, y, w, h, r, { 0.48, 0.34, 0.09, 0.45 }, 1)
     if opts.hairline ~= false then
-        Theme.outline(x, y, w, h, r, { 0.54, 0.42, 0.2, 0.55 }, 1, 5)
+        Theme.outline(x, y, w, h, r, opts.hairlineColor or { 0.54, 0.42, 0.2, 0.55 }, 1, opts.hairlineInset or 5)
     end
 end
 
@@ -926,16 +928,57 @@ end
 -- Width Theme.keycap will draw for this label (for centering rows).
 function Theme.keycapWidth(label, opts)
     opts = opts or {}
-    return math.max(opts.minWidth or 18, keycapFont(label, opts.size):getWidth(label) + 10)
+    local pad = opts.paper and 16 or 10
+    return math.max(opts.minWidth or 18, keycapFont(label, opts.size):getWidth(label) + pad)
 end
 
+-- Row of key hints, each a keycap and a few words: { { "ENTER", "confirms" },
+-- { "ESC", "back" } }. Centered on x unless opts.align == "left". Returns
+-- the row's width. opts: font, color, alpha, light (pale caps), gap (cap to
+-- words, 6), spacing (between hints, 18).
+function Theme.keyHintsWidth(parts, opts)
+    opts = opts or {}
+    local f = opts.font or Theme.font("italic", 15)
+    local gap, spacing = opts.gap or 6, opts.spacing or 18
+    local total = 0
+    for i, p in ipairs(parts) do
+        total = total + Theme.keycapWidth(p[1]) + gap + f:getWidth(p[2]) + (i < #parts and spacing or 0)
+    end
+    return total
+end
+
+function Theme.keyHints(parts, x, y, opts)
+    opts = opts or {}
+    local f = opts.font or Theme.font("italic", 15)
+    local gap, spacing = opts.gap or 6, opts.spacing or 18
+    local total = Theme.keyHintsWidth(parts, opts)
+    if opts.align ~= "left" then x = x - total / 2 end
+    for _, p in ipairs(parts) do
+        local kw = Theme.keycap(p[1], x, y + 1, { light = opts.light })
+        Theme.setColor(opts.color or Theme.colors.textMuted, opts.alpha)
+        Theme.print(p[2], x + kw + gap, y + 10 - f:getHeight() / 2 - 1, f)
+        x = x + kw + gap + f:getWidth(p[2]) + spacing
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+    return total
+end
+
+-- opts: size (font px), height, minWidth, align ("left", "center",
+-- "right"), light (pale cap for parchment), paper (large raised paper cap
+-- with a bottom edge, for settings and the manual).
 function Theme.keycap(label, x, y, opts)
     opts = opts or {}
     local font = keycapFont(label, opts.size)
     local w = Theme.keycapWidth(label, opts)
     local h = opts.height or 18
     if opts.align == "center" then x = x - w / 2 elseif opts.align == "right" then x = x - w end
-    if opts.light then
+    if opts.paper then
+        local r = math.min(7, h / 3)
+        Theme.solid(x, y + 2, w, h, r, { 0.42, 0.31, 0.2, 0.55 })
+        Theme.fill(x, y, w, h, r, { Theme.hex("#FFF8E6"), Theme.hex("#EADBB6"), Theme.hex("#D2BC8C") })
+        Theme.outline(x, y, w, h, r, { 0.42, 0.31, 0.2, 0.7 }, 1)
+        Theme.setColor(Theme.colors.ink)
+    elseif opts.light then
         Theme.solid(x, y, w, h, 4, { 1, 0.98, 0.94, 1 })
         Theme.outline(x, y, w, h, 4, { 0.54, 0.42, 0.2, 1 }, 1)
         Theme.setColor(Theme.colors.ink)
@@ -945,6 +988,111 @@ function Theme.keycap(label, x, y, opts)
         Theme.setColor(Theme.colors.goldPale)
     end
     Theme.print(label, x + w / 2, y + (h - font:getHeight()) / 2, font, "center")
+    love.graphics.setColor(1, 1, 1, 1)
+    return w
+end
+
+------------------------------------------------------------------------
+-- Small shared marks and text helpers
+------------------------------------------------------------------------
+
+-- Cut text to fit width, ending in "..." when cut.
+function Theme.ellipsize(text, font, width)
+    text = tostring(text)
+    if font:getWidth(text) <= width then return text end
+    while #text > 1 and font:getWidth(text .. "...") > width do
+        text = text:sub(1, -2)
+    end
+    return text .. "..."
+end
+
+-- "Last saved today at 14:02" for a save timestamp (seconds), or nil.
+function Theme.savedText(ts)
+    ts = tonumber(ts)
+    if not ts or ts <= 0 then return nil end
+    local now = os.time()
+    local day = os.date("*t", ts)
+    local today = os.date("*t", now)
+    local yesterday = os.date("*t", now - 86400)
+    local clock = os.date("%H:%M", ts)
+    if day.year == today.year and day.yday == today.yday then
+        return "Last saved today at " .. clock
+    elseif day.year == yesterday.year and day.yday == yesterday.yday then
+        return "Last saved yesterday at " .. clock
+    end
+    return "Last saved " .. os.date("%d %B %Y", ts):gsub("^0", "") .. " at " .. clock
+end
+
+-- Points of a five-pointed star (flat list).
+function Theme.starPoints(cx, cy, r)
+    local pts = {}
+    for i = 0, 9 do
+        local a = -math.pi / 2 + i * math.pi / 5
+        local rr = (i % 2 == 0) and r or r * 0.45
+        pts[#pts + 1] = cx + math.cos(a) * rr
+        pts[#pts + 1] = cy + math.sin(a) * rr
+    end
+    return pts
+end
+
+-- Five-pointed star. filled: a fan of triangles (the shape is concave);
+-- otherwise an outline. opts: line (outline color drawn over a fill),
+-- lineWidth.
+function Theme.star(cx, cy, r, color, filled, opts)
+    opts = opts or {}
+    local pts = Theme.starPoints(cx, cy, r)
+    if filled then
+        Theme.setColor(color)
+        for i = 1, 10 do
+            local j = i % 10 + 1
+            love.graphics.polygon("fill", cx, cy, pts[i * 2 - 1], pts[i * 2], pts[j * 2 - 1], pts[j * 2])
+        end
+    end
+    if not filled or opts.line then
+        Theme.setColor(filled and opts.line or color)
+        love.graphics.setLineWidth(opts.lineWidth or 1.2)
+        love.graphics.setLineJoin("bevel")
+        love.graphics.polygon("line", pts)
+        love.graphics.setLineJoin("miter")
+        love.graphics.setLineWidth(1)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Check mark centered on cx, cy; s scales it (1 = about 9 px wide).
+function Theme.checkMark(cx, cy, s, color, width)
+    Theme.setColor(color)
+    love.graphics.setLineWidth(width or 2)
+    love.graphics.setLineJoin("bevel")
+    love.graphics.line(cx - 4 * s, cy, cx - 1 * s, cy + 3 * s, cx + 4.5 * s, cy - 3.5 * s)
+    love.graphics.setLineJoin("miter")
+    love.graphics.setLineWidth(1)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Red wax seal with a check mark (completed).
+function Theme.checkSeal(cx, cy, r)
+    Theme.seal(cx, cy, r)
+    Theme.checkMark(cx + r * 0.02, cy, r * 0.1, Theme.colors.wax, 3)
+end
+
+-- Small gilt pill tag ("NEW", "SUGGESTED"). Returns its width.
+-- opts: size (font px, 11), height (20), tracking (1.5), align ("left" or
+-- "right": x is the right edge), shadow (false to skip).
+function Theme.giltTag(text, x, y, opts)
+    opts = opts or {}
+    local font = Theme.font("caps", opts.size or 11)
+    local tracking = opts.tracking or 1.5
+    local h = opts.height or 20
+    local w = Theme.trackedWidth(text, font, tracking) + (opts.pad or 20)
+    if opts.align == "right" then x = x - w end
+    if opts.shadow ~= false then
+        Theme.shadow(x, y, w, h, h / 2, { alpha = 0.3, spread = 4, offsetY = 2 })
+    end
+    Theme.fill(x, y, w, h, h / 2, Theme.stops.gilt)
+    Theme.outline(x, y, w, h, h / 2, Theme.colors.goldEdge, 1)
+    Theme.setColor(Theme.colors.inkButton)
+    Theme.printTracked(text, x + w / 2, y + (h - font:getHeight()) / 2, font, tracking, "center")
     love.graphics.setColor(1, 1, 1, 1)
     return w
 end

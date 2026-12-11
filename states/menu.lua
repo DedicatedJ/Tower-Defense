@@ -417,16 +417,7 @@ end
 
 -- Parchment card with the inset hairline the artboards use.
 local function card(r, radius)
-    Theme.parchment(r.x, r.y, r.width, r.height, radius, { hairline = false })
-    Theme.outline(r.x, r.y, r.width, r.height, radius, { 0.54, 0.42, 0.2, 0.55 }, 1, 7)
-end
-
-local function fitText(text, font, width)
-    if font:getWidth(text) <= width then return text end
-    while #text > 1 and font:getWidth(text .. "...") > width do
-        text = text:sub(1, -2)
-    end
-    return text .. "..."
+    Theme.parchment(r.x, r.y, r.width, r.height, radius, { hairlineInset = 7 })
 end
 
 function MenuState:drawCampaign()
@@ -467,9 +458,9 @@ function MenuState:drawCampaign()
     eyebrowFont = Theme.capsFontFor(owner, 11)
     local ty = py - (eyebrowFont:getHeight() + titleFont:getHeight() + subFont:getHeight() - 6) / 2
     Theme.setColor(INK_MUTED)
-    Theme.printTracked(fitText(owner, eyebrowFont, tw - 30), tx, ty, eyebrowFont, 2.4)
+    Theme.printTracked(Theme.ellipsize(owner, eyebrowFont, tw - 30), tx, ty, eyebrowFont, 2.4)
     Theme.setColor(INK)
-    Theme.print(fitText(info.title or "", titleFont, tw), tx, ty + eyebrowFont:getHeight(), titleFont)
+    Theme.print(Theme.ellipsize(info.title or "", titleFont, tw), tx, ty + eyebrowFont:getHeight(), titleFont)
     local parts = {}
     if info.hero and info.hero.name then parts[#parts + 1] = info.hero.name end
     if info.levelCount then
@@ -478,7 +469,7 @@ function MenuState:drawCampaign()
         parts[#parts + 1] = string.format("%d %s", info.stars or 0, info.stars == 1 and "star" or "stars")
     end
     Theme.setColor(INK_MUTED)
-    Theme.print(fitText(table.concat(parts, " · "), subFont, tw), tx,
+    Theme.print(Theme.ellipsize(table.concat(parts, " · "), subFont, tw), tx,
         ty + eyebrowFont:getHeight() + titleFont:getHeight() - 6, subFont)
 
     -- Next battlefield
@@ -536,9 +527,9 @@ function MenuState:drawCampaign()
     Theme.setColor(INK_MUTED)
     Theme.printTracked(eyebrow, nx, ny, capsFont, 2)
     Theme.setColor(INK)
-    Theme.print(fitText(name, nameFont, nw), nx, ny + capsFont:getHeight(), nameFont)
+    Theme.print(Theme.ellipsize(name, nameFont, nw), nx, ny + capsFont:getHeight(), nameFont)
     Theme.setColor(INK_MUTED)
-    Theme.print(fitText(line, lineFont, nw), nx, ny + capsFont:getHeight() + nameFont:getHeight() - 4, lineFont)
+    Theme.print(Theme.ellipsize(line, lineFont, nw), nx, ny + capsFont:getHeight() + nameFont:getHeight() - 4, lineFont)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -585,9 +576,9 @@ function MenuState:drawPrestige()
     Theme.setColor(INK_MUTED)
     Theme.printTracked("PRESTIGE", tx, ty, capsFont, 2.6, "left")
     Theme.setColor(INK)
-    Theme.print(fitText(main, mainFont, w - 95 - 22), tx, ty + capsFont:getHeight() - 1, mainFont)
+    Theme.print(Theme.ellipsize(main, mainFont, w - 95 - 22), tx, ty + capsFont:getHeight() - 1, mainFont)
     Theme.setColor(INK_MUTED)
-    Theme.print(fitText(sub, subFont, w - 95 - 22), tx, ty + capsFont:getHeight() + mainFont:getHeight() - 4, subFont)
+    Theme.print(Theme.ellipsize(sub, subFont, w - 95 - 22), tx, ty + capsFont:getHeight() + mainFont:getHeight() - 4, subFont)
 
     if self.showBoons then
         -- The boons prestige grants, one per level
@@ -607,7 +598,7 @@ function MenuState:drawPrestige()
             Theme.setColor(INK_MUTED)
             Theme.print(Theme.roman(i), ccx, ry + 10 - numFont:getHeight() / 2, numFont, "center")
             local text = bonus and bonus.description:gsub("^%l", string.upper) or ""
-            Theme.print(fitText(text, rowFont, w - 95 - 22), tx, ry + 10 - rowFont:getHeight() / 2 - 1, rowFont)
+            Theme.print(Theme.ellipsize(text, rowFont, w - 95 - 22), tx, ry + 10 - rowFont:getHeight() / 2 - 1, rowFont)
         end
     end
     love.graphics.setColor(1, 1, 1, 1)
@@ -750,26 +741,10 @@ function MenuState:openCredits()
     Gamestate.push(require('states.credits').new())
 end
 
--- "Last saved today at 14:02" style text for a profile timestamp.
-local function savedText(ts)
-    if type(ts) ~= "number" then return nil end
-    local now = os.time()
-    local day = os.date("*t", ts)
-    local today = os.date("*t", now)
-    local yesterday = os.date("*t", now - 86400)
-    local clock = os.date("%H:%M", ts)
-    if day.year == today.year and day.yday == today.yday then
-        return "Last saved today at " .. clock
-    elseif day.year == yesterday.year and day.yday == yesterday.yday then
-        return "Last saved yesterday at " .. clock
-    end
-    return "Last saved " .. os.date("%d %B %Y", ts):gsub("^0", "") .. " at " .. clock
-end
-
 function MenuState:quitGame()
     local profile = Save.getCurrentProfile()
     local facts = {}
-    local saved = profile and savedText(profile.timestamp)
+    local saved = profile and Theme.savedText(profile.timestamp)
     if saved then
         facts[#facts + 1] = { text = saved, kind = "info" }
     else

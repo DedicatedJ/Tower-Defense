@@ -34,6 +34,7 @@ Run.RUNS = {
     { "factions", "factions" },
     { "gamepad", "gamepad" },
     { "guide", "guide" },
+    { "theme", "theme" },
 }
 -- Only when named
 Run.EXTRA = {

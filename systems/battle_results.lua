@@ -210,7 +210,7 @@ end
 local function drawCheck(x, y, ok)
     if ok then
         Theme.solid(x, y, 14, 14, 7, Theme.hex("#2E6A2A"))
-        Fx.check(x + 7, y + 7, 0.8, { 1, 1, 1, 1 })
+        Theme.checkMark(x + 7, y + 7, 0.8, { 1, 1, 1, 1 })
     else
         love.graphics.setColor(0.42, 0.31, 0.2, 0.7)
         love.graphics.setLineWidth(1.4)

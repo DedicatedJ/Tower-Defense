@@ -191,18 +191,9 @@ function TutorialState:towerList()
     return self.towers
 end
 
--- Small key cap: rounded outline with a caps label. Returns its width.
+-- Paper key cap centered on cy. Returns its width.
 local function drawKey(label, x, cy, align)
-    local font = Theme.font("caps", 13)
-    local w = math.max(34, Theme.trackedWidth(label, font, 1) + 22)
-    if align == "right" then x = x - w end
-    Theme.shadow(x, cy - 15, w, 30, 7, { alpha = 0.18, spread = 4, offsetY = 2 })
-    Theme.fill(x, cy - 15, w, 30, 7, { Theme.hex("#FFF8E6"), Theme.hex("#EADBB6"), Theme.hex("#D2BC8C") })
-    Theme.outline(x, cy - 15, w, 30, 7, { 0.42, 0.31, 0.2, 0.7 }, 1)
-    Theme.setColor(Theme.colors.ink)
-    Theme.printTracked(label, x + w / 2, cy - font:getHeight() / 2 - 1, font, 1, "center")
-    love.graphics.setColor(1, 1, 1, 1)
-    return w
+    return Theme.keycap(label, x, cy - 15, { paper = true, height = 30, size = 13, minWidth = 34, align = align })
 end
 
 local function drawTowerOrb(t, cx, cy, radius)

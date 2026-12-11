@@ -171,18 +171,8 @@ function ConfirmState:draw()
 
     -- key hints
     local hy = safe.y + 50 + 16
-    local hint1, hint2 = "chooses the highlighted", (o.escHint or "cancels")
-    local f = Theme.font("body", 14)
-    local w1 = Theme.font("caps", 10):getWidth("ENTER") + 10 + 6 + f:getWidth(hint1)
-    local w2 = Theme.font("caps", 10):getWidth("ESC") + 10 + 6 + f:getWidth(hint2)
-    local hx = cx - (w1 + 18 + w2) / 2
-    hx = hx + Theme.keycap("ENTER", hx, hy, { light = true }) + 6
-    Theme.setColor(Theme.colors.inkMuted)
-    Theme.print(hint1, hx, hy, f, "left")
-    hx = hx + f:getWidth(hint1) + 18
-    hx = hx + Theme.keycap("ESC", hx, hy, { light = true }) + 6
-    Theme.setColor(Theme.colors.inkMuted)
-    Theme.print(hint2, hx, hy, f, "left")
+    Theme.keyHints({ { "ENTER", "chooses the highlighted" }, { "ESC", o.escHint or "cancels" } }, cx, hy - 1,
+        { font = Theme.font("body", 14), color = Theme.colors.inkMuted, light = true })
 
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)

@@ -258,17 +258,6 @@ local function arrowIcon(x, y, color)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
-local function tag(text, x, y)
-    local font = Theme.font("caps", 10)
-    local w, h = Theme.trackedWidth(text, font, 1.2) + 16, 18
-    x = x - w
-    Theme.fill(x, y, w, h, h / 2, Theme.stops.gilt)
-    Theme.outline(x, y, w, h, h / 2, Theme.colors.goldEdge, 1)
-    Theme.setColor(Theme.colors.inkButton)
-    Theme.printTracked(text, x + w / 2, y + (h - font:getHeight()) / 2, font, 1.2, "center")
-    love.graphics.setColor(1, 1, 1, 1)
-end
-
 function OnboardingState:drawHead(eyebrow)
     local c = self.card
     local cx = c.x + c.width / 2
@@ -349,7 +338,7 @@ function OnboardingState:drawTrainingStep(mx, my)
             Theme.outline(o.x, o.y, o.width, o.height, 18, { 0.54, 0.42, 0.2, hover and 0.7 or 0.45 }, 1.5)
         end
         if o.icon == "book" then bookIcon(o.x + 16, o.y + 14, iconColor) else arrowIcon(o.x + 16, o.y + 14, iconColor) end
-        if o.tag then tag(o.tag, o.x + o.width - 16, o.y + 19) end
+        if o.tag then Theme.giltTag(o.tag, o.x + o.width - 16, o.y + 19, { size = 10, height = 18, tracking = 1.2, pad = 16, align = "right", shadow = false }) end
         Theme.setColor(Theme.colors.ink)
         Theme.print(o.title, o.x + 16, o.y + 54, Theme.font("caps", 17))
         Theme.setColor(INK_SOFT)
@@ -369,20 +358,7 @@ end
 
 function OnboardingState:drawHints()
     local parts = { { "TAB", "next" }, { "ENTER", self.step == 1 and "continues" or "chooses" }, { "ESC", "back" } }
-    local f = Theme.font("italic", 15)
-    local total = 0
-    for _, p in ipairs(parts) do
-        p.kw = Theme.keycapWidth(p[1])
-        total = total + p.kw + 6 + f:getWidth(p[2]) + 18
-    end
-    local x = (Theme.DESIGN_W - (total - 18)) / 2
-    local y = self.card.y + self.card.height + 22
-    for _, p in ipairs(parts) do
-        Theme.keycap(p[1], x, y + 1)
-        Theme.setColor(Theme.colors.textMuted)
-        Theme.print(p[2], x + p.kw + 6, y, f)
-        x = x + p.kw + 6 + f:getWidth(p[2]) + 18
-    end
+    Theme.keyHints(parts, Theme.DESIGN_W / 2, self.card.y + self.card.height + 22)
 end
 
 function OnboardingState:draw()

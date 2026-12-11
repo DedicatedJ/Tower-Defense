@@ -356,6 +356,10 @@ function PauseState:battleFacts()
     if towers > 0 then losses[#losses + 1] = towers .. (towers == 1 and " tower built" or " towers built") end
     local kills = tonumber(g.kills)
     if kills and kills > 0 then losses[#losses + 1] = kills .. (kills == 1 and " kill" or " kills") end
+    local h = type(g.hero) == "table" and g.hero or nil
+    if h and (tonumber(h.xpGained) or 0) > 0 then
+        losses[#losses + 1] = h.xpGained .. " experience for " .. (h.name or "the champion")
+    end
 
     local facts = {}
     if #losses > 0 then

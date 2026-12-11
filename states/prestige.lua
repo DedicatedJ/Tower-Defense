@@ -106,7 +106,7 @@ function PrestigeState:begin()
         facts = {
             { text = "Boon: " .. boon.name .. ", " .. boon.description:lower(), kind = "keep" },
             { text = "+" .. grant .. " crowns now", kind = "keep" },
-            { text = "Crowns, relics, supplies, tower ranks and deeds are kept", kind = "keep" },
+            { text = "Crowns, relics, supplies, tower ranks, champion levels and deeds are kept", kind = "keep" },
             { text = "Battlefield wins and stars restart", kind = "loss" },
             { text = "Foes have " .. math.floor(Prestige.HEALTH_STEP * nextLevel * 100 + 0.5) .. "% more health", kind = "loss" },
         },
@@ -257,7 +257,7 @@ function PrestigeState:drawRight(mx, my)
     y = y + 8
     local half = (r.width - 48) / 2
     local blocks = {
-        { "KEPT", "Crowns, relics, supplies, tower ranks and deeds", Theme.colors.success },
+        { "KEPT", "Crowns, relics, supplies, tower ranks, champion levels and deeds", Theme.colors.success },
         { "RESTARTS", "Battlefield wins and stars; foes grow tougher", Theme.colors.danger },
     }
     local f = Theme.font("italic", 15)

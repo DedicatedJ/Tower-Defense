@@ -49,7 +49,7 @@ function TutorialState.new()
         },
         {
             title = "Choose Your Hero",
-            content = "Every faction has two heroes. Your champion fights beside the towers: press H or click it to move it, and cast its three abilities with Q, W and E.",
+            content = "Every faction has two heroes. Your champion fights beside the towers: press H or click it to move it, and cast its three abilities with Q, W and E. Standing on the road, it holds foes back but takes their blows; if it falls, it returns to the keep. Battles give it experience and levels.",
             illustration = "heroes",
         },
         {

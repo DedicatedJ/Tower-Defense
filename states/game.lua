@@ -23,6 +23,7 @@ local Levels = require 'data.levels'
 local Plate = require 'systems.plate'
 local Hero = require 'systems.hero'
 local Heroes = require 'data.heroes'
+local HeroLevel = require 'systems.hero_level'
 local Selection = require 'utils.selection'
 local Treasury = require 'systems.treasury'
 local Wares = require 'data.wares'
@@ -398,6 +399,36 @@ function GameState:initHero(selectedHero)
     self.hero.dmgMult = 1 + (b.heroDamage or 0)
     self.hero.cdMult = math.max(0.3, 1 - (b.heroCooldown or 0))
     self.hero.speedMult = 1 + (b.heroSpeed or 0)
+    -- Level from the experience banked in the profile
+    local okXp, banked = pcall(HeroLevel.xp, data.id)
+    self.hero:setXp(okXp and banked or 0, 0)
+end
+
+-- Level ups, falls and returns reported by the champion
+function GameState:handleHeroEvents()
+    local hero = self.hero
+    if not hero or #hero.events == 0 then return end
+    local events = hero.events
+    hero.events = {}
+    for _, ev in ipairs(events) do
+        if ev.kind == "levelup" then
+            self.fx:label(hero.x, hero.y - 44, "LEVEL " .. ev.level, Theme.colors.goldLight)
+            local hp = math.floor(HeroLevel.HEALTH_PER * 100 + 0.5)
+            local dmg = math.floor(HeroLevel.DAMAGE_PER * 100 + 0.5)
+            local n = self:showError(hero.name .. " reached level " .. ev.level .. ": +" .. hp .. "% health, +"
+                .. dmg .. "% damage", "gold")
+            n.timer = 4
+            Sfx.play("upgrade")
+        elseif ev.kind == "fall" then
+            self.stats.heroFalls = (self.stats.heroFalls or 0) + 1
+            if self.heroSelected then self.heroSelected = false end
+            self:showError(hero.name .. " has fallen: back at the keep in " .. math.ceil(hero.down) .. "s", "leak")
+            Sfx.play("bell")
+        elseif ev.kind == "rise" then
+            self:showError(hero.name .. " is back at the keep", "info")
+            Sfx.play("horn")
+        end
+    end
 end
 
 ------------------------------------------------------------------------
@@ -1296,17 +1327,43 @@ function GameState:drawHeroPlate()
         Theme.solid(px, py, pw, ph, 12, { 0.2, 0.14, 0.1, 1 })
         Theme.shield(px + pw / 2, py + ph / 2, 30, self:factionKey())
     end
+    if hero then
+        -- Fallen: dim the portrait and show the time left
+        if hero:isDown() then
+            Theme.solid(px, py, pw, ph, 12, { 0.06, 0.04, 0.03, 0.72 })
+            Fx.outlined(tostring(math.ceil(hero.down)) .. "s", px + pw / 2, py + ph / 2 - 16,
+                Theme.font("medium", 20), Theme.colors.textBright, 1, "center")
+        end
+        -- Health and experience along the bottom of the portrait
+        local bx, bw, by = px + 5, pw - 10, py + ph - 16
+        Theme.solid(px + 3, by - 4, pw - 6, 18, 7, { 0.06, 0.04, 0.03, 0.82 })
+        local frac = math.max(0, math.min(1, hero.health / hero.maxHealth))
+        love.graphics.setColor(0.2, 0.15, 0.1, 1)
+        love.graphics.rectangle("fill", bx, by, bw, 6, 2, 2)
+        Theme.setColor(Theme.cv(frac > 0.6 and "healthy" or frac > 0.3 and "hurt" or "critical"))
+        love.graphics.rectangle("fill", bx, by, bw * frac, 6, 2, 2)
+        local into, need = hero:xpProgress()
+        love.graphics.setColor(0.2, 0.15, 0.1, 1)
+        love.graphics.rectangle("fill", bx, by + 8, bw, 3, 1, 1)
+        Theme.setColor(Theme.colors.goldLight)
+        love.graphics.rectangle("fill", bx, by + 8, need > 0 and bw * into / need or bw, 3, 1, 1)
+    end
     if self.heroSelected then
         Theme.outline(px - 2, py - 2, pw + 4, ph + 4, 14, Theme.colors.goldLight, 2)
     else
         Theme.outline(px, py, pw, ph, 12, { 0.94, 0.82, 0.48, 0.7 }, 1)
     end
-    Theme.keycap(Input.label("hero"), px + pw - 2, py + ph - 13, { size = 9, height = 15, minWidth = 15, align = "right" })
+    Theme.keycap(Input.label("hero"), px + pw - 2, py + 3, { size = 9, height = 15, minWidth = 15, align = "right" })
 
     local tx = px + pw + 12
     local accent = Theme.factionColors[self:factionKey()] or Theme.colors.gold
     Theme.setColor(accent)
     Theme.printTracked("CHAMPION", tx, py + 2, Theme.font("capsSemi", 10), 1.6)
+    if hero then
+        Theme.setColor(Theme.colors.goldLight)
+        Theme.print("Level " .. hero.level .. " · " .. math.ceil(hero.health) .. "/" .. hero.maxHealth,
+            plate.x + plate.width - 12, py - 1, Theme.font("italic", 13), "right")
+    end
     Theme.setColor(Theme.colors.textBright)
     Theme.print(data and data.name or heroName(self.selectedHero), tx, py + 13, Theme.font("caps", 14))
 
@@ -1366,9 +1423,18 @@ function GameState:drawHeroPlate()
         Theme.keycap(Input.label("ability" .. i), cx + 18, cy + 2, { size = 9, height = 15, minWidth = 15 })
     end
 
+    -- Fallen: abilities wait for the champion's return
+    if hero and hero:isDown() and #abilities > 0 then
+        Theme.solid(tx, py + 32, math.min(areaW, step * 3), 40, 10, { 0.06, 0.04, 0.03, 0.6 })
+    end
+
     -- Status line
     local note
-    if hero and hero.empower then
+    if hero and hero:isDown() then
+        note = "Fallen: back at the keep in " .. math.ceil(hero.down) .. "s"
+    elseif hero and #hero.held > 0 then
+        note = "Holding " .. #hero.held .. (#hero.held == 1 and " foe" or " foes") .. " back"
+    elseif hero and hero.empower then
         note = "Empowered for " .. math.ceil(hero.empower.t) .. "s"
     elseif self.heroSelected then
         note = "Click the field to send " .. (data and data.name or "the champion")
@@ -1424,6 +1490,7 @@ function GameState:castAbility(i)
         Sfx.play("cast")
         if msg then self:showError(msg, "gold") end
         self:noteDeed("cast")
+        self:handleHeroEvents()
     else
         Sfx.play("error")
         self:showError(msg or "Not now", "info")
@@ -1432,6 +1499,12 @@ end
 
 function GameState:toggleHeroSelected()
     if not self.hero then return end
+    if self.hero:isDown() then
+        Sfx.play("error")
+        self:showError(self.hero.name .. " has fallen: back in " .. math.ceil(self.hero.down) .. "s", "info")
+        self.heroSelected = false
+        return
+    end
     self.heroSelected = not self.heroSelected
     if self.heroSelected then
         self.selectedTower = nil
@@ -2056,7 +2129,10 @@ function GameState:updateFeedback(dt)
 end
 
 function GameState:simulate(dt)
-    if self.hero then self.hero:update(dt) end
+    if self.hero then
+        self.hero:update(dt)
+        self:handleHeroEvents()
+    end
 
     -- Towers get the whole game state (towers, enemies, projectiles, effects)
     for _, tower in ipairs(self.towers) do
@@ -2185,6 +2261,15 @@ function GameState:enemyKilled(enemy)
         self.stats.soulGold = (self.stats.soulGold or 0) + soul
     end
     self.fx:bounty(enemy.x, enemy.y, value)
+    -- Champion experience: its own kills pay in Hero:hit; towers' kills
+    -- inside its reach pay a little
+    local hero = self.hero
+    if hero and not enemy._heroKill and not hero:isDown() then
+        local r = (hero.attack.range or 0) + 40
+        if (hero.x - enemy.x)^2 + (hero.y - enemy.y)^2 <= r * r then
+            hero:gainXp(HeroLevel.ASSIST_XP)
+        end
+    end
     if self.resources >= 1000 and not Achievement.isEarned("resource_king") then self:noteDeed("gold") end
     Sfx.play("kill")
     -- coin chime, throttled so a splash kill does not ring five times
@@ -2235,6 +2320,10 @@ function GameState:waveCleared()
     self.stats.waveRewards = (self.stats.waveRewards or 0) + reward
     self:noteDeed("gold")
     self:noteDeed("wave_cleared")
+    if self.hero then
+        self.hero:gainXp(HeroLevel.WAVE_XP)
+        self:handleHeroEvents()
+    end
     if self.wave >= self.maxWaves then
         self:gameOver(true)
         return
@@ -3204,6 +3293,7 @@ function GameState:gameOver(victory)
     if not ok then print("recordLevelResult failed: " .. tostring(result)) end
     self.result = ok and result or nil
     if victory then self:noteDeed("victory") end
+    self:bankHeroXp(victory)
     -- Crowns for the campaign treasury (only when the result was saved)
     if self.result then
         local okPay, pay = pcall(Treasury.payBattle, record, self.result)
@@ -3233,6 +3323,26 @@ function GameState:gameOver(victory)
     require('systems.battle_results').prepare(self)
     print(victory and "Victory! You have successfully defended your base!" or
         "Game Over! Your base has been destroyed!")
+end
+
+-- The battle's experience goes into the profile, win or lose
+function GameState:bankHeroXp(victory)
+    local hero = self.hero
+    if not hero then return end
+    if victory then hero:gainXp(HeroLevel.VICTORY_XP) end
+    hero.events = {}
+    local report = {
+        name = hero.name, id = hero.id, gained = hero.xpGained, falls = hero.falls, kills = hero.kills,
+        startLevel = (HeroLevel.fromXp(hero.xpBase)), level = hero.level,
+    }
+    local ok, before, after = pcall(HeroLevel.bank, hero.id, hero.xpGained)
+    if ok and before then
+        report.startLevel, report.level = before, after
+    else
+        report.unsaved = true
+    end
+    report.into, report.need = hero:xpProgress()
+    self.heroReport = report
 end
 
 function GameState:isMouseOver(element)

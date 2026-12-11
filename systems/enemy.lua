@@ -124,6 +124,7 @@ function Enemy.init()
             speed = 40,
             damage = 1,
             value = 10,
+            strike = { damage = 8, interval = 1.0 }, -- against a champion holding it
             spriteSheet = "sprites/enemies/zombie.png",
             animations = {
                 walk = {
@@ -147,6 +148,7 @@ function Enemy.init()
             speed = 60,
             damage = 1,
             value = 15,
+            strike = { damage = 6, interval = 0.7 }, -- against a champion holding it
             dotImmune = true,      -- burns, rot and blight do nothing
             spriteSheet = "sprites/enemies/skeleton.png",
             animations = {
@@ -171,6 +173,7 @@ function Enemy.init()
             speed = 30,
             damage = 2,
             value = 20,
+            strike = { damage = 16, interval = 1.2 }, -- against a champion holding it
             armor = 0.35,                          -- physical hits lose 35%
             enrage = { at = 0.5, speed = 1.4 },    -- below half health: 40% faster
             spriteSheet = "sprites/enemies/orc.png",
@@ -196,6 +199,7 @@ function Enemy.init()
             speed = 25,
             damage = 3,
             value = 30,
+            strike = { damage = 10, interval = 1.0 }, -- against a champion holding it
             -- raises `count` zombies every `every` seconds while walking, up
             -- to `max`; they have `health` of a zombie's and pay `value`
             summon = { type = "zombie", first = 3, every = 6, count = 2, max = 6, health = 0.6, value = 2 },
@@ -384,6 +388,9 @@ function Enemy.create(type, path, gridSize)
         magicResist = template.magicResist,
         dotImmune = template.dotImmune,
         flying = template.flying,
+        strike = template.strike,
+        strikeTimer = template.strike and template.strike.interval * 0.5,
+        engagedBy = nil,    -- the champion holding this foe (it stops walking)
         enrageAt = template.enrage and template.enrage.at,
         enrageSpeed = template.enrage and template.enrage.speed,
         summon = template.summon,
@@ -422,7 +429,7 @@ function Enemy.create(type, path, gridSize)
         self:updateAnimation(dt)
         
         -- Movement logic
-        if self.state == "walking" then
+        if self.state == "walking" and not self.engagedBy then
             self:move(dt)
         end
     end

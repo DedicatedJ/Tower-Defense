@@ -135,6 +135,19 @@ function Results.prepare(game)
         if Theme.font("body", 13):getWidth(note) > (CW - 8) / 2 - 54 then note = "Into your treasury" end
         d.spoils[#d.spoils + 1] = { kind = "crowns", title = "+" .. pay.total .. " crowns", note = note }
     end
+    -- Champion experience, banked into the profile (systems/hero_level.lua)
+    local hr = game.heroReport
+    if hr and hr.gained > 0 then
+        local note
+        if hr.level > hr.startLevel then
+            note = hr.name .. " reached level " .. hr.level
+        else
+            note = hr.name .. " · level " .. hr.level
+        end
+        if Theme.font("body", 13):getWidth(note) > (CW - 8) / 2 - 54 then note = "Level " .. hr.level end
+        d.spoils[#d.spoils + 1] = { kind = "hero", title = "+" .. hr.gained .. " experience", note = note,
+            level = hr.level, up = hr.level > hr.startLevel }
+    end
     if victory and game.unlockedLevel and game.unlockedLevel.name then
         d.spoils[#d.spoils + 1] = { kind = "unlock", title = "New battlefield", note = game.unlockedLevel.name .. " unlocked" }
     end
@@ -320,6 +333,17 @@ function Results.draw(game)
             love.graphics.circle("line", x + 30, y + 13, 2.2, 10)
             love.graphics.setLineJoin("miter")
             love.graphics.setLineWidth(1)
+        elseif c.kind == "hero" then
+            Theme.solid(x, y, chipW, 46, 14, { 0.94, 0.82, 0.48, c.up and 0.25 or 0.14 })
+            Theme.outline(x, y, chipW, 46, 14, Theme.hex("#B08532"), c.up and 1.5 or 1)
+            -- level medallion
+            love.graphics.setColor(0.29, 0.2, 0.06, 1)
+            love.graphics.circle("fill", x + 24, y + 23, 13, 24)
+            Theme.setColor(Theme.colors.goldLight)
+            love.graphics.setLineWidth(1.5)
+            love.graphics.circle("line", x + 24, y + 23, 13, 24)
+            love.graphics.setLineWidth(1)
+            Theme.print(tostring(c.level), x + 24, y + 13, Theme.font("medium", 16), "center")
         elseif c.kind == "crowns" then
             Theme.solid(x, y, chipW, 46, 14, { 0.94, 0.82, 0.48, 0.18 })
             Theme.outline(x, y, chipW, 46, 14, Theme.hex("#B08532"), 1)

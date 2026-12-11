@@ -123,16 +123,30 @@ function HeroSelectState:prepareText()
         if math.abs(v - math.floor(v + 0.5)) < 0.05 then return tostring(math.floor(v + 0.5)) end
         return string.format("%.1f", v)
     end
+    -- Level from this campaign's banked experience; numbers shown at it
+    local HeroLevel = require 'systems.hero_level'
+    local okXp, xp = pcall(HeroLevel.xp, hero.id)
+    local level, into, need = HeroLevel.fromXp(okXp and xp or 0)
+    local hpMult, dmgMult = HeroLevel.mults(level)
+    t.level, t.into, t.need = level, into, need
+    t.levelText = need > 0 and ("Level " .. level .. " · " .. into .. " / " .. need .. " experience")
+        or ("Level " .. level .. " · highest level")
     t.tiles = {}
-    if atk.damage then t.tiles[#t.tiles + 1] = { num(atk.damage), "Strike damage" } end
-    if atk.interval then t.tiles[#t.tiles + 1] = { num(atk.interval) .. "s", "Between strikes" } end
-    if atk.range then t.tiles[#t.tiles + 1] = { num(atk.range / CELL), "Reach in tiles" } end
+    if hero.health then t.tiles[#t.tiles + 1] = { num(math.floor(hero.health * hpMult + 0.5)), "Health" } end
+    if atk.damage then t.tiles[#t.tiles + 1] = { num(atk.damage * dmgMult), "Strike damage" } end
     if atk.damage and atk.interval and atk.interval > 0 then
-        t.tiles[#t.tiles + 1] = { num(atk.damage / atk.interval), "Damage a second" }
+        t.tiles[#t.tiles + 1] = { num(atk.damage * dmgMult / atk.interval), "Damage a second" }
     end
+    if atk.range then t.tiles[#t.tiles + 1] = { num(atk.range / CELL), "Reach in tiles" } end
+    if hero.hold then t.tiles[#t.tiles + 1] = { num(hero.hold), hero.hold == 1 and "Foe held" or "Foes held" } end
     if atk.slow then
         t.strikeNote = "Each strike slows the foe " .. math.floor(atk.slow * 100 + 0.5) .. "% for "
             .. num(atk.slowTime or 1) .. " seconds."
+    end
+    if level > 1 then
+        local lvNote = "Level " .. level .. ": +" .. math.floor((hpMult - 1) * 100 + 0.5) .. "% health, +"
+            .. math.floor((dmgMult - 1) * 100 + 0.5) .. "% damage."
+        t.strikeNote = t.strikeNote and (t.strikeNote .. " " .. lvNote) or lvNote
     end
     self.text = t
 end
@@ -292,6 +306,15 @@ function HeroSelectState:drawDetails()
     Theme.printShadowed(hero.name or "?", x, r.y + 38, Theme.font("caps", 30), Theme.hex("#FBE7A6"))
     Theme.setColor(Theme.colors.textMuted)
     Theme.print("of the " .. (FactionArt.title(self.selectedFaction) or ""), x, r.y + 78, Theme.font("italic", 16))
+    -- Level and experience toward the next one
+    local lx = r.x + r.width - 24
+    Theme.setColor(Theme.colors.goldLight)
+    Theme.print(t.levelText, lx, r.y + 46, Theme.font("italic", 15), "right")
+    local barW = 150
+    love.graphics.setColor(0.08, 0.055, 0.035, 0.8)
+    love.graphics.rectangle("fill", lx - barW, r.y + 70, barW, 5, 2, 2)
+    Theme.setColor(Theme.colors.goldLight)
+    love.graphics.rectangle("fill", lx - barW, r.y + 70, t.need > 0 and barW * t.into / t.need or barW, 5, 2, 2)
 
     local y = r.y + 108
     local descFont = Theme.font("italic", 17)
@@ -319,8 +342,13 @@ function HeroSelectState:drawDetails()
     end
     if t.strikeNote then
         Theme.setColor(BODY)
-        Theme.print(t.strikeNote, x, y + 6, Theme.font("italic", 14))
-        y = y + 22
+        local nf = Theme.font("italic", 14)
+        for i, line in ipairs(Theme.wrap(t.strikeNote, nf, inner)) do
+            if i > 2 then break end
+            Theme.print(line, x, y + 6, nf)
+            y = y + 19
+        end
+        y = y + 3
     end
 
     -- Abilities, with the keys that cast them in battle

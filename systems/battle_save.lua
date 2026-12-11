@@ -112,7 +112,11 @@ function BattleSave.snapshot(g)
     end
     local h = g.hero
     if h then
-        snap.champion = { x = round(h.x, 2), y = round(h.y, 2), cooldowns = pack(h.cooldowns or {}) }
+        snap.champion = {
+            x = round(h.x, 2), y = round(h.y, 2), cooldowns = pack(h.cooldowns or {}),
+            health = round(h.health or 0, 2), down = round(h.down or 0, 2),
+            xpGained = h.xpGained or 0, falls = h.falls or 0, kills = h.kills or 0,
+        }
     end
     return snap
 end
@@ -190,6 +194,17 @@ function BattleSave.restore(g, snap)
         h.tx, h.ty = nil, nil
         local cds = unpack_(c.cooldowns or {})
         for i in pairs(h.cooldowns or {}) do h.cooldowns[i] = cds[i] or 0 end
+        -- Experience earned before the save; banked when the battle ends
+        if h.setXp then h:setXp(h.xpBase or 0, tonumber(c.xpGained) or 0) end
+        h.falls = tonumber(c.falls) or 0
+        h.kills = tonumber(c.kills) or 0
+        if tonumber(c.down) and c.down > 0 then
+            h.down = c.down
+            h.health = 0
+            h.x, h.y = h.homeX, h.homeY
+        elseif tonumber(c.health) then
+            h.health = math.max(1, math.min(h.maxHealth or c.health, c.health))
+        end
     end
     g.resumedFrom = snap
 end

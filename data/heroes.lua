@@ -6,6 +6,9 @@
 -- Units are battle units: distances in map pixels (one grid cell is 32),
 -- times in game seconds (they run faster at 2x and 3x speed).
 --
+-- health    hit points at level 1 (levels add more, systems/hero_level.lua)
+-- hold      how many ground foes the hero stops at once when they walk into
+--           it; held foes fight the hero instead of walking on
 -- attack    the hero's own strike at the nearest foe in range
 --           { damage, range, interval [, slow, slowTime] }
 -- abilities three, on Q / W / E. Each has a cooldown and a list of
@@ -34,6 +37,7 @@ Heroes.list = {
         name = "Sir Galahad",
         role = "Guardian knight",
         description = "A knight of the dawn who fights at the front and steadies every tower around him.",
+        health = 480, hold = 3,
         attack = { damage = 24, range = 80, interval = 0.8 },
         color = { 1.0, 0.86, 0.45 },
         abilities = {
@@ -60,6 +64,7 @@ Heroes.list = {
         name = "Lady Celestia",
         role = "Healer and light mage",
         description = "A priestess of the sun who burns the dead and keeps the keep standing.",
+        health = 300, hold = 1,
         attack = { damage = 14, range = 150, interval = 0.7 },
         color = { 1.0, 0.95, 0.7 },
         abilities = {
@@ -88,6 +93,7 @@ Heroes.list = {
         name = "Malachi",
         role = "Soul reaper",
         description = "A necromancer who rots the living where they stand and turns their souls to gold.",
+        health = 320, hold = 1,
         attack = { damage = 12, range = 140, interval = 0.6 },
         color = { 0.62, 0.95, 0.55 },
         abilities = {
@@ -114,6 +120,7 @@ Heroes.list = {
         name = "Morgana",
         role = "Hexer and binder",
         description = "A witch of the covenant whose curses hold the enemy in place for the towers.",
+        health = 300, hold = 1,
         attack = { damage = 10, range = 150, interval = 0.8, slow = 0.2, slowTime = 1.2 },
         color = { 0.8, 0.55, 1.0 },
         abilities = {
@@ -142,6 +149,7 @@ Heroes.list = {
         name = "Zephyr",
         role = "Storm duelist",
         description = "A wanderer of dusk who switches between fire and frost faster than foes can follow.",
+        health = 400, hold = 2,
         attack = { damage = 18, range = 110, interval = 0.5 },
         color = { 0.55, 0.85, 1.0 },
         abilities = {
@@ -168,6 +176,7 @@ Heroes.list = {
         name = "Lyra",
         role = "Harmony weaver",
         description = "A singer of the balance whose songs make towers sharper and enemies frail.",
+        health = 280, hold = 1,
         attack = { damage = 10, range = 160, interval = 0.8 },
         color = { 1.0, 0.7, 0.95 },
         abilities = {

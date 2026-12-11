@@ -264,6 +264,26 @@ function HubState:drawChampion()
     love.graphics.polygon("line", pts)
     love.graphics.setLineWidth(1)
 
+    -- Level pill and experience bar on the portrait
+    if hero then
+        local okL, HeroLevel = pcall(require, 'systems.hero_level')
+        local okX, xp = false, 0
+        if okL then okX, xp = pcall(HeroLevel.xp, hero.id) end
+        if okX then
+            local level, into, need = HeroLevel.fromXp(xp)
+            local lw, lh = 96, 30
+            local lx, ly = px + (pw - lw) / 2, py + ph - lh - 8
+            Theme.solid(lx, ly, lw, lh, 10, { 0.08, 0.055, 0.035, 0.88 })
+            Theme.outline(lx, ly, lw, lh, 10, { 0.94, 0.82, 0.48, 0.55 }, 1)
+            Theme.setColor(Theme.colors.goldLight)
+            Theme.print("Level " .. level, lx + lw / 2, ly + 3, Theme.font("italic", 15), "center")
+            love.graphics.setColor(0.25, 0.18, 0.1, 1)
+            love.graphics.rectangle("fill", lx + 10, ly + lh - 8, lw - 20, 3, 1, 1)
+            Theme.setColor(Theme.colors.goldLight)
+            love.graphics.rectangle("fill", lx + 10, ly + lh - 8, need > 0 and (lw - 20) * into / need or lw - 20, 3, 1, 1)
+        end
+    end
+
     -- Name and description
     local tx = px + pw + 20
     Theme.setColor(accent)

@@ -9,12 +9,19 @@
 --   hero:drawEffects()       ability rings, beams and hex marks (world space)
 --   hero:bountyMult()        kill gold multiplier while empowered
 --   hero:damageMult(enemy)   extra damage taken by a hexed foe
+--   hero:gainXp(n)           experience earned this battle (levels up live)
+--   hero:isDown()            fallen; back at the keep after RESPAWN seconds
 --
--- The hero has no health: foes walk past it, it strikes the nearest foe in
--- range when standing still, and its abilities act around where it stands.
+-- The hero strikes the nearest foe in range when standing still, and its
+-- abilities act around where it stands. Ground foes that walk into a
+-- standing hero are held (up to data.hold at once): they stop and fight it.
+-- At 0 health the hero falls, lets them go, and returns to its starting
+-- point RESPAWN game seconds later with full health. Out of combat it heals.
+-- Events for the battle (level up, fall, return) go to hero.events.
 
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
+local HeroLevel = require 'systems.hero_level'
 
 local Hero = {}
 Hero.__index = Hero
@@ -22,6 +29,10 @@ Hero.__index = Hero
 Hero.SPEED = 110       -- map pixels per game second
 Hero.RADIUS = 17       -- token radius
 Hero.PICK_RADIUS = 22  -- click distance that selects the hero
+Hero.CONTACT = 22      -- a ground foe this close to a standing hero is held
+Hero.RESPAWN = 15      -- game seconds before a fallen hero returns
+Hero.REGEN = 0.03      -- share of max health healed per second out of combat
+Hero.REGEN_DELAY = 4   -- seconds without a hit before healing starts
 
 local function dist(ax, ay, bx, by)
     local dx, dy = ax - bx, ay - by
@@ -56,7 +67,67 @@ function Hero.new(game, data, x, y)
     self.target = nil
     -- Gear from the Quartermaster (set by the battle, see GameState:initHero)
     self.dmgMult, self.cdMult, self.speedMult = 1, 1, 1
+    -- Health and levels
+    self.baseHealth = data.health or 300
+    self.hold = data.hold or 1
+    self.held = {}
+    self.down = 0           -- seconds until a fallen hero returns
+    self.lastHurt = -99
+    self.hurt = 0           -- real-time red flash when struck
+    self.falls = 0
+    self.xpBase, self.xpGained = 0, 0
+    self.events = {}
+    self.level, self.levelMult = 1, 1
+    self.maxHealth = self.baseHealth
+    self.health = self.maxHealth
     return self
+end
+
+-- Banked experience from the profile plus what this battle earned so far
+function Hero:setXp(banked, gained)
+    self.xpBase = math.max(0, banked or 0)
+    self.xpGained = math.max(0, gained or 0)
+    self:setLevel((HeroLevel.fromXp(self.xpBase + self.xpGained)), true)
+end
+
+-- Level multipliers; a level gained mid-battle adds its health as healing
+function Hero:setLevel(level, fresh)
+    local hm, dm = HeroLevel.mults(level)
+    local oldMax = self.maxHealth
+    self.level = level
+    self.levelMult = dm
+    self.maxHealth = math.floor(self.baseHealth * hm + 0.5)
+    if fresh then
+        self.health = self.maxHealth
+    elseif self.down <= 0 then
+        self.health = math.min(self.maxHealth, self.health + (self.maxHealth - oldMax))
+    end
+end
+
+function Hero:gainXp(n)
+    n = math.floor(n or 0)
+    if n <= 0 then return end
+    self.xpGained = self.xpGained + n
+    local level = HeroLevel.fromXp(self.xpBase + self.xpGained)
+    if level > self.level then
+        self:setLevel(level)
+        self.events[#self.events + 1] = { kind = "levelup", level = level }
+    end
+end
+
+-- Experience toward the next level: into, need (need 0 at the cap)
+function Hero:xpProgress()
+    local _, into, need = HeroLevel.fromXp(self.xpBase + self.xpGained)
+    return into, need
+end
+
+-- Gear and level together: every point of damage the hero deals
+function Hero:power()
+    return (self.dmgMult or 1) * (self.levelMult or 1)
+end
+
+function Hero:isDown()
+    return self.down > 0
 end
 
 function Hero:abilities()
@@ -73,6 +144,17 @@ function Hero:update(dt)
         local was = self.cooldowns[i]
         self.cooldowns[i] = math.max(0, was - dt)
         if was > 0 and self.cooldowns[i] == 0 then self.flash[i] = 1 end
+    end
+    self:updateVfx(dt)
+    if self.down > 0 then
+        self.down = math.max(0, self.down - dt)
+        if self.down == 0 then
+            self.x, self.y = self.homeX, self.homeY
+            self.health = self.maxHealth
+            self.lastHurt = -99
+            self.events[#self.events + 1] = { kind = "rise" }
+        end
+        return
     end
     if self.empower then
         self.empower.t = self.empower.t - dt
@@ -96,9 +178,17 @@ function Hero:update(dt)
     end
     self.walk = moving and (self.walk + dt) or 0
 
-    -- Strike the nearest foe in range while standing
+    self:updateHold(dt, moving)
+    if self.down > 0 then return end
+    if self.time - self.lastHurt >= Hero.REGEN_DELAY and self.health < self.maxHealth then
+        self.health = math.min(self.maxHealth, self.health + self.maxHealth * Hero.REGEN * dt)
+    end
+
+    -- Strike a held foe first, else the nearest foe in range, while standing
     self.attackTimer = self.attackTimer - dt
-    if not alive(self.target) or dist(self.x, self.y, self.target.x, self.target.y) > self.attack.range then
+    if alive(self.held[1]) then
+        self.target = self.held[1]
+    elseif not alive(self.target) or dist(self.x, self.y, self.target.x, self.target.y) > self.attack.range then
         self.target = self:nearest(self.attack.range)
     end
     if not moving and self.target and self.attackTimer <= 0 then
@@ -116,7 +206,9 @@ function Hero:update(dt)
         self.attackTimer = self.attack.interval / rate
         if e.x ~= self.x then self.facing = e.x > self.x and 1 or -1 end
     end
+end
 
+function Hero:updateVfx(dt)
     for i = #self.vfx, 1, -1 do
         local v = self.vfx[i]
         v.age = v.age + dt
@@ -124,9 +216,94 @@ function Hero:update(dt)
     end
 end
 
+-- Foes that walk into the standing hero stop and fight it
+function Hero:updateHold(dt, moving)
+    for i = #self.held, 1, -1 do
+        local e = self.held[i]
+        if moving or not alive(e) or e.engagedBy ~= self
+            or dist(self.x, self.y, e.x, e.y) > Hero.CONTACT + 12 then
+            if e.engagedBy == self then e.engagedBy = nil end
+            table.remove(self.held, i)
+        end
+    end
+    if moving then return end
+    if #self.held < self.hold then
+        for _, e in ipairs(self.game.enemies) do
+            if #self.held >= self.hold then break end
+            if alive(e) and e.strike and not e.flying and not e.engagedBy
+                and dist(self.x, self.y, e.x, e.y) <= Hero.CONTACT then
+                e.engagedBy = self
+                e.strikeTimer = e.strike.interval * 0.5
+                -- it faces the hero from the side it walked in from
+                local dirs = { right = { -1, 0 }, left = { 1, 0 }, down = { 0, -1 }, up = { 0, 1 } }
+                e.holdDir = dirs[e.direction] or { -1, 0 }
+                self.held[#self.held + 1] = e
+            end
+        end
+    end
+    -- Held foes spread out in front of the hero so each one shows
+    local spread = { 0, 0.85, -0.85 }
+    for i, e in ipairs(self.held) do
+        local a = spread[(i - 1) % 3 + 1]
+        local d = e.holdDir or { -1, 0 }
+        local ca, sa = math.cos(a), math.sin(a)
+        local gx = self.x + (d[1] * ca - d[2] * sa) * 18
+        local gy = self.y + (d[1] * sa + d[2] * ca) * 18
+        local dx, dy = gx - e.x, gy - e.y
+        local len = math.sqrt(dx * dx + dy * dy)
+        local stepLen = 50 * dt
+        if len > 0.5 then
+            local k = math.min(1, stepLen / len)
+            e.x, e.y = e.x + dx * k, e.y + dy * k
+        end
+        if math.abs(self.x - e.x) > 1 then e.direction = self.x > e.x and "right" or "left" end
+    end
+    -- Held foes strike back, except while stunned or frozen
+    for _, e in ipairs(self.held) do
+        if not (e.isHeld and e:isHeld()) then
+            e.strikeTimer = (e.strikeTimer or 0) - dt
+            if e.strikeTimer <= 0 then
+                e.strikeTimer = e.strike.interval
+                self:addFx({ kind = "clash", x = (e.x + self.x) / 2, y = (e.y + self.y) / 2 - 8, life = 0.25,
+                    color = { 1, 0.45, 0.35 } })
+                self:takeHit(e.strike.damage)
+                if self.down > 0 then return end
+            end
+        end
+    end
+end
+
+function Hero:takeHit(amount)
+    if self.down > 0 or amount <= 0 then return end
+    self.health = self.health - amount
+    self.lastHurt = self.time
+    self.hurt = 1
+    if self.health <= 0 then self:fall() end
+end
+
+function Hero:releaseAll()
+    for _, e in ipairs(self.held) do
+        if e.engagedBy == self then e.engagedBy = nil end
+    end
+    self.held = {}
+end
+
+function Hero:fall()
+    self.health = 0
+    self.down = Hero.RESPAWN
+    self.falls = self.falls + 1
+    self:releaseAll()
+    self.tx, self.ty = nil, nil
+    self.empower = nil
+    self.target = nil
+    self.walk = 0
+    self.events[#self.events + 1] = { kind = "fall" }
+end
+
 -- Real-time glow decay (not game speed)
 function Hero:updateReal(dt)
     for i = 1, 3 do self.flash[i] = math.max(0, self.flash[i] - dt * 1.5) end
+    self.hurt = math.max(0, self.hurt - dt * 3)
 end
 
 function Hero:addFx(v)
@@ -136,6 +313,7 @@ function Hero:addFx(v)
 end
 
 function Hero:moveTo(x, y)
+    if self.down > 0 then return end
     local mapW = #self.game.grid[1] * self.game.tileSize
     local mapH = #self.game.grid * self.game.tileSize
     self.tx = math.max(Hero.RADIUS, math.min(mapW - Hero.RADIUS, x))
@@ -148,6 +326,7 @@ function Hero:isMoving()
 end
 
 function Hero:contains(x, y)
+    if self.down > 0 then return false end
     return dist(x, y, self.x, self.y - 4) <= Hero.PICK_RADIUS
 end
 
@@ -193,8 +372,12 @@ end
 
 function Hero:hit(e, amount)
     if not alive(e) then return end
-    e:takeDamage(amount * (self.dmgMult or 1))
-    if e.dead then self.kills = self.kills + 1 end
+    e:takeDamage(amount * self:power())
+    if e.dead then
+        self.kills = self.kills + 1
+        e._heroKill = true
+        self:gainXp(HeroLevel.killXp(e))
+    end
 end
 
 ------------------------------------------------------------------------
@@ -238,6 +421,9 @@ end
 function Hero:blocked(i)
     local ability = self:abilities()[i]
     if not ability then return "No ability on that key" end
+    if self.down > 0 then
+        return self.name .. " has fallen: back in " .. math.ceil(self.down) .. "s"
+    end
     if self.cooldowns[i] > 0 then
         return ability.name .. " is ready in " .. math.ceil(self.cooldowns[i]) .. "s"
     end
@@ -307,7 +493,7 @@ function Hero:cast(i)
             end
         elseif k == "burn" then
             for _, e in ipairs(self:foesWithin(fx.radius)) do
-                e:applyDotEffect(fx.dps * (self.dmgMult or 1) * 0.5, fx.time, 0.5)
+                e:applyDotEffect(fx.dps * self:power() * 0.5, fx.time, 0.5)
             end
             self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.7, soft = true, color = { 1, 0.55, 0.25 } })
         elseif k == "hex" then
@@ -361,6 +547,7 @@ end
 
 -- Range ring, move order and selection ring: drawn under everything
 function Hero:drawGround(selected, hover, clock)
+    if self.down > 0 then return end
     local c = self.color
     if selected or hover then
         local a = selected and 1 or 0.55
@@ -392,7 +579,59 @@ function Hero:drawGround(selected, hover, clock)
     end
 end
 
+-- Fallen: a dim marker where the hero will return, with the time left
+function Hero:drawDown()
+    local x, y, r = self.homeX, self.homeY - 6, Hero.RADIUS
+    local c = self.color
+    love.graphics.setColor(0, 0, 0, 0.3)
+    love.graphics.ellipse("fill", self.homeX, self.homeY + 9, r * 0.95, r * 0.42, 24)
+    love.graphics.setColor(0.1, 0.07, 0.05, 0.75)
+    love.graphics.circle("fill", x, y, r + 3, 32)
+    love.graphics.setColor(c[1], c[2], c[3], 0.35)
+    love.graphics.setLineWidth(2)
+    love.graphics.circle("line", x, y, r + 1, 32)
+    local frac = 1 - self.down / Hero.RESPAWN
+    love.graphics.setColor(c[1], c[2], c[3], 0.95)
+    love.graphics.setLineWidth(3)
+    love.graphics.arc("line", "open", x, y, r + 1, -math.pi / 2, -math.pi / 2 + frac * 2 * math.pi, 32)
+    love.graphics.setLineWidth(1)
+    local f = Theme.font("medium", 15)
+    love.graphics.setFont(f)
+    local txt = tostring(math.ceil(self.down))
+    love.graphics.setColor(0, 0, 0, 0.8)
+    love.graphics.print(txt, math.floor(x - f:getWidth(txt) / 2 + 1), math.floor(y - f:getHeight() / 2 + 1))
+    love.graphics.setColor(1, 0.95, 0.8, 1)
+    love.graphics.print(txt, math.floor(x - f:getWidth(txt) / 2), math.floor(y - f:getHeight() / 2))
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Health bar and level badge over the token
+function Hero:drawBar(x, y)
+    local r = Hero.RADIUS
+    local w, h = 34, 5
+    local bx, by = x - w / 2 + 4, y - r - 22
+    love.graphics.setColor(0.08, 0.05, 0.03, 0.85)
+    love.graphics.rectangle("fill", bx - 1, by - 1, w + 2, h + 2, 2, 2)
+    local frac = math.max(0, math.min(1, self.health / self.maxHealth))
+    local col = Theme.cv(frac > 0.6 and "healthy" or frac > 0.3 and "hurt" or "critical")
+    love.graphics.setColor(col[1], col[2], col[3], 1)
+    love.graphics.rectangle("fill", bx, by, w * frac, h, 2, 2)
+    -- level badge on the left end of the bar
+    local lx, ly = bx - 7, by + h / 2
+    love.graphics.setColor(0.1, 0.07, 0.05, 1)
+    love.graphics.circle("fill", lx, ly, 7.5, 20)
+    Theme.setColor(Theme.colors.goldLight)
+    love.graphics.setLineWidth(1.2)
+    love.graphics.circle("line", lx, ly, 7.5, 20)
+    love.graphics.setLineWidth(1)
+    local f = Theme.font("medium", 11)   -- Cinzel digits read as letters
+    love.graphics.setFont(f)
+    local txt = tostring(self.level)
+    love.graphics.print(txt, math.floor(lx - f:getWidth(txt) / 2 + 0.5), math.floor(ly - f:getHeight() / 2 + 0.5))
+end
+
 function Hero:draw(selected, clock)
+    if self.down > 0 then return self:drawDown() end
     local r = Hero.RADIUS
     local bob = self.walk > 0 and math.abs(math.sin(self.walk * 9)) * 3 or math.sin((clock or 0) * 2) * 0.8
     local x, y = self.x, self.y - 6 - bob
@@ -431,6 +670,10 @@ function Hero:draw(selected, clock)
         love.graphics.setColor(0.25, 0.18, 0.12, 1)
         love.graphics.circle("fill", x, y, r, 32)
     end
+    if self.hurt > 0 then
+        love.graphics.setColor(1, 0.25, 0.2, 0.45 * self.hurt)
+        love.graphics.circle("fill", x, y, r, 32)
+    end
     love.graphics.setColor(1, 0.95, 0.8, 0.9)
     love.graphics.setLineWidth(1)
     love.graphics.circle("line", x, y, r, 32)
@@ -442,6 +685,7 @@ function Hero:draw(selected, clock)
     love.graphics.setLineWidth(1.5)
     love.graphics.line(px, y - r - 10, px, y - r + 3)
     love.graphics.setLineWidth(1)
+    self:drawBar(x, y)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -476,6 +720,17 @@ function Hero:drawEffects()
             love.graphics.setColor(c[1], c[2], c[3], 0.6 * a)
             love.graphics.setLineWidth(3)
             love.graphics.circle("line", v.x, v.y, 10 + 30 * t, 32)
+            love.graphics.setLineWidth(1)
+        elseif v.kind == "clash" then
+            local a = 1 - t
+            local rr = 4 + 8 * t
+            love.graphics.setColor(c[1], c[2], c[3], 0.9 * a)
+            love.graphics.setLineWidth(2)
+            for k = 0, 3 do
+                local ang = k * math.pi / 2 + math.pi / 4
+                love.graphics.line(v.x + math.cos(ang) * rr * 0.4, v.y + math.sin(ang) * rr * 0.4,
+                    v.x + math.cos(ang) * rr, v.y + math.sin(ang) * rr)
+            end
             love.graphics.setLineWidth(1)
         elseif v.kind == "bind" then
             local e = v.target

@@ -389,173 +389,173 @@ function HeroSelectState:draw()
             local hero = button.hero
             
             -- Skip if not visible
-            if button.alpha <= 0 then goto continue end
+            if button.alpha > 0 then
             
-            -- Apply alpha
-            love.graphics.setColor(1, 1, 1, button.alpha)
+                -- Apply alpha
+                love.graphics.setColor(1, 1, 1, button.alpha)
             
-            -- Card background with transparency
-            love.graphics.setColor(0, 0, 0, 0.7 * button.alpha)
-            love.graphics.rectangle("fill", button.x, button.y, button.width * button.scale, button.height * button.scale, 12, 12)
-            
-            -- Card border and highlight
-            if button.zIndex == 3 then -- Center card
-                -- Black outline (thicker for better visibility)
-                love.graphics.setColor(0, 0, 0, 1.0 * button.alpha)
-                love.graphics.setLineWidth(8)
-                love.graphics.rectangle("line", button.x, button.y, button.width * button.scale, button.height * button.scale, 12, 12)
-                
-                -- Glowing border for center card
-                local borderColor = self.faction and self.faction.color or {1, 0.8, 0.2}
-                love.graphics.setColor(borderColor[1], borderColor[2], borderColor[3], 1.0 * button.alpha)
-                love.graphics.setLineWidth(3)
-                love.graphics.rectangle("line", button.x + 4, button.y + 4, button.width * button.scale - 8, button.height * button.scale - 8, 10, 10)
-                
-                -- Highlight effect
-                love.graphics.setColor(borderColor[1], borderColor[2], borderColor[3], 0.2 * button.alpha)
+                -- Card background with transparency
+                love.graphics.setColor(0, 0, 0, 0.7 * button.alpha)
                 love.graphics.rectangle("fill", button.x, button.y, button.width * button.scale, button.height * button.scale, 12, 12)
-            else
-                -- Black outline for side cards (thicker)
-                love.graphics.setColor(0, 0, 0, 1.0 * button.alpha)
-                love.graphics.setLineWidth(5)
-                love.graphics.rectangle("line", button.x, button.y, button.width * button.scale, button.height * button.scale, 12, 12)
+            
+                -- Card border and highlight
+                if button.zIndex == 3 then -- Center card
+                    -- Black outline (thicker for better visibility)
+                    love.graphics.setColor(0, 0, 0, 1.0 * button.alpha)
+                    love.graphics.setLineWidth(8)
+                    love.graphics.rectangle("line", button.x, button.y, button.width * button.scale, button.height * button.scale, 12, 12)
                 
-                -- Colored inner border
-                local borderColor = self.faction and self.faction.color or {0.7, 0.7, 0.7}
-                love.graphics.setColor(borderColor[1], borderColor[2], borderColor[3], 0.7 * button.alpha)
-                love.graphics.setLineWidth(2)
-                love.graphics.rectangle("line", button.x + 3, button.y + 3, button.width * button.scale - 6, button.height * button.scale - 6, 10, 10)
-            end
-            
-            -- Reset line width
-            love.graphics.setLineWidth(1)
-            
-            -- Draw hero portrait placeholder (colored rectangle)
-            local portraitColor = {0.7, 0.7, 0.7}
-            if hero.id:find("paladin") or hero.id:find("priest") then
-                portraitColor = {0.9, 0.9, 0.4} -- Gold for holy
-            elseif hero.id:find("necro") or hero.id:find("warlock") or hero.id:find("assassin") then
-                portraitColor = {0.6, 0.2, 0.8} -- Purple for shadow
-            elseif hero.id:find("balance") or hero.id:find("dream") or hero.id:find("star") then
-                portraitColor = {0.4, 0.7, 0.9} -- Blue for twilight
-            end
-            
-            love.graphics.setColor(portraitColor[1], portraitColor[2], portraitColor[3], 0.7 * button.alpha)
-            love.graphics.rectangle(
-                "fill", 
-                button.x + 25 * button.scale, 
-                button.y + 25 * button.scale, 
-                (button.width - 50) * button.scale, 
-                100 * button.scale, 
-                8, 8
-            )
-            
-            -- Draw hero class icon (placeholder)
-            love.graphics.setColor(1, 1, 1, 0.9 * button.alpha)
-            love.graphics.circle(
-                "fill", 
-                button.x + (button.width - 35) * button.scale, 
-                button.y + 35 * button.scale, 
-                20 * button.scale
-            )
-            
-            -- Draw hero name
-            love.graphics.setColor(1, 1, 1, button.alpha)
-            love.graphics.setFont(fonts.title)
-            local nameWidth = fonts.title:getWidth(hero.name) * button.scale
-            if nameWidth > (button.width - 30) * button.scale then
-                -- Scale down font if name is too long
-                local scaleFactor = ((button.width - 30) * button.scale) / nameWidth
-                love.graphics.print(
-                    hero.name, 
-                    button.x + (button.width * button.scale - nameWidth * scaleFactor) / 2, 
-                    button.y + 140 * button.scale,
-                    0, button.scale * scaleFactor, button.scale * scaleFactor
-                )
-            else
-                love.graphics.print(
-                    hero.name, 
-                    button.x + (button.width * button.scale - nameWidth) / 2, 
-                    button.y + 140 * button.scale,
-                    0, button.scale, button.scale
-                )
-            end
-            
-            -- Only draw stat bars for center card
-            if button.zIndex == 3 then
-                love.graphics.setFont(fonts.main)
+                    -- Glowing border for center card
+                    local borderColor = self.faction and self.faction.color or {1, 0.8, 0.2}
+                    love.graphics.setColor(borderColor[1], borderColor[2], borderColor[3], 1.0 * button.alpha)
+                    love.graphics.setLineWidth(3)
+                    love.graphics.rectangle("line", button.x + 4, button.y + 4, button.width * button.scale - 8, button.height * button.scale - 8, 10, 10)
                 
-                -- Health bar
-                local statBarWidth = button.width - 50
-                local maxStat = 600
+                    -- Highlight effect
+                    love.graphics.setColor(borderColor[1], borderColor[2], borderColor[3], 0.2 * button.alpha)
+                    love.graphics.rectangle("fill", button.x, button.y, button.width * button.scale, button.height * button.scale, 12, 12)
+                else
+                    -- Black outline for side cards (thicker)
+                    love.graphics.setColor(0, 0, 0, 1.0 * button.alpha)
+                    love.graphics.setLineWidth(5)
+                    love.graphics.rectangle("line", button.x, button.y, button.width * button.scale, button.height * button.scale, 12, 12)
                 
-                love.graphics.setColor(1, 1, 1, 0.8)
-                love.graphics.print("Health", button.x + 25, button.y + 185)
-                
-                love.graphics.setColor(0.2, 0.2, 0.2, 0.6)
-                love.graphics.rectangle("fill", button.x + 25, button.y + 205, statBarWidth, 15, 4, 4)
-                
-                love.graphics.setColor(0.1, 0.7, 0.3, 0.9)
+                    -- Colored inner border
+                    local borderColor = self.faction and self.faction.color or {0.7, 0.7, 0.7}
+                    love.graphics.setColor(borderColor[1], borderColor[2], borderColor[3], 0.7 * button.alpha)
+                    love.graphics.setLineWidth(2)
+                    love.graphics.rectangle("line", button.x + 3, button.y + 3, button.width * button.scale - 6, button.height * button.scale - 6, 10, 10)
+                end
+            
+                -- Reset line width
+                love.graphics.setLineWidth(1)
+            
+                -- Draw hero portrait placeholder (colored rectangle)
+                local portraitColor = {0.7, 0.7, 0.7}
+                if hero.id:find("paladin") or hero.id:find("priest") then
+                    portraitColor = {0.9, 0.9, 0.4} -- Gold for holy
+                elseif hero.id:find("necro") or hero.id:find("warlock") or hero.id:find("assassin") then
+                    portraitColor = {0.6, 0.2, 0.8} -- Purple for shadow
+                elseif hero.id:find("balance") or hero.id:find("dream") or hero.id:find("star") then
+                    portraitColor = {0.4, 0.7, 0.9} -- Blue for twilight
+                end
+            
+                love.graphics.setColor(portraitColor[1], portraitColor[2], portraitColor[3], 0.7 * button.alpha)
                 love.graphics.rectangle(
                     "fill", 
-                    button.x + 25, 
-                    button.y + 205, 
-                    math.min(statBarWidth * ((hero.health or 0) / maxStat), statBarWidth), 
-                    15, 4, 4
+                    button.x + 25 * button.scale, 
+                    button.y + 25 * button.scale, 
+                    (button.width - 50) * button.scale, 
+                    100 * button.scale, 
+                    8, 8
                 )
-                
-                -- Attack bar
-                love.graphics.setColor(1, 1, 1, 0.8)
-                love.graphics.print("Attack", button.x + 25, button.y + 230)
-                
-                love.graphics.setColor(0.2, 0.2, 0.2, 0.6)
-                love.graphics.rectangle("fill", button.x + 25, button.y + 250, statBarWidth, 15, 4, 4)
-                
-                love.graphics.setColor(0.9, 0.3, 0.2, 0.9)
-                love.graphics.rectangle(
+            
+                -- Draw hero class icon (placeholder)
+                love.graphics.setColor(1, 1, 1, 0.9 * button.alpha)
+                love.graphics.circle(
                     "fill", 
-                    button.x + 25, 
-                    button.y + 250, 
-                    math.min(statBarWidth * ((hero.attack or 0) / 100), statBarWidth), 
-                    15, 4, 4
+                    button.x + (button.width - 35) * button.scale, 
+                    button.y + 35 * button.scale, 
+                    20 * button.scale
                 )
+            
+                -- Draw hero name
+                love.graphics.setColor(1, 1, 1, button.alpha)
+                love.graphics.setFont(fonts.title)
+                local nameWidth = fonts.title:getWidth(hero.name) * button.scale
+                if nameWidth > (button.width - 30) * button.scale then
+                    -- Scale down font if name is too long
+                    local scaleFactor = ((button.width - 30) * button.scale) / nameWidth
+                    love.graphics.print(
+                        hero.name, 
+                        button.x + (button.width * button.scale - nameWidth * scaleFactor) / 2, 
+                        button.y + 140 * button.scale,
+                        0, button.scale * scaleFactor, button.scale * scaleFactor
+                    )
+                else
+                    love.graphics.print(
+                        hero.name, 
+                        button.x + (button.width * button.scale - nameWidth) / 2, 
+                        button.y + 140 * button.scale,
+                        0, button.scale, button.scale
+                    )
+                end
+            
+                -- Only draw stat bars for center card
+                if button.zIndex == 3 then
+                    love.graphics.setFont(fonts.main)
                 
-                -- Speed bar
-                love.graphics.setColor(1, 1, 1, 0.8)
-                love.graphics.print("Speed", button.x + 25, button.y + 275)
+                    -- Health bar
+                    local statBarWidth = button.width - 50
+                    local maxStat = 600
                 
-                love.graphics.setColor(0.2, 0.2, 0.2, 0.6)
-                love.graphics.rectangle("fill", button.x + 25, button.y + 295, statBarWidth, 15, 4, 4)
-                
-                love.graphics.setColor(0.2, 0.5, 0.9, 0.9)
-                love.graphics.rectangle(
-                    "fill", 
-                    button.x + 25, 
-                    button.y + 295, 
-                    math.min(statBarWidth * ((hero.speed or 0) / 150), statBarWidth), 
-                    15, 4, 4
-                )
-                
-                -- Ability indicators (simplified for center card)
-                if hero.abilities then
-                    local abilityY = button.y + 330
                     love.graphics.setColor(1, 1, 1, 0.8)
-                    love.graphics.print("Abilities:", button.x + 25, abilityY)
-                    
-                    for i = 1, math.min(3, #hero.abilities) do
-                        local ability = hero.abilities[i]
-                        -- Ability icon placeholder
-                        love.graphics.setColor(0.8, 0.8, 0.8, 0.6)
-                        love.graphics.rectangle("fill", button.x + 25, abilityY + 20 + (i-1) * 30, 20, 20, 4, 4)
-                        
-                        -- Ability name
+                    love.graphics.print("Health", button.x + 25, button.y + 185)
+                
+                    love.graphics.setColor(0.2, 0.2, 0.2, 0.6)
+                    love.graphics.rectangle("fill", button.x + 25, button.y + 205, statBarWidth, 15, 4, 4)
+                
+                    love.graphics.setColor(0.1, 0.7, 0.3, 0.9)
+                    love.graphics.rectangle(
+                        "fill", 
+                        button.x + 25, 
+                        button.y + 205, 
+                        math.min(statBarWidth * ((hero.health or 0) / maxStat), statBarWidth), 
+                        15, 4, 4
+                    )
+                
+                    -- Attack bar
+                    love.graphics.setColor(1, 1, 1, 0.8)
+                    love.graphics.print("Attack", button.x + 25, button.y + 230)
+                
+                    love.graphics.setColor(0.2, 0.2, 0.2, 0.6)
+                    love.graphics.rectangle("fill", button.x + 25, button.y + 250, statBarWidth, 15, 4, 4)
+                
+                    love.graphics.setColor(0.9, 0.3, 0.2, 0.9)
+                    love.graphics.rectangle(
+                        "fill", 
+                        button.x + 25, 
+                        button.y + 250, 
+                        math.min(statBarWidth * ((hero.attack or 0) / 100), statBarWidth), 
+                        15, 4, 4
+                    )
+                
+                    -- Speed bar
+                    love.graphics.setColor(1, 1, 1, 0.8)
+                    love.graphics.print("Speed", button.x + 25, button.y + 275)
+                
+                    love.graphics.setColor(0.2, 0.2, 0.2, 0.6)
+                    love.graphics.rectangle("fill", button.x + 25, button.y + 295, statBarWidth, 15, 4, 4)
+                
+                    love.graphics.setColor(0.2, 0.5, 0.9, 0.9)
+                    love.graphics.rectangle(
+                        "fill", 
+                        button.x + 25, 
+                        button.y + 295, 
+                        math.min(statBarWidth * ((hero.speed or 0) / 150), statBarWidth), 
+                        15, 4, 4
+                    )
+                
+                    -- Ability indicators (simplified for center card)
+                    if hero.abilities then
+                        local abilityY = button.y + 330
                         love.graphics.setColor(1, 1, 1, 0.8)
-                        love.graphics.print(ability.name, button.x + 55, abilityY + 20 + (i-1) * 30)
+                        love.graphics.print("Abilities:", button.x + 25, abilityY)
+                    
+                        for i = 1, math.min(3, #hero.abilities) do
+                            local ability = hero.abilities[i]
+                            -- Ability icon placeholder
+                            love.graphics.setColor(0.8, 0.8, 0.8, 0.6)
+                            love.graphics.rectangle("fill", button.x + 25, abilityY + 20 + (i-1) * 30, 20, 20, 4, 4)
+                        
+                            -- Ability name
+                            love.graphics.setColor(1, 1, 1, 0.8)
+                            love.graphics.print(ability.name, button.x + 55, abilityY + 20 + (i-1) * 30)
+                        end
                     end
                 end
-            end
             
-            ::continue::
+            end
         end
         
         -- Draw navigation arrows

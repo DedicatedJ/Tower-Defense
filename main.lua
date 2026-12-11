@@ -1,3 +1,6 @@
+-- Browser build: make engine errors catchable before anything loads files
+require('systems.web').install()
+
 local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
 
@@ -147,7 +150,10 @@ end
 function initSounds()
     -- Helper function to safely load a sound or create a placeholder if not found
     local function safeAudioLoad(path, sourceType)
-        local success, result = pcall(love.audio.newSource, path, sourceType)
+        local success, result = false, "missing"
+        if love.filesystem.getInfo(path) then
+            success, result = pcall(love.audio.newSource, path, sourceType)
+        end
         if success then
             return result
         else
@@ -159,10 +165,10 @@ function initSounds()
     end
     
     -- Music
-    sounds.music.menu = safeAudioLoad("sounds/music/menu.mp3", "stream")
-    sounds.music.game = safeAudioLoad("sounds/music/game.mp3", "stream")
-    sounds.music.victory = safeAudioLoad("sounds/music/victory.mp3", "stream")
-    sounds.music.defeat = safeAudioLoad("sounds/music/defeat.mp3", "stream")
+    sounds.music.menu = safeAudioLoad("sounds/Music/menu.mp3", "stream")
+    sounds.music.game = safeAudioLoad("sounds/Music/game.mp3", "stream")
+    sounds.music.victory = safeAudioLoad("sounds/Music/victory.mp3", "stream")
+    sounds.music.defeat = safeAudioLoad("sounds/Music/defeat.mp3", "stream")
     
     -- SFX
     sounds.sfx.buttonClick = safeAudioLoad("sounds/sfx/button_click.wav", "static")

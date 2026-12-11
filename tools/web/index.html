@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tower Defense</title>
+<meta name="claude:search" content="A playable fantasy tower defense game that runs in the browser. Pick a faction, choose a painted battlefield, build archer, cannon, frost and magic towers along the road and hold the keep against waves of zombies, skeletons, orcs, necromancers and dragons. Dark stone page with a gold Play button around a 4:3 game screen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
+<style>
+/*
+  VOICE: a game box at night; the page only frames the game and gets out of its way.
+  IDEA: a stone gatehouse around the battlefield, gold the game's own accent.
+  PICTURE: the game itself, 4:3, as large as the pane allows.
+  COLOUR and TYPE: the game's own dark stone and gold, Cinzel titles, EB Garamond text (the game's fonts).
+  LAYOUT: title row, stage, then controls and browser notes side by side (stacked on phones).
+  Browser build: LOVE 11.4 in WebAssembly (love.js 11.4.1 compat, MIT). The game is one
+  .love archive split in parts (game.json lists them); the page joins them and starts LOVE on it.
+*/
+:root{color-scheme:dark;--bg:#120f0b;--stone:#1d1812;--edge:#3a2f22;--ink:#efe4cc;--muted:#a99a80;--gold:#d9a441;--danger:#e0685a;
+  --display:"Cinzel","Trajan Pro",Georgia,serif;--body:"EB Garamond",Georgia,serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font:17px/1.5 var(--body);padding:18px max(16px,3vw) 40px;overflow-x:clip}
+[hidden]{display:none!important}
+.wrap{max-width:1100px;margin:0 auto;display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+h1{font:700 clamp(1.6rem,4vw,2.3rem)/1.05 var(--display);letter-spacing:.03em;margin:0;color:#fbe7a6;text-wrap:balance}
+.tag{margin:0;color:var(--muted);font-style:italic}
+.stage{position:relative;width:min(100%,calc((100vh - 120px)*4/3));margin:0 auto;aspect-ratio:4/3;background:#000;border:1px solid var(--edge);border-radius:8px;overflow:hidden;box-shadow:0 10px 40px #0009}
+#canvas{display:block;width:100%;height:100%;outline:none}
+.overlay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;
+  background:radial-gradient(ellipse at center,rgba(40,31,22,.9),rgba(12,9,6,.97))}
+.overlay h2{font:700 clamp(1.3rem,3.5vw,2rem) var(--display);margin:0;letter-spacing:.04em;color:#fbe7a6}
+.overlay p{margin:0;color:var(--muted);max-width:44ch}
+button{font:600 1rem var(--display);letter-spacing:.06em;color:#1a1406;background:linear-gradient(#f0c766,var(--gold));border:0;border-radius:6px;padding:12px 40px;min-height:44px;cursor:pointer}
+button:hover{filter:brightness(1.08)}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+button.quiet{background:transparent;color:var(--ink);border:1px solid var(--edge);padding:8px 18px;font-weight:600}
+.bar{width:min(360px,70vw);height:8px;background:var(--stone);border:1px solid var(--edge);border-radius:4px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--gold);transition:width .15s linear}
+.error{color:var(--danger)}
+.below{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+@media(max-width:720px){.below{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--stone);border:1px solid var(--edge);border-radius:8px;padding:14px 18px}
+.panel h3{font:700 1rem var(--display);letter-spacing:.05em;margin:0 0 8px;color:var(--gold)}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+td{padding:5px 0;border-top:1px solid var(--edge);vertical-align:top}
+td+td{padding-left:12px;color:var(--muted)}
+kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid var(--edge);border-radius:4px;padding:2px 6px;color:var(--ink);white-space:nowrap}
+.notes{margin:0;padding-left:18px;color:var(--muted);display:grid;gap:6px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.build{color:var(--muted);font-size:.85rem}
+@media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Tower Defense</h1>
+    <p class="tag">Three factions, twelve battlefields. Hold the keep.</p>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="canvas" width="1024" height="768" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="ov-title">Ready to play</h2>
+      <p id="ov-text">The game is a <span id="size">30</span> MB download, then it runs right here in the browser.</p>
+      <div class="bar" id="bar" hidden><i id="fill"></i></div>
+      <button id="play" type="button">Play</button>
+    </div>
+  </div>
+
+  <div class="below">
+    <section class="panel">
+      <h3>Controls</h3>
+      <table>
+        <tr><td>Pick a tower</td><td>Click it in the Armory, or <kbd>1</kbd>&ndash;<kbd>6</kbd></td></tr>
+        <tr><td>Build it</td><td>Click open ground (not the road, pits or ruins)</td></tr>
+        <tr><td>Upgrade or sell</td><td>Click the tower, then <kbd>U</kbd> or <kbd>S</kbd></td></tr>
+        <tr><td>Call the next wave</td><td><kbd>Space</kbd> or the wave button</td></tr>
+        <tr><td>Game speed</td><td><kbd>F</kbd> or the 1&times; 2&times; 3&times; buttons</td></tr>
+        <tr><td>Next tower on the map</td><td><kbd>Tab</kbd></td></tr>
+        <tr><td>Cancel, then pause</td><td><kbd>Esc</kbd></td></tr>
+        <tr><td>All keys</td><td><kbd>F1</kbd> (rebind in Settings)</td></tr>
+      </table>
+    </section>
+    <section class="panel">
+      <h3>In the browser</h3>
+      <ul class="notes">
+        <li>Profiles and settings save in this browser only.</li>
+        <li>Click the game once if keys stop responding.</li>
+        <li>Quitting from the menu ends the session; reload the page to play again.</li>
+        <li>Made for a mouse and keyboard.</li>
+      </ul>
+      <div class="tools">
+        <button class="quiet" id="full" type="button">Fullscreen</button>
+        <span class="build" id="build"></span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const canvas = $("canvas"), overlay = $("overlay");
+  let started = false, manifest = null;
+
+  const say = (title, text, isError) => {
+    $("ov-title").textContent = title;
+    $("ov-text").textContent = text;
+    $("ov-text").className = isError ? "error" : "";
+    overlay.hidden = false;
+  };
+  const offerReload = label => {
+    const b = $("play");
+    b.hidden = false; b.textContent = label || "Reload";
+    b.onclick = () => location.reload();
+  };
+  const fail = err => {
+    console.error(err);
+    $("bar").hidden = true;
+    say("The game could not start", String(err && err.message || err) + " Reload the page to try again.", true);
+    offerReload();
+  };
+  const loadScript = src => new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = resolve;
+    s.onerror = () => reject(new Error("Could not load " + src + "."));
+    document.body.appendChild(s);
+  });
+  const getManifest = async () => {
+    if (manifest) return manifest;
+    const res = await fetch("game.json");
+    if (!res.ok) throw new Error("Could not load the file list (HTTP " + res.status + ").");
+    manifest = await res.json();
+    return manifest;
+  };
+
+  // The game archive, downloaded in parts (3 at a time) and joined
+  const download = async () => {
+    const m = await getManifest();
+    const total = m.size, chunks = new Array(m.parts.length);
+    let done = 0, next = 0;
+    const worker = async () => {
+      while (next < m.parts.length) {
+        const i = next++, [name, size] = m.parts[i];
+        const r = await fetch(name);
+        if (!r.ok || !r.body) throw new Error("Download of part " + (i + 1) + " failed (HTTP " + r.status + ").");
+        const reader = r.body.getReader(), pieces = [];
+        let got = 0;
+        for (;;) {
+          const { done: end, value } = await reader.read();
+          if (end) break;
+          pieces.push(value); got += value.length; done += value.length;
+          $("fill").style.width = (100 * done / total).toFixed(1) + "%";
+          $("ov-text").textContent = (done / 1e6).toFixed(1) + " of " + (total / 1e6).toFixed(1) + " MB";
+        }
+        if (got !== size) throw new Error("Part " + (i + 1) + " arrived incomplete.");
+        const buf = new Uint8Array(size);
+        let o = 0;
+        for (const p of pieces) { buf.set(p, o); o += p.length; }
+        chunks[i] = buf;
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    const all = new Uint8Array(total);
+    let o = 0;
+    for (const c of chunks) { all.set(c, o); o += c.length; }
+    return all;
+  };
+
+  const start = async () => {
+    if (started) return;
+    started = true;
+    $("play").hidden = true;
+    $("bar").hidden = false;
+    say("Loading", "Starting the download");
+    try {
+      let game = await download();
+      say("Starting", "Starting the game engine");
+      await loadScript("love.js");
+      const Module = {
+        arguments: ["./game.love"],
+        INITIAL_MEMORY: 536870912,
+        canvas,
+        print: t => console.log(t),
+        printErr: t => console.warn(t),
+        preRun: [() => {
+          Module.FS_createDataFile("/", "game.love", game, true, true, true);
+          game = null;
+        }],
+        onRuntimeInitialized: () => { overlay.hidden = true; canvas.focus({ preventScroll: true }); },
+        onExit: () => { say("Game closed", "Reload the page to play again."); offerReload(); },
+        setStatus: () => {}
+      };
+      window.Module = Module;
+      Love(Module);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  getManifest().then(m => {
+    $("size").textContent = Math.round(m.size / 1e6);
+    $("build").textContent = "Build " + m.commit;
+  }).catch(() => {});
+  $("play").addEventListener("click", start);
+  canvas.addEventListener("mousedown", () => canvas.focus({ preventScroll: true }));
+  canvas.addEventListener("webglcontextlost", e => {
+    e.preventDefault();
+    say("Graphics reset", "The browser dropped the game's graphics context. Reload the page to continue.", true);
+    offerReload();
+  });
+  // The engine stops on an uncaught error; say so instead of leaving a frozen picture
+  window.addEventListener("error", e => {
+    if (!started || !overlay.hidden) return;
+    fail(new Error("The game stopped (" + (e.message || "unknown error") + ")."));
+  });
+  $("full").addEventListener("click", () => {
+    const el = $("stage"), req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) Promise.resolve(req.call(el)).catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

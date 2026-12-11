@@ -225,3 +225,13 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 - Screens are laid out at 1024x768 and scaled with `Theme.pushDesign()` / `Theme.toDesign()`.
 - Honest placeholders are in the UI where features are missing (for example "No upgrade tiers are defined for this tower yet", "Purchases are not kept after you leave the shop yet"). Remove them when the feature lands.
 - Fonts are SIL OFL 1.1 (`fonts/licenses/`). Cinzel Decorative is shipped unmodified because its license reserves the font name.
+
+## Browser build (love.js)
+
+- `python3 tools/web/build.py . build/web`, then copy `love.js`, `love.wasm` and the license from the npm package `love.js` (`src/compat/`) into `build/web/`. Serve the folder over HTTP.
+- love.js is LOVE 11.4 on PUC Lua 5.1 with WebGL1. Keep game code Lua 5.1 clean: no `goto`, no LuaJIT-only libraries.
+- `systems/web.lua` loads first in `main.lua` and only acts in the browser:
+  - strips mipmaps (WebGL1 rejects them on non-power-of-two textures);
+  - turns a missing file into a Lua `error()` (in love.js an engine exception inside `pcall` corrupts the stack instead of returning false);
+  - validates shaders before compiling them.
+- Only git-tracked files ship, so `git add` new files before building.

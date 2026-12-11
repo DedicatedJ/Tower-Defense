@@ -370,7 +370,8 @@ function Plate.get(levelId)
         local ok, res = pcall(build, level, 1)
         if ok then img = res else print("Plate: generation failed for " .. level.id .. ": " .. tostring(res)) end
     end
-    if cache.img and cache.img ~= img then cache.img:release() end
+    -- The previous plate is left to the garbage collector: the old battle
+    -- may still be drawn once (screen transition snapshot)
     cache = { id = level.id, img = img, painted = painted }
     return img, painted
 end

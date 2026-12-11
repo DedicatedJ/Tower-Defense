@@ -22,6 +22,8 @@ local Plate = require 'systems.plate'
 local Hero = require 'systems.hero'
 local Heroes = require 'data.heroes'
 local Selection = require 'utils.selection'
+local Treasury = require 'systems.treasury'
+local Wares = require 'data.wares'
 
 -- Rules the player was told about (UX brief)
 GameState.SPEEDS = { 1, 2, 3 }
@@ -29,6 +31,9 @@ GameState.AUTO_CALL_DELAY = 12     -- seconds after a cleared wave
 GameState.EARLY_CALL_BONUS = 20    -- gold for calling before the auto timer
 GameState.SELL_RATE = 0.7          -- refund share (same as systems/ui.lua)
 GameState.HOLD_TO_SELL = 0.6       -- seconds
+GameState.WAVE_REWARD = 15         -- battle gold for clearing a wave ...
+GameState.WAVE_REWARD_STEP = 3     -- ... plus this per wave number
+GameState.WAVE_HP_STEP = 0.05      -- foes gain 5% health per wave after the first
 
 local SIM_STEP = 1 / 60
 
@@ -156,6 +161,10 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
     -- Load map
     self:loadMap(self.level)
 
+    -- Relics from the Quartermaster (systems/treasury.lua)
+    self.bonuses = Treasury.bonuses()
+    self.frost = 0
+
     -- Load tower data
     self:loadTowerData()
 
@@ -171,6 +180,17 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
     -- The champion
     self.heroSelected = false
     self:initHero(selectedHero)
+
+    -- Supplies used automatically when a battle begins
+    for _, ware in ipairs(Wares.list) do
+        if ware.kind == "supply" and ware.use and ware.use.gold and Treasury.stock(ware.id) > 0 then
+            if Treasury.useSupply(ware.id) then
+                self.resources = self.resources + ware.use.gold
+                self.stats.supplyGold = (self.stats.supplyGold or 0) + ware.use.gold
+                self:showError(ware.name .. ": +" .. ware.use.gold .. " gold (" .. Treasury.stock(ware.id) .. " left)", "gold")
+            end
+        end
+    end
 end
 
 function GameState:initMap()
@@ -341,6 +361,10 @@ function GameState:initHero(selectedHero)
         x, y = (self.endX - 0.5) * ts, (self.endY - 0.5) * ts
     end
     self.hero = Hero.new(self, data, x, y)
+    local b = self.bonuses or {}
+    self.hero.dmgMult = 1 + (b.heroDamage or 0)
+    self.hero.cdMult = math.max(0.3, 1 - (b.heroCooldown or 0))
+    self.hero.speedMult = 1 + (b.heroSpeed or 0)
 end
 
 ------------------------------------------------------------------------
@@ -499,6 +523,7 @@ function GameState:drawHUD()
     self:drawArmory()
     self:drawInfoCard()
     self:drawHeroPlate()
+    self:drawSatchelTip()
     self:drawBanner()
     self:drawErrorMessages()
 end
@@ -730,6 +755,8 @@ function GameState:drawArmory()
         end
     end
 
+    self:drawSatchel()
+
     -- Footer: next wave, Call Wave, auto-call
     local pv = self.ui.preview
     love.graphics.setColor(0.94, 0.82, 0.48, 0.25)
@@ -738,6 +765,124 @@ function GameState:drawArmory()
     self:drawCallButton()
     self:drawAutoCall()
     love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Satchel: supplies bought from the Quartermaster, used with a key or a
+-- click. Sits above the next-wave preview.
+function GameState:satchelButtons()
+    local pv = self.ui.preview
+    local panel = self.ui.towerPanel
+    local list = Wares.satchel()
+    local out = {}
+    local gap = 8
+    local w = (panel.width - 24 - gap * (#list - 1)) / math.max(1, #list)
+    for i, ware in ipairs(list) do
+        out[i] = { ware = ware, x = panel.x + 12 + (i - 1) * (w + gap), y = pv.y - 62, width = w, height = 46 }
+    end
+    return out
+end
+
+local function supplyGlyph(ware, cx, cy, a)
+    if ware.use and ware.use.lives then
+        Theme.heart(cx, cy + 1, 16, Theme.hex("#C9483A"))
+    else
+        love.graphics.setColor(0.62, 0.82, 1, a)
+        love.graphics.setLineWidth(2)
+        for k = 0, 2 do
+            local ang = k * math.pi / 3
+            love.graphics.line(cx - math.cos(ang) * 8, cy - math.sin(ang) * 8, cx + math.cos(ang) * 8, cy + math.sin(ang) * 8)
+        end
+        love.graphics.setLineWidth(1)
+    end
+end
+
+function GameState:drawSatchel()
+    local buttons = self:satchelButtons()
+    self.satchelHover = nil
+    if #buttons == 0 then return end
+    local panel = self.ui.towerPanel
+    Theme.setColor(Theme.colors.gold)
+    Theme.printTracked("SATCHEL", panel.x + 16, buttons[1].y - 18, Theme.font("capsSemi", 10), 2)
+    for i, b in ipairs(buttons) do
+        local n = Treasury.stock(b.ware.id)
+        local hover = self:isMouseOver(b)
+        local a = n > 0 and 1 or 0.45
+        Theme.solid(b.x, b.y, b.width, b.height, 12, { 1, 0.95, 0.84, (hover and n > 0) and 0.12 or 0.05 })
+        Theme.outline(b.x, b.y, b.width, b.height, 12, { 0.94, 0.82, 0.48, (hover and n > 0) and 0.6 or 0.22 }, 1)
+        love.graphics.setColor(1, 1, 1, a)
+        supplyGlyph(b.ware, b.x + 18, b.y + b.height / 2, a)
+        Theme.setColor(Theme.colors.textBright, a)
+        local label = b.ware.use.lives and "REPAIR" or "FREEZE"
+        Theme.printTracked(label, b.x + 34, b.y + 8, Theme.font("capsSemi", 10), 1)
+        Theme.setColor(n > 0 and Theme.colors.goldPale or Theme.colors.textMuted)
+        Theme.print("x" .. n, b.x + 34, b.y + 21, Theme.font("medium", 15))
+        Theme.keycap(Input.label(b.ware.action), b.x + b.width - 8, b.y + b.height - 21, { align = "right", size = 9, height = 15, minWidth = 15 })
+        if hover then
+            self.satchelHover = { ware = b.ware, rect = b, stock = n }
+        end
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function GameState:drawSatchelTip()
+    local h = self.satchelHover
+    if not h then return end
+    local w = 250
+    local f = Theme.font("italic", 14)
+    local lines = Theme.wrap(h.ware.description or "", f, w - 28)
+    local ht = 54 + #lines * 18
+    local x = self.ui.towerPanel.x - w - 8
+    local y = h.rect.y + h.rect.height / 2 - ht / 2
+    Theme.solid(x, y, w, ht, 12, { 0.12, 0.08, 0.05, 0.95 })
+    Theme.outline(x, y, w, ht, 12, { 0.94, 0.82, 0.48, 0.6 }, 1)
+    Theme.setColor(Theme.colors.textBright)
+    Theme.print(h.ware.name, x + 14, y + 10, Theme.font("caps", 14))
+    Theme.setColor(h.stock > 0 and Theme.colors.goldLight or Theme.colors.textMuted)
+    Theme.print(h.stock > 0 and (h.stock .. " in your satchel") or "None left: the Quartermaster sells them",
+        x + 14, y + 30, Theme.font("italic", 13))
+    Theme.setColor(Theme.hex("#D6C4A4"))
+    for k, line in ipairs(lines) do Theme.print(line, x + 14, y + 48 + (k - 1) * 18, f) end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function GameState:useSupply(ware)
+    if self.isGameOver then return end
+    local n = Treasury.stock(ware.id)
+    if n <= 0 then
+        Sfx.play("error")
+        self:showError("No " .. ware.name .. " in your satchel: the Quartermaster sells them", "info")
+        return false
+    end
+    if ware.use.lives then
+        if self.lives >= (self.maxLives or self.lives) then
+            Sfx.play("error")
+            self:showError("Lives are already full", "info")
+            return false
+        end
+        Treasury.useSupply(ware.id)
+        local before = self.lives
+        self.lives = math.min(self.maxLives or self.lives, self.lives + ware.use.lives)
+        local got = self.lives - before
+        Sfx.play("cast")
+        self:showError(ware.name .. ": +" .. got .. (got == 1 and " life" or " lives") .. " (" .. Treasury.stock(ware.id) .. " left)", "gold")
+    elseif ware.use.freeze then
+        local any = false
+        for _, e in ipairs(self.enemies) do if not e.dead and not e.reachedEnd then any = true end end
+        if not any then
+            Sfx.play("error")
+            self:showError("No foes on the field", "info")
+            return false
+        end
+        Treasury.useSupply(ware.id)
+        for _, e in ipairs(self.enemies) do
+            if not e.dead and not e.reachedEnd and e.applySlowEffect then e:applySlowEffect(1, ware.use.freeze) end
+        end
+        self.frost = 1
+        Sfx.play("cast")
+        self:showError(ware.name .. ": foes frozen for " .. ware.use.freeze .. "s (" .. Treasury.stock(ware.id) .. " left)", "gold")
+    end
+    self.stats.suppliesUsed = (self.stats.suppliesUsed or 0) + 1
+    return true
 end
 
 function GameState:drawNextWave(pv)
@@ -1103,7 +1248,7 @@ function GameState:drawHeroPlate()
         local cx = tx + 16 + (i - 1) * step
         local cy = py + 52
         local cd = hero and hero.cooldowns[i] or 0
-        local total = ab.cooldown or 1
+        local total = (ab.cooldown or 1) * (hero and hero.cdMult or 1)
         local flash = hero and hero.flash[i] or 0
         local rect = { x = cx - 16, y = cy - 16, width = 32, height = 32, index = i }
         self.abilityRects[i] = rect
@@ -1188,7 +1333,8 @@ function GameState:drawAbilityTip(ab, i, rect)
         status = why and "ready, nothing in reach" or "ready"
     end
     Theme.setColor(cd > 0 and Theme.colors.textMuted or Theme.colors.goldLight)
-    Theme.print(status:sub(1, 1):upper() .. status:sub(2) .. " · " .. (ab.cooldown or 0) .. "s cooldown", x + 14, y + 30, Theme.font("italic", 13))
+    local cdText = tostring(math.floor((ab.cooldown or 0) * (hero and hero.cdMult or 1) * 10 + 0.5) / 10):gsub("%.0$", "")
+    Theme.print(status:sub(1, 1):upper() .. status:sub(2) .. " · " .. cdText .. "s cooldown", x + 14, y + 30, Theme.font("italic", 13))
     Theme.setColor(Theme.hex("#D6C4A4"))
     for k, line in ipairs(lines) do
         Theme.print(line, x + 14, y + 48 + (k - 1) * 18, descFont)
@@ -1266,8 +1412,23 @@ function GameState.towersFor(faction)
     return Tower[set]
 end
 
+-- Tower stats with relic bonuses applied (copies; the tower system's
+-- tables stay untouched)
+function GameState:applyTowerBonuses(t)
+    local b = self.bonuses or {}
+    if t.damage then t.damage = t.damage * (1 + (b.towerDamage or 0)) end
+    if t.range then t.range = t.range * (1 + (b.towerRange or 0)) end
+    if t.attackSpeed then t.attackSpeed = t.attackSpeed / (1 + (b.towerRate or 0)) end
+    return t
+end
+
 function GameState:loadTowerData()
-    self.towerData = GameState.towersFor(self.selectedFaction)
+    self.towerData = {}
+    for id, data in pairs(GameState.towersFor(self.selectedFaction)) do
+        local copy = {}
+        for k, v in pairs(data) do copy[k] = v end
+        self.towerData[id] = self:applyTowerBonuses(copy)
+    end
 end
 
 -- Tower panel buttons in a fixed order (pairs() order is unspecified),
@@ -1389,6 +1550,14 @@ function GameState:mousepressed(x, y, button)
     if self:pointInRect(dx, dy, self.ui.autoCall) then
         self:toggleAutoCall()
         return
+    end
+
+    -- Satchel
+    for _, b in ipairs(self:satchelButtons()) do
+        if self:pointInRect(dx, dy, b) then
+            self:useSupply(b.ware)
+            return
+        end
     end
 
     -- Tower panel buttons
@@ -1557,6 +1726,10 @@ function GameState:keypressed(key)
         self:castAbility(3)
     elseif Input.is(key, "hero") then
         self:toggleHeroSelected()
+    elseif Input.is(key, "supply1") or Input.is(key, "supply2") then
+        for _, ware in ipairs(Wares.satchel()) do
+            if Input.is(key, ware.action) then self:useSupply(ware) end
+        end
     else
         for i = 1, 6 do
             if Input.is(key, "tower" .. i) then
@@ -1763,6 +1936,7 @@ function GameState:updateFeedback(dt)
         if self.banner.age >= self.banner.life then self.banner = nil end
     end
     self.livesFlash = math.max(0, self.livesFlash - dt)
+    self.frost = math.max(0, (self.frost or 0) - dt * 0.8)
     self.vignette = math.max(0, self.vignette - dt)
     for i = #self.livesFloats, 1, -1 do
         local f = self.livesFloats[i]
@@ -1917,8 +2091,15 @@ function GameState:enemyLeaked(enemy)
     end
 end
 
+function GameState:waveReward(wave)
+    return GameState.WAVE_REWARD + GameState.WAVE_REWARD_STEP * wave
+end
+
 function GameState:waveCleared()
     self.waveInProgress = false
+    local reward = self:waveReward(self.wave)
+    self.resources = self.resources + reward
+    self.stats.waveRewards = (self.stats.waveRewards or 0) + reward
     if self.wave >= self.maxWaves then
         self:gameOver(true)
         return
@@ -1927,7 +2108,7 @@ function GameState:waveCleared()
     self.banner = {
         kind = "cleared", wave = self.wave, age = 0, life = Theme.reduceMotion() and 2.2 or 3.0,
         bounty = self.stats.waveBounty,
-        line = "+" .. self.stats.waveBounty .. " bounty · " ..
+        line = "+" .. self.stats.waveBounty .. " bounty · +" .. reward .. " wave reward · " ..
             (lost == 0 and "no lives lost" or (lost .. (lost == 1 and " life" or " lives") .. " lost")),
     }
     if Prefs.get("autoCallWaves") then
@@ -2013,8 +2194,10 @@ function GameState:spawnEnemy()
     if enemy then
         enemy.isBoss = GameState.isBossType(enemyType)
         -- Level toughness (data/levels.lua hpScale)
-        if self.hpScale and self.hpScale ~= 1 then
-            enemy.health = math.floor(enemy.health * self.hpScale + 0.5)
+        -- and foes grow tougher wave by wave
+        local scale = (self.hpScale or 1) * (1 + GameState.WAVE_HP_STEP * math.max(0, self.wave - 1))
+        if scale ~= 1 then
+            enemy.health = math.floor(enemy.health * scale + 0.5)
             enemy.maxHealth = enemy.health
         end
         -- Floating damage numbers: watch the real damage taken
@@ -2347,6 +2530,10 @@ function GameState:drawWorld()
         effect:draw()
     end
     if hero then hero:drawEffects() end
+    if (self.frost or 0) > 0 then
+        love.graphics.setColor(0.7, 0.86, 1, 0.28 * self.frost)
+        love.graphics.rectangle("fill", 0, 0, #self.grid[1] * ts, #self.grid * ts)
+    end
     self.fx:drawWorld()
 
     -- Wave start: point at every entrance
@@ -2515,6 +2702,7 @@ function GameState:keyHelpRows()
         { Input.label("ability1") .. " " .. Input.label("ability2") .. " " .. Input.label("ability3"),
             "Hero abilities", Input.padLabel("ability1") },
         { Input.label("hero"), "Select champion, then click to move", Input.padLabel("hero") },
+        { Input.label("supply1") .. " " .. Input.label("supply2"), "Use Repair Kit, Freeze Potion", Input.padLabel("supply1") },
         { Input.label("upgrade"), "Upgrade selected tower", Input.padLabel("upgrade") },
         { Input.label("sell"), Prefs.get("holdToSell") and "Sell selected tower (hold)" or "Sell selected tower", Input.padLabel("sell") },
         { Input.label("speed"), "Cycle speed 1×, 2×, 3×", Input.padLabel("speed") },
@@ -2586,6 +2774,7 @@ function GameState:placeTower(gridX, gridY, type)
     local Tower = require("systems.tower")
     local tower = Tower.create(type, gridX, gridY, self.tileSize)
     tower.kills = 0
+    self:applyTowerBonuses(tower)
 
     -- Add tower to the game
     table.insert(self.towers, tower)
@@ -2660,18 +2849,6 @@ function GameState:gameOver(victory)
 
     Sfx.play(victory and "fanfare" or "dirge")
 
-    -- Save game state
-    require("systems.save").saveGameState({
-        victory = victory,
-        wave = self.wave,
-        resources = self.resources,
-        lives = self.lives,
-        towerCount = #self.towers,
-        -- Profiles store ids (see utils/selection.lua), never whole tables
-        faction = factionId(self.selectedFaction),
-        hero = type(self.selectedHero) == "table" and self.selectedHero.id or self.selectedHero
-    })
-
     -- Level result (stars) for level select and the results scroll
     local record = {
         victory = victory == true,
@@ -2690,6 +2867,11 @@ function GameState:gameOver(victory)
     end)
     if not ok then print("recordLevelResult failed: " .. tostring(result)) end
     self.result = ok and result or nil
+    -- Crowns for the campaign treasury (only when the result was saved)
+    if self.result then
+        local okPay, pay = pcall(Treasury.payBattle, record, self.result)
+        if okPay then self.payout = pay else print("payBattle failed: " .. tostring(pay)) end
+    end
     if not self.result then
         -- No profile loaded: show what the rules say, but nothing was saved
         local earned = {

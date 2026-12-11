@@ -1,11 +1,10 @@
 -- Merchant between battles: pill tabs per category, one glass card per
--- ware, the purse in a capsule top-right. Laid out at 1024 x 768
+-- ware, the crowns purse in a capsule top-right. Laid out at 1024 x 768
 -- (Theme.designTransform scales it to the window).
 --
--- NOTE: the purse (self.resources) is a placeholder and purchases only live
--- in this screen instance: nothing is read from or written to the profile,
--- and item effects are never applied (see purchaseItem). Hero gear is shown
--- as Coming soon (gear effects need the economy update, see SOON_CATEGORIES).
+-- Wares come from data/wares.lua and are paid in crowns from the profile
+-- (systems/treasury.lua). Relics are bought once and work in every battle;
+-- supplies stack and are used up in battle.
 
 local ShopState = {}
 ShopState.__index = ShopState
@@ -17,6 +16,8 @@ local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
+local Treasury = require 'systems.treasury'
+local Wares = require 'data.wares'
 
 local GRID = { x = 56, y = 184, width = 912, height = 404, columns = 3, spacing = 24, itemHeight = 380 }
 local CARD_FILL = { 30 / 255, 22 / 255, 16 / 255, 0.84 }
@@ -25,9 +26,7 @@ local BODY = Theme.hex("#D6C4A4")
 -- Categories whose wares cannot do anything yet: shown with the Coming soon
 -- treatment (hatch + SOON seal, no price, never buyable). The value is the
 -- reason shown on each card. Remove an entry when its effects exist.
-local SOON_CATEGORIES = {
-    Heroes = "Arrives with the economy update",
-}
+local SOON_CATEGORIES = {}
 local TAB_LABELS = { Heroes = "Hero Gear" }
 
 function ShopState.new()
@@ -38,10 +37,9 @@ function ShopState.new()
     self.title = "Shop"
     self.items = {}
     self.selectedItem = nil
-    -- Wares that work first; hero gear (Coming soon) last
     self.categories = {"Towers", "Consumables", "Heroes"}
     self.selectedCategory = "Towers"
-    self.resources = 1000 -- Placeholder for player's resources
+    self.resources = Treasury.balance()
     self.notice = nil
     self.focus = Focus.new()
     self.hoverTick = Sfx.hoverTracker()
@@ -79,121 +77,18 @@ function ShopState:setup(faction, hero)
 end
 
 function ShopState:loadItems()
-    -- Hero items
-    local heroItems = {
-        {
-            id = "heroic_sword",
-            name = "Heroic Sword",
-            description = "Increases hero damage by 15%",
-            cost = 200,
-            category = "Heroes",
-            icon = "hero_sword.png",
-            effect = "damage_boost",
-            effectValue = 0.15
-        },
-        {
-            id = "heavy_armor",
-            name = "Heavy Armor",
-            description = "Increases hero health by 20%",
-            cost = 250,
-            category = "Heroes",
-            icon = "hero_armor.png",
-            effect = "health_boost",
-            effectValue = 0.2
-        },
-        {
-            id = "swiftness_boots",
-            name = "Swiftness Boots",
-            description = "Increases hero movement speed by 10%",
-            cost = 180,
-            category = "Heroes",
-            icon = "hero_boots.png",
-            effect = "speed_boost",
-            effectValue = 0.1
-        }
-    }
-    
-    -- Tower items
-    local towerItems = {
-        {
-            id = "tower_crystal",
-            name = "Focus Crystal",
-            description = "Increases all tower range by 5%",
-            cost = 300,
-            category = "Towers",
-            icon = "tower_crystal.png",
-            effect = "range_boost",
-            effectValue = 0.05
-        },
-        {
-            id = "power_core",
-            name = "Power Core",
-            description = "Increases all tower damage by 10%",
-            cost = 350,
-            category = "Towers",
-            icon = "tower_core.png",
-            effect = "damage_boost",
-            effectValue = 0.1
-        },
-        {
-            id = "agility_shard",
-            name = "Agility Shard",
-            description = "Increases all tower attack speed by 8%",
-            cost = 320,
-            category = "Towers",
-            icon = "tower_shard.png",
-            effect = "speed_boost",
-            effectValue = 0.08
-        }
-    }
-    
-    -- Consumable items
-    local consumableItems = {
-        {
-            id = "repair_kit",
-            name = "Repair Kit",
-            description = "Restores 5 lives during a game",
-            cost = 150,
-            category = "Consumables",
-            icon = "consumable_repair.png",
-            effect = "restore_lives",
-            effectValue = 5,
-            usableInGame = true
-        },
-        {
-            id = "gold_potion",
-            name = "Gold Potion",
-            description = "Grants 100 bonus resources at the start of a game",
-            cost = 200,
-            category = "Consumables",
-            icon = "consumable_gold.png",
-            effect = "bonus_resources",
-            effectValue = 100,
-            usableInGame = false
-        },
-        {
-            id = "freeze_potion",
-            name = "Freeze Potion",
-            description = "Freezes all enemies for 3 seconds",
-            cost = 250,
-            category = "Consumables",
-            icon = "consumable_freeze.png",
-            effect = "freeze_enemies",
-            effectValue = 3,
-            usableInGame = true
-        }
-    }
-    
-    -- Combine all items
+    self.resources = Treasury.balance()
     self.items = {}
-    for _, item in ipairs(heroItems) do table.insert(self.items, item) end
-    for _, item in ipairs(towerItems) do table.insert(self.items, item) end
-    for _, item in ipairs(consumableItems) do table.insert(self.items, item) end
-    
-    -- Load item icons
+    for _, ware in ipairs(Wares.list) do
+        local item = {}
+        for k, v in pairs(ware) do item[k] = v end
+        item.ware = ware
+        item.icon = ware.id .. ".png"
+        table.insert(self.items, item)
+    end
+
     for _, item in ipairs(self.items) do
         local iconPath = "assets/items/" .. item.icon
-        
         -- Load item image if available
         if love.filesystem.getInfo(iconPath) then
             local success, result = Error.pcall(function()
@@ -205,8 +100,8 @@ function ShopState:loadItems()
             end
         end
         
-        -- Set owned status (placeholder - would come from player data)
-        item.owned = false
+        item.owned = item.kind == "relic" and Treasury.owns(item.id)
+        item.stock = item.kind == "supply" and Treasury.stock(item.id) or nil
     end
 end
 
@@ -292,6 +187,7 @@ end
 
 function ShopState:canBuy(item)
     return item ~= nil and not self:isSoon(item) and not item.owned and self.resources >= item.cost
+        and Treasury.hasProfile()
 end
 
 -- Focus targets: back, the category tabs, then each ware's Buy button.
@@ -347,21 +243,22 @@ function ShopState:selectItem(item)
 end
 
 function ShopState:purchaseItem()
-    if not self.selectedItem or self.selectedItem.owned or self.resources < self.selectedItem.cost then
+    local item = self.selectedItem
+    if not item or item.owned then return end
+    local ok, why = Treasury.buy(item.ware)
+    if not ok then
+        self.notice = { text = why or "Could not buy", timer = 2.5 }
         return
     end
-
-    -- Deduct resources
-    self.resources = self.resources - self.selectedItem.cost
-
-    -- Mark as owned
-    self.selectedItem.owned = true
-
-    -- Show purchase animation
+    self.resources = Treasury.balance()
+    if item.kind == "relic" then
+        item.owned = true
+        self.notice = { text = item.name .. " is yours", timer = 2.5 }
+    else
+        item.stock = Treasury.stock(item.id)
+        self.notice = { text = item.name .. " added to your satchel (" .. item.stock .. ")", timer = 2.5 }
+    end
     self:playPurchaseAnimation()
-    self.notice = { text = self.selectedItem.name .. " purchased", timer = 2.5 }
-
-    -- TODO: Actually apply the item effects to the player's data
 end
 
 function ShopState:playPurchaseAnimation()
@@ -413,22 +310,8 @@ function ShopState:factionId()
     return f and f.id and f.id:lower() or nil
 end
 
--- Purse capsule, same look as the battle top bar's gold readout.
 local function drawPurse(amount)
-    local num = Theme.font("caps", 17)
-    local label = Theme.font("capsSemi", 10)
-    local text = tostring(amount)
-    local w = 68 + num:getWidth(text) + Theme.trackedWidth("PURSE", label, 1.6)
-    local h = 44
-    local x, y = Theme.DESIGN_W - 40 - w, 30
-    Theme.glass(x, y, w, h, h / 2)
-    local cy = y + h / 2
-    Theme.coin(x + 24, cy, 9)
-    Theme.setColor(Theme.colors.goldPale)
-    Theme.print(text, x + 40, cy - num:getHeight() / 2 - 1, num)
-    Theme.setColor(Theme.colors.textMuted)
-    Theme.printTracked("PURSE", x + w - 18, cy - label:getHeight() / 2, label, 1.6, "right")
-    love.graphics.setColor(1, 1, 1, 1)
+    Theme.crownPurse(amount)
 end
 
 -- Small vector glyph for an item effect, drawn inside the stone orb.
@@ -467,6 +350,12 @@ local function drawGlyph(item, cx, cy)
             love.graphics.line(cx - dx, cy - dy, cx + dx, cy + dy)
         end
         love.graphics.circle("fill", cx, cy, 3, 12)
+    elseif effect == "cooldown_boost" then
+        -- Hourglass
+        love.graphics.line(cx - 10, cy - 15, cx + 10, cy - 15)
+        love.graphics.line(cx - 10, cy + 15, cx + 10, cy + 15)
+        love.graphics.line(cx - 8, cy - 15, cx + 8, cy + 15)
+        love.graphics.line(cx + 8, cy - 15, cx - 8, cy + 15)
     elseif effect == "speed_boost" then
         for k = 0, 1 do
             local ox = cx - 8 + k * 12
@@ -567,6 +456,16 @@ function ShopState:drawCard(item, r, hover, buyHover)
     else
         drawGlyph(item, cx, oy)
     end
+    if item.kind == "supply" and (item.stock or 0) > 0 then
+        -- How many are in the satchel
+        local f = Theme.font("caps", 13)
+        local t = "x" .. item.stock
+        local bw = math.max(28, f:getWidth(t) + 14)
+        Theme.solid(cx + 22, oy + 20, bw, 22, 11, { 0.16, 0.1, 0.07, 0.95 })
+        Theme.outline(cx + 22, oy + 20, bw, 22, 11, Theme.colors.goldLight, 1)
+        Theme.setColor(Theme.colors.goldPale)
+        Theme.print(t, cx + 22 + bw / 2, oy + 31 - f:getHeight() / 2 - 1, f, "center")
+    end
     if item.owned then
         Theme.seal(cx + 34, oy + 30, 14)
         Theme.setColor(Theme.colors.wax)
@@ -590,7 +489,7 @@ function ShopState:drawCard(item, r, hover, buyHover)
     local costText = tostring(item.cost)
     local w = 24 + costFont:getWidth(costText)
     local afford = self.resources >= item.cost
-    Theme.coin(cx - w / 2 + 9, r.y + 280, 9)
+    Theme.crown(cx - w / 2 + 9, r.y + 280, 9)
     Theme.setColor((item.owned or afford) and Theme.colors.goldPale or Theme.colors.danger)
     Theme.print(costText, cx - w / 2 + 24, r.y + 280 - costFont:getHeight() / 2 - 1, costFont)
 
@@ -676,12 +575,14 @@ function ShopState:draw()
         Theme.printTracked(self.notice.text:upper(), cx, 618, Theme.font("caps", 15), 1.6, "center")
     elseif soonReason then
         Theme.setColor(BODY)
-        Theme.print("Hero gear is coming soon: heroes do not join battles yet", cx, 616, Theme.font("italic", 17), "center")
+        Theme.print(soonReason, cx, 616, Theme.font("italic", 17), "center")
     elseif self.selectedItem then
         local item = self.selectedItem
-        local state = item.owned and "Owned" or (self:canBuy(item) and "Enter to buy" or "Not enough in your purse")
+        local held = item.kind == "supply" and ("  ·  in your satchel: " .. (item.stock or 0)) or ""
+        local state = item.owned and "Yours, working in every battle" or (self:canBuy(item) and "Enter to buy"
+            or (Treasury.hasProfile() and ("Need " .. (item.cost - self.resources) .. " more crowns") or "Start a campaign to buy"))
         Theme.setColor(BODY)
-        Theme.print(item.name .. "  ·  " .. state, cx, 616, Theme.font("italic", 17), "center")
+        Theme.print(item.name .. "  ·  " .. state .. held, cx, 616, Theme.font("italic", 17), "center")
     else
         Theme.setColor(BODY)
         Theme.print("Choose a ware", cx, 616, Theme.font("italic", 17), "center")
@@ -690,7 +591,8 @@ function ShopState:draw()
     Theme.setColor(Theme.colors.textMuted)
     Theme.print("Arrows choose   ·   Enter buys or opens a tab   ·   Esc  camp",
         cx, 690, Theme.font("italic", 15), "center")
-    Theme.print("Purchases are not kept after you leave the shop yet, and have no effect in battle",
+    Theme.print("Battles pay crowns: " .. Treasury.VICTORY .. " a victory, " .. Treasury.PER_STAR .. " a star, " ..
+        Treasury.FIRST_CLEAR .. " for a first clear, " .. Treasury.PER_WAVE_HELD .. " a wave held in defeat",
         cx, 712, Theme.font("italic", 14), "center")
 
     love.graphics.pop()

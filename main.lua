@@ -39,22 +39,28 @@ do
         local from = started and Gamestate.current() or nil
         started = true
         if from and from.draw and love.graphics and love.window.isOpen() then
-            local ok = pcall(function()
-                local w, h = love.graphics.getDimensions()
-                local canvas = transition and transition.canvas
-                if not canvas or canvas:getWidth() ~= w or canvas:getHeight() ~= h then
-                    canvas = love.graphics.newCanvas(w, h)
-                end
-                love.graphics.push("all")
+            local w, h = love.graphics.getDimensions()
+            local canvas = transition and transition.canvas
+            if not canvas or canvas:getWidth() ~= w or canvas:getHeight() ~= h then
+                canvas = love.graphics.newCanvas(w, h)
+            end
+            -- Snapshot the old screen; the graphics state is restored even
+            -- when its draw fails
+            love.graphics.push("all")
+            local ok, err = pcall(function()
                 love.graphics.setCanvas({ canvas, stencil = true })
                 love.graphics.clear(0, 0, 0, 1)
                 love.graphics.origin()
                 from:draw()
-                love.graphics.setCanvas()
-                love.graphics.pop()
-                transition = { canvas = canvas, t = 0, dur = Prefs.get("reduceMotion") and 0.08 or 0.28 }
             end)
-            if not ok then transition = nil end
+            love.graphics.setCanvas()
+            love.graphics.pop()
+            if ok then
+                transition = { canvas = canvas, t = 0, dur = Prefs.get("reduceMotion") and 0.08 or 0.28 }
+            else
+                print("Transition snapshot failed: " .. tostring(err))
+                transition = nil
+            end
         end
         return rawSwitch(to, ...)
     end

@@ -24,6 +24,8 @@ Input.actions = {
     { id = "ability2",  name = "Hero ability 2",        key = "w",      pad = "Not mapped" },
     { id = "ability3",  name = "Hero ability 3",        key = "e",      pad = "Not mapped" },
     { id = "hero",      name = "Select champion",       key = "h",      pad = "Not mapped" },
+    { id = "supply1",   name = "Use Repair Kit",        key = "r",      pad = "Not mapped" },
+    { id = "supply2",   name = "Use Freeze Potion",     key = "t",      pad = "Not mapped" },
     { id = "upgrade",   name = "Upgrade tower",         key = "u",      pad = "Not mapped" },
     { id = "sell",      name = "Sell tower",            key = "s",      pad = "X" },
     { id = "nextTower", name = "Next tower on the map", key = "tab",    pad = "RS" },

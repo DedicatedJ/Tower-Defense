@@ -403,6 +403,7 @@ function HubState:draw()
     Theme.backButton(self.backRect, "Menu", Theme.hit(self.backRect, mx, my))
     local title = FactionArt.title(self.selectedFaction)
     Theme.header(Theme.DESIGN_W / 2, (title and (title .. " · ") or "") .. "War Camp", "Muster Your Forces")
+    Theme.crownPurse(require('systems.treasury').balance())
 
     self:drawChampion()
     self:drawFactionCard()

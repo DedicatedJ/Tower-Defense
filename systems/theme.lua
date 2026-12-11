@@ -483,6 +483,50 @@ function Theme.coin(cx, cy, radius)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
+-- Gold crown: the campaign currency (crowns). r = half width.
+function Theme.crown(cx, cy, r)
+    local h = r * 1.1
+    local base = cy + h * 0.45
+    local pts = {
+        cx - r, base, cx - r, cy - h * 0.35, cx - r * 0.5, cy + h * 0.05,
+        cx, cy - h * 0.55, cx + r * 0.5, cy + h * 0.05, cx + r, cy - h * 0.35, cx + r, base,
+    }
+    love.graphics.setColor(0.97, 0.8, 0.36, 1)
+    for _, tri in ipairs(love.math.triangulate(pts)) do love.graphics.polygon("fill", tri) end
+    love.graphics.setColor(1, 0.93, 0.66, 1)
+    love.graphics.rectangle("fill", cx - r, base - h * 0.22, 2 * r, h * 0.22)
+    love.graphics.setColor(0.54, 0.39, 0.13, 1)
+    love.graphics.setLineWidth(1.3)
+    love.graphics.setLineJoin("bevel")
+    love.graphics.polygon("line", pts)
+    love.graphics.setLineJoin("miter")
+    love.graphics.circle("fill", cx, cy - h * 0.55, r * 0.14, 10)
+    love.graphics.circle("fill", cx - r, cy - h * 0.35, r * 0.12, 10)
+    love.graphics.circle("fill", cx + r, cy - h * 0.35, r * 0.12, 10)
+    love.graphics.setLineWidth(1)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Crowns capsule (shop, hub): top-right of the 1024 x 768 design space.
+function Theme.crownPurse(amount, x1, y)
+    local num = Theme.font("caps", 17)
+    local label = Theme.font("capsSemi", 10)
+    local text = tostring(amount)
+    local w = 68 + num:getWidth(text) + Theme.trackedWidth("CROWNS", label, 1.6)
+    local h = 44
+    local x = (x1 or (Theme.DESIGN_W - 40)) - w
+    y = y or 30
+    Theme.glass(x, y, w, h, h / 2)
+    local cy = y + h / 2
+    Theme.crown(x + 24, cy, 10)
+    Theme.setColor(Theme.colors.goldPale)
+    Theme.print(text, x + 40, cy - num:getHeight() / 2 - 1, num)
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.printTracked("CROWNS", x + w - 18, cy - label:getHeight() / 2, label, 1.6, "right")
+    love.graphics.setColor(1, 1, 1, 1)
+    return { x = x, y = y, width = w, height = h }
+end
+
 function Theme.heart(cx, cy, size, color)
     Theme.setColor(color or hex("#F0705E"))
     local s = size / 2

@@ -1,0 +1,145 @@
+-- Crowns: the campaign currency, kept in the profile. Battle gold stays in
+-- the battle; crowns are what a battle pays out and what the Quartermaster
+-- (states/shop.lua) takes.
+--
+--   Treasury.balance()               crowns in the active profile
+--   Treasury.buy(ware)               ok, message
+--   Treasury.owns(id) / stock(id)    relic owned / supplies held
+--   Treasury.useSupply(id)           takes one supply; true when there was one
+--   Treasury.bonuses()               relic bonuses for battle setup
+--   Treasury.payBattle(record, result)  pays the battle reward; returns
+--                                    { total, lines = { {amount, text} } }
+--
+-- Profile fields: crowns, crownsEarned, relics = {id = true},
+-- supplies = {id = count}.
+
+local Save = require 'systems.save'
+local Wares = require 'data.wares'
+
+local Treasury = {}
+
+-- Battle pay (crowns)
+Treasury.VICTORY = 60
+Treasury.PER_STAR = 20
+Treasury.FIRST_CLEAR = 100
+Treasury.PER_WAVE_HELD = 8   -- defeat: per wave fully held
+
+local function profile()
+    local p = Save.getCurrentProfile()
+    if not p then return nil end
+    if p.crowns == nil then
+        -- Profiles from before the treasury: pay what past victories would
+        -- have earned under the same rules, once.
+        local back = 0
+        for _, r in pairs(p.levelResults or {}) do
+            if (r.wins or 0) > 0 then
+                back = back + Treasury.VICTORY + Treasury.PER_STAR * (r.stars or 0) + Treasury.FIRST_CLEAR
+            end
+        end
+        p.crowns = back
+        p.crownsEarned = back
+        p.crownsBackPay = back
+    end
+    p.relics = p.relics or {}
+    p.supplies = p.supplies or {}
+    return p
+end
+
+local function save(p)
+    p.timestamp = os.time()
+    Save.saveProfile(p, Save.activeSlot())
+end
+
+function Treasury.balance()
+    local p = profile()
+    return p and p.crowns or 0
+end
+
+function Treasury.hasProfile()
+    return profile() ~= nil
+end
+
+function Treasury.owns(id)
+    local p = profile()
+    return p ~= nil and p.relics[id] == true
+end
+
+function Treasury.stock(id)
+    local p = profile()
+    return p and (p.supplies[id] or 0) or 0
+end
+
+function Treasury.buy(ware)
+    local p = profile()
+    if not p then return false, "No campaign loaded" end
+    if ware.kind == "relic" and p.relics[ware.id] then return false, ware.name .. " is already yours" end
+    if p.crowns < ware.cost then
+        return false, "Need " .. (ware.cost - p.crowns) .. " more crowns"
+    end
+    p.crowns = p.crowns - ware.cost
+    if ware.kind == "relic" then
+        p.relics[ware.id] = true
+    else
+        p.supplies[ware.id] = (p.supplies[ware.id] or 0) + 1
+    end
+    save(p)
+    return true
+end
+
+function Treasury.useSupply(id)
+    local p = profile()
+    if not p or (p.supplies[id] or 0) <= 0 then return false end
+    p.supplies[id] = p.supplies[id] - 1
+    save(p)
+    return true
+end
+
+function Treasury.bonuses()
+    local b = { towerDamage = 0, towerRange = 0, towerRate = 0, heroDamage = 0, heroCooldown = 0, heroSpeed = 0 }
+    local p = profile()
+    if not p then return b end
+    for id in pairs(p.relics) do
+        local w = Wares.get(id)
+        for k, v in pairs(w and w.bonus or {}) do b[k] = (b[k] or 0) + v end
+    end
+    return b
+end
+
+-- What a battle pays, without paying it (results preview and tests).
+function Treasury.reward(record, result)
+    local lines = {}
+    if record.victory then
+        lines[#lines + 1] = { Treasury.VICTORY, "Victory" }
+        local stars = result and result.stars or 1
+        if stars > 0 then
+            lines[#lines + 1] = { Treasury.PER_STAR * stars, stars .. (stars == 1 and " star" or " stars") }
+        end
+        if result and result.firstClear then
+            lines[#lines + 1] = { Treasury.FIRST_CLEAR, "First clear" }
+        end
+    else
+        local held = math.max(0, (record.wave or 1) - 1)
+        if held > 0 then
+            lines[#lines + 1] = { Treasury.PER_WAVE_HELD * held, held .. (held == 1 and " wave held" or " waves held") }
+        end
+    end
+    local total = 0
+    for _, l in ipairs(lines) do total = total + l[1] end
+    return { total = total, lines = lines }
+end
+
+function Treasury.payBattle(record, result)
+    local pay = Treasury.reward(record, result)
+    local p = profile()
+    if not p then
+        pay.unsaved = true
+        return pay
+    end
+    p.crowns = p.crowns + pay.total
+    p.crownsEarned = (p.crownsEarned or 0) + pay.total
+    save(p)
+    pay.balance = p.crowns
+    return pay
+end
+
+return Treasury

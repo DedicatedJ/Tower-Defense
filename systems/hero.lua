@@ -54,6 +54,8 @@ function Hero.new(game, data, x, y)
     self.facing = 1
     self.walk = 0
     self.target = nil
+    -- Gear from the Quartermaster (set by the battle, see GameState:initHero)
+    self.dmgMult, self.cdMult, self.speedMult = 1, 1, 1
     return self
 end
 
@@ -81,7 +83,7 @@ function Hero:update(dt)
     local moving = false
     if self.tx then
         local d = dist(self.x, self.y, self.tx, self.ty)
-        local step = Hero.SPEED * dt
+        local step = Hero.SPEED * (self.speedMult or 1) * dt
         if d <= step then
             self.x, self.y = self.tx, self.ty
             self.tx, self.ty = nil, nil
@@ -191,7 +193,7 @@ end
 
 function Hero:hit(e, amount)
     if not alive(e) then return end
-    e:takeDamage(amount)
+    e:takeDamage(amount * (self.dmgMult or 1))
     if e.dead then self.kills = self.kills + 1 end
 end
 
@@ -305,7 +307,7 @@ function Hero:cast(i)
             end
         elseif k == "burn" then
             for _, e in ipairs(self:foesWithin(fx.radius)) do
-                e:applyDotEffect(fx.dps * 0.5, fx.time, 0.5)
+                e:applyDotEffect(fx.dps * (self.dmgMult or 1) * 0.5, fx.time, 0.5)
             end
             self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.7, soft = true, color = { 1, 0.55, 0.25 } })
         elseif k == "hex" then
@@ -336,7 +338,7 @@ function Hero:cast(i)
             end
         end
     end
-    self.cooldowns[i] = ability.cooldown or 10
+    self.cooldowns[i] = (ability.cooldown or 10) * (self.cdMult or 1)
     self.flash[i] = 1
     self.casts = self.casts + 1
     return true, #notes > 0 and (ability.name .. ": " .. table.concat(notes, ", ")) or nil

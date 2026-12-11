@@ -121,8 +121,19 @@ function Results.prepare(game)
     d.broke = (not victory) and brokeThrough(game) or nil
     -- Only real spoils; a battle with no bounty shows no spoils row at all
     d.spoils = {}
-    if (st.bounty or 0) > 0 then
-        d.spoils[1] = { kind = "gold", title = "+" .. st.bounty .. " gold", note = "Bounty earned in battle" }
+    local gold = (st.bounty or 0) + (st.waveRewards or 0)
+    if gold > 0 then
+        d.spoils[1] = { kind = "gold", title = "+" .. gold .. " gold",
+            note = (st.waveRewards or 0) > 0 and "Bounty and wave rewards" or "Bounty earned in battle" }
+    end
+    -- Crowns paid into the campaign treasury (systems/treasury.lua)
+    local pay = game.payout
+    if pay and pay.total > 0 then
+        local parts = {}
+        for _, l in ipairs(pay.lines) do parts[#parts + 1] = l[2] end
+        local note = table.concat(parts, ", ")
+        if Theme.font("body", 13):getWidth(note) > (CW - 8) / 2 - 54 then note = "Into your treasury" end
+        d.spoils[#d.spoils + 1] = { kind = "crowns", title = "+" .. pay.total .. " crowns", note = note }
     end
     if victory and game.unlockedLevel and game.unlockedLevel.name then
         d.spoils[#d.spoils + 1] = { kind = "unlock", title = "New battlefield", note = game.unlockedLevel.name .. " unlocked" }
@@ -309,6 +320,10 @@ function Results.draw(game)
             love.graphics.circle("line", x + 30, y + 13, 2.2, 10)
             love.graphics.setLineJoin("miter")
             love.graphics.setLineWidth(1)
+        elseif c.kind == "crowns" then
+            Theme.solid(x, y, chipW, 46, 14, { 0.94, 0.82, 0.48, 0.18 })
+            Theme.outline(x, y, chipW, 46, 14, Theme.hex("#B08532"), 1)
+            Theme.crown(x + 24, y + 24, 13)
         else
             Theme.solid(x, y, chipW, 46, 14, { 0.54, 0.42, 0.2, 0.12 })
             Theme.coin(x + 24, y + 23, 12)

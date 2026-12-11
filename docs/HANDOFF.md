@@ -24,7 +24,7 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 
 1. **Save foundation** (section 1): one save API, settings that persist, slot handling. Everything else writes into it.
 2. **Campaign progression** (section 2): record wins, real per-level maps, unlocks from progress.
-3. **Economy** (section 3): one persistent currency; make shop and upgrades spend and keep it; wave rewards.
+3. **Economy** (section 3): done (crowns, wares, wave rewards); tower upgrades still need tiers that spend crowns (3.3).
 4. **Tower upgrade data** (section 3), **audio** (section 5). Heroes in battle are done (section 4).
 5. **Window scaling, tests, cleanup** (sections 6 to 8; window scaling is done).
 6. **UX follow-ups** (section 10.4).
@@ -40,7 +40,7 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 | 1.3 | Mid-battle save does not exist. `Save.saveGame` is a stub that only prints; there are no serializers. Pause > Save Game now saves the campaign profile only (honest label on screen). | `systems/save.lua` saveGame/loadGame; `states/pause.lua` saveGame | Decide if mid-battle saves are wanted. If yes: serialize towers/enemies/wave/gold and restore in `GameState`. | L |
 | 1.4 | **Fixed.** The last slot is stored in Prefs (`lastSlot`) and restored in `love.load` when its profile file exists. | | | |
 | 1.5 | **Partly fixed:** `loadProfile` now caches only the active slot, so previewing slots no longer switches profiles. `loadProfile` also makes the slot active (sets the cached profile). Any code that previews slots through it silently switches profiles; `setCurrentSlot` does not reload the cache, so the next save writes the old profile into the new slot. `load_game.lua` now reads slot files directly to avoid this. | `systems/save.lua` loadProfile, setCurrentSlot, getAllProfiles | Split into pure `readProfile(slot)` and `setActiveProfile(slot)`. | M |
-| 1.6 | **Partly fixed:** battle end now calls `Save.recordLevelResult`, but `GameState:gameOver` (~2421) still also calls `saveGameState`, which writes the battle fields below. Remove that call. Battle end writes battle-only fields into the profile (`lives`, `currentWave`, `resources` overwritten with leftover battle gold) and `victory` is sticky (`data.victory or gameState.victory`). Faction/hero are now saved as ids (fixed in this branch). | `systems/save.lua` saveGameState (~340-374); `states/game.lua` gameOver | Replace with `Save.recordLevelResult(levelId, victory, stats)` (see 2.1). | S |
+| 1.6 | **Fixed.** Battle end records the level result and pays crowns; the old `saveGameState` call (which overwrote profile fields with battle leftovers) is gone. `Save.saveGameState` has no callers now; delete it with 1.2. | | | |
 | 1.7 | **Fixed.** `Save.deleteProfile` with a confirm in load_game; onboarding asks for a commander name (`Save.setPlayerName`). Left over: Back on the name step leaves the new `PlayerN` profile in the slot because load_game writes it first. | `states/load_game.lua`, `states/onboarding.lua` | Write the profile only when the name step is confirmed. | S |
 | 1.8 | Autosave runs once and does nothing (stub). | `states/game.lua` enter; `systems/save.lua` autoSave (~175) | Remove, or autosave the profile after each battle once 2.1 exists. | S |
 
@@ -58,10 +58,10 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 
 | # | Issue | Where | What to do | Size |
 |---|---|---|---|---|
-| 3.1 | No persistent currency. Shop and upgrades spend a fake purse (`self.resources = 1000`) that is never read from or saved to the profile. Battle always starts with 200 gold and never reads the profile. | `states/shop.lua` (~32); `states/tower_upgrade.lua` (~34); `states/game.lua` setup | Pick a model (for example `profile.gold += battle reward`), read it on screen setup, save on spend. | M |
-| 3.2 | Shop purchases do nothing and are not kept. `owned` resets on every load; `purchaseItem` never applies the item effect (TODO). The screen shows a "Purchases are not kept" note until this is done. `systems/store.lua` / `systems/economy.lua` look like an intended backend but only tests use them. | `states/shop.lua` purchaseItem | Pick one backend, persist owned items, apply effects in battle/hero setup. Remove the footer note. | M |
+| 3.1 | **Fixed.** Crowns are the campaign currency, kept in the profile (`systems/treasury.lua`: `crowns`, `crownsEarned`, `relics`, `supplies`). Battles pay them at the end: 60 a victory, 20 a star, 100 for a first clear, 8 per wave held in a defeat; the results scroll lists the payout. Profiles from before the treasury get back pay for past victories by the same rules, once. Battle gold stays per battle. The shop and hub show the crowns purse. Left over: tower upgrades (3.3) do not spend crowns yet. | | | |
+| 3.2 | **Fixed.** Wares live in `data/wares.lua`. Relics (bought once) add tower damage, range, fire rate and hero damage, ability recharge and walk speed in every battle (`GameState:applyTowerBonuses`, `GameState:initHero`). Supplies stack: Gold Potion is used when a battle begins; Repair Kit and Freeze Potion are used from the battle's Satchel (R / T or click). `systems/store.lua` and `systems/economy.lua` remain unused; delete them. | | | |
 | 3.3 | No tower has upgrade tiers. The towers the game uses (HUMAN/ELF/DWARF sets in `systems/tower.lua`) define no `upgrades`; `data/factions.lua` has `upgradePaths` for towers the game never builds, in a different format. `profile.towerUpgrades` is never read or written; battle never applies upgrades. | `systems/tower.lua` (~20-107, `TowerInstance:upgrade`); `states/tower_upgrade.lua` | Write tiers as `{level, name, damage, range, attackSpeed, cost}` for archer, cannon, magic, frost, crossbow, bombard. Persist ranks in `profile.towerUpgrades`; apply in `GameState:loadTowerData`. | M |
-| 3.4 | No wave rewards or difficulty scaling. Gold comes only from kills; enemy stats are fixed (waves only grow in count). Reward/elite/boss logic in `systems/wave.lua` is unused. | `states/game.lua` update/generateWaveEnemies; `systems/wave.lua` | Wave-clear bonus and HP scaling per wave. | S-M |
+| 3.4 | **Fixed.** A cleared wave pays 15 + 3 x wave battle gold (shown on the cleared banner and in the results gold); foes gain 5% health per wave after the first, on top of the level's `hpScale` (`GameState.WAVE_*`). Reward/elite/boss logic in `systems/wave.lua` stays unused. | | | |
 | 3.5 | **Partly fixed:** click or Tab selects a built tower; its card shows stats and hold-to-sell (70% refund). Upgrade stays disabled with "No upgrade tiers yet" until 3.3. In-battle tower select / upgrade / sell does not exist. | `states/game.lua` | Click a built tower to show its card with Upgrade/Sell (the info card in the HUD is ready for it). | M |
 
 ## 4. Heroes and factions
@@ -180,8 +180,6 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 
 | Coming soon marker | Where | Remove when |
 |---|---|---|
-| Hero Gear tab | `states/shop.lua` `SOON_CATEGORIES` | 3.2 (gear effects on the hero) |
-| Shop footer note | `states/shop.lua` | 3.1 and 3.2 |
 | Tower rank track; Upgrade disabled | `states/tower_upgrade.lua`, battle tower card | 3.3 |
 | Prestige card and hub stat | `states/menu.lua`, `states/hub.lua` | 2.4 |
 | Achievements banner, `hero_legend` / `tower_synergy` | `states/achievement.lua` `SOON_IDS` | 2.5; hero levels for `hero_legend` |

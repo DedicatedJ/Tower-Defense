@@ -44,6 +44,13 @@ local prestigeBonuses = {
     }
 }
 
+-- Bonus table for one prestige level ({level, name, description}), or nil.
+function Prestige.getBonus(level)
+    return prestigeBonuses[level]
+end
+
+Prestige.MAX_LEVEL = #prestigeBonuses
+
 function Prestige.calculatePrestigePoints(gameState)
     local points = 0
     points = points + (gameState.waveNumber * 100)

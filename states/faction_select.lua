@@ -1,585 +1,432 @@
+-- Faction and hero select: three faction cards side by side, each with its
+-- towers and hero portraits. Picking a faction and a hero, then "March to
+-- War", saves both and goes to the hub (this screen replaces the old
+-- faction carousel + hero carousel pair).
+
 local FactionSelectState = {}
 FactionSelectState.__index = FactionSelectState
 
 local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
 local Factions = require 'data.factions'
+local FactionArt = require 'data.faction_art'
 local Error = require 'utils.error'
+local Theme = require 'systems.theme'
+
+-- Layout is designed at 1024 x 768 and scaled to fit the window.
+local DESIGN_W, DESIGN_H = 1024, 768
+local CARD = { top = 0, width = 280, gap = 28, pad = 18, portraitW = 116, portraitH = 92, nameH = 26 }
 
 function FactionSelectState.new()
     local self = setmetatable({}, FactionSelectState)
-    
-    self.title = "Select Your Faction"
+    self.timer = Timer.new()
     self.factions = {}
-    self.selectedFaction = nil
-    self.buttons = {}
-    self.backButton = nil
-    self.background = nil
-    self.timer = Timer.new() -- Add timer instance
-    self.currentFactionIndex = 1 -- Track the current faction index for carousel
-    self.carouselTransitioning = false -- Flag to prevent rapid transitions
-    
+    self.selectedIndex = 1
+    self.heroIndex = {}
     return self
 end
 
 function FactionSelectState:init()
-    -- Load background image
-    local success = pcall(function()
-        self.background = love.graphics.newImage("sprites/ui/backgrounds/faction_select.jpg")
-    end)
-    
-    if not success then
-        self.background = nil
-    end
-    
-    -- Load factions directly from the Factions data
+    self.background = Theme.image("sprites/ui/backgrounds/faction_select.jpg")
+
     self.factions = {}
-    for id, factionData in pairs(Factions) do
-        -- Create a reference to the original faction data to ensure heroes are correctly passed
-        local faction = {
-            id = id,
-            name = factionData.name,
-            description = factionData.description,
-            color = factionData.color,
-            heroes = factionData.heroes
-        }
-        
-        -- Debug output
-        print("Loading faction: " .. id)
-        print("Number of heroes: " .. (faction.heroes and #faction.heroes or 0))
-        if faction.heroes then
-            for i, hero in ipairs(faction.heroes) do
-                print("  Hero " .. i .. ": " .. hero.name)
-            end
+    for _, id in ipairs(FactionArt.order) do
+        local data = Factions[id]
+        if data then
+            table.insert(self.factions, {
+                id = id,
+                name = data.name,
+                description = data.description,
+                color = data.color,
+                heroes = data.heroes or {},
+                towers = data.towers or {},
+                art = FactionArt.factions[id],
+            })
         end
-        
-        table.insert(self.factions, faction)
     end
-    
-    -- Create UI elements
-    self:createUI()
-end
-
-function FactionSelectState:createUI()
-    -- Title (moved to center bottom)
-    self.titleText = {
-        text = self.title,
-        x = love.graphics.getWidth() / 2,
-        y = love.graphics.getHeight() - 100, -- Bottom position
-        font = fonts.title
-    }
-    
-    -- Back button (moved to top left)
-    self.backButton = {
-        text = "Back to Menu",
-        x = 20,
-        y = 20,
-        width = 180,
-        height = 50,
-        hovered = false
-    }
-    
-    -- Carousel navigation arrows
-    self.leftArrow = {
-        x = love.graphics.getWidth() / 4 - 30,
-        y = love.graphics.getHeight() / 2,
-        width = 60,
-        height = 60,
-        hovered = false
-    }
-    
-    self.rightArrow = {
-        x = love.graphics.getWidth() * 3/4 - 30,
-        y = love.graphics.getHeight() / 2,
-        width = 60,
-        height = 60,
-        hovered = false
-    }
-    
-    -- Set up carousel positions
-    self:updateCarouselPositions()
-end
-
-function FactionSelectState:updateCarouselPositions()
-    -- Clear existing buttons
-    self.buttons = {}
-    
-    local centerX = love.graphics.getWidth() / 2
-    local centerY = love.graphics.getHeight() / 2
-    
-    local cardWidth = 300
-    local cardHeight = 360
-    local sideCardScale = 0.7 -- Scale for cards on the sides
-    
-    -- Calculate positions for visible cards (3 at a time)
-    local totalFactions = #self.factions
-    
-    for i = 1, totalFactions do
-        local relativeIndex = (i - self.currentFactionIndex) % totalFactions
-        if relativeIndex > totalFactions / 2 then
-            relativeIndex = relativeIndex - totalFactions
-        end
-        
-        local x, y, scale, alpha, zIndex
-        
-        if relativeIndex == 0 then
-            -- Center card (current selection)
-            x = centerX - cardWidth / 2
-            y = centerY - cardHeight / 2 + 30 -- Slightly lower
-            scale = 1.0
-            alpha = 1.0
-            zIndex = 3
-        elseif relativeIndex == -1 or relativeIndex == (totalFactions - 1) then
-            -- Left card - showing about 30% of the card
-            x = centerX - cardWidth * 1.2
-            y = centerY - cardHeight / 2 * sideCardScale
-            scale = sideCardScale
-            alpha = 0.7
-            zIndex = 1
-        elseif relativeIndex == 1 then
-            -- Right card - showing about 30% of the card
-            x = centerX + cardWidth * 0.5
-            y = centerY - cardHeight / 2 * sideCardScale
-            scale = sideCardScale
-            alpha = 0.7
-            zIndex = 1
-        else
-            -- Off-screen cards
-            if relativeIndex < 0 then
-                x = centerX - cardWidth * 2.0
-            else
-                x = centerX + cardWidth * 1.3
-            end
-            y = centerY - cardHeight / 2
-            scale = sideCardScale * 0.8
-            alpha = 0
-            zIndex = 0
-        end
-        
-        -- Create faction button
-        self.buttons[i] = {
-            x = x,
-            y = y,
-            width = cardWidth,
-            height = cardHeight,
-            faction = self.factions[i],
-            hovered = false,
-            scale = scale,
-            alpha = alpha,
-            zIndex = zIndex,
-            originalIndex = i
-        }
-    end
-    
-    -- Sort buttons by zIndex to ensure proper drawing order
-    table.sort(self.buttons, function(a, b) return a.zIndex < b.zIndex end)
-    
-    -- Update selected faction
-    self.selectedFaction = self.factions[self.currentFactionIndex]
-end
-
-function FactionSelectState:nextFaction()
-    if self.carouselTransitioning then return end
-    
-    self.carouselTransitioning = true
-    self.currentFactionIndex = self.currentFactionIndex % #self.factions + 1
-    self:updateCarouselPositions()
-    
-    -- Play sound
-    playSound('sfx', 'buttonClick')
-    
-    -- Reset transition flag after a short delay
-    self.timer:after(0.3, function() self.carouselTransitioning = false end)
-end
-
-function FactionSelectState:previousFaction()
-    if self.carouselTransitioning then return end
-    
-    self.carouselTransitioning = true
-    self.currentFactionIndex = self.currentFactionIndex - 1
-    if self.currentFactionIndex < 1 then self.currentFactionIndex = #self.factions end
-    self:updateCarouselPositions()
-    
-    -- Play sound
-    playSound('sfx', 'buttonClick')
-    
-    -- Reset transition flag after a short delay
-    self.timer:after(0.3, function() self.carouselTransitioning = false end)
+    for i = 1, #self.factions do self.heroIndex[i] = 1 end
 end
 
 function FactionSelectState:enter()
-    -- Reset selected faction
-    self.selectedFaction = nil
-    gameState.selectedFaction = nil
-    
-    -- Set initial faction index
-    self.currentFactionIndex = 1
-    self:updateCarouselPositions()
-    
-    -- Play faction select music if available
-    -- playSound('music', 'faction_select')
+    -- Start on the saved choice when there is one
+    local profile = gameState
+    if profile and profile.selectedFaction then
+        for i, f in ipairs(self.factions) do
+            if f.id == profile.selectedFaction then
+                self.selectedIndex = i
+                for h, hero in ipairs(f.heroes) do
+                    if hero.id == profile.selectedHero then self.heroIndex[i] = h end
+                end
+            end
+        end
+    end
+    self:layout()
 end
 
 function FactionSelectState:update(dt)
-    -- Update timers
     self.timer:update(dt)
-    
-    -- Update error notifications
     Error.update(dt)
 end
 
-function FactionSelectState:draw()
-    -- Draw background
-    love.graphics.setColor(1, 1, 1, 1)
-    if self.background then
-        love.graphics.draw(
-            self.background, 
-            0, 0, 
-            0, 
-            love.graphics.getWidth() / self.background:getWidth(),
-            love.graphics.getHeight() / self.background:getHeight()
-        )
-    else
-        -- Fallback gradient background
-        local gradient = {
-            {0, 0.1, 0.3, 1},  -- Deep blue at top
-            {0.2, 0.2, 0.4, 1} -- Lighter blue at bottom
-        }
-        
-        for i = 0, love.graphics.getHeight() do
-            local t = i / love.graphics.getHeight()
-            local r = gradient[1][1] * (1-t) + gradient[2][1] * t
-            local g = gradient[1][2] * (1-t) + gradient[2][2] * t
-            local b = gradient[1][3] * (1-t) + gradient[2][3] * t
-            love.graphics.setColor(r, g, b, 1)
-            love.graphics.line(0, i, love.graphics.getWidth(), i)
+------------------------------------------------------------------------
+-- Layout (design coordinates)
+------------------------------------------------------------------------
+
+local function towerLine(faction)
+    local parts = {}
+    for _, t in ipairs(faction.towers) do
+        parts[#parts + 1] = t.name .. " " .. tostring(t.cost)
+    end
+    return table.concat(parts, " · ")
+end
+
+function FactionSelectState:layout()
+    local inner = CARD.width - CARD.pad * 2
+    local blurbFont, towerFont = Theme.font("italic", 15), Theme.font("body", 14)
+
+    -- Equal card heights: size to the longest blurb and tower list
+    local blurbLines, towerLines = 1, 1
+    for _, f in ipairs(self.factions) do
+        f.blurbLines = Theme.wrap(f.art.blurb, blurbFont, inner)
+        f.towerText = towerLine(f)
+        f.towerLines = Theme.wrap(f.towerText, towerFont, inner)
+        blurbLines = math.max(blurbLines, #f.blurbLines)
+        towerLines = math.max(towerLines, #f.towerLines)
+    end
+    self.blurbLH, self.towerLH = 20, 18
+    local cardH = 20 + 46 + 8 + 24 + 4 + blurbLines * self.blurbLH + 10 + towerLines * self.towerLH
+        + 16 + CARD.portraitH + CARD.nameH + 18
+
+    local totalW = #self.factions * CARD.width + (#self.factions - 1) * CARD.gap
+    local x0 = (DESIGN_W - totalW) / 2
+    local headerBottom, footerTop = 112, 634
+    local top = headerBottom + (footerTop - headerBottom - cardH) / 2
+
+    for i, f in ipairs(self.factions) do
+        f.rect = { x = x0 + (i - 1) * (CARD.width + CARD.gap), y = top, width = CARD.width, height = cardH }
+        -- hero portraits, centered as a group at the card bottom
+        local n = math.max(1, #f.heroes)
+        local gap = 12
+        local groupW = n * CARD.portraitW + (n - 1) * gap
+        local px = f.rect.x + (CARD.width - groupW) / 2
+        local py = f.rect.y + cardH - 18 - CARD.portraitH - CARD.nameH
+        f.heroRects = {}
+        for h = 1, #f.heroes do
+            f.heroRects[h] = { x = px + (h - 1) * (CARD.portraitW + gap), y = py,
+                width = CARD.portraitW, height = CARD.portraitH + CARD.nameH }
         end
     end
-    
-    -- Draw title with glow effect at bottom center
-    local titleWidth = self.titleText.font:getWidth(self.titleText.text)
-    
-    -- Draw semi-transparent background box for title
-    local padding = 20
-    local titleBoxWidth = titleWidth + (padding * 2)
-    local titleBoxHeight = 60
-    love.graphics.setColor(0, 0, 0, 0.7)
-    love.graphics.rectangle(
-        "fill",
-        self.titleText.x - titleBoxWidth/2,
-        self.titleText.y - titleBoxHeight/2 + 5,
-        titleBoxWidth,
-        titleBoxHeight,
-        10, 10
-    )
-    
-    -- Black outline for title box
-    love.graphics.setColor(1, 1, 1, 0.3)
-    love.graphics.rectangle(
-        "line",
-        self.titleText.x - titleBoxWidth/2,
-        self.titleText.y - titleBoxHeight/2 + 5,
-        titleBoxWidth,
-        titleBoxHeight,
-        10, 10
-    )
-    
-    -- Black shadow for title (slightly offset for depth)
-    love.graphics.setColor(0, 0, 0, 0.9)
-    love.graphics.setFont(self.titleText.font)
-    love.graphics.print(
-        self.titleText.text, 
-        self.titleText.x - titleWidth/2 + 2, 
-        self.titleText.y + 2
-    )
-    
-    -- Draw actual title with a medieval gold color
-    love.graphics.setColor(0.95, 0.85, 0.5, 1)
-    love.graphics.setFont(self.titleText.font)
-    love.graphics.print(
-        self.titleText.text, 
-        self.titleText.x - titleWidth/2, 
-        self.titleText.y
-    )
-    
-    -- Draw faction cards in carousel style (sorted by zIndex)
-    for _, button in ipairs(self.buttons) do
-        local faction = button.faction
-        
-        -- Skip if not visible
-        if button.alpha <= 0 then goto continue end
-        
-        -- Apply alpha
-        love.graphics.setColor(1, 1, 1, button.alpha)
-        
-        -- Button background with transparency
-        love.graphics.setColor(0, 0, 0, 0.5 * button.alpha)
-        love.graphics.rectangle("fill", button.x, button.y, button.width * button.scale, button.height * button.scale, 10, 10)
-        
-        -- Button border based on faction color
-        local borderWidth = 3
-        if button.zIndex == 3 then  -- Center card
-            -- Black outline (thicker for better visibility)
-            love.graphics.setColor(0, 0, 0, 1.0 * button.alpha)
-            love.graphics.setLineWidth(8)
-            love.graphics.rectangle("line", button.x, button.y, button.width * button.scale, button.height * button.scale, 10, 10)
-            
-            -- Glowing border for center card (inside the black outline)
-            love.graphics.setColor(faction.color[1], faction.color[2], faction.color[3], 1.0 * button.alpha)
-            love.graphics.setLineWidth(3)
-            love.graphics.rectangle("line", button.x + 4, button.y + 4, button.width * button.scale - 8, button.height * button.scale - 8, 8, 8)
-            
-            -- Draw highlight glow
-            love.graphics.setColor(faction.color[1], faction.color[2], faction.color[3], 0.3 * button.alpha)
-            love.graphics.rectangle("fill", button.x, button.y, button.width * button.scale, button.height * button.scale, 10, 10)
+
+    self.backRect = { x = 40, y = 30, width = 104, height = 44 }
+
+    local btnFont = Theme.font("caps", 15)
+    local btnW = Theme.trackedWidth("MARCH TO WAR", btnFont, 1.8) + 68 + 28
+    self.marchRect = { x = (DESIGN_W - btnW) / 2, y = 682, width = btnW, height = 52 }
+end
+
+-- Window <-> design transform
+function FactionSelectState:transform()
+    local w, h = love.graphics.getDimensions()
+    local s = math.min(1, w / DESIGN_W, h / DESIGN_H)
+    return s, (w - DESIGN_W * s) / 2, (h - DESIGN_H * s) / 2
+end
+
+function FactionSelectState:toDesign(x, y)
+    local s, ox, oy = self:transform()
+    return (x - ox) / s, (y - oy) / s
+end
+
+------------------------------------------------------------------------
+-- Drawing
+------------------------------------------------------------------------
+
+-- Arch-topped portrait frame as a polygon (semicircle top, rounded bottom).
+local function archPoints(x, y, w, h, rBottom)
+    local pts = {}
+    local r = w / 2
+    local cx, cy = x + r, y + r
+    for i = 0, 24 do
+        local a = math.pi + i * math.pi / 24
+        pts[#pts + 1] = cx + math.cos(a) * r
+        pts[#pts + 1] = cy + math.sin(a) * r
+    end
+    for i = 0, 6 do -- bottom-right corner
+        local a = i * (math.pi / 2) / 6
+        pts[#pts + 1] = x + w - rBottom + math.cos(a) * rBottom
+        pts[#pts + 1] = y + h - rBottom + math.sin(a) * rBottom
+    end
+    for i = 0, 6 do -- bottom-left corner
+        local a = math.pi / 2 + i * (math.pi / 2) / 6
+        pts[#pts + 1] = x + rBottom + math.cos(a) * rBottom
+        pts[#pts + 1] = y + h - rBottom + math.sin(a) * rBottom
+    end
+    return pts
+end
+
+function FactionSelectState:drawHero(f, h, rect, cardSelected, hover)
+    local hero = f.heroes[h]
+    local accent = Theme.factionColors[f.id] or Theme.colors.goldLight
+    local on = cardSelected and self.heroIndex[self.selectedIndex] == h
+    local pts = archPoints(rect.x, rect.y, rect.width, rect.height, 12)
+
+    if on then
+        love.graphics.setColor(accent[1], accent[2], accent[3], 0.35)
+        love.graphics.setLineWidth(8)
+        love.graphics.polygon("line", pts)
+    end
+
+    Theme.withMask(function() love.graphics.polygon("fill", pts) end, function()
+        love.graphics.setColor(0, 0, 0, 0.35)
+        love.graphics.rectangle("fill", rect.x, rect.y, rect.width, rect.height)
+        local img = Theme.image(FactionArt.portrait(hero))
+        if img then
+            Theme.drawCover(img, rect.x, rect.y, rect.width, CARD.portraitH, 0.5, 0.12)
         else
-            -- Black outline for side cards (thicker)
-            love.graphics.setColor(0, 0, 0, 1.0 * button.alpha)
-            love.graphics.setLineWidth(5)
-            love.graphics.rectangle("line", button.x, button.y, button.width * button.scale, button.height * button.scale, 10, 10)
-            
-            -- Colored inner border
-            love.graphics.setColor(faction.color[1], faction.color[2], faction.color[3], 0.7 * button.alpha)
-            love.graphics.setLineWidth(2)
-            love.graphics.rectangle("line", button.x + 3, button.y + 3, button.width * button.scale - 6, button.height * button.scale - 6, 8, 8)
+            Theme.shield(rect.x + rect.width / 2, rect.y + CARD.portraitH / 2 + 6, 46, f.art.sigil, accent)
         end
-        
-        -- Reset line width
+        love.graphics.setColor(0.08, 0.05, 0.03, 0.85)
+        love.graphics.rectangle("fill", rect.x, rect.y + CARD.portraitH, rect.width, CARD.nameH)
+        if hover and not on then
+            love.graphics.setColor(1, 0.95, 0.8, 0.08)
+            love.graphics.rectangle("fill", rect.x, rect.y, rect.width, rect.height)
+        end
+    end)
+
+    if on then
+        Theme.setColor(accent)
+        love.graphics.setLineWidth(2)
+    else
+        love.graphics.setColor(0.83, 0.67, 0.31, 0.35)
         love.graphics.setLineWidth(1)
-        
-        -- Draw faction emblem/banner (placeholder with faction colors)
-        love.graphics.setColor(faction.color[1], faction.color[2], faction.color[3], 0.7 * button.alpha)
-        love.graphics.rectangle(
-            "fill", 
-            button.x + 30 * button.scale, 
-            button.y + 30 * button.scale, 
-            (button.width - 60) * button.scale, 
-            80 * button.scale, 
-            5, 5
-        )
-        
-        -- Draw faction name with elegant styling
-        love.graphics.setColor(1, 1, 1, button.alpha)
-        love.graphics.setFont(fonts.title)
-        local nameWidth = fonts.title:getWidth(faction.name) * button.scale
-        love.graphics.print(
-            faction.name, 
-            button.x + (button.width * button.scale - nameWidth) / 2, 
-            button.y + 130 * button.scale,
-            0, button.scale, button.scale
-        )
-        
-        -- Draw faction description only for center card
-        if button.zIndex == 3 then
-            love.graphics.setFont(fonts.main)
-            local descLines = self:wrapText(faction.description, button.width - 40)
-            for i, line in ipairs(descLines) do
-                local lineWidth = fonts.main:getWidth(line)
-                love.graphics.print(
-                    line, 
-                    button.x + (button.width - lineWidth) / 2, 
-                    button.y + 180 + (i-1) * 20
-                )
-            end
-            
-            -- Draw number of heroes
-            local heroCount = faction.heroes and #faction.heroes or 0
-            local heroText = heroCount .. " Heroes Available"
-            local heroTextWidth = fonts.main:getWidth(heroText)
-            
-            love.graphics.setColor(1, 1, 1, 0.8)
-            love.graphics.print(
-                heroText, 
-                button.x + (button.width - heroTextWidth) / 2, 
-                button.y + button.height - 30
-            )
-        end
-        
-        ::continue::
     end
-    
-    -- Draw navigation arrows
-    -- Left arrow
-    love.graphics.setColor(1, 1, 1, self.leftArrow.hovered and 1 or 0.7)
-    love.graphics.polygon(
-        "fill",
-        self.leftArrow.x + self.leftArrow.width * 0.8, self.leftArrow.y - self.leftArrow.height * 0.4,
-        self.leftArrow.x + self.leftArrow.width * 0.8, self.leftArrow.y + self.leftArrow.height * 0.4,
-        self.leftArrow.x + self.leftArrow.width * 0.2, self.leftArrow.y
-    )
-    
-    -- Right arrow
-    love.graphics.setColor(1, 1, 1, self.rightArrow.hovered and 1 or 0.7)
-    love.graphics.polygon(
-        "fill",
-        self.rightArrow.x + self.rightArrow.width * 0.2, self.rightArrow.y - self.rightArrow.height * 0.4,
-        self.rightArrow.x + self.rightArrow.width * 0.2, self.rightArrow.y + self.rightArrow.height * 0.4,
-        self.rightArrow.x + self.rightArrow.width * 0.8, self.rightArrow.y
-    )
-    
-    -- Draw back button with nice styling (moved to top left)
-    love.graphics.setColor(0, 0, 0, 0.7)
-    love.graphics.rectangle("fill", self.backButton.x, self.backButton.y, self.backButton.width, self.backButton.height, 10, 10)
-    
-    if self.backButton.hovered then
-        love.graphics.setColor(1, 1, 1, 0.4)
-        love.graphics.rectangle("fill", self.backButton.x, self.backButton.y, self.backButton.width, self.backButton.height, 10, 10)
+    love.graphics.polygon("line", pts)
+    love.graphics.setLineWidth(1)
+
+    local font = Theme.font("capsSemi", 12)
+    Theme.setColor(Theme.colors.textBright)
+    Theme.printTracked(hero.name:upper(), rect.x + rect.width / 2,
+        rect.y + CARD.portraitH + (CARD.nameH - font:getHeight()) / 2, font, 0.5, "center")
+end
+
+function FactionSelectState:drawCard(i, f, hoverX, hoverY)
+    local r = f.rect
+    local selected = i == self.selectedIndex
+    local accent = Theme.factionColors[f.id] or Theme.colors.goldLight
+    local cardHover = Theme.hit(r, hoverX, hoverY)
+
+    if selected then
+        Theme.shadow(r.x, r.y, r.width, r.height, 20, { alpha = 0.5, spread = 18, offsetY = 12 })
+        love.graphics.setColor(accent[1], accent[2], accent[3], 0.13)
+        love.graphics.setLineWidth(5)
+        love.graphics.rectangle("line", r.x - 2.5, r.y - 2.5, r.width + 5, r.height + 5, 22, 22, 32)
+        love.graphics.setLineWidth(1)
+    else
+        Theme.shadow(r.x, r.y, r.width, r.height, 20, { alpha = 0.35, spread = 14, offsetY = 10 })
     end
-    
-    love.graphics.setColor(1, 1, 1, 0.8)
-    love.graphics.rectangle("line", self.backButton.x, self.backButton.y, self.backButton.width, self.backButton.height, 10, 10)
-    
-    love.graphics.setColor(1, 1, 1, 1)
-    local backTextWidth = fonts.main:getWidth(self.backButton.text)
-    love.graphics.print(
-        self.backButton.text, 
-        self.backButton.x + (self.backButton.width - backTextWidth) / 2, 
-        self.backButton.y + 15
-    )
-    
-    -- Draw error notifications
+    Theme.solid(r.x, r.y, r.width, r.height, 20, { 30 / 255, 22 / 255, 16 / 255, 0.8 })
+    if selected then
+        Theme.outline(r.x, r.y, r.width, r.height, 20, accent, 1.5)
+    else
+        Theme.outline(r.x, r.y, r.width, r.height, 20, { 0.83, 0.67, 0.31, 0.28 }, 1)
+    end
+
+    local cx = r.x + r.width / 2
+    local y = r.y + 20
+    Theme.shield(cx, y + 23, 40, f.art.sigil, accent)
+    y = y + 46 + 8
+
+    Theme.setColor(accent)
+    Theme.printTracked(f.art.title:upper(), cx, y, Theme.font("caps", 17), 1, "center")
+    y = y + 24 + 4
+
+    local blurbFont = Theme.font("italic", 15)
+    Theme.setColor(Theme.hex("#D6C4A4"))
+    for _, line in ipairs(f.blurbLines) do
+        Theme.print(line, cx, y, blurbFont, "center")
+        y = y + self.blurbLH
+    end
+    y = y + 10
+
+    local towerFont = Theme.font("body", 14)
+    Theme.setColor(Theme.hex("#BBA888"))
+    for _, line in ipairs(f.towerLines) do
+        Theme.print(line, cx, y, towerFont, "center")
+        y = y + self.towerLH
+    end
+
+    for h, hr in ipairs(f.heroRects) do
+        self:drawHero(f, h, hr, selected, Theme.hit(hr, hoverX, hoverY))
+    end
+
+    -- Dim the cards that are not chosen
+    if not selected then
+        Theme.solid(r.x, r.y, r.width, r.height, 20, { 0.05, 0.03, 0.02, cardHover and 0.12 or 0.3 })
+    end
+end
+
+local function drawSwords(cx, cy, color)
+    Theme.setColor(color)
+    love.graphics.setLineWidth(2)
+    love.graphics.setLineStyle("smooth")
+    -- two crossed blades with guards
+    love.graphics.line(cx - 7, cy - 7, cx + 6, cy + 6)
+    love.graphics.line(cx + 7, cy - 7, cx - 6, cy + 6)
+    love.graphics.line(cx + 2, cy + 7, cx + 7, cy + 2)
+    love.graphics.line(cx - 2, cy + 7, cx - 7, cy + 2)
+    love.graphics.line(cx + 6, cy + 6, cx + 9, cy + 9)
+    love.graphics.line(cx - 6, cy + 6, cx - 9, cy + 9)
+    love.graphics.setLineWidth(1)
+end
+
+function FactionSelectState:draw()
+    Theme.background(self.background, {
+        stops = { { 0.055, 0.04, 0.03, 0.74 }, { 0.055, 0.04, 0.03, 0.86 } },
+    })
+
+    local s, ox, oy = self:transform()
+    local mx, my = self:toDesign(love.mouse.getPosition())
+    love.graphics.push()
+    love.graphics.translate(ox, oy)
+    love.graphics.scale(s, s)
+
+    -- Back
+    local back = self.backRect
+    local backHover = Theme.hit(back, mx, my)
+    Theme.ghostButton(back, "", { hover = backHover })
+    local backFont = Theme.font("capsSemi", 12)
+    Theme.setColor(backHover and Theme.colors.goldPale or Theme.colors.text)
+    love.graphics.setLineWidth(2.2)
+    love.graphics.line(back.x + 26, back.y + 16, back.x + 20, back.y + 22, back.x + 26, back.y + 28)
+    love.graphics.setLineWidth(1)
+    Theme.printTracked("MENU", back.x + 36, back.y + (back.height - backFont:getHeight()) / 2, backFont, 1, "left")
+
+    -- Header
+    local cx = DESIGN_W / 2
+    Theme.setColor(Theme.colors.gold)
+    Theme.printTracked("NEW CAMPAIGN", cx, 32, Theme.font("caps", 11), 3.3, "center")
+    Theme.printShadowed("Choose Your Allegiance", cx, 48, Theme.font("display", 30), Theme.colors.textBright, "center")
+    Theme.divider(cx, 100, 100)
+
+    -- Cards
+    for i, f in ipairs(self.factions) do
+        self:drawCard(i, f, mx, my)
+    end
+
+    -- Champion line
+    local f = self.factions[self.selectedIndex]
+    local hero = f and f.heroes[self.heroIndex[self.selectedIndex]]
+    if hero then
+        local lead, name = "Your champion: ", hero.name .. " of the " .. f.art.title
+        local leadFont, nameFont = Theme.font("italic", 16), Theme.font("capsSemi", 15)
+        local w = leadFont:getWidth(lead) + nameFont:getWidth(name)
+        local x = cx - w / 2
+        Theme.setColor(Theme.hex("#D6C4A4"))
+        Theme.print(lead, x, 648, leadFont)
+        Theme.setColor(Theme.colors.textBright)
+        Theme.print(name, x + leadFont:getWidth(lead), 650, nameFont)
+    end
+
+    -- March to War, with ornament lines on both sides
+    local m = self.marchRect
+    local marchHover = Theme.hit(m, mx, my)
+    Theme.giltButton(m, "", { hover = marchHover })
+    local font = Theme.font("caps", 15)
+    local textW = Theme.trackedWidth("MARCH TO WAR", font, 1.8)
+    local groupX = m.x + (m.width - (textW + 28)) / 2
+    drawSwords(groupX + 9, m.y + m.height / 2, Theme.colors.inkButton)
+    Theme.setColor(Theme.colors.inkButton)
+    Theme.printTracked("MARCH TO WAR", groupX + 28, m.y + (m.height - font:getHeight()) / 2, font, 1.8, "left")
+
+    local midY = m.y + m.height / 2
+    Theme.setColor(Theme.colors.gold)
+    love.graphics.line(m.x - 128, midY, m.x - 32, midY)
+    love.graphics.line(m.x + m.width + 32, midY, m.x + m.width + 128, midY)
+    Theme.diamond(m.x - 24, midY, 6, Theme.colors.gold)
+    Theme.diamond(m.x + m.width + 24, midY, 6, Theme.colors.gold)
+
+    love.graphics.pop()
     Error.draw()
 end
 
--- Helper function to wrap text
-function FactionSelectState:wrapText(text, width)
-    local lines = {}
-    local spaceWidth = fonts.main:getWidth(' ')
-    local currentLine = ""
-    local currentWidth = 0
-    
-    for word in text:gmatch("%S+") do
-        local wordWidth = fonts.main:getWidth(word)
-        
-        if currentWidth + wordWidth <= width then
-            if currentLine ~= "" then
-                currentLine = currentLine .. " " 
-                currentWidth = currentWidth + spaceWidth
-            end
-            currentLine = currentLine .. word
-            currentWidth = currentWidth + wordWidth
-        else
-            table.insert(lines, currentLine)
-            currentLine = word
-            currentWidth = wordWidth
-        end
-    end
-    
-    if currentLine ~= "" then
-        table.insert(lines, currentLine)
-    end
-    
-    return lines
-end
+------------------------------------------------------------------------
+-- Input
+------------------------------------------------------------------------
 
 function FactionSelectState:mousepressed(x, y, button)
-    if button == 1 then
-        -- Check faction buttons
-        for _, button in ipairs(self.buttons) do
-            if button.zIndex == 3 and self:isPointInButton(x, y, button) then
-                -- Play click sound
+    if button ~= 1 then return end
+    local mx, my = self:toDesign(x, y)
+
+    if Theme.hit(self.backRect, mx, my) then
+        playSound('sfx', 'buttonClick')
+        self:goBack()
+        return
+    end
+    if Theme.hit(self.marchRect, mx, my) then
+        playSound('sfx', 'buttonClick')
+        self:confirm()
+        return
+    end
+    for i, f in ipairs(self.factions) do
+        for h, hr in ipairs(f.heroRects) do
+            if Theme.hit(hr, mx, my) then
                 playSound('sfx', 'buttonClick')
-                
-                -- Select faction
-                self:selectFaction(button.faction)
+                self.selectedIndex = i
+                self.heroIndex[i] = h
                 return
             end
         end
-        
-        -- Check left arrow
-        if self:isPointInButton(x, y, self.leftArrow) then
-            self:previousFaction()
-            return
-        end
-        
-        -- Check right arrow
-        if self:isPointInButton(x, y, self.rightArrow) then
-            self:nextFaction()
-            return
-        end
-        
-        -- Check back button
-        if self:isPointInButton(x, y, self.backButton) then
-            -- Play click sound
-            playSound('sfx', 'buttonClick')
-            
-            -- Go back to menu
-            self:goBack()
+        if Theme.hit(f.rect, mx, my) then
+            if self.selectedIndex ~= i then playSound('sfx', 'buttonClick') end
+            self.selectedIndex = i
             return
         end
     end
-end
-
-function FactionSelectState:mousemoved(x, y, dx, dy)
-    -- Update button hover states
-    self.backButton.hovered = self:isPointInButton(x, y, self.backButton)
-    self.leftArrow.hovered = self:isPointInButton(x, y, self.leftArrow)
-    self.rightArrow.hovered = self:isPointInButton(x, y, self.rightArrow)
-    
-    -- Update card hover states
-    for _, button in ipairs(self.buttons) do
-        if button.zIndex == 3 then -- Only center card is interactive
-            button.hovered = self:isPointInButton(x, y, button)
-        else
-            button.hovered = false
-        end
-    end
-end
-
-function FactionSelectState:isPointInButton(x, y, button)
-    local width = button.width or button.width
-    local height = button.height or button.height
-    local scale = button.scale or 1
-    
-    return x >= button.x and x <= button.x + width * scale and
-           y >= button.y and y <= button.y + height * scale
-end
-
-function FactionSelectState:selectFaction(faction)
-    if not faction then return end
-    
-    self.selectedFaction = faction
-    
-    -- Debug: list heroes in the selected faction
-    if faction.heroes then
-        for i, hero in ipairs(faction.heroes) do
-            print("  Hero " .. i .. ": " .. hero.name)
-        end
-    end
-    
-    -- Save the faction selection to player profile
-    local Save = require('systems.save')
-    -- Store the faction ID instead of the full object to prevent serialization issues
-    Save.updateFactionSelection(faction.id or "default")
-    
-    -- Create the hero select state and initialize it
-    local heroSelectState = require('states.hero_select').new()
-    
-    -- Initialize with faction before switching to ensure data is available
-    heroSelectState:setup(faction)
-    
-    -- Switch to the hero select state
-    Gamestate.switch(heroSelectState)
-end
-
-function FactionSelectState:goBack()
-    -- Switch back to menu
-    local menuState = require('states.menu').new()
-    Gamestate.switch(menuState)
 end
 
 function FactionSelectState:keypressed(key)
+    local n = #self.factions
     if key == "escape" then
         self:goBack()
     elseif key == "left" then
-        self:previousFaction()
+        self.selectedIndex = (self.selectedIndex - 2) % n + 1
     elseif key == "right" then
-        self:nextFaction()
-    elseif key == "return" or key == "space" then
-        if self.selectedFaction then
-            self:selectFaction(self.selectedFaction)
+        self.selectedIndex = self.selectedIndex % n + 1
+    elseif key == "up" or key == "down" or key == "tab" then
+        local f = self.factions[self.selectedIndex]
+        local count = #f.heroes
+        if count > 1 then
+            self.heroIndex[self.selectedIndex] = self.heroIndex[self.selectedIndex] % count + 1
         end
+    elseif key == "return" or key == "kpenter" or key == "space" then
+        self:confirm()
     end
 end
 
-return FactionSelectState 
+------------------------------------------------------------------------
+-- Actions
+------------------------------------------------------------------------
+
+function FactionSelectState:confirm()
+    local f = self.factions[self.selectedIndex]
+    if not f then return end
+    local hero = f.heroes[self.heroIndex[self.selectedIndex]]
+    if not hero then
+        Error.show("This faction has no heroes yet")
+        return
+    end
+
+    local Save = require('systems.save')
+    Save.updateFactionSelection(f.id)
+    Save.updateHeroSelection(hero.id or hero.name)
+
+    local faction = { id = f.id, name = f.name, description = f.description, color = f.color, heroes = f.heroes }
+    local hubState = require('states.hub').new()
+    hubState:setup(faction, hero)
+    Gamestate.switch(hubState)
+end
+
+function FactionSelectState:goBack()
+    Gamestate.switch(require('states.menu').new())
+end
+
+return FactionSelectState

@@ -119,7 +119,11 @@ function Results.prepare(game)
         }
     end
     d.broke = (not victory) and brokeThrough(game) or nil
-    d.spoils = { { kind = "gold", title = "+" .. st.bounty .. " gold", note = "Bounty earned in battle" } }
+    -- Only real spoils; a battle with no bounty shows no spoils row at all
+    d.spoils = {}
+    if (st.bounty or 0) > 0 then
+        d.spoils[1] = { kind = "gold", title = "+" .. st.bounty .. " gold", note = "Bounty earned in battle" }
+    end
     if victory and game.unlockedLevel and game.unlockedLevel.name then
         d.spoils[#d.spoils + 1] = { kind = "unlock", title = "New battlefield", note = game.unlockedLevel.name .. " unlocked" }
     end
@@ -142,9 +146,11 @@ function Results.prepare(game)
         d.brokeH = 34 + #d.brokeLines * 19 + #d.brokeLines2 * 18 + 8
         y = y + d.brokeH + 12
     end
-    d.spoilsY = y; y = y + 24
-    local rows = math.ceil(#d.spoils / 2)
-    d.chipsY = y; y = y + rows * 54
+    if #d.spoils > 0 then
+        d.spoilsY = y; y = y + 24
+        local rows = math.ceil(#d.spoils / 2)
+        d.chipsY = y; y = y + rows * 54
+    end
     if d.unsaved then d.unsavedY = y; y = y + 20 end
     d.buttonsY = y + 6; y = y + 56
     d.sheetH = y + 32
@@ -285,7 +291,9 @@ function Results.draw(game)
 
     -- Spoils
     Theme.setColor(Theme.colors.inkMuted)
-    Theme.printTracked("SPOILS", X0, top + d.spoilsY, Theme.font("caps", 12), 2.4)
+    if d.spoilsY then
+        Theme.printTracked("SPOILS", X0, top + d.spoilsY, Theme.font("caps", 12), 2.4)
+    end
     local chipW = (CW - 8) / 2
     for i, c in ipairs(d.spoils) do
         local col, row = (i - 1) % 2, math.floor((i - 1) / 2)

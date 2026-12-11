@@ -178,6 +178,9 @@ function Fx.drawEnemy(enemy)
         barCX, barY = enemy.x, top - 9
     end
 
+    -- The road runs along the top row: keep the bar (and its badges) inside
+    -- the map, where the HUD bar cannot cover it.
+    barY = math.max(barY, 3)
     Fx.healthBar(barCX, barY, barW, barH, enemy.health / enemy.maxHealth, Fx.isBoss(enemy))
     -- badges right of the bar, newest first, at most 3
     local bx = barCX + barW / 2 + 9
@@ -240,7 +243,9 @@ function Fx:drawWorld()
         local t = n.age / n.life
         local rise = reduce() and 0 or 24 * (1 - (1 - t) * (1 - t))
         local a = t < 0.6 and 1 or (1 - (t - 0.6) / 0.4)
-        Fx.outlined("-" .. math.floor(n.value + 0.5), n.x, n.y0 - font:getHeight() - rise, font,
+        -- kept inside the map so numbers on the top row do not climb into the HUD
+        local y = math.max(2, n.y0 - font:getHeight() - rise)
+        Fx.outlined("-" .. math.floor(n.value + 0.5), n.x, y, font,
             hex("#FFF8E6"), a, "center")
     end
     for _, s in ipairs(self.sparks) do
@@ -373,9 +378,12 @@ local function check(cx, cy, s, color)
 end
 Fx.check = check
 
-function Fx.placement(kind, cx, cy, label, scaleText)
+-- part: "ring" (ring only), "badge" (badge and label only), nil (all)
+function Fx.placement(kind, cx, cy, label, part)
     local r = 18
-    if kind == "valid" then
+    if part == "badge" then
+        -- skip the ring
+    elseif kind == "valid" then
         local c = Theme.cv("valid")
         love.graphics.setColor(1, 0.97, 0.9, 0.4)
         love.graphics.circle("fill", cx, cy, r, 40)
@@ -396,6 +404,7 @@ function Fx.placement(kind, cx, cy, label, scaleText)
         Theme.dashedCircle(cx, cy, r, 2, 4, 3)
     end
 
+    if part == "ring" then love.graphics.setColor(1, 1, 1, 1); return end
     -- badge, upper right
     local bx, by = cx + 14, cy - 14
     if kind == "valid" then

@@ -859,7 +859,10 @@ function GameState:drawInfoCard()
         Theme.print("Need " .. (tower.cost - self.resources) .. " more gold", tx, card.y + 86, Theme.font("medium", 14))
     elseif self.selectedTower == id then
         Theme.setColor(Theme.colors.goldDeep)
-        Theme.print("Click to build · right-click cancels", tx, card.y + 86, Theme.font("medium", 14))
+        -- two short lines: the stat column starts right after textW
+        Theme.print("Click to build", tx, card.y + 80, Theme.font("medium", 14))
+        Theme.setColor(Theme.colors.inkMuted)
+        Theme.print("Right-click cancels", tx, card.y + 98, Theme.font("body", 13))
     end
 
     -- Stats
@@ -1858,36 +1861,48 @@ function GameState:drawField()
         if self.mapImage then
             local img = self.mapImage
             local kx, ky = mw / img:getWidth(), mh / img:getHeight()
-            -- Mirror tiles around the map so grass (and the road leaving the
-            -- edge) continue seamlessly
-            for iy = -1, 1 do
-                for ix = -1, 1 do
-                    local x0 = v.mapX + ix * mw
-                    local y0 = v.mapY + iy * mh
-                    if x0 < fx + fw and x0 + mw > fx and y0 < fy + fh and y0 + mh > fy then
-                        local sx = (ix == 0) and kx or -kx
-                        local sy = (iy == 0) and ky or -ky
-                        local dx = (ix == 0) and x0 or (ix < 0 and v.mapX or v.mapX + 2 * mw)
-                        local dy = (iy == 0) and y0 or (iy < 0 and v.mapY or v.mapY + 2 * mh)
-                        love.graphics.setColor(1, 1, 1, 1)
-                        love.graphics.draw(img, dx, dy, 0, sx, sy)
+            local wide = mw < fw - 1 or mh < fh - 1
+            if wide then
+                -- Grass color past the map edges. A mirrored copy feathers
+                -- the seam over a short band, then it is plain grass (no
+                -- mirrored roads that could read as real paths).
+                local g0 = self:grassColor()
+                local gc = { g0[1] * 0.86, g0[2] * 0.86, g0[3] * 0.86 }
+                love.graphics.setColor(gc[1], gc[2], gc[3], 1)
+                love.graphics.rectangle("fill", fx, fy, fw, fh)
+                for iy = -1, 1 do
+                    for ix = -1, 1 do
+                        local x0 = v.mapX + ix * mw
+                        local y0 = v.mapY + iy * mh
+                        if (ix ~= 0 or iy ~= 0) and x0 < fx + fw and x0 + mw > fx and y0 < fy + fh and y0 + mh > fy then
+                            local sx = (ix == 0) and kx or -kx
+                            local sy = (iy == 0) and ky or -ky
+                            local dx = (ix == 0) and x0 or (ix < 0 and v.mapX or v.mapX + 2 * mw)
+                            local dy = (iy == 0) and y0 or (iy < 0 and v.mapY or v.mapY + 2 * mh)
+                            love.graphics.setColor(1, 1, 1, 1)
+                            love.graphics.draw(img, dx, dy, 0, sx, sy)
+                        end
                     end
                 end
-            end
-            -- Soft shade outside the playable map, feathered toward it
-            if mw < fw - 1 or mh < fh - 1 then
-                local steps, band = 10, 28 * s
-                love.graphics.setColor(0.08, 0.06, 0.03, 0.05)
+                local steps, band = 14, 64 * s
+                love.graphics.setColor(gc[1], gc[2], gc[3], 0.2)
                 for i = 0, steps do
-                    local grow = band * (1 - i / steps)
+                    -- last step is opaque: no mirrored road shows far out
+                    love.graphics.setColor(gc[1], gc[2], gc[3], i == steps and 1 or 0.2)
+                    local grow = band * i / steps
                     local lx, rx = v.mapX - grow, v.mapX + mw + grow
                     local ty, by = v.mapY - grow, v.mapY + mh + grow
                     love.graphics.rectangle("fill", fx, fy, math.max(0, lx - fx), fh)
                     love.graphics.rectangle("fill", rx, fy, math.max(0, fx + fw - rx), fh)
-                    love.graphics.rectangle("fill", fx, fy, fw, math.max(0, ty - fy))
-                    love.graphics.rectangle("fill", fx, by, fw, math.max(0, fy + fh - by))
+                    love.graphics.rectangle("fill", math.max(fx, lx), fy, math.min(rx, fx + fw) - math.max(fx, lx), math.max(0, ty - fy))
+                    love.graphics.rectangle("fill", math.max(fx, lx), by, math.min(rx, fx + fw) - math.max(fx, lx), math.max(0, fy + fh - by))
                 end
+                -- The road leaves the map where the enemies come from: stretch
+                -- its edge strip out to the field edge (only the real road).
+                self:drawRoadExtension(img, kx, ky)
             end
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.draw(img, v.mapX, v.mapY, 0, kx, ky)
         else
             love.graphics.setColor(0.42, 0.62, 0.32)
             love.graphics.rectangle("fill", fx, fy, fw, fh)
@@ -1901,6 +1916,48 @@ function GameState:drawField()
     end)
     Theme.outline(fx, fy, fw, fh, r, { 0.94, 0.82, 0.48, 0.55 }, 1)
     Theme.outline(fx, fy, fw, fh, r, { 0, 0, 0, 0.25 }, 1, 1)
+end
+
+-- Average grass color along the map plate's edges (sampled once).
+function GameState:grassColor()
+    if self.grassRGB then return self.grassRGB end
+    local c = { 0.37, 0.39, 0.13 }
+    local ok = pcall(function()
+        local data = love.image.newImageData("sprites/maps/level1.png")
+        local w, h = data:getDimensions()
+        local r, g, b, n = 0, 0, 0, 0
+        for y = 0, h - 1, 8 do
+            for _, x in ipairs({ 1, w - 2 }) do
+                local pr, pg, pb = data:getPixel(x, y)
+                r, g, b, n = r + pr, g + pg, b + pb, n + 1
+            end
+        end
+        c = { r / n, g / n, b / n }
+        data:release()
+    end)
+    if not ok then print("grassColor: using default") end
+    self.grassRGB = c
+    return c
+end
+
+-- Road continuing past the map edge at the spawn (screen space).
+function GameState:drawRoadExtension(img, kx, ky)
+    local v = self.view
+    local dir = self.spawnDir
+    if dir == nil then
+        dir = self:spawnDirection() or false
+        self.spawnDir = dir
+    end
+    if dir ~= "west" then return end
+    local ts = self.tileSize
+    local rowTop = (self.startY - 1) * ts
+    local y0, y1 = math.max(0, rowTop - 6), rowTop + ts + 6
+    local iw, ih = img:getDimensions()
+    local q = love.graphics.newQuad(0, y0 / v.mapH * ih, 2, (y1 - y0) / v.mapH * ih, iw, ih)
+    local width = v.mapX - v.fieldX
+    if width <= 0 then return end
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.draw(img, q, v.fieldX, v.mapY + y0 * v.mapScale, 0, width / 2, ky)
 end
 
 -- Ground plate (or the flat fallback map), in map coordinates.
@@ -2072,7 +2129,7 @@ function GameState:drawPlacement()
     if kind == "valid" then
         drawRangeRing(cx, cy, p.range, false)
     end
-    Fx.placement(kind, cx, cy, nil)
+    Fx.placement(kind, cx, cy, nil, "ring")
     if kind ~= "blocked" then
         local Tower = require("systems.tower")
         local img = Tower.images and Tower.images[p.type]
@@ -2081,7 +2138,7 @@ function GameState:drawPlacement()
         end
     end
     -- badge and label redrawn above the ghost so they stay readable
-    Fx.placement(kind, cx, cy, label)
+    Fx.placement(kind, cx, cy, label, "badge")
 end
 
 -- Banner fade: in 0.25 s, out over the last 0.5 s
@@ -2171,9 +2228,9 @@ function GameState:keyHelpRows()
     end
     local towerLabel = sequential and "1-6" or table.concat(towerKeys, " ")
     return {
-        { towerLabel, "Pick tower from Armory", "D-pad" },
+        { towerLabel, "Pick tower from Armory", Input.padLabel("tower1") },
         { Input.label("ability1") .. " " .. Input.label("ability2") .. " " .. Input.label("ability3"),
-            "Hero abilities (later update)", "LB" },
+            "Hero abilities (later update)", Input.padLabel("ability1") },
         { Input.label("upgrade"), "Upgrade selected tower", Input.padLabel("upgrade") },
         { Input.label("sell"), Prefs.get("holdToSell") and "Sell selected tower (hold)" or "Sell selected tower", Input.padLabel("sell") },
         { Input.label("speed"), "Cycle speed 1×, 2×, 3×", Input.padLabel("speed") },

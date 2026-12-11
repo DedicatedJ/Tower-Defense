@@ -424,12 +424,14 @@ function Save.loadProfile(slot)
     if not slot then slot = currentSlot end
     
     local filePath = string.format("save/profile_%d.json", slot)
-    
+
+    -- No profile in this slot yet is normal (first run, empty slot): no toast
+    if not love.filesystem.getInfo(filePath) then
+        print("No profile in slot " .. tostring(slot))
+        return nil
+    end
+
     local success, result = Error.pcall(function()
-        if not love.filesystem.getInfo(filePath) then
-            Error.handle(Error.TYPES.LOAD, "PROFILE_MISSING", slot)
-            return nil
-        end
         
         local content = love.filesystem.read(filePath)
         if not content then
@@ -449,11 +451,11 @@ function Save.loadProfile(slot)
         return profile
     end, Error.TYPES.LOAD, "PROFILE_LOAD_FAILED")
     
-    if not success or not result then
+    if not success then
         Error.handle(Error.TYPES.LOAD, "PROFILE_LOAD_FAILED", slot)
         return nil
     end
-    
+
     return result
 end
 

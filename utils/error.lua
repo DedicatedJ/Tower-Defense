@@ -14,6 +14,7 @@ Error.TYPES = {
 Error.MESSAGES = {
     -- System errors
     [Error.TYPES.SYSTEM] = {
+        MAP_LOAD_FAILED = "The battlefield could not be loaded: %s",
         INIT_FAILED = "Failed to initialize system: %s",
         RESOURCE_MISSING = "Required resource missing: %s",
         INVALID_STATE = "Invalid game state: %s",
@@ -22,6 +23,12 @@ Error.MESSAGES = {
     
     -- Game errors
     [Error.TYPES.GAME] = {
+        MISSING_FEATURE = "%s is not available yet",
+        DEFAULT_FACTION = "No faction chosen, using a default",
+        INCOMPLETE_FACTION = "Faction data incomplete, using its name",
+        NO_SAVE_FOUND = "No saved game to continue",
+        NO_LEVELS = "No battlefields found for %s",
+        MISSING_FACTION = "Faction not found: %s",
         INVALID_TOWER = "Invalid tower type: %s",
         INVALID_ENEMY = "Invalid enemy type: %s",
         INVALID_WAVE = "Invalid wave configuration: %s",
@@ -39,6 +46,10 @@ Error.MESSAGES = {
     
     -- Save errors
     [Error.TYPES.SAVE] = {
+        SETTINGS_SAVE_FAILED = "Settings could not be saved: %s",
+        PROFILE_SAVE_FAILED = "Your progress could not be saved: %s",
+        DIRECTORY_MISSING = "Save folder missing: %s",
+        DELETE_FAILED = "Could not delete the save: %s",
         SAVE_FAILED = "Failed to save game: %s",
         INVALID_SAVE_DATA = "Invalid save data: %s",
         SAVE_CORRUPTED = "Save file corrupted: %s"
@@ -46,6 +57,12 @@ Error.MESSAGES = {
     
     -- Load errors
     [Error.TYPES.LOAD] = {
+        MISSING_FILE = "File not found: %s",
+        SETTINGS_LOAD_FAILED = "Settings could not be loaded: %s",
+        PROFILE_READ_FAILED = "Save slot %s could not be read",
+        PROFILE_LOAD_FAILED = "Save slot %s could not be loaded",
+        PROFILE_DECODE_FAILED = "Save slot %s is damaged",
+        INVALID_DATA = "Invalid save data: %s",
         LOAD_FAILED = "Failed to load game: %s",
         FILE_NOT_FOUND = "Save file not found: %s",
         VERSION_MISMATCH = "Save file version mismatch: %s"
@@ -61,7 +78,12 @@ Error.MESSAGES = {
 
 -- Error handling function
 function Error.handle(errorType, message, ...)
-    local formattedMessage = string.format(Error.MESSAGES[errorType][message] or message, ...)
+    -- Unknown types or codes fall back to the raw message instead of crashing
+    local template = (Error.MESSAGES[errorType] or {})[message] or tostring(message)
+    local ok, formattedMessage = pcall(string.format, template, ...)
+    if not ok then
+        formattedMessage = tostring(message)
+    end
     
     -- Log error
     print(string.format("[%s] %s", errorType, formattedMessage))
@@ -115,39 +137,46 @@ function Error.update(dt)
     end
 end
 
--- Draw error notifications
+-- Draw notifications as glass toasts at the top center of the window.
+local TYPE_COLORS = {
+    SYSTEM  = { 1, 0.62, 0.56 },
+    GAME    = { 0.96, 0.83, 0.47 },
+    UI      = { 0.56, 0.88, 0.48 },
+    SAVE    = { 0.6, 0.78, 1 },
+    LOAD    = { 0.6, 0.78, 1 },
+    NETWORK = { 0.85, 0.7, 1 },
+}
+
 function Error.draw()
-    if not Error.notifications then return end
-    
-    local y = 20
-    for _, notification in ipairs(Error.notifications) do
-        -- Calculate alpha based on time
-        local alpha = 1 - (notification.time / notification.duration)
-        
-        -- Set color based on error type
-        local r, g, b = 1, 0, 0 -- Default red
-        if notification.type == Error.TYPES.SYSTEM then
-            r, g, b = 1, 0, 0 -- Red
-        elseif notification.type == Error.TYPES.GAME then
-            r, g, b = 1, 1, 0 -- Yellow
-        elseif notification.type == Error.TYPES.UI then
-            r, g, b = 0, 1, 0 -- Green
-        elseif notification.type == Error.TYPES.SAVE or notification.type == Error.TYPES.LOAD then
-            r, g, b = 0, 0, 1 -- Blue
-        elseif notification.type == Error.TYPES.NETWORK then
-            r, g, b = 1, 0, 1 -- Purple
+    if not Error.notifications or #Error.notifications == 0 then return end
+    local Theme = require('systems.theme')
+    local font = Theme.font("medium", 15)
+    local maxW = math.min(620, love.graphics.getWidth() - 80)
+    local cx = love.graphics.getWidth() / 2
+    local y = 14
+
+    for _, n in ipairs(Error.notifications) do
+        local alpha = math.min(1, n.time / 0.2, (n.duration - n.time) / 1)
+        alpha = math.max(0, alpha)
+        local text = n.message
+        while font:getWidth(text) > maxW - 56 and #text > 4 do
+            text = text:sub(1, -6) .. "..."
         end
-        
-        -- Draw notification background
-        love.graphics.setColor(r, g, b, 0.3 * alpha)
-        love.graphics.rectangle("fill", 20, y, love.graphics.getWidth() - 40, 30)
-        
-        -- Draw notification text
-        love.graphics.setColor(1, 1, 1, alpha)
-        love.graphics.print(notification.message, 30, y + 5)
-        
-        y = y + 40
+        local w = font:getWidth(text) + 56
+        local h = 34
+        local x = cx - w / 2
+        local c = TYPE_COLORS[n.type] or TYPE_COLORS.SYSTEM
+
+        Theme.solid(x, y, w, h, h / 2, { 0.12, 0.08, 0.05, 0.9 * alpha })
+        Theme.outline(x, y, w, h, h / 2, { c[1], c[2], c[3], 0.55 * alpha }, 1)
+        love.graphics.setColor(c[1], c[2], c[3], alpha)
+        love.graphics.circle("fill", x + 20, y + h / 2, 4, 16)
+        Theme.setColor(Theme.colors.textBright, alpha)
+        Theme.print(text, x + 34, y + h / 2 - font:getHeight() / 2 - 1, font)
+
+        y = y + h + 8
     end
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 -- Show simple error message (convenience function)

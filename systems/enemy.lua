@@ -78,6 +78,39 @@ Enemy.HOVER_HEIGHT = 22                 -- flyers' body center above their groun
 -- On-map figure height in pixels, per enemy type (scale is data, per asset)
 Enemy.DRAW_HEIGHT = { default = 40, zombie = 40, skeleton = 40, orc = 46, necromancer = 44, dragon = 56 }
 
+-- Damage kinds: physical (arrows, bolts, cannon and bombard shot) and magic
+-- (every other tower). Champions' damage ignores both resistances.
+Enemy.PHYSICAL = { arrow = true, bolt = true, cannonball = true, bomb = true }
+function Enemy.damageKind(projectileType)
+    if not projectileType then return nil end
+    return Enemy.PHYSICAL[projectileType] and "physical" or "magic"
+end
+
+-- One line per power, built from the type's numbers (screens use these)
+function Enemy.powers(typeId)
+    if not Enemy.initialized then Enemy.init() end
+    local t = Enemy.types[typeId]
+    local out = {}
+    if not t then return out end
+    local function pct(v) return math.floor(v * 100 + 0.5) .. "%" end
+    if t.flying then out[#out + 1] = { name = "Flies", short = "flies straight to the keep", text = "Takes a straight line over the field to the keep" } end
+    if t.armor then out[#out + 1] = { name = "Armored", short = "shrugs off arrows, bolts and shot", text = "Arrows, bolts and shot deal " .. pct(t.armor) .. " less" } end
+    if t.magicResist then out[#out + 1] = { name = "Scaled", short = "resists magic", text = "Magic deals " .. pct(t.magicResist) .. " less" } end
+    if t.dotImmune then out[#out + 1] = { name = "Bloodless", short = "is immune to burns and blight", text = "Burns, rot and blight do nothing" } end
+    if t.enrage then
+        out[#out + 1] = { name = "Enrage", short = "runs faster when badly hurt", text = "Below " .. pct(t.enrage.at) .. " health, runs " .. pct(t.enrage.speed - 1) .. " faster" }
+    end
+    if t.summon then
+        local s = t.summon
+        local name = (Enemy.types[s.type] and Enemy.types[s.type].name or s.type):lower()
+        out[#out + 1] = { name = "Raise dead", short = "raises zombies as it walks", text = "Raises " .. s.count .. " " .. name .. "s every " .. s.every .. "s as it walks" }
+    end
+    if t.breath then
+        out[#out + 1] = { name = "Fire breath", short = "scorches towers so they cannot fire", text = "Scorches the nearest tower; it cannot fire for " .. t.breath.silence .. "s" }
+    end
+    return out
+end
+
 -- Initialize enemy types and sprites
 function Enemy.init()
     if Enemy.initialized then return end
@@ -114,6 +147,7 @@ function Enemy.init()
             speed = 60,
             damage = 1,
             value = 15,
+            dotImmune = true,      -- burns, rot and blight do nothing
             spriteSheet = "sprites/enemies/skeleton.png",
             animations = {
                 walk = {
@@ -137,6 +171,8 @@ function Enemy.init()
             speed = 30,
             damage = 2,
             value = 20,
+            armor = 0.35,                          -- physical hits lose 35%
+            enrage = { at = 0.5, speed = 1.4 },    -- below half health: 40% faster
             spriteSheet = "sprites/enemies/orc.png",
             animations = {
                 walk = {
@@ -160,6 +196,9 @@ function Enemy.init()
             speed = 25,
             damage = 3,
             value = 30,
+            -- raises `count` zombies every `every` seconds while walking, up
+            -- to `max`; they have `health` of a zombie's and pay `value`
+            summon = { type = "zombie", first = 3, every = 6, count = 2, max = 6, health = 0.6, value = 2 },
             spriteSheet = "sprites/enemies/necromancer.png",
             animations = {
                 walk = {
@@ -180,9 +219,13 @@ function Enemy.init()
             id = "dragon",
             name = "Dragon",
             health = 500,
-            speed = 20,
+            speed = 18,
             damage = 5,
             value = 100,
+            flying = true,         -- straight from its entrance to the keep
+            magicResist = 0.25,    -- magic hits lose 25%
+            -- scorches the nearest tower in `range`: it cannot fire for `silence` s
+            breath = { first = 4, every = 6, range = 110, silence = 2.5 },
             spriteSheet = "sprites/enemies/dragon.png",
             animations = {
                 walk = {
@@ -304,6 +347,9 @@ function Enemy.create(type, path, gridSize)
     local function cellCenter(cell)
         return (cell.x - 0.5) * gridSize, (cell.y - 0.5) * gridSize
     end
+    if template.flying and #path > 2 then
+        path = { path[1], path[#path] }
+    end
     local startX, startY = cellCenter(path[1])
 
     -- Create enemy instance
@@ -333,6 +379,20 @@ function Enemy.create(type, path, gridSize)
         reachedEnd = false, -- read by towers/projectiles
         direction = "right", -- left, right, up, down
         effects = {}, -- slowed, poisoned, etc.
+        -- Powers (copied from the type; see Enemy.powers)
+        armor = template.armor,
+        magicResist = template.magicResist,
+        dotImmune = template.dotImmune,
+        flying = template.flying,
+        enrageAt = template.enrage and template.enrage.at,
+        enrageSpeed = template.enrage and template.enrage.speed,
+        summon = template.summon,
+        summonTimer = template.summon and template.summon.first,
+        summoned = 0,
+        breath = template.breath,
+        breathTimer = template.breath and template.breath.first,
+        -- Things the battle acts on (raise, scorch, enrage); it empties this
+        events = {},
         timer = Timer.new(), -- per-enemy timer instance (never the HUMP default)
         timers = {}          -- handles into self.timer
     }
@@ -356,6 +416,7 @@ function Enemy.create(type, path, gridSize)
 
         -- Apply effects
         self:applyEffects(dt)
+        self:updatePowers(dt)
         
         -- Update current animation
         self:updateAnimation(dt)
@@ -366,10 +427,46 @@ function Enemy.create(type, path, gridSize)
         end
     end
     
+    -- Held in place (a full slow is how stuns and freezes work)
+    enemy.isHeld = function(self)
+        return self.effects.slowed and self.effects.slowed.amount >= 1
+    end
+
+    -- Summon and breath clocks; they wait while the foe is held
+    enemy.updatePowers = function(self, dt)
+        if self.state ~= "walking" or self:isHeld() then return end
+        local s = self.summon
+        if s and self.summoned < s.max then
+            self.summonTimer = self.summonTimer - dt
+            if self.summonTimer <= 0 then
+                self.summonTimer = s.every
+                local n = math.min(s.count, s.max - self.summoned)
+                self.summoned = self.summoned + n
+                table.insert(self.events, { kind = "summon", type = s.type, count = n, health = s.health, value = s.value })
+            end
+        end
+        local b = self.breath
+        if b then
+            self.breathTimer = self.breathTimer - dt
+            if self.breathTimer <= 0 then
+                -- the battle picks the tower; with none in reach, try again soon
+                self.breathTimer = b.every
+                table.insert(self.events, { kind = "breath", range = b.range, silence = b.silence })
+            end
+        end
+    end
+
     -- Apply status effects
     enemy.applyEffects = function(self, dt)
         local currentSpeed = self.speed
         
+        -- Orc rage: faster for good once badly hurt
+        if self.enrageAt and not self.enraged and self.health <= self.maxHealth * self.enrageAt then
+            self.enraged = true
+            table.insert(self.events, { kind = "enrage" })
+        end
+        if self.enraged then currentSpeed = currentSpeed * (self.enrageSpeed or 1) end
+
         -- Apply slow effect
         if self.effects.slowed then
             currentSpeed = currentSpeed * (1 - self.effects.slowed.amount)
@@ -450,9 +547,15 @@ function Enemy.create(type, path, gridSize)
     end
     
     -- Take damage
-    enemy.takeDamage = function(self, amount)
+    -- kind: "physical", "magic" or nil (champions, burns: no resistance)
+    enemy.takeDamage = function(self, amount, kind)
         if self.state == "dead" then return end
-        
+        if kind == "physical" and self.armor then
+            amount = amount * (1 - self.armor)
+        elseif kind == "magic" and self.magicResist then
+            amount = amount * (1 - self.magicResist)
+        end
+
         self.health = self.health - amount
         
         -- Create floating damage text
@@ -500,6 +603,10 @@ function Enemy.create(type, path, gridSize)
     
     -- Apply damage over time effect
     enemy.applyDotEffect = function(self, damage, duration, interval)
+        if self.dotImmune then
+            self.resisted = (self.resisted or 0) + 1
+            return
+        end
         self.effects.dot = {
             damage = damage,
             duration = duration,

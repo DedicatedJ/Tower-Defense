@@ -59,7 +59,7 @@ function TutorialState.new()
         },
         {
             title = "Enemy Waves",
-            content = "Enemies come in waves, and each wave is harder than the last. Press " .. Input.label("callWave") .. " or Call Wave when you are ready for the next one. Survive every wave to win.",
+            content = "Enemies come in waves, and each wave is harder than the last. Press " .. Input.label("callWave") .. " or Call Wave when you are ready for the next one. Orcs shrug off arrows, necromancers raise the dead, and dragons fly straight at the keep along a marked line. Survive every wave to win.",
             illustration = "waves",
         },
         {

@@ -594,7 +594,37 @@ function LevelSelectState:drawPanel(mx, my)
             fx = fx + iw + 14
         end
     end
-    y = fy + 25 + 14
+    y = fy + 25
+
+    -- What each foe can do (systems/enemy.lua powers), one wrapped line
+    local Enemy = require('systems.enemy')
+    if not self.powerParts then
+        local parts = {}
+        for _, id in ipairs({ "zombie", "skeleton", "orc", "necromancer", "dragon" }) do
+            local names = {}
+            for _, pw in ipairs(Enemy.powers(id)) do names[#names + 1] = pw.name:lower() end
+            if #names > 0 then parts[#parts + 1] = Enemy.types[id].name .. ": " .. table.concat(names, ", ") end
+        end
+        self.powerParts = parts
+    end
+    -- whole entries per line, so no foe's powers split across lines
+    local lines, cur = {}, nil
+    for _, part in ipairs(self.powerParts) do
+        local try = cur and (cur .. "  ·  " .. part) or part
+        if cur and noteFont:getWidth(try) > x + w - indent then
+            lines[#lines + 1] = cur
+            cur = part
+        else
+            cur = try
+        end
+    end
+    if cur then lines[#lines + 1] = cur end
+    Theme.setColor(Theme.colors.inkMuted)
+    for _, line in ipairs(lines) do
+        Theme.print(line, indent, y, noteFont)
+        y = y + 18
+    end
+    y = y + 14
 
     -- Best result, or why it is locked
     local bh = 40

@@ -662,6 +662,12 @@ function TowerInstance:update(dt, gameState)
         self.target = closestEnemy
     end
     
+    -- Scorched by dragon fire: no shots until it passes
+    if (self.scorched or 0) > 0 then
+        self.scorched = math.max(0, self.scorched - dt)
+        return
+    end
+
     -- Attack if we have a target and the timer is up
     if self.target and self.attackTimer <= 0 then
         self:attack(gameState)
@@ -814,8 +820,8 @@ function TowerInstance:attack(gameState)
                 totalDamage = totalDamage * self.healthyMult
             end
 
-            -- Apply damage
-            enemy:takeDamage(totalDamage)
+            -- Apply damage (armor and magic resistance read the kind)
+            enemy:takeDamage(totalDamage, require('systems.enemy').damageKind(self.type))
 
             -- Harmony Weaver: the shot leaps on to nearby foes, weaker
             -- each time (only the first hit chains)

@@ -2064,6 +2064,7 @@ function GameState:simulate(dt)
     for i = #self.enemies, 1, -1 do
         local enemy = self.enemies[i]
         enemy:update(dt)
+        if not enemy.dead then self:handleFoeEvents(enemy) end
 
         if enemy.state == "attacking" then
             table.remove(self.enemies, i)
@@ -2079,6 +2080,14 @@ function GameState:simulate(dt)
             if enemy.removed then
                 table.remove(self.enemies, i)
             end
+        end
+    end
+
+    -- Short-lived power effects (raise circles, breath beams)
+    for _, list in ipairs({ self.raiseFx or {}, self.breathFx or {} }) do
+        for i = #list, 1, -1 do
+            list[i].age = list[i].age + dt
+            if list[i].age > 0.8 then table.remove(list, i) end
         end
     end
 
@@ -2265,32 +2274,33 @@ function GameState:startNextWave()
     Sfx.play("horn")
 end
 
+-- The wave mix, the same on every field: groups of three of each ground
+-- foe (zombies, skeletons, orcs, then necromancers from wave 5), extras
+-- cycling through them, and from wave 8 dragons at the end: one, plus one
+-- more every second wave (they fly straight in, so they come few).
 function GameState:generateWaveEnemies(waveNumber)
     local waveEnemies = {}
     local baseCount = 5 + math.floor(waveNumber * 1.5)
-    local types = {"zombie", "skeleton", "orc"}
-
-    -- Add special enemies for later waves
+    local ground = { "zombie", "skeleton", "orc" }
     if waveNumber >= 5 then
-        table.insert(types, "necromancer")
+        table.insert(ground, "necromancer")
     end
-
+    local dragons = 0
     if waveNumber >= 8 then
-        table.insert(types, "dragon")
+        dragons = 1 + math.floor((waveNumber - 8) / 2)
     end
 
-    -- Add enemies to wave
-    for i = 1, baseCount do
-        -- Distribute enemy types based on wave number
-        local typeIndex
-        if i == baseCount and waveNumber >= 8 then
-            -- Boss enemy at the end
-            typeIndex = #types
+    for i = 1, baseCount - dragons do
+        local t
+        if i <= 3 * #ground then
+            t = ground[math.ceil(i / 3)]
         else
-            typeIndex = math.min(math.ceil(i / 3), #types)
+            t = ground[(i - 1) % #ground + 1]
         end
-
-        table.insert(waveEnemies, types[typeIndex])
+        table.insert(waveEnemies, t)
+    end
+    for _ = 1, dragons do
+        table.insert(waveEnemies, "dragon")
     end
 
     return waveEnemies
@@ -2312,30 +2322,108 @@ function GameState:spawnEnemy()
 
     -- Create enemy
     local enemy = require("systems.enemy").create(enemyType, path, self.tileSize)
+    if enemy then self:addEnemy(enemy) end
+end
 
-    -- Add enemy to game
-    if enemy then
-        enemy.isBoss = GameState.isBossType(enemyType)
-        -- Level toughness (data/levels.lua hpScale)
-        -- and foes grow tougher wave by wave
-        local scale = (self.hpScale or 1) * (1 + GameState.WAVE_HP_STEP * math.max(0, self.wave - 1))
-        if scale ~= 1 then
-            enemy.health = math.floor(enemy.health * scale + 0.5)
-            enemy.maxHealth = enemy.health
+-- Health scaling, battle hooks and the first-sighting notice for a new foe
+-- (wave spawns and raised dead). healthMult scales on top (summons).
+function GameState:addEnemy(enemy, healthMult)
+    enemy.isBoss = GameState.isBossType(enemy.type)
+    -- Level toughness (data/levels.lua hpScale)
+    -- and foes grow tougher wave by wave
+    local scale = (self.hpScale or 1) * (1 + GameState.WAVE_HP_STEP * math.max(0, self.wave - 1)) * (healthMult or 1)
+    if scale ~= 1 then
+        enemy.health = math.max(1, math.floor(enemy.health * scale + 0.5))
+        enemy.maxHealth = enemy.health
+    end
+    -- Floating damage numbers: watch the real damage taken
+    local game = self
+    local takeDamage = enemy.takeDamage
+    enemy.takeDamage = function(e, amount, kind)
+        local before = e.health
+        -- Hexed foes take extra damage from everything
+        if game.hero then amount = amount * game.hero:damageMult(e) end
+        takeDamage(e, amount, kind)
+        if e.health < before then
+            game.fx:damage(e, math.min(before, before - e.health))
         end
-        -- Floating damage numbers: watch the real damage taken
-        local game = self
-        local takeDamage = enemy.takeDamage
-        enemy.takeDamage = function(e, amount)
-            local before = e.health
-            -- Hexed foes take extra damage from everything
-            if game.hero then amount = amount * game.hero:damageMult(e) end
-            takeDamage(e, amount)
-            if e.health < before then
-                game.fx:damage(e, math.min(before, before - e.health))
+    end
+    table.insert(self.enemies, enemy)
+    self:noteFoe(enemy.type)
+    return enemy
+end
+
+-- First time a foe with powers shows up in this battle: say what it does
+function GameState:noteFoe(typeId)
+    self.foesSeen = self.foesSeen or {}
+    if self.foesSeen[typeId] then return end
+    self.foesSeen[typeId] = true
+    local powers = require("systems.enemy").powers(typeId)
+    if #powers == 0 then return end
+    local parts = {}
+    for _, pw in ipairs(powers) do parts[#parts + 1] = pw.short end
+    local n = self:showError(enemyName(typeId) .. ": " .. joinList(parts), "info")
+    n.timer = 5
+end
+
+-- Raised dead, fire breath and rage, queued by the foes themselves
+function GameState:handleFoeEvents(enemy)
+    local Enemy = require("systems.enemy")
+    while #enemy.events > 0 do
+        local ev = table.remove(enemy.events, 1)
+        if ev.kind == "summon" then
+            for k = 1, ev.count do
+                local minion = Enemy.create(ev.type, enemy.path, self.tileSize)
+                if minion then
+                    -- start beside the caster, walking its road from there
+                    local off = (k % 2 == 0 and 1 or -1) * (6 + 4 * k)
+                    minion.x, minion.y = enemy.x + off, enemy.y + off * 0.5
+                    minion.currentPathIndex = enemy.currentPathIndex
+                    minion.direction = enemy.direction
+                    minion.value = ev.value or minion.value
+                    minion.summoned = true
+                    self:addEnemy(minion, ev.health)
+                    self.waveTotal = self.waveTotal + 1
+                end
+            end
+            self.stats.raised = (self.stats.raised or 0) + ev.count
+            self.raiseFx = self.raiseFx or {}
+            table.insert(self.raiseFx, { x = enemy.x, y = enemy.y, age = 0 })
+            Sfx.play("cast")
+        elseif ev.kind == "breath" then
+            local gx, gy = enemy.x, enemy.y + 10
+            local best, bestD = nil, ev.range * ev.range
+            for _, t in ipairs(self.towers) do
+                local cx, cy = t:getCenter()
+                local d = (cx - gx) ^ 2 + (cy - gy) ^ 2
+                if d <= bestD then best, bestD = t, d end
+            end
+            if best then
+                best.scorched = math.max(best.scorched or 0, ev.silence)
+                best.scorchedFor = ev.silence
+                local cx, cy = best:getCenter()
+                self.breathFx = self.breathFx or {}
+                table.insert(self.breathFx, { x1 = enemy.x, y1 = enemy.y - 12, x2 = cx, y2 = cy - 10, age = 0 })
+                self.stats.scorched = (self.stats.scorched or 0) + 1
+                Sfx.play("shot_heavy")
+            else
+                enemy.breathTimer = 1 -- nothing in reach: look again in a second
+            end
+        elseif ev.kind == "enrage" then
+            -- one label at a time when a pack of orcs rages together
+            if self.clock - (self.lastRageLabel or -10) > 0.6 then
+                self.lastRageLabel = self.clock
+                self.fx:label(enemy.x, enemy.y - 34, "ENRAGED", Theme.hex("#FF8A6A"))
             end
         end
-        table.insert(self.enemies, enemy)
+    end
+    -- Skeletons shrug off burns: say so, at most once a second and a half
+    if (enemy.resisted or 0) > 0 then
+        enemy.resisted = 0
+        if self.clock - (enemy.resistShown or -10) > 1.5 then
+            enemy.resistShown = self.clock
+            self.fx:label(enemy.x, enemy.y - 34, "IMMUNE", Theme.hex("#CFE6FF"))
+        end
     end
 end
 
@@ -2569,6 +2657,93 @@ local function drawRangeRing(cx, cy, r, strong)
     Theme.dashedCircle(cx, cy, r, 1.5, 6, 2)
 end
 
+-- Dragons fly straight from an entrance to the keep. While one is in the
+-- field, queued, or due in the next wave, its line is drawn as a warning.
+function GameState:dragonLines()
+    local Enemy = require("systems.enemy")
+    local function flies(t) return Enemy.types[t] and Enemy.types[t].flying end
+    local due = false
+    for _, t in ipairs(self.waveEnemies or {}) do if flies(t) then due = true end end
+    for _, e in ipairs(self.enemies) do if e.flying and not e.dead then due = true end end
+    if not due and not self.waveInProgress and self.wave < (self.maxWaves or 0) then
+        for _, t in ipairs(self:generateWaveEnemies(self.wave + 1)) do if flies(t) then due = true end end
+    end
+    return due
+end
+
+function GameState:drawFlightLines()
+    if self.isGameOver or not self:dragonLines() then return end
+    local ts = self.tileSize
+    local kx, ky = (self.endX - 0.5) * ts, (self.endY - 0.5) * ts
+    local pulse = Theme.reduceMotion() and 1 or (0.75 + 0.25 * math.sin(self.clock * 2.5))
+    for _, sp in ipairs(self.spawns or { { x = self.startX, y = self.startY } }) do
+        local sx, sy = (sp.x - 0.5) * ts, (sp.y - 0.5) * ts
+        local dx, dy = kx - sx, ky - sy
+        local len = math.sqrt(dx * dx + dy * dy)
+        if len > 1 then
+            local ux, uy = dx / len, dy / len
+            love.graphics.setLineWidth(3)
+            local shift = Theme.reduceMotion() and 0 or (self.clock * 24) % 22
+            local d = shift
+            while d < len do
+                local e = math.min(len, d + 12)
+                love.graphics.setColor(1, 0.45, 0.25, 0.55 * pulse)
+                love.graphics.line(sx + ux * d, sy + uy * d, sx + ux * e, sy + uy * e)
+                d = d + 22
+            end
+            love.graphics.setLineWidth(1)
+            -- tag at the middle of the line, kept inside the map
+            local mapW = #self.grid[1] * ts
+            local mx, my = math.max(70, math.min(mapW - 70, sx + dx * 0.5)), sy + dy * 0.5
+            Fx.tag("DRAGON FLIGHT", mx, my - 9, Theme.hex("#FFB49A"))
+        end
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function GameState:drawRaiseFx()
+    for _, r in ipairs(self.raiseFx or {}) do
+        local t = r.age / 0.8
+        local rad = 10 + 26 * t
+        love.graphics.setColor(0.62, 0.95, 0.55, 0.5 * (1 - t))
+        love.graphics.setLineWidth(3)
+        love.graphics.ellipse("line", r.x, r.y + 10, rad, rad * 0.45, 32)
+        love.graphics.setLineWidth(1)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function GameState:drawBreathFx()
+    for _, b in ipairs(self.breathFx or {}) do
+        local t = b.age / 0.8
+        local a = t < 0.3 and 1 or (1 - (t - 0.3) / 0.7)
+        love.graphics.setLineWidth(9)
+        love.graphics.setColor(1, 0.45, 0.12, 0.45 * a)
+        love.graphics.line(b.x1, b.y1, b.x2, b.y2)
+        love.graphics.setLineWidth(3)
+        love.graphics.setColor(1, 0.85, 0.4, 0.9 * a)
+        love.graphics.line(b.x1, b.y1, b.x2, b.y2)
+        love.graphics.setLineWidth(1)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Scorched tower: embers at the base and a ring that runs down until it
+-- can fire again
+function GameState:drawScorched(tower)
+    local cx, cy = tower:getCenter()
+    local f = tower.scorched / math.max(0.01, tower.scorchedFor or tower.scorched)
+    local flick = Theme.reduceMotion() and 1 or (0.8 + 0.2 * math.sin(self.clock * 14 + cx))
+    love.graphics.setColor(1, 0.4, 0.1, 0.28 * flick)
+    love.graphics.ellipse("fill", cx, cy + 2, 21, 10.5, 32)
+    love.graphics.setColor(1, 0.55, 0.2, 0.95)
+    love.graphics.setLineWidth(3)
+    love.graphics.arc("line", "open", cx, cy - 34, 9, -math.pi / 2, -math.pi / 2 + 2 * math.pi * f, 24)
+    love.graphics.setLineWidth(1)
+    Fx.tag("SCORCHED", cx, cy + 14, Theme.hex("#FFB49A"))
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 function GameState:drawWorld()
     local ts = self.tileSize
     -- Spawn (every entrance) and keep markers
@@ -2581,6 +2756,9 @@ function GameState:drawWorld()
     Fx.keepMarker(kx, ky)
     Fx.tag("KEEP", kx, ky + 18, Theme.colors.goldPale)
     if self.keepBurst then Fx.keepBurst(kx, ky, self.keepBurst / 0.7) end
+
+    self:drawFlightLines()
+    self:drawRaiseFx()
 
     -- Champion: range ring, move order, rallied towers
     local hero = self.hero
@@ -2612,7 +2790,8 @@ function GameState:drawWorld()
         drawables[#drawables + 1] = { y = baseY, obj = tower, tower = true }
     end
     for _, enemy in ipairs(self.enemies) do
-        drawables[#drawables + 1] = { y = enemy.y + (enemy.height or 32) / 4, obj = enemy }
+        -- flyers pass over everything on the ground
+        drawables[#drawables + 1] = { y = enemy.y + (enemy.height or 32) / 4 + (enemy.flying and 10000 or 0), obj = enemy }
     end
     if hero then drawables[#drawables + 1] = { y = hero.y + 8, obj = hero, hero = true } end
     table.sort(drawables, function(a, b) return a.y < b.y end)
@@ -2640,10 +2819,12 @@ function GameState:drawWorld()
                 love.graphics.ellipse("line", cx, cy + 3, 17, 8.5, 32)
             end
             d.obj:draw()
+            if (d.obj.scorched or 0) > 0 then self:drawScorched(d.obj) end
         else
             Fx.drawEnemy(d.obj)
         end
     end
+    self:drawBreathFx()
 
     -- Range of the tower under the mouse
     local mx, my = love.mouse.getPosition()

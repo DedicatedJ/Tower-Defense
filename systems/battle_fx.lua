@@ -211,6 +211,13 @@ function Fx:damage(enemy, amount)
     table.insert(self.numbers, n)
 end
 
+-- A word floating up from a foe ("ENRAGED", "IMMUNE"), drawn with the numbers
+function Fx:label(x, y, text, color)
+    if #self.numbers > 40 then table.remove(self.numbers, 1) end
+    table.insert(self.numbers, { text = text, color = color, value = 0, x = x, y0 = y, age = 0,
+        life = reduce() and 0.9 or 1.2 })
+end
+
 function Fx:spark(x, y)
     if reduce() and #self.sparks > 6 then return end
     if #self.sparks > 30 then table.remove(self.sparks, 1) end
@@ -245,8 +252,12 @@ function Fx:drawWorld()
         local a = t < 0.6 and 1 or (1 - (t - 0.6) / 0.4)
         -- kept inside the map so numbers on the top row do not climb into the HUD
         local y = math.max(2, n.y0 - font:getHeight() - rise)
-        Fx.outlined("-" .. math.floor(n.value + 0.5), n.x, y, font,
-            hex("#FFF8E6"), a, "center")
+        if n.text then
+            Fx.outlined(n.text, n.x, y, font, n.color or hex("#FFF8E6"), a, "center")
+        else
+            Fx.outlined("-" .. math.floor(n.value + 0.5), n.x, y, font,
+                hex("#FFF8E6"), a, "center")
+        end
     end
     for _, s in ipairs(self.sparks) do
         local t = s.age / s.life

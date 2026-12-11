@@ -148,7 +148,7 @@ function Tower.init()
             description = "Area damage tower",
             faction = "dwarf",
             cost = 200,
-            damage = 25,
+            damage = 35,
             range = 120,
             attackSpeed = 2.5,
             projectileType = "bomb",
@@ -714,6 +714,7 @@ function TowerInstance:attack(gameState)
         
         -- Special properties
         aoeRadius = self.aoeRadius,
+        aoeDamageMultiplier = self.aoeDamageMultiplier,
         slowAmount = self.slowAmount,
         slowDuration = self.slowDuration,
         dotDamage = self.dotDamage,
@@ -773,7 +774,7 @@ function TowerInstance:attack(gameState)
                         
                         -- AOE damage
                         if self.aoeRadius then
-                            self:damageEnemiesInRadius(enemy.x, enemy.y, gameState)
+                            self:damageEnemiesInRadius(enemy.x, enemy.y, gameState, enemy)
                         end
                         
                         break
@@ -797,9 +798,10 @@ function TowerInstance:attack(gameState)
         end,
         
         -- Damage a single enemy
-        damageEnemy = function(self, enemy, gameState)
+        -- `scale` (splash) reduces the hit; nil means a full hit
+        damageEnemy = function(self, enemy, gameState, scale)
             -- Calculate total damage with upgrades
-            local totalDamage = self.damage
+            local totalDamage = self.damage * (scale or 1)
             for _, upgrade in ipairs(self.appliedUpgrades) do
                 if upgrade.damageMod then
                     totalDamage = totalDamage * upgrade.damageMod
@@ -889,7 +891,10 @@ function TowerInstance:attack(gameState)
         end,
 
         -- Damage enemies in radius (for AOE attacks)
-        damageEnemiesInRadius = function(self, centerX, centerY, gameState)
+        -- Splash around the impact. The struck foe (`primary`) already took
+        -- the full hit; others take aoeDamageMultiplier of it, falling from
+        -- that at the center to half of it at the edge.
+        damageEnemiesInRadius = function(self, centerX, centerY, gameState, primary)
             -- Calculate total AOE radius with upgrades
             local totalRadius = self.aoeRadius
             for _, upgrade in ipairs(self.appliedUpgrades) do
@@ -898,12 +903,13 @@ function TowerInstance:attack(gameState)
                 end
             end
             
+            local mult = self.aoeDamageMultiplier or 0.5
             for _, enemy in ipairs(gameState.enemies) do
-                if not enemy.dead and not enemy.reachedEnd then
+                if enemy ~= primary and not enemy.dead and not enemy.reachedEnd then
                     local dist = math.sqrt((centerX - enemy.x)^2 + (centerY - enemy.y)^2)
                     if dist <= totalRadius then
-                        local distFactor = 1 - (dist / totalRadius)  -- More damage closer to center
-                        self:damageEnemy(enemy, gameState, distFactor)
+                        local falloff = 1 - 0.5 * (dist / totalRadius)
+                        self:damageEnemy(enemy, gameState, mult * falloff)
                     end
                 end
             end
@@ -977,27 +983,8 @@ function TowerInstance:attack(gameState)
     -- Add projectile to game state
     table.insert(gameState.projectiles, projectile)
     
-    -- Play sound effect based on tower type
-    local soundEffects = {
-        arrow = "bowShot",
-        cannonball = "cannonFire",
-        magic = "magicCast",
-        nature = "natureCast",
-        bullet = "gunshot",
-        bomb = "bombLaunch",
-        flame = "flamethrower",
-        light = "bowShot",
-        balance = "bowShot",
-        holy = "magicCast",
-        soul = "magicCast",
-        void = "magicCast",
-        harmony = "magicCast"
-    }
-    
-    local soundEffect = soundEffects[self.projectileType]
-    if soundEffect then
-        playSound('sfx', soundEffect)
-    end
+    -- Firing sound by projectile type (throttled in Sfx)
+    require('systems.sfx').shot(self.projectileType)
 end
 
 -- Short arc of light along a chain of hits (Harmony Weaver)

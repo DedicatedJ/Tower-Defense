@@ -379,7 +379,8 @@ end
 Fx.check = check
 
 -- part: "ring" (ring only), "badge" (badge and label only), nil (all)
-function Fx.placement(kind, cx, cy, label, part)
+-- `maxX` (optional): right edge of the map, so the label stays on it
+function Fx.placement(kind, cx, cy, label, part, maxX)
     local r = 18
     if part == "badge" then
         -- skip the ring
@@ -437,10 +438,12 @@ function Fx.placement(kind, cx, cy, label, part)
         local f = Theme.font("medium", 14)
         local w = f:getWidth(label) + 20
         local ly = cy + r + 8
+        local lx = cx
+        if maxX then lx = math.max(w / 2 + 4, math.min(maxX - w / 2 - 4, cx)) end
         love.graphics.setColor(0.157, 0.118, 0.086, 0.88)
-        love.graphics.rectangle("fill", cx - w / 2, ly, w, 22, 11, 11)
+        love.graphics.rectangle("fill", lx - w / 2, ly, w, 22, 11, 11)
         Theme.setColor(hex("#FFF8E6"))
-        Theme.print(label, cx, ly + 11 - f:getHeight() / 2 - 1, f, "center")
+        Theme.print(label, lx, ly + 11 - f:getHeight() / 2 - 1, f, "center")
     end
     love.graphics.setColor(1, 1, 1, 1)
 end

@@ -183,7 +183,7 @@ end
 
 function TowerUpgradeState:tryUpgrade()
     if self:canUpgrade() then
-        Sfx.play("build")
+        Sfx.play("upgrade")
         self:upgradeTower()
         self:refreshFocus()
     else

@@ -79,7 +79,7 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
       <h3>Controls</h3>
       <table>
         <tr><td>Pick a tower</td><td>Click it in the Armory, or <kbd>1</kbd>&ndash;<kbd>6</kbd></td></tr>
-        <tr><td>Build it</td><td>Click open ground (not the road, pits or ruins)</td></tr>
+        <tr><td>Build it</td><td>Click open ground (not the road, pits or ruins). On a touch screen, tap to aim (range and cost show), tap the same spot again to build</td></tr>
         <tr><td>Upgrade a tower</td><td>Click the tower, then <kbd>U</kbd> (unlock ranks in the Workshop with crowns first)</td></tr>
         <tr><td>Sell a tower</td><td>Click the tower, then hold <kbd>S</kbd></td></tr>
         <tr><td>Move your champion</td><td><kbd>H</kbd> or click the champion, then click the field</td></tr>
@@ -98,7 +98,8 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
         <li>Profiles and settings save in this browser only.</li>
         <li>Click the game once if keys stop responding.</li>
         <li>Quitting from the menu ends the session; reload the page to play again.</li>
-        <li>Made for a mouse and keyboard.</li>
+        <li>Plays with a mouse and keyboard, or by touch.</li>
+        <li>Sound starts after your first click, tap or key press.</li>
       </ul>
       <div class="tools">
         <button class="quiet" id="full" type="button">Fullscreen</button>
@@ -109,6 +110,20 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
 </div>
 
 <script>
+// Browsers start audio suspended until the player taps or presses a key.
+// Keep every AudioContext the engine makes and resume it on the next input.
+{
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) {
+    const made = [];
+    const Tracked = function (...args) { const c = new AC(...args); made.push(c); return c; };
+    Tracked.prototype = AC.prototype;
+    window.AudioContext = Tracked;
+    if (window.webkitAudioContext) window.webkitAudioContext = Tracked;
+    const wake = () => made.forEach(c => { if (c.state === "suspended") c.resume().catch(() => {}); });
+    for (const ev of ["pointerdown", "keydown", "touchend"]) window.addEventListener(ev, wake, true);
+  }
+}
 {
   const $ = id => document.getElementById(id);
   const canvas = $("canvas"), overlay = $("overlay");

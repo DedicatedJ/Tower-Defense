@@ -56,7 +56,6 @@ function MenuState:enter()
     self.profile = Save.getCurrentProfile()
     self.campaign = self:campaignInfo()
     self:layout()
-    playSound('music', 'menu')
 end
 
 -- Back from a pushed overlay (settings, tutorial, confirm...): the window
@@ -69,10 +68,6 @@ end
 
 function MenuState:resize()
     self:layout()
-end
-
-function MenuState:leave()
-    stopSound('music', 'menu')
 end
 
 function MenuState:update(dt)

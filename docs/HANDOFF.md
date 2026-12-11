@@ -77,10 +77,10 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 
 | # | Issue | Where | What to do | Size |
 |---|---|---|---|---|
-| 5.1 | Bombard splash hits its target twice at full damage (direct hit plus radius pass). `aoeDamageMultiplier` (0.5) and the distance falloff are ignored. Measured: base 25 dealt 50 to the target. | `systems/tower.lua` (~639-735) | Exclude the primary target from the splash; apply multiplier and falloff. | S |
+| 5.1 | **Fixed.** Bombard splash: the struck foe takes one full hit; others in the radius take `aoeDamageMultiplier` (0.5) falling to half that at the edge. Base damage raised 25 to 35 (ranks 55 and 85) to make up for the lost double hit. | | | |
 | 5.2 | **Fixed.** Shots carry buff damage (hero rallies); upgrades still apply on impact. | | | |
 | 5.3 | Enemy data is placeholder: animation data unused, no special abilities (necromancer does not summon, dragon walks the ground path), `attacking` state never plays. `wave.lua` armor/magicResist unused; reward field named `reward` vs `value`. | `systems/enemy.lua`; `systems/wave.lua` | Implement or trim. | M |
-| 5.4 | **Partly fixed:** interface cues (hover, click, back, error, build, sell, coin, horn, bell, fanfare, dirge) are synthesized in `systems/sfx.lua` and follow the volume channels. The file problems below remain. Audio is mostly silent. Code loads `sounds/music/...` but the folder is `sounds/Music` (fails on Linux and in .love builds). Five sfx files it loads do not exist (`enemy_death`, `player_damage`, `hero_ability`, `purchase`, `level_up`); existing ones (`shot_*`, `enemy_hit`, `enemy_die`, `game_over`, `victory`, `tower_upgrade`) are never loaded. Towers play names that are not loaded (`bowShot`, `cannonFire`, `magicCast`). No battle/victory/defeat music; music never loops. Missing sounds fail silently. | `main.lua` initSounds/playSound; `systems/tower.lua` (~810-823) | Fix the folder case, map existing files to the names the code plays, add battle and result music, loop music. | S-M |
+| 5.4 | **Fixed.** Music: `systems/music.lua` crossfades one looping track chosen by the screen (`state.music`, default "menu"; battle "game"; results "victory"/"defeat"), started from the `Gamestate.switch` hook in `main.lua`; volume follows the music slider every frame. Files converted to OGG (clean loops). Effects: `systems/sfx.lua` plays the recorded files for build, sell, upgrade, wave horn, victory, defeat, kills and tower shots (by projectile type), with per-cue gain, minimum gap and voice caps; synthesized cues remain for interface sounds and as fallback. Files normalized to 16-bit mono. Missing files are no longer referenced. In the browser, audio resumes on the first click, tap or key. | | | |
 | 5.5 | **Fixed.** 1x / 2x / 3x speed (F, RB, or the top-bar control) with simulation sub-stepping. | | | |
 | 5.6 | **Fixed.** Show tutorial controls the build tip in the battle field notes card. | | | |
 | 5.7 | Projectiles are culled with `love.graphics.getWidth/Height` against world coordinates, so on a scaled field they vanish early or late. | `systems/tower.lua` (~627) | Cull against the map size. | S |
@@ -199,6 +199,11 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 | 10.4.11 | Pause > Save Game still saves only the campaign profile (1.3); its notice reads "Campaign progress saved", and the battle itself is not kept. | `states/pause.lua` | Part of 1.3. | - |
 
 ---
+
+## Touch
+
+- **Fixed.** Tower placement on touch screens: the first tap on the field aims (ghost tower, range ring, cost or the reason it cannot be built), a second tap on the same cell builds, a tap elsewhere moves the aim. Mouse play is unchanged. `Input.touch` (systems/input.lua) records that the last press came from a finger; the info card and placement label switch to tap wording.
+- Not done: pinch zoom, and hover-only details elsewhere (menu tooltips) have no touch equivalent.
 
 ## Already fixed in this branch (do not redo)
 

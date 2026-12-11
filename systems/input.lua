@@ -114,7 +114,22 @@ end
 
 -- Device tracking (main.lua calls these).
 function Input.noteKey() Input.lastDevice = "keyboard" end
-function Input.noteMouse() Input.lastDevice = "mouse" end
+-- Touch screens drive the mouse handlers too; Input.touch says the last
+-- press came from a finger (no hover, so screens show what a hover would).
+-- Mouse events the system makes from a touch arrive right after it and do
+-- not clear the flag.
+Input.touch = false
+local lastTouch = -1
+local function now() return love.timer and love.timer.getTime() or 0 end
+function Input.noteMouse()
+    Input.lastDevice = "mouse"
+    if Input.touch and now() - lastTouch > 0.6 then Input.touch = false end
+end
+function Input.noteTouch()
+    Input.lastDevice = "mouse"
+    Input.touch = true
+    lastTouch = now()
+end
 function Input.notePad() Input.lastDevice = "gamepad" end
 
 -- Should a focus ring be drawn?

@@ -167,12 +167,9 @@ function Prefs.applyWindow()
     end
 end
 
--- Push volumes to any already-loaded sources in the global `sounds` table.
+-- Volumes are read when a cue plays (systems/sfx.lua) and every frame for
+-- music (systems/music.lua), so there is nothing to push here.
 function Prefs.applyAudio()
-    if sounds then
-        for _, src in pairs(sounds.music or {}) do pcall(src.setVolume, src, Prefs.volume("music")) end
-        for _, src in pairs(sounds.sfx or {}) do pcall(src.setVolume, src, Prefs.volume("effects")) end
-    end
 end
 
 function Prefs.apply()

@@ -1,5 +1,6 @@
 local GameState = {}
 GameState.__index = GameState
+GameState.music = "game" -- battle track (systems/music.lua)
 
 -- At 1024x768 the map plate sits at this offset (design pixels) from the
 -- top-left corner, below the top bar and left of the Armory panel. On other
@@ -487,6 +488,17 @@ end
 -- "Archer Tower" -> "Archer": the Armory already says these are towers.
 local function shortTowerName(name)
     return (name:gsub("%s+Tower$", ""))
+end
+
+-- Caps title that steps its font down until it fits `room` pixels
+local function fitTitle(text, x, y, size, tracking, room)
+    local f = Theme.font("caps", size)
+    local s = size
+    while s > 11 and Theme.trackedWidth(text, f, tracking) > room do
+        s = s - 1
+        f = Theme.font("caps", s)
+    end
+    Theme.printTracked(text, x, y + (size - s) / 2, f, tracking)
 end
 
 local function heroName(hero)
@@ -1055,7 +1067,7 @@ function GameState:drawInfoCard()
     -- Name and description
     local tx, textW = card.x + 98, 160
     Theme.setColor(Theme.colors.ink)
-    Theme.printTracked(shortTowerName(tower.name):upper(), tx, card.y + 16, Theme.font("caps", 16), 1.5)
+    fitTitle(shortTowerName(tower.name):upper(), tx, card.y + 16, 16, 1.5, card.width - 162 - 14 - 98 - 10)
     local descFont = Theme.font("italic", 15)
     Theme.setColor(Theme.colors.inkMuted)
     local lines = Theme.wrap(tower.description or "", descFont, textW)
@@ -1068,9 +1080,9 @@ function GameState:drawInfoCard()
     elseif self.selectedTower == id then
         Theme.setColor(Theme.colors.goldDeep)
         -- two short lines: the stat column starts right after textW
-        Theme.print("Click to build", tx, card.y + 80, Theme.font("medium", 14))
+        Theme.print(Input.touch and "Tap the map to aim" or "Click to build", tx, card.y + 80, Theme.font("medium", 14))
         Theme.setColor(Theme.colors.inkMuted)
-        Theme.print("Right-click cancels", tx, card.y + 98, Theme.font("body", 13))
+        Theme.print(Input.touch and "Tap again to build" or "Right-click cancels", tx, card.y + 98, Theme.font("body", 13))
     end
 
     -- Stats
@@ -1125,7 +1137,7 @@ function GameState:drawSelectedCard(card)
 
     local tx = card.x + 88
     Theme.setColor(Theme.colors.ink)
-    Theme.printTracked(shortTowerName(t.name or "Tower"):upper(), tx, card.y + 16, Theme.font("caps", 16), 1.4)
+    fitTitle(shortTowerName(t.name or "Tower"):upper(), tx, card.y + 16, 16, 1.4, self.ui.upgradeBtn.x - tx - 12)
     Theme.setColor(Theme.colors.inkMuted)
     Theme.print("Rank " .. Theme.roman(t.level or 1) .. " of " .. Theme.roman(#Tiers.get(t.id) + 1),
         tx, card.y + 36, Theme.font("italic", 15))
@@ -1508,6 +1520,7 @@ function GameState:selectTowerType(id)
     local tower = self.towerData[id]
     if not tower then return end
     self.heroSelected = false
+    self.touchAim = nil
 
     self.selectedPlaced = nil
     self.hold = nil
@@ -1657,7 +1670,18 @@ function GameState:mousepressed(x, y, button)
 
     if self.selectedTower then
         local kind, reason = self:placementState(gridX, gridY, self.selectedTower)
+        -- Touch has no hover: the first tap aims (ghost, range, cost and
+        -- whether it can be built show there), a second tap on that cell builds
+        if Input.touch then
+            local aim = self.touchAim
+            if not (aim and aim.x == gridX and aim.y == gridY) then
+                self.touchAim = { x = gridX, y = gridY }
+                Sfx.play(kind == "valid" and "select" or "error")
+                return
+            end
+        end
         if kind == "valid" then
+            self.touchAim = nil
             self:placeTower(gridX, gridY, self.selectedTower)
         else
             Sfx.play("error")
@@ -1850,7 +1874,7 @@ function GameState:tryUpgrade()
     self.stats.upgrades = (self.stats.upgrades or 0) + 1
     local cx, cy = t:getCenter()
     self.fx:spark(cx, cy - 12)
-    Sfx.play("build")
+    Sfx.play("upgrade")
     self:showError((t.name or "Tower") .. " raised to rank " .. Theme.roman(tier.rank) .. ": " .. tier.name, "info")
     self:noteDeed("tower_upgraded")
     return true
@@ -1978,9 +2002,13 @@ function GameState:update(dt)
     end
     self.simTime = (self.simTime or 0) + simDt
 
-    -- Update tower preview
+    -- Update tower preview: under the mouse, or on the tapped cell (touch)
+    if not self.towerPreview then self.touchAim = nil end
     if self.towerPreview then
         local gridX, gridY = self:pixelToGrid(love.mouse.getPosition())
+        local aim = Input.touch and self.touchAim
+        if aim then gridX, gridY = aim.x, aim.y end
+        self.towerPreview.hidden = Input.touch and not aim
         self.towerPreview.gridX = gridX
         self.towerPreview.gridY = gridY
         self.towerPreview.x = (gridX - 1) * self.tileSize
@@ -2133,6 +2161,7 @@ function GameState:enemyKilled(enemy)
     end
     self.fx:bounty(enemy.x, enemy.y, value)
     if self.resources >= 1000 and not Achievement.isEarned("resource_king") then self:noteDeed("gold") end
+    Sfx.play("kill")
     -- coin chime, throttled so a splash kill does not ring five times
     if self.clock - self.lastCoin > 0.15 then
         self.lastCoin = self.clock
@@ -2665,8 +2694,9 @@ function GameState:drawWorld()
         end
     end
 
-    -- Placement preview
-    if self.towerPreview and inField and not self.isGameOver then
+    -- Placement preview (a touch aim shows even while the finger is off the field)
+    local aimed = Input.touch and self.touchAim
+    if self.towerPreview and not self.towerPreview.hidden and (inField or aimed) and not self.isGameOver then
         self:drawPlacement()
     end
     love.graphics.setColor(1, 1, 1, 1)
@@ -2692,6 +2722,9 @@ function GameState:drawPlacement()
     local p = self.towerPreview
     local ts = self.tileSize
     local kind, label = self:placementState(p.gridX, p.gridY, p.type)
+    if kind == "valid" and Input.touch and self.touchAim then
+        label = "Tap again to build · " .. (self.towerData[p.type] and self.towerData[p.type].cost or 0)
+    end
     local cx, cy = (p.gridX - 0.5) * ts, (p.gridY - 0.5) * ts
     if kind == "valid" then
         drawRangeRing(cx, cy, p.range, false)
@@ -2705,7 +2738,7 @@ function GameState:drawPlacement()
         end
     end
     -- badge and label redrawn above the ghost so they stay readable
-    Fx.placement(kind, cx, cy, label, "badge")
+    Fx.placement(kind, cx, cy, label, "badge", #self.grid[1] * ts)
 end
 
 -- Banner fade: in 0.25 s, out over the last 0.5 s
@@ -2947,6 +2980,7 @@ function GameState:gameOver(victory)
     self.resultsAge = 0
 
     Sfx.play(victory and "fanfare" or "dirge")
+    require('systems.music').play(victory and "victory" or "defeat")
 
     -- Level result (stars) for level select and the results scroll
     local record = {

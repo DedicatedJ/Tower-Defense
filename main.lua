@@ -24,6 +24,7 @@ local Error = require 'utils.error'
 local Prefs = require 'systems.prefs'
 local Input = require 'systems.input'
 local Sfx = require 'systems.sfx'
+local Music = require 'systems.music'
 local Theme = require 'systems.theme'
 
 ------------------------------------------------------------------------
@@ -62,6 +63,8 @@ do
                 transition = nil
             end
         end
+        -- Each screen names its track (`music`); menus share "menu"
+        if type(to) == "table" then Music.play(to.music or "menu") end
         return rawSwitch(to, ...)
     end
 end
@@ -84,12 +87,6 @@ gameState = {
         showTutorial = true,
         fullscreen = false
     }
-}
-
--- Global sounds table
-sounds = {
-    music = {},
-    sfx = {}
 }
 
 -- Global fonts
@@ -121,8 +118,7 @@ function love.load()
     Prefs.load()
     Prefs.apply()
 
-    -- Initialize sounds
-    initSounds()
+    -- Sound cues (music loads per track on first play, see systems/music.lua)
     Sfx.init()
     
     -- Check for save directory
@@ -152,45 +148,11 @@ function love.load()
     Gamestate.switch(SplashState.new(initialState))
 end
 
--- Initialize all game sounds
-function initSounds()
-    -- Helper function to safely load a sound or create a placeholder if not found
-    local function safeAudioLoad(path, sourceType)
-        local success, result = false, "missing"
-        if love.filesystem.getInfo(path) then
-            success, result = pcall(love.audio.newSource, path, sourceType)
-        end
-        if success then
-            return result
-        else
-            print("Warning: Could not load sound " .. path .. ", using placeholder instead.")
-            -- Create a silent placeholder sound
-            local placeholder = love.audio.newSource(love.sound.newSoundData(1024, 44100, 16, 1), "static")
-            return placeholder
-        end
-    end
-    
-    -- Music
-    sounds.music.menu = safeAudioLoad("sounds/Music/menu.mp3", "stream")
-    sounds.music.game = safeAudioLoad("sounds/Music/game.mp3", "stream")
-    sounds.music.victory = safeAudioLoad("sounds/Music/victory.mp3", "stream")
-    sounds.music.defeat = safeAudioLoad("sounds/Music/defeat.mp3", "stream")
-    
-    -- SFX
-    sounds.sfx.buttonClick = safeAudioLoad("sounds/sfx/button_click.wav", "static")
-    sounds.sfx.towerPlace = safeAudioLoad("sounds/sfx/tower_place.wav", "static")
-    sounds.sfx.towerSell = safeAudioLoad("sounds/sfx/tower_sell.wav", "static")
-    sounds.sfx.enemyDeath = safeAudioLoad("sounds/sfx/enemy_death.wav", "static")
-    sounds.sfx.playerDamage = safeAudioLoad("sounds/sfx/player_damage.wav", "static")
-    sounds.sfx.heroAbility = safeAudioLoad("sounds/sfx/hero_ability.wav", "static")
-    sounds.sfx.waveStart = safeAudioLoad("sounds/sfx/wave_start.wav", "static")
-    sounds.sfx.purchase = safeAudioLoad("sounds/sfx/purchase.wav", "static")
-    sounds.sfx.levelUp = safeAudioLoad("sounds/sfx/level_up.wav", "static")
-end
 
 local nextFrame = nil
 
 function love.update(dt)
+    Music.update(dt)
     if transition then
         transition.t = transition.t + dt
         if transition.t >= transition.dur then transition = nil end
@@ -273,11 +235,16 @@ function love.keyreleased(key)
     end
 end
 
-function love.mousepressed(x, y, button)
-    Input.noteMouse()
+function love.mousepressed(x, y, button, istouch)
+    if istouch then Input.noteTouch() else Input.noteMouse() end
     if Gamestate.current() and Gamestate.current().mousepressed then
-        Gamestate.current():mousepressed(x, y, button)
+        Gamestate.current():mousepressed(x, y, button, istouch)
     end
+end
+
+-- Fingers also arrive as mouse presses; this only records the device
+function love.touchpressed()
+    Input.noteTouch()
 end
 
 function love.mousereleased(x, y, button)
@@ -286,8 +253,8 @@ function love.mousereleased(x, y, button)
     end
 end
 
-function love.mousemoved(x, y, dx, dy)
-    if math.abs(dx) + math.abs(dy) > 0 then Input.noteMouse() end
+function love.mousemoved(x, y, dx, dy, istouch)
+    if istouch then Input.noteTouch() elseif math.abs(dx) + math.abs(dy) > 0 then Input.noteMouse() end
     if Gamestate.current() and Gamestate.current().mousemoved then
         Gamestate.current():mousemoved(x, y, dx, dy)
     end
@@ -349,25 +316,21 @@ function love.gamepadreleased(joystick, button)
     end
 end
 
--- Global helper functions
+-- Global helpers kept for older callers: music goes to systems/music.lua,
+-- effects to the matching Sfx cue.
+local OLD_SFX = { buttonClick = "click", towerPlace = "build", towerSell = "sell",
+    waveStart = "horn", purchase = "coin", levelUp = "fanfare", prestige = "fanfare",
+    heroAbility = "cast", enemyDeath = "kill", playerDamage = "bell" }
 function playSound(soundType, soundName)
-    -- The old button click file does not exist; use the synthesized one.
-    if soundType == 'sfx' and soundName == 'buttonClick' then
-        Sfx.play('click')
-        return
-    end
-    if sounds[soundType] and sounds[soundType][soundName] then
-        local src = sounds[soundType][soundName]
-        src:setVolume(Prefs.volume(soundType == 'music' and 'music' or 'effects'))
-        if soundType == 'music' then src:setLooping(true) end
-        src:play()
+    if soundType == 'music' then
+        Music.play(soundName)
+    else
+        Sfx.play(OLD_SFX[soundName] or soundName)
     end
 end
 
 function stopSound(soundType, soundName)
-    if sounds[soundType] and sounds[soundType][soundName] then
-        sounds[soundType][soundName]:stop()
-    end
+    if soundType == 'music' and Music.current() == soundName then Music.play(nil) end
 end
 
 function setVolume(soundType, volume)

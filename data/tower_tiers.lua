@@ -39,9 +39,9 @@ Tiers.list = {
         { rank = 3, name = "Thunder Bolts", damage = 18, range = 155, attackSpeed = 0.4, crowns = 320, gold = 180 },
     },
     bombard_tower = {
-        { rank = 2, name = "Black Powder", damage = 40, range = 130, attackSpeed = 2.3, crowns = 200, gold = 140,
+        { rank = 2, name = "Black Powder", damage = 55, range = 130, attackSpeed = 2.3, crowns = 200, gold = 140,
           aoeRadius = 70 },
-        { rank = 3, name = "Earthshaker", damage = 60, range = 140, attackSpeed = 2.1, crowns = 400, gold = 230,
+        { rank = 3, name = "Earthshaker", damage = 85, range = 140, attackSpeed = 2.1, crowns = 400, gold = 230,
           aoeRadius = 80 },
     },
 

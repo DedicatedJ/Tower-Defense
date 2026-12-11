@@ -115,7 +115,7 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
 {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (AC) {
-    const made = [];
+    const made = window.audioContexts = [];
     const Tracked = function (...args) { const c = new AC(...args); made.push(c); return c; };
     Tracked.prototype = AC.prototype;
     window.AudioContext = Tracked;

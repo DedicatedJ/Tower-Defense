@@ -1,16 +1,18 @@
 # Developer handoff: what is broken or missing
 
-Branch: `dedicatedc/beautiful-thompson-j7pad7`. This branch restyled every screen (fantasy UI in `systems/theme.lua`) and fixed the crashes found along the way. Game logic behind the screens was mostly left alone; this document lists what still needs a developer.
+Branch: `dedicatedc/beautiful-thompson-j7pad7`. This branch restyled every screen (fantasy UI in `systems/theme.lua`) and fixed the crashes found along the way. Game logic behind the screens was mostly left alone; this document lists what still needs a developer. A later UX pass (section 10) added settings, keyboard and gamepad navigation, confirm dialogs, onboarding, battle feedback and star results; rows it fixed are marked **Fixed** or **Partly fixed**.
 
 Line numbers are approximate (files moved during the restyle). Function names are the reliable anchor. Sizes: **S** under a day, **M** a few days, **L** a week or more.
 
 ## Screen flow today
 
 ```
-first launch (no profile) -> load_game -> faction_select -> hub
-menu -> Continue -> hub            menu -> New/Load -> load_game
-hub -> level_select -> game -> (pause) -> results scroll -> hub / retry / menu
+first launch (no profile) -> load_game -> onboarding (name, optional tutorial) -> faction_select -> hub
+menu -> Continue -> hub            menu -> New/Load -> load_game (delete / overwrite ask first)
+hub -> level_select -> game -> (pause) -> results scroll -> next battlefield / replay / hub
 hub -> tower_upgrade | shop        menu/pause -> settings (overlay)
+menu Quit / Esc and pause Main Menu -> confirm dialog (overlay)
+window loses focus in battle -> pause (focus card)
 menu -> tutorial | credits (overlays)
 launch -> splash -> menu (or load_game on first launch)
 menu -> achievements (overlay; shows definitions, nothing unlocks yet, see 2.5)
@@ -23,7 +25,8 @@ unreachable: hero_select (superseded by faction_select)
 2. **Campaign progression** (section 2): record wins, real per-level maps, unlocks from progress.
 3. **Economy** (section 3): one persistent currency; make shop and upgrades spend and keep it; wave rewards.
 4. **Heroes in battle** (section 4), **tower upgrade data** (section 3), **audio** (section 5).
-5. **Window scaling, tests, cleanup** (sections 6 to 8).
+5. **Window scaling, tests, cleanup** (sections 6 to 8; window scaling is done).
+6. **UX follow-ups** (section 10.4).
 
 ---
 
@@ -31,22 +34,22 @@ unreachable: hero_select (superseded by faction_select)
 
 | # | Issue | Where | What to do | Size |
 |---|---|---|---|---|
-| 1.1 | Settings never load and save as the text `null`. `Save:loadSettings()` / `Save:saveSettings()` are called on the module, but `settings` only exists on `Save.new()` instances, which nobody creates. The tracked `save/settings.json` literally contains `null`. Uses `io.open` with a CWD-relative path (writes into the game folder, fails in a fused build). Volume and fullscreen reset every launch. | `systems/save.lua` saveSettings/loadSettings (~188-234); called from `main.lua` love.load (~77) and `states/settings.lua` save | Module-level settings via `love.filesystem`; merge into `gameState.settings` at boot, then apply `setVolume` and `love.window.setFullscreen`. Delete the tracked `save/settings.json`. | S-M |
+| 1.1 | **Fixed.** `systems/prefs.lua` keeps all settings in `settings.json` in the save directory and applies them at boot; the tracked `save/settings.json` is deleted. Left over: `Save:loadSettings/saveSettings/getSettings/setSetting` and `systems/settings.lua` have no callers. | `systems/save.lua` (~188-234), `systems/settings.lua` | Delete the dead settings code. | S |
 | 1.2 | Two Save APIs collide. Dot functions overwrite colon methods with the same name (`saveGame` ~55 vs ~329, `setCurrentSlot` ~278 vs ~287). `Save:saveGame(1)` crashes (concatenates the module table). `Save:getCurrentSlot()` reads `self.currentSlot`, nil on the module. `Save:loadGame` uses undefined globals `Hero`, `Map`, `Tower`, `Enemy`, `Projectile`. | `systems/save.lua` | Pick one style (module functions), delete the dead instance API (`Save.new`, `update`, colon methods, `AUTO_SAVE_*`). | S |
 | 1.3 | Mid-battle save does not exist. `Save.saveGame` is a stub that only prints; there are no serializers. Pause > Save Game now saves the campaign profile only (honest label on screen). | `systems/save.lua` saveGame/loadGame; `states/pause.lua` saveGame | Decide if mid-battle saves are wanted. If yes: serialize towers/enemies/wave/gold and restore in `GameState`. | L |
-| 1.4 | Last-played slot is not remembered. `currentSlot` is always 1 at boot, so players on slots 2-5 never get Continue. | `systems/save.lua` (~21); `main.lua` love.load | Persist the last slot (in settings) and restore it before `getCurrentProfile`. | S |
-| 1.5 | `loadProfile` also makes the slot active (sets the cached profile). Any code that previews slots through it silently switches profiles; `setCurrentSlot` does not reload the cache, so the next save writes the old profile into the new slot. `load_game.lua` now reads slot files directly to avoid this. | `systems/save.lua` loadProfile, setCurrentSlot, getAllProfiles | Split into pure `readProfile(slot)` and `setActiveProfile(slot)`. | M |
-| 1.6 | Battle end writes battle-only fields into the profile (`lives`, `currentWave`, `resources` overwritten with leftover battle gold) and `victory` is sticky (`data.victory or gameState.victory`). Faction/hero are now saved as ids (fixed in this branch). | `systems/save.lua` saveGameState (~340-374); `states/game.lua` gameOver | Replace with `Save.recordLevelResult(levelId, victory, stats)` (see 2.1). | S |
-| 1.7 | No way to delete a profile (`Save:deleteSave` only deletes battle saves that are never written). No player name entry: names are always `Player<N>`. `timestamp` is not updated on faction/hero changes or pause saves, so "Last saved" can be stale. | `systems/save.lua`; `states/load_game.lua` | Add `Save.deleteProfile` with a confirm step in load_game; name entry on new chronicle; update timestamp in `saveProfile`. | M |
+| 1.4 | **Fixed.** The last slot is stored in Prefs (`lastSlot`) and restored in `love.load` when its profile file exists. | | | |
+| 1.5 | **Partly fixed:** `loadProfile` now caches only the active slot, so previewing slots no longer switches profiles. `loadProfile` also makes the slot active (sets the cached profile). Any code that previews slots through it silently switches profiles; `setCurrentSlot` does not reload the cache, so the next save writes the old profile into the new slot. `load_game.lua` now reads slot files directly to avoid this. | `systems/save.lua` loadProfile, setCurrentSlot, getAllProfiles | Split into pure `readProfile(slot)` and `setActiveProfile(slot)`. | M |
+| 1.6 | **Partly fixed:** battle end now calls `Save.recordLevelResult`, but `GameState:gameOver` (~2421) still also calls `saveGameState`, which writes the battle fields below. Remove that call. Battle end writes battle-only fields into the profile (`lives`, `currentWave`, `resources` overwritten with leftover battle gold) and `victory` is sticky (`data.victory or gameState.victory`). Faction/hero are now saved as ids (fixed in this branch). | `systems/save.lua` saveGameState (~340-374); `states/game.lua` gameOver | Replace with `Save.recordLevelResult(levelId, victory, stats)` (see 2.1). | S |
+| 1.7 | **Fixed.** `Save.deleteProfile` with a confirm in load_game; onboarding asks for a commander name (`Save.setPlayerName`). Left over: Back on the name step leaves the new `PlayerN` profile in the slot because load_game writes it first. | `states/load_game.lua`, `states/onboarding.lua` | Write the profile only when the name step is confirmed. | S |
 | 1.8 | Autosave runs once and does nothing (stub). | `states/game.lua` enter; `systems/save.lua` autoSave (~175) | Remove, or autosave the profile after each battle once 2.1 exists. | S |
 
 ## 2. Campaign progression
 
 | # | Issue | Where | What to do | Size |
 |---|---|---|---|---|
-| 2.1 | Wins are never recorded. `completedLevels`, `currentLevel` and unlocks are never written, so the hub always shows Level 1 / 0 victories and the menu always says Level 1. | `states/game.lua` gameOver; `systems/save.lua` saveGameState | `recordLevelResult`: add to `completedLevels`, advance `currentLevel`, save. | M |
+| 2.1 | **Fixed.** `Save.recordLevelResult(levelId, result)` stores stars, best lives/time/kills, wins, attempts, `completedLevels`, `currentLevel`. Hub, menu, level select and load game read it. | | | |
 | 2.2 | Every level plays the same map. `GameState:setup(faction, hero, levelId)` ignores `levelId`; `loadMap` builds one hardcoded 24x18 path with one plate (`sprites/maps/level1.png`). `systems/map.lua` MAP_PRESETS has entries for all 9 faction levels but nothing reads it; `initMap` is dead; `systems/level.lua` uses an undefined `sti` and points at `maps/<area>/<map>.lua` files that do not exist. | `states/game.lua` setup/loadMap; `systems/map.lua`; `systems/level.lua` | One level source of truth (id -> grid, path, start/end, plate image). Make `loadMap(levelId)` use it. Needs map plates per level (art). | M-L |
-| 2.3 | Level unlocks are hardcoded per faction (third level always locked). | `states/level_select.lua` loadLevels | Derive `unlocked` from `completedLevels`. Move the level list into data (it duplicates map.lua/level.lua). | S |
+| 2.3 | **Fixed.** Unlocks come from `Save.isLevelCompleted`. Left over: the level list still lives in `LevelSelectState.levelsFor(factionId)`; the menu and results screen read it through that screen. | `states/level_select.lua` | Move levels into `data/levels.lua` (also needed for 2.2). | S |
 | 2.4 | Prestige can never be earned. `Prestige.prestige` has no callers; `calculatePrestigePoints` reads fields no profile has (`waveNumber`, `hero.level`) and would crash; the reset uses lives 3 / gold 100 instead of the battle's 20 / 200. | `systems/prestige.lua` | Define the trigger (for example all levels cleared), store `prestigeLevel` on the profile, apply the bonuses (`Prestige.getBonus`) in battle setup. | M |
 | 2.5 | Achievements are never unlocked. `Achievement.new()` is never called and `update`/`checkAchievements` never run. The only caller is dead hero code calling a nonexistent `Achievement.unlock` (the method is `:unlockAchievement`). Conditions read the global `gameState.towers/resources/currentWave/lives`, but battles keep their own `self.*`; `faction_master` reads `gameState.saveData.completedFactions` (nil, would crash); `perfect_wave` needs fields never set. Save/load use an undefined global `json` (should be `require 'utils.json'`) and `io.open`. Rewards go to the global table, not battle gold. No progress/target data, so the screen's progress bars never show. | `systems/achievement.lua`; `states/game.lua` gameOver (commented out) | Create one tracker, feed it battle data from game.lua, persist unlocks in the profile via love.filesystem, and pass it to `AchievementState.new(tracker)` in `MenuState:openAchievements` (today it passes nothing, so the screen builds a fresh, all-locked tracker). | M |
 
@@ -58,7 +61,7 @@ unreachable: hero_select (superseded by faction_select)
 | 3.2 | Shop purchases do nothing and are not kept. `owned` resets on every load; `purchaseItem` never applies the item effect (TODO). The screen shows a "Purchases are not kept" note until this is done. `systems/store.lua` / `systems/economy.lua` look like an intended backend but only tests use them. | `states/shop.lua` purchaseItem | Pick one backend, persist owned items, apply effects in battle/hero setup. Remove the footer note. | M |
 | 3.3 | No tower has upgrade tiers. The towers the game uses (HUMAN/ELF/DWARF sets in `systems/tower.lua`) define no `upgrades`; `data/factions.lua` has `upgradePaths` for towers the game never builds, in a different format. `profile.towerUpgrades` is never read or written; battle never applies upgrades. | `systems/tower.lua` (~20-107, `TowerInstance:upgrade`); `states/tower_upgrade.lua` | Write tiers as `{level, name, damage, range, attackSpeed, cost}` for archer, cannon, magic, frost, crossbow, bombard. Persist ranks in `profile.towerUpgrades`; apply in `GameState:loadTowerData`. | M |
 | 3.4 | No wave rewards or difficulty scaling. Gold comes only from kills; enemy stats are fixed (waves only grow in count). Reward/elite/boss logic in `systems/wave.lua` is unused. | `states/game.lua` update/generateWaveEnemies; `systems/wave.lua` | Wave-clear bonus and HP scaling per wave. | S-M |
-| 3.5 | In-battle tower select / upgrade / sell does not exist. | `states/game.lua` | Click a built tower to show its card with Upgrade/Sell (the info card in the HUD is ready for it). | M |
+| 3.5 | **Partly fixed:** click or Tab selects a built tower; its card shows stats and hold-to-sell (70% refund). Upgrade stays disabled with "No upgrade tiers yet" until 3.3. In-battle tower select / upgrade / sell does not exist. | `states/game.lua` | Click a built tower to show its card with Upgrade/Sell (the info card in the HUD is ready for it). | M |
 
 ## 4. Heroes and factions
 
@@ -76,15 +79,17 @@ unreachable: hero_select (superseded by faction_select)
 | 5.1 | Bombard splash hits its target twice at full damage (direct hit plus radius pass). `aoeDamageMultiplier` (0.5) and the distance falloff are ignored. Measured: base 25 dealt 50 to the target. | `systems/tower.lua` (~639-735) | Exclude the primary target from the splash; apply multiplier and falloff. | S |
 | 5.2 | Tower buffs never change damage (projectile uses `self.damage`, not `totalDamage`). Harmless until support towers exist. | `systems/tower.lua` (~452-587) | Use the buffed value. | S |
 | 5.3 | Enemy data is placeholder: animation data unused, no special abilities (necromancer does not summon, dragon walks the ground path), `attacking` state never plays. `wave.lua` armor/magicResist unused; reward field named `reward` vs `value`. | `systems/enemy.lua`; `systems/wave.lua` | Implement or trim. | M |
-| 5.4 | Audio is mostly silent. Code loads `sounds/music/...` but the folder is `sounds/Music` (fails on Linux and in .love builds). Five sfx files it loads do not exist (`enemy_death`, `player_damage`, `hero_ability`, `purchase`, `level_up`); existing ones (`shot_*`, `enemy_hit`, `enemy_die`, `game_over`, `victory`, `tower_upgrade`) are never loaded. Towers play names that are not loaded (`bowShot`, `cannonFire`, `magicCast`). No battle/victory/defeat music; music never loops. Missing sounds fail silently. | `main.lua` initSounds/playSound; `systems/tower.lua` (~810-823) | Fix the folder case, map existing files to the names the code plays, add battle and result music, loop music. | S-M |
-| 5.5 | No game speed control. | `states/game.lua` update | Multiply `dt` by a speed factor; add a 1x/2x toggle to the top bar. | S |
-| 5.6 | The "Show Tutorial" setting is stored but nothing reads it. | `states/settings.lua`; startup flow | Show the tutorial on first battle when on, or remove the toggle. | S |
+| 5.4 | **Partly fixed:** interface cues (hover, click, back, error, build, sell, coin, horn, bell, fanfare, dirge) are synthesized in `systems/sfx.lua` and follow the volume channels. The file problems below remain. Audio is mostly silent. Code loads `sounds/music/...` but the folder is `sounds/Music` (fails on Linux and in .love builds). Five sfx files it loads do not exist (`enemy_death`, `player_damage`, `hero_ability`, `purchase`, `level_up`); existing ones (`shot_*`, `enemy_hit`, `enemy_die`, `game_over`, `victory`, `tower_upgrade`) are never loaded. Towers play names that are not loaded (`bowShot`, `cannonFire`, `magicCast`). No battle/victory/defeat music; music never loops. Missing sounds fail silently. | `main.lua` initSounds/playSound; `systems/tower.lua` (~810-823) | Fix the folder case, map existing files to the names the code plays, add battle and result music, loop music. | S-M |
+| 5.5 | **Fixed.** 1x / 2x / 3x speed (F, RB, or the top-bar control) with simulation sub-stepping. | | | |
+| 5.6 | **Fixed.** Show tutorial controls the build tip in the battle field notes card. | | | |
+| 5.7 | Projectiles are culled with `love.graphics.getWidth/Height` against world coordinates, so on a scaled field they vanish early or late. | `systems/tower.lua` (~627) | Cull against the map size. | S |
+| 5.8 | `Enemy:draw` draws its own plain health bar and markers, so `battle_fx.drawEnemy` re-draws the sprite to get the new bars. | `systems/enemy.lua` (~566-626) | Add an option to skip the bar and markers; call it from `Fx.drawEnemy`. | S |
 
 ## 6. Window size
 
 | # | Issue | Where | What to do | Size |
 |---|---|---|---|---|
-| 6.1 | The battle HUD uses fixed 1024x768 coordinates while the window is resizable (min 800x600) and F11 toggles fullscreen. Menus scale (`Theme.designTransform`); the battle does not, so at 800x600 the Armory and Call Wave button are off-screen. There is no `love.resize` handler. | `conf.lua`; `states/game.lua` draw/input; `main.lua` | Wrap game draw in `Theme.pushDesign()` and map input with `Theme.toDesign`, or lock the window size. | M |
+| 6.1 | **Fixed.** The battle draws in design space, the map scales to the space left by the HUD, `love.resize` is dispatched to states, and a window the player drags keeps its size. Checked at 800x600, 1024x768 and 1920x1080. | | | |
 
 ## 7. Tests
 
@@ -103,7 +108,7 @@ unreachable: hero_select (superseded by faction_select)
 | 8.5 | `states/hero_select.lua` is superseded and unreachable, and uses `continue` as an identifier (fails `luac5.1 -p`; LuaJIT tolerates it). | `states/hero_select.lua` | Delete it and its require in main.lua. | S |
 | 8.6 | Error utility: `Error.pcall` always toasts "Invalid operation" and callers then toast again (two toasts per failure); the type/code args passed to it are forwarded to the wrapped function instead; `Error.show` is always SYSTEM. No INFO/SUCCESS type (screens show success on their own). | `utils/error.lua` | `Error.pcall(f, type, code)`, `Error.show(msg, type)`, add INFO. | S |
 | 8.7 | `systems/tutorial.lua` (in-battle tutorial steps, including an "upgrade_tower" step and `map:getFirstTowerSpot`) is unused and describes features that do not exist. | `systems/tutorial.lua` | Delete, or rebuild once 3.5 and 4.1 exist. | S |
-| 8.8 | Minor: `prestige.lua` drawPrestigeMenu concatenates a nil global; `hero.lua` typo `abilitReady`; `conf.lua` `t.version = "11.4"` (target 11.5); `level_select` creates an `assets/levels` folder in the save dir; `scripts/generate_placeholders.lua` writes paths nothing uses. | various | Clean up. | S |
+| 8.8 | **`conf.lua` version fixed.** Minor: `prestige.lua` drawPrestigeMenu concatenates a nil global; `hero.lua` typo `abilitReady`; `conf.lua` `t.version = "11.4"` (target 11.5); `level_select` creates an `assets/levels` folder in the save dir; `scripts/generate_placeholders.lua` writes paths nothing uses. | various | Clean up. | S |
 
 ## 9. Assets
 
@@ -127,6 +132,72 @@ unreachable: hero_select (superseded by faction_select)
 - Hero portraits and some backdrops carry a "Grok" watermark (visible bottom-right of `sprites/ui/backgrounds/menu.jpg`, used by the menu, splash, credits and achievements). See `art/README.md`.
 - `sprites/ui/backgrounds/splash.jpg` has a different game title ("Fantasy Towers") baked in and is not used.
 - Credits have role headings but no real names (made-up placeholder names were removed); README "Credits" still says "[Your Name/Team]". `libs/loveframes` ships but is not credited (remove it per 8.2 or credit it).
+
+---
+
+## 10. UI/UX layer
+
+The UX pass built the mockups from the design canvas ("Tower Defense screen redesign": BattleFeedback, BattleEffects, ConfirmDialog, ResultsV2, LevelSelectV2, Onboarding, SettingsV2, Accessibility, ComingSoon, WideMenu, WideHUD) into the game. This section is the map for anyone extending it.
+
+### 10.1 Shared modules
+
+| Module | What it does | Use it like this |
+|---|---|---|
+| `systems/prefs.lua` | All player settings in `settings.json` (save dir). Groups: display, audio, controls, accessibility, gameplay. Mirrors the old `gameState.settings` fields for legacy readers. | `Prefs.get(k)`, `Prefs.set(k, v)`, `Prefs.save()`, `Prefs.apply()`, `Prefs.volume("music" / "effects" / "interface")`, `Prefs.snapshot()` / `restore()` |
+| `systems/input.lua` | Action list with default keys and pad labels, rebinding (swaps on conflict, refuses Enter/F11/arrows), last-used device, pad-to-key mapping. | `Input.is(key, "callWave")`, `Input.label("speed")`, `Input.bind(id, key)`, `Input.navigating()` |
+| `systems/focus.lua` | Keyboard/gamepad focus for any screen: spatial arrows, Tab order, Enter activates, hover sync, ring drawn only while navigating by keys or pad. | `focus:setItems({{id, x, y, width, height, activate}})`, `focus:keypressed(key)`, `focus:draw()` |
+| `systems/sfx.lua` | Synthesized cues; no audio files needed. Hover is throttled. | `Sfx.play("click")`, `Sfx.hoverTracker()` |
+| `states/confirm.lua` | The one confirm dialog. Safe choice is focused and taken by Esc; facts list what is lost or kept. | `Gamestate.push(Confirm.new({eyebrow, title, body, facts = {{text, kind = "loss" / "keep" / "info"}}, safe, risky, onConfirm}))` |
+| `states/onboarding.lua` | New campaign: name, optional field manual, then faction. | Reached from load_game on an empty or overwritten slot. |
+| `systems/battle_fx.lua` | Health bars, status badges, merged damage numbers, sparks, bounty coins, placement shapes, spawn/keep markers. | Called from `GameState:draw`. |
+| `systems/battle_results.lua` | Results scroll: stars with reasons, stats, real spoils only, Next Battlefield / Replay / Hub with focus. | `Results.prepare(game)` at game over. |
+| `systems/theme.lua` additions | `designBounds()` (window edges in design units, for wide layouts), `uiScale()`, `focusRing`, `keycap` / `keycapWidth`, `soonSeal`, `hatch`, `dashedCircle`, `cv(name)` (color-vision safe colors), `reduceMotion()`. Fonts are rasterized at the current scale, so text stays sharp at 1080p. | |
+| `main.lua` | Crossfade between screens (short with Reduce motion), frame cap, F11, focus-loss mute and pause, gamepad buttons translated to keys, `love.resize` dispatch. | |
+
+### 10.2 Rules the UI promises (keep them true)
+
+| Rule | Value | Where |
+|---|---|---|
+| Game speed | 1x, 2x, 3x | `states/game.lua` |
+| Early wave call | +20 gold when called before the auto timer ends | `GameState.EARLY_CALL_BONUS` |
+| Auto-call | Next wave 12 s after a clear, when the pref is on | `states/game.lua`, Prefs `autoCallWaves` |
+| Stars | Victory; 15+ lives left; no tower sold | `Save.STAR_RULES` |
+| Sell | Hold S (or the button) about 0.6 s for a 70% refund; hold can be turned off in Accessibility | Prefs `holdToSell` |
+| Pause on focus loss | On by default | Prefs `pauseOnFocusLoss` |
+
+Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell, 1-6 armory slots, Tab next tower, F1 key card, Esc cancel then pause. All but Esc are rebindable in Settings > Controls. Gamepad: A confirm, B back, X sell, Y call wave, Start pause, Back key card, LB ability 1, RB speed, RS next tower, D-pad navigates.
+
+### 10.3 Conventions for new screens
+
+- Lay out at 1024x768 with `Theme.pushDesign()` / `Theme.toDesign()`; anchor wide-only extras with `Theme.designBounds()` (see `states/menu.lua` wide layout).
+- Give every interactive thing a Focus item, play `Sfx` on hover and activate, and support Esc as back.
+- Anything destructive (quit, abandon, delete, overwrite) goes through `states/confirm.lua` with facts from real data.
+- Never show invented numbers. Unbuilt features use the Coming soon treatment (`Theme.hatch` + `Theme.soonSeal` + a one-line reason). Remove each when its feature lands:
+
+| Coming soon marker | Where | Remove when |
+|---|---|---|
+| Hero abilities panel; battle hero plate | `states/hub.lua`, `states/game.lua` hero plate | 4.1 |
+| Hero Gear tab | `states/shop.lua` `SOON_CATEGORIES` | 4.1 and 3.2 |
+| Shop footer note | `states/shop.lua` | 3.1 and 3.2 |
+| Tower rank track; Upgrade disabled | `states/tower_upgrade.lua`, battle tower card | 3.3 |
+| Prestige card and hub stat | `states/menu.lua`, `states/hub.lua` | 2.4 |
+| Achievements banner, `hero_legend` / `tower_synergy` | `states/achievement.lua` `SOON_IDS` | 2.5, 4.1 |
+
+### 10.4 Still missing
+
+| # | Gap | Where | What to do | Size |
+|---|---|---|---|---|
+| 10.4.1 | Gamepad can navigate menus but cannot play a battle: no stick cursor for placement; armory slots, upgrade and abilities 2-3 have no button (shown as "Not mapped"). | `systems/input.lua` `padToKey`; `states/game.lua` | Add a stick-driven build cursor and a radial or D-pad armory; map triggers (axes) for abilities. | M |
+| 10.4.2 | No text size option (Interface scale only grows everything up to the window). | `systems/theme.lua` `Theme.font` | Add a text-size multiplier in Prefs applied in `Theme.font`; recheck wrapping on every screen. | M |
+| 10.4.3 | Level data is read by building a `LevelSelectState` (main menu campaign card, next-level lookup at battle end). | `states/menu.lua` (~100), `states/game.lua` (~2399) | Use `data/levels.lua` once it exists (2.2, 2.3). | S |
+| 10.4.4 | The tutorial is a 9-page manual, not a guided first battle; its back pill says "Menu" even when opened from onboarding. | `states/tutorial.lua` | Optional guided battle using Prefs `showTutorial`; label the pill from the caller. | M |
+| 10.4.5 | Hero names disagree: screens show "Paladin" while the portrait is Sir Galahad. | `data/factions.lua`, `data/faction_art.lua` | Part of 4.2. | S |
+| 10.4.6 | Faction armories have 2 towers, so keys 3-6 do nothing in battle. | `states/game.lua` `FACTION_TOWER_SETS` | Part of 4.3. | - |
+| 10.4.7 | Helpers are duplicated across screens: text ellipsis, parchment card, Coming soon panel, purse chip, "Last saved" text, star, gilt tag, check seal, keycap hint row, outlined text, checkbox, segmented control, ribbon banner. | menu, hub, shop, tower_upgrade, achievement, level_select, load_game, onboarding, pause, battle_fx | Promote to `systems/theme.lua` and replace the copies. | M |
+| 10.4.8 | The focus ring is a rounded rectangle even on the arched hero portraits in faction select. | `states/faction_select.lua` | Add an arch variant of `Theme.focusRing`. | S |
+| 10.4.9 | Color-vision palettes cover battle health, placement and boss colors only. | `Theme.cv` callers | Audit faction colors and the level-select difficulty pips. | S |
+| 10.4.10 | No localization: strings are inline. | all states | Move copy to a strings table if translation is planned. | L |
+| 10.4.11 | Pause > Save Game still saves only the campaign profile (1.3); its notice reads "Campaign progress saved", and the battle itself is not kept. | `states/pause.lua` | Part of 1.3. | - |
 
 ---
 

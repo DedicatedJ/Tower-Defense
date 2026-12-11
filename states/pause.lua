@@ -1,87 +1,128 @@
 -- Pause: a small scroll over the dimmed battlefield. The battle is frozen
 -- while this state is on top (the game state is drawn, not updated).
+--
+--   Gamestate.push(PauseState.new(gameState))                      -- Esc / pause button
+--   Gamestate.push(PauseState.new(gameState, { reason = "focus" }))  -- window lost focus
+--
+-- With reason "focus" a small glass card explains why the battle stopped
+-- ("Battle Paused"); its Pause Menu button opens the regular scroll.
+-- Laid out at 1024 x 768 in design space (Theme.pushDesign scales it).
 
 local PauseState = {}
 PauseState.__index = PauseState
 
 local Gamestate = require 'libs.hump.gamestate'
-local Timer = require 'libs.hump.timer'
 local Error = require 'utils.error'
 local Save = require 'systems.save'
 local Theme = require 'systems.theme'
+local Focus = require 'systems.focus'
+local Sfx = require 'systems.sfx'
+local Input = require 'systems.input'
 
 local SHEET_W, SHEET_H = 360, 440
+local CARD_W = 380
+local FOCUS_BODY = "The window lost focus, so the battle stopped. Your towers hold their fire until you return."
 
-function PauseState.new(previousState)
+function PauseState.new(previousState, opts)
     local self = setmetatable({}, PauseState)
-    self.buttons = {}
     self.previousState = previousState
-    self.timer = Timer.new()
-    self:init()
+    self.opts = opts or {}
+    self.mode = self.opts.reason == "focus" and "focus" or "menu"
+    self.focus = Focus.new()
+    self.hoverTick = Sfx.hoverTracker()
+    self.t = 0
+    self:layout()
     return self
 end
 
-function PauseState:init()
-    self:createButtons()
-end
+------------------------------------------------------------------------
+-- Layout (design space)
+------------------------------------------------------------------------
 
 function PauseState:sheetTop()
-    return math.floor(love.graphics.getHeight() / 2 - SHEET_H / 2)
+    return math.floor(Theme.DESIGN_H / 2 - SHEET_H / 2)
 end
 
-function PauseState:createButtons()
-    local cx, top = love.graphics.getWidth() / 2, self:sheetTop()
-    local options = {
-        { text = "Resume", primary = true, action = function() self:resumeGame() end },
-        { text = "Save Game", action = function() self:saveGame() end },
-        { text = "Settings", action = function() self:openSettings() end },
-        { text = "Main Menu", action = function() self:returnToMenu() end },
-    }
+function PauseState:layout()
+    local cx = Theme.DESIGN_W / 2
     self.buttons = {}
-    local y = top + 144
-    for i, option in ipairs(options) do
-        local h = option.primary and 50 or 44
-        self.buttons[i] = {
-            text = option.text,
-            primary = option.primary,
-            x = cx - 120,
-            y = y,
-            width = 240,
-            height = h,
-            action = option.action,
+    if self.mode == "focus" then
+        local bodyFont = Theme.font("body", 17)
+        self.bodyLines = Theme.wrap(FOCUS_BODY, bodyFont, CARD_W - 60)
+        -- orb 52 + gaps, title, body, buttons, hint
+        local h = 26 + 52 + 10 + 28 + 10 + #self.bodyLines * 23 + 18 + 46 + 10 + 20 + 22
+        self.card = { x = cx - CARD_W / 2, y = math.floor(Theme.DESIGN_H / 2 - h / 2), width = CARD_W, height = h }
+        local by = self.card.y + h - 22 - 20 - 10 - 46
+        local menuW = 150
+        self.buttons = {
+            { id = "resume", text = "Resume", primary = true, x = self.card.x + 30, y = by,
+              width = CARD_W - 60 - menuW - 10, height = 46, action = function() self:resumeGame() end },
+            { id = "menu", text = "Pause Menu", x = self.card.x + CARD_W - 30 - menuW, y = by,
+              width = menuW, height = 46, action = function() self:showMenu() end },
         }
-        y = y + h + 12
+    else
+        local top = self:sheetTop()
+        local options = {
+            { id = "resume", text = "Resume", primary = true, action = function() self:resumeGame() end },
+            { id = "save", text = "Save Game", action = function() self:saveGame() end },
+            { id = "settings", text = "Settings", action = function() self:openSettings() end },
+            { id = "mainmenu", text = "Main Menu", action = function() self:confirmMainMenu() end },
+        }
+        local y = top + 144
+        for i, option in ipairs(options) do
+            local h = option.primary and 50 or 44
+            self.buttons[i] = {
+                id = option.id, text = option.text, primary = option.primary,
+                x = cx - 120, y = y, width = 240, height = h, action = option.action,
+            }
+            y = y + h + 12
+        end
     end
+    for _, b in ipairs(self.buttons) do
+        b.activate = function() self:press(b) end
+    end
+    self.focus:setItems(self.buttons)
 end
 
 function PauseState:enter(previous)
-    self.previousState = previous
-    self:createButtons()
-    playSound('sfx', 'buttonClick')
+    -- The state underneath is the battle (or whatever pushed us)
+    if previous and previous ~= self then self.previousState = previous end
+    self.t = 0
+    self:layout()
+    self.focus:setById("resume")
+    Sfx.play("select")
+end
+
+function PauseState:resume()
+    -- back from Settings or the confirm dialog
+    self:layout()
 end
 
 function PauseState:resize()
-    self:createButtons()
+    self:layout()
 end
 
 function PauseState:update(dt)
-    self.timer:update(dt)
+    self.t = self.t + dt
     if self.notice then
         self.notice.timer = self.notice.timer - dt
         if self.notice.timer <= 0 then self.notice = nil end
     end
 end
 
-function PauseState:draw()
-    if self.previousState and self.previousState.draw then
-        self.previousState:draw()
-    end
+------------------------------------------------------------------------
+-- Drawing
+------------------------------------------------------------------------
 
-    local W, H = love.graphics.getDimensions()
-    love.graphics.setColor(0.06, 0.04, 0.03, 0.7)
-    love.graphics.rectangle("fill", 0, 0, W, H)
+local function pauseBars(cx, cy, color)
+    Theme.setColor(color)
+    love.graphics.rectangle("fill", cx - 6, cy - 8, 4.5, 16, 2, 2)
+    love.graphics.rectangle("fill", cx + 1.5, cy - 8, 4.5, 16, 2, 2)
+    love.graphics.setColor(1, 1, 1, 1)
+end
 
-    local cx, top = W / 2, self:sheetTop()
+function PauseState:drawScroll(mx, my)
+    local cx, top = Theme.DESIGN_W / 2, self:sheetTop()
     local sx = cx - SHEET_W / 2
 
     -- Paper between two rolls
@@ -101,9 +142,8 @@ function PauseState:draw()
     Theme.print("Paused", cx, top + 52, Theme.font("display", 44), "center")
     Theme.divider(cx, top + 122, 110, Theme.colors.goldDeep)
 
-    local mx, my = love.mouse.getPosition()
     for _, b in ipairs(self.buttons) do
-        local hover = self:isPointInButton(mx, my, b)
+        local hover = Theme.hit(b, mx, my)
         if b.primary then
             Theme.giltButton(b, b.text, { hover = hover, size = 15 })
         else
@@ -112,35 +152,137 @@ function PauseState:draw()
     end
 
     local last = self.buttons[#self.buttons]
+    local hy = last.y + last.height + 12
     if self.notice then
         Theme.setColor(Theme.colors.goldDeep, math.min(1, self.notice.timer))
-        Theme.print(self.notice.text, cx, last.y + last.height + 10, Theme.font("medium", 15), "center")
+        Theme.print(self.notice.text, cx, hy, Theme.font("medium", 15), "center")
     else
+        -- "[Esc] to resume"
+        local f = Theme.font("italic", 15)
+        local kw = Theme.font("caps", 10):getWidth("ESC") + 10
+        local w = kw + 6 + f:getWidth("to resume")
+        local x = cx - w / 2
+        Theme.keycap("ESC", x, hy + 1, { light = true })
         Theme.setColor(Theme.colors.inkMuted)
-        Theme.print("Esc to resume", cx, last.y + last.height + 10, Theme.font("italic", 15), "center")
+        Theme.print("to resume", x + kw + 6, hy, f, "left")
     end
+end
+
+function PauseState:drawFocusCard(mx, my)
+    local c = self.card
+    local cx = c.x + c.width / 2
+    Theme.glass(c.x, c.y, c.width, c.height, 26, { fill = { 40 / 255, 30 / 255, 22 / 255, 0.9 } })
+
+    -- stone medallion with pause bars
+    local oy = c.y + 26 + 26
+    Theme.orb(cx, oy, 26, { ringWidth = 2 })
+    pauseBars(cx, oy, Theme.hex("#6A4628"))
+
+    local ty = c.y + 26 + 52 + 10
+    Theme.printShadowed("Battle Paused", cx, ty, Theme.font("caps", 22), Theme.hex("#FBE7A6"), "center")
+    ty = ty + 28 + 10
+    local bodyFont = Theme.font("body", 17)
+    Theme.setColor(Theme.hex("#E9DCC0"))
+    for _, line in ipairs(self.bodyLines) do
+        Theme.print(line, cx, ty, bodyFont, "center")
+        ty = ty + 23
+    end
+
+    for _, b in ipairs(self.buttons) do
+        local hover = Theme.hit(b, mx, my)
+        if b.primary then
+            Theme.giltButton(b, b.text, { hover = hover, size = 14 })
+        else
+            Theme.ghostButton(b, b.text, { hover = hover, size = 13, semi = true })
+        end
+    end
+
+    local b = self.buttons[1]
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print("Space or Enter to resume", cx, b.y + b.height + 10, Theme.font("italic", 14), "center")
+end
+
+function PauseState:draw()
+    if self.previousState and self.previousState.draw then
+        self.previousState:draw()
+    end
+
+    local W, H = love.graphics.getDimensions()
+    local fade = Theme.reduceMotion() and 1 or math.min(1, self.t / 0.15)
+    love.graphics.setColor(0.055, 0.04, 0.025, (self.mode == "focus" and 0.6 or 0.7) * fade)
+    love.graphics.rectangle("fill", 0, 0, W, H)
+
+    local mx, my = Theme.toDesign(love.mouse.getPosition())
+    Theme.pushDesign()
+    if self.mode == "focus" then
+        self:drawFocusCard(mx, my)
+    else
+        self:drawScroll(mx, my)
+    end
+    self.focus:draw()
+    love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)
+end
+
+------------------------------------------------------------------------
+-- Input
+------------------------------------------------------------------------
+
+function PauseState:buttonAt(x, y)
+    local mx, my = Theme.toDesign(x, y)
+    for _, b in ipairs(self.buttons) do
+        if Theme.hit(b, mx, my) then return b end
+    end
+end
+
+function PauseState:press(b)
+    if b.id == "resume" or b.id == "menu" then Sfx.play("click") end
+    b.action()
 end
 
 function PauseState:mousepressed(x, y, button)
     if button ~= 1 then return end
-    for _, b in ipairs(self.buttons) do
-        if self:isPointInButton(x, y, b) then
-            playSound('sfx', 'buttonClick')
-            b.action()
+    local b = self:buttonAt(x, y)
+    if b then self:press(b) end
+end
+
+function PauseState:mousemoved(x, y, dx, dy)
+    if dx == 0 and dy == 0 then return end -- synthetic move: keep the keyboard focus
+    local b = self:buttonAt(x, y)
+    self.hoverTick(b and b.id)
+    if b then self.focus:hover(b.id) end
+end
+
+function PauseState:keypressed(key)
+    if key == "escape" or key == "p" or Input.is(key, "pause") then
+        Sfx.play("back")
+        self:resumeGame()
+        return
+    end
+    if self.mode == "focus" and (key == "space" or key == "return" or key == "kpenter") then
+        local cur = self.focus:current()
+        if key == "space" or not cur or cur.id == "resume" then
+            Sfx.play("click")
+            self:resumeGame()
             return
         end
     end
+    self.focus:keypressed(key)
 end
 
-function PauseState:isPointInButton(x, y, button)
-    return x >= button.x and x <= button.x + button.width and
-           y >= button.y and y <= button.y + button.height
-end
+------------------------------------------------------------------------
+-- Actions
+------------------------------------------------------------------------
 
--- Button actions
 function PauseState:resumeGame()
     Gamestate.pop()
+end
+
+-- Focus-lost card -> the full pause scroll.
+function PauseState:showMenu()
+    self.mode = "menu"
+    self:layout()
+    self.focus:setById("resume")
 end
 
 -- Saves the campaign profile (faction, hero, level progress). The battle in
@@ -156,28 +298,72 @@ function PauseState:saveGame()
     end)
 
     if success then
+        Sfx.play("select")
         self.notice = { text = "Campaign progress saved", timer = 2.5 }
     else
+        Sfx.play("error")
         Error.handle(Error.TYPES.SAVE, "SAVE_FAILED", tostring(result))
     end
 end
 
 function PauseState:openSettings()
+    Sfx.play("click")
     local settingsState = require('states.settings').new()
     Gamestate.push(settingsState)
 end
 
--- Pop back to the battle first, then replace it: switching from the pushed
--- pause state would leave the abandoned battle on the state stack.
-function PauseState:returnToMenu()
-    Gamestate.pop()
-    Gamestate.switch(require('states.menu').new())
+-- Facts for the "Abandon this battle?" dialog, read from the real battle.
+function PauseState:battleFacts()
+    local g = self.previousState or {}
+    local wave = tonumber(g.wave) or 0
+    local maxWaves = tonumber(g.maxWaves)
+    local eyebrow
+    if wave <= 0 then
+        eyebrow = "Before the first wave"
+    elseif maxWaves then
+        eyebrow = "Wave " .. wave .. " of " .. maxWaves .. (g.waveInProgress and " in progress" or " cleared")
+    else
+        eyebrow = "Wave " .. wave
+    end
+
+    local losses = {}
+    local gold = tonumber(g.resources)
+    if gold then losses[#losses + 1] = gold .. " gold in hand" end
+    local towers = type(g.towers) == "table" and #g.towers or 0
+    if towers > 0 then losses[#losses + 1] = towers .. (towers == 1 and " tower built" or " towers built") end
+    local kills = tonumber(g.kills)
+    if kills and kills > 0 then losses[#losses + 1] = kills .. (kills == 1 and " kill" or " kills") end
+
+    local facts = {}
+    if #losses > 0 then
+        local text
+        if #losses == 1 then text = losses[1]
+        else text = table.concat(losses, ", ", 1, #losses - 1) .. " and " .. losses[#losses] end
+        facts[#facts + 1] = { text = "Lose the " .. text .. " from this fight", kind = "loss" }
+    end
+    facts[#facts + 1] = { text = "Stars and best results from earlier battles are kept", kind = "keep" }
+    return eyebrow, facts
 end
 
-function PauseState:keypressed(key)
-    if key == "escape" or key == "p" then
-        self:resumeGame()
-    end
+-- Ask first; then pop back to the battle and replace it with the menu
+-- (switching from the pushed pause state would leave the abandoned battle
+-- on the state stack).
+function PauseState:confirmMainMenu()
+    local eyebrow, facts = self:battleFacts()
+    Gamestate.push(require('states.confirm').new({
+        eyebrow = eyebrow,
+        title = "Abandon this battle?",
+        body = "You return to the main menu. The campaign keeps everything earned before this battle began.",
+        facts = facts,
+        safe = "Keep Fighting", risky = "Abandon",
+        escHint = "keeps fighting",
+        onConfirm = function() self:returnToMenu() end,
+    }))
+end
+
+function PauseState:returnToMenu()
+    if Gamestate.current() == self then Gamestate.pop() end
+    Gamestate.switch(require('states.menu').new())
 end
 
 return PauseState

@@ -448,8 +448,9 @@ function Save.loadProfile(slot)
             return nil
         end
         
-        -- Store in global gameState for non-instanced access
-        gameState = profile
+        -- Cache only the active slot; previewing other slots must not
+        -- switch the current profile.
+        if slot == currentSlot then gameState = profile end
         
         return profile
     end, Error.TYPES.LOAD, "PROFILE_LOAD_FAILED")

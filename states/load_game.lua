@@ -2,7 +2,9 @@
 -- switches here when there is no profile) and the target of the main menu's
 -- New Game and Load Game. Each slot holds one campaign profile
 -- (save/profile_N.json, written by Save.saveProfile). A filled slot continues
--- that campaign, an empty one starts a new chronicle in it.
+-- that campaign, an empty one starts a new chronicle in it (then the
+-- onboarding steps: name, training, faction). A filled slot can also be
+-- deleted or overwritten with a new campaign; both ask first.
 -- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
 
 local LoadGameState = {}
@@ -13,6 +15,8 @@ local Timer = require 'libs.hump.timer'
 local Error = require 'utils.error'
 local Save = require 'systems.save'
 local Theme = require 'systems.theme'
+local Focus = require 'systems.focus'
+local Sfx = require 'systems.sfx'
 local FactionArt = require 'data.faction_art'
 local Selection = require 'utils.selection'
 local json = require 'utils.json'
@@ -27,7 +31,8 @@ function LoadGameState.new()
     self.selected = 1
     self.canGoBack = false
     self.timer = Timer.new()
-    self.fadeAlpha = 0
+    self.focus = Focus.new()
+    self.hoverTick = Sfx.hoverTracker()
     return self
 end
 
@@ -60,7 +65,16 @@ local function countEntries(t)
     return n
 end
 
--- One line describing a profile's campaign: "Radiant Order · Paladin · Level 3".
+-- Stars over every recorded level result.
+local function profileStars(profile)
+    local n = 0
+    for _, r in pairs(type(profile.levelResults) == "table" and profile.levelResults or {}) do
+        n = n + (tonumber(r.stars) or 0)
+    end
+    return n
+end
+
+-- One line describing a profile's campaign: "Radiant Order · Paladin · 2 levels cleared".
 local function describe(profile)
     local faction = Selection.resolveFaction(profile.selectedFaction)
     local parts = {}
@@ -73,12 +87,13 @@ local function describe(profile)
     else
         parts[#parts + 1] = "No faction chosen yet"
     end
-    parts[#parts + 1] = "Level " .. tostring(profile.currentLevel or 1)
     local won = countEntries(profile.completedLevels)
     if won > 0 then
-        parts[#parts + 1] = won .. (won == 1 and " battle won" or " battles won")
+        parts[#parts + 1] = won .. (won == 1 and " level cleared" or " levels cleared")
+    elseif faction then
+        parts[#parts + 1] = "No battles won yet"
     end
-    return factionTitle, accent, table.concat(parts, " · ")
+    return factionTitle, accent, table.concat(parts, " · "), won
 end
 
 function LoadGameState:refreshSlots()
@@ -91,7 +106,8 @@ function LoadGameState:refreshSlots()
         if profile then
             self.filledCount = self.filledCount + 1
             slot.name = tostring(profile.playerName or ("Player" .. def.id))
-            slot.factionTitle, slot.accent, slot.detail = describe(profile)
+            slot.factionTitle, slot.accent, slot.detail, slot.cleared = describe(profile)
+            slot.stars = profileStars(profile)
             if tonumber(profile.timestamp) then
                 slot.date = os.date("%d %b %Y", tonumber(profile.timestamp))
             end
@@ -135,11 +151,19 @@ function LoadGameState:enter(previous)
         and type(getmetatable(previous).__index) == "table"
     self.canGoBack = fromState or self.filledCount > 0
     self:layout()
+    self:syncFocus()
+end
 
-    self.timer:clear()
-    self.fadeAlpha = 1
-    self.timer:tween(0.4, self, { fadeAlpha = 0 }, 'out-quad')
-    playSound('sfx', 'buttonClick')
+-- Back from a confirm dialog: the slots may have changed.
+function LoadGameState:resume()
+    self:refreshSlots()
+    self.selected = math.min(self.selected, #self.slots)
+    self:layout()
+    self:syncFocus()
+end
+
+function LoadGameState:resize()
+    self:layout()
 end
 
 function LoadGameState:layout()
@@ -149,7 +173,45 @@ function LoadGameState:layout()
     end
     local last = self.slots[#self.slots]
     local by = (last and last.rect.y + last.rect.height or 560) + 30
+    local sideW, gap = 150, 20
     self.primaryRect = { x = 512 - 160, y = by, width = 320, height = 60 }
+    self.deleteRect = { x = self.primaryRect.x - gap - sideW, y = by + 6, width = sideW, height = 48 }
+    self.newRect = { x = self.primaryRect.x + self.primaryRect.width + gap, y = by + 6, width = sideW, height = 48 }
+
+    local items = {}
+    for i, slot in ipairs(self.slots) do
+        local r = slot.rect
+        items[#items + 1] = { id = "slot" .. i, x = r.x, y = r.y, width = r.width, height = r.height, radius = 20,
+            slotIndex = i, activate = function() self.selected = i; Sfx.play("click"); self:activate() end }
+    end
+    local sel = self.slots[self.selected]
+    local filled = sel and not sel.empty
+    items[#items + 1] = { id = "delete", x = self.deleteRect.x, y = self.deleteRect.y, width = sideW, height = 48,
+        disabled = not filled, activate = function() self:confirmDelete() end }
+    items[#items + 1] = { id = "primary", x = self.primaryRect.x, y = self.primaryRect.y, width = 320, height = 60,
+        activate = function() Sfx.play("click"); self:activate() end }
+    items[#items + 1] = { id = "new", x = self.newRect.x, y = self.newRect.y, width = sideW, height = 48,
+        disabled = not filled, activate = function() self:confirmOverwrite() end }
+    if self.canGoBack then
+        items[#items + 1] = { id = "back", x = 40, y = 30, width = 104, height = 44,
+            activate = function() Sfx.play("back"); self:goBack() end }
+    end
+    self.focus:setItems(items)
+end
+
+-- Put the focus ring on the selected slot card.
+function LoadGameState:syncFocus()
+    self:layout()
+    self.focus:setById("slot" .. self.selected)
+end
+
+-- Selected slot changed: Delete / New Campaign follow it.
+function LoadGameState:select(i)
+    if i == self.selected then return end
+    self.selected = i
+    local keep = self.focus:current() and self.focus:current().id
+    self:layout()
+    if keep then self.focus:setById(keep) end
 end
 
 function LoadGameState:update(dt)
@@ -202,6 +264,23 @@ local function dashedRoundRect(x, y, w, h, r, color, dash, gap)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
+-- Filled five-pointed star (fan of triangles: the shape is concave).
+local function star(cx, cy, r, color)
+    local pts = {}
+    for i = 0, 9 do
+        local a = -math.pi / 2 + i * math.pi / 5
+        local rr = (i % 2 == 0) and r or r * 0.45
+        pts[#pts + 1] = cx + math.cos(a) * rr
+        pts[#pts + 1] = cy + math.sin(a) * rr
+    end
+    Theme.setColor(color)
+    for i = 1, 10 do
+        local j = i % 10 + 1
+        love.graphics.polygon("fill", cx, cy, pts[i * 2 - 1], pts[i * 2], pts[j * 2 - 1], pts[j * 2])
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 function LoadGameState:drawFilledCard(slot, selected, hover)
     local r = slot.rect
     local accent = slot.accent or Theme.colors.goldLight
@@ -243,13 +322,23 @@ function LoadGameState:drawFilledCard(slot, selected, hover)
     Theme.setColor(BODY)
     Theme.print(slot.detail, x, lineY, Theme.font("italic", 16), "left")
 
-    -- Saved date on the right
+    -- Stars and saved date on the right
+    local rx = r.x + r.width - 28
     if slot.date then
-        local rx = r.x + r.width - 28
         Theme.setColor(Theme.colors.textMuted, 0.8)
         Theme.printTracked("LAST SAVED", rx, r.y + 20, Theme.font("caps", 10), 2, "right")
         Theme.setColor(Theme.colors.text)
         Theme.print(slot.date, rx, r.y + 38, Theme.font("medium", 16), "right")
+        rx = rx - 118
+    end
+    if slot.cleared and slot.cleared > 0 then
+        Theme.setColor(Theme.colors.textMuted, 0.8)
+        Theme.printTracked("STARS", rx, r.y + 20, Theme.font("caps", 10), 2, "right")
+        local numFont = Theme.font("caps", 16)
+        local num = tostring(slot.stars or 0)
+        Theme.setColor(Theme.colors.text)
+        Theme.print(num, rx, r.y + 37, numFont, "right")
+        star(rx - numFont:getWidth(num) - 13, r.y + 47, 8, Theme.hex("#D9B158"))
     end
 end
 
@@ -340,17 +429,34 @@ function LoadGameState:draw()
 
     local label, sub = self:primaryLabel()
     Theme.giltButton(self.primaryRect, label, { hover = Theme.hit(self.primaryRect, mx, my), size = 16, sub = sub })
+    local slot = self.slots[self.selected]
+    local filled = slot and not slot.empty
+    Theme.ghostButton(self.deleteRect, "Delete", { size = 13, disabled = not filled,
+        hover = filled and Theme.hit(self.deleteRect, mx, my), textColor = Theme.colors.danger })
+    Theme.ghostButton(self.newRect, "New Campaign", { size = 13, disabled = not filled,
+        hover = filled and Theme.hit(self.newRect, mx, my) })
 
-    Theme.setColor(Theme.colors.textMuted, 0.75)
-    local hint = "Up / Down to choose · Enter to confirm" .. (self.canGoBack and " · Esc for the menu" or "")
-    Theme.print(hint, 512, self.primaryRect.y + self.primaryRect.height + 14, Theme.font("italic", 15), "center")
+    self.focus:draw()
+
+    -- Key hints
+    local f = Theme.font("italic", 15)
+    local parts = { { "UP / DOWN", "choose" }, { "ENTER", "confirms" } }
+    if self.canGoBack then parts[#parts + 1] = { "ESC", "menu" } end
+    local total = 0
+    for _, part in ipairs(parts) do
+        part.kw = Theme.font("caps", 10):getWidth(part[1]) + 10
+        total = total + part.kw + 6 + f:getWidth(part[2]) + 18
+    end
+    local hx = 512 - (total - 18) / 2
+    local hy = self.primaryRect.y + self.primaryRect.height + 16
+    for _, part in ipairs(parts) do
+        Theme.keycap(part[1], hx, hy + 1)
+        Theme.setColor(Theme.colors.textMuted, 0.85)
+        Theme.print(part[2], hx + part.kw + 6, hy, f)
+        hx = hx + part.kw + 6 + f:getWidth(part[2]) + 18
+    end
 
     love.graphics.pop()
-
-    if self.fadeAlpha > 0 then
-        love.graphics.setColor(0, 0, 0, self.fadeAlpha)
-        love.graphics.rectangle("fill", 0, 0, love.graphics.getDimensions())
-    end
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -358,48 +464,68 @@ end
 -- Input
 ------------------------------------------------------------------------
 
+function LoadGameState:itemAt(x, y)
+    local mx, my = Theme.toDesign(x, y)
+    if self.canGoBack and Theme.hit(self.backRect, mx, my) then return "back" end
+    for i, slot in ipairs(self.slots) do
+        if Theme.hit(slot.rect, mx, my) then return "slot" .. i, i end
+    end
+    if Theme.hit(self.primaryRect, mx, my) then return "primary" end
+    local slot = self.slots[self.selected]
+    if slot and not slot.empty then
+        if Theme.hit(self.deleteRect, mx, my) then return "delete" end
+        if Theme.hit(self.newRect, mx, my) then return "new" end
+    end
+end
+
+function LoadGameState:mousemoved(x, y, dx, dy)
+    if dx == 0 and dy == 0 then return end -- synthetic move: keep the keyboard focus
+    local id = self:itemAt(x, y)
+    self.hoverTick(id)
+    if id then self.focus:hover(id) end
+end
+
 function LoadGameState:mousepressed(x, y, button)
     if button ~= 1 then return end
-    local mx, my = Theme.toDesign(x, y)
-
-    if self.canGoBack and Theme.hit(self.backRect, mx, my) then
-        playSound('sfx', 'buttonClick')
+    local id, index = self:itemAt(x, y)
+    if not id then return end
+    if id == "back" then
+        Sfx.play("back")
         self:goBack()
-        return
-    end
-
-    for i, slot in ipairs(self.slots) do
-        if Theme.hit(slot.rect, mx, my) then
-            playSound('sfx', 'buttonClick')
-            if self.selected == i then
-                -- Second click on the chosen slot opens it
-                self:activate()
-            else
-                self.selected = i
-            end
-            return
+    elseif index then
+        if self.selected == index then
+            -- Second click on the chosen slot opens it
+            Sfx.play("click")
+            self:activate()
+        else
+            Sfx.play("select")
+            self:select(index)
         end
-    end
-
-    if Theme.hit(self.primaryRect, mx, my) then
-        playSound('sfx', 'buttonClick')
+    elseif id == "primary" then
+        Sfx.play("click")
         self:activate()
+    elseif id == "delete" then
+        self:confirmDelete()
+    elseif id == "new" then
+        self:confirmOverwrite()
     end
 end
 
 function LoadGameState:keypressed(key)
     if key == "escape" then
         if self.canGoBack then
-            playSound('sfx', 'buttonClick')
+            Sfx.play("back")
             self:goBack()
         end
-    elseif key == "up" or key == "w" then
-        self.selected = math.max(1, self.selected - 1)
-    elseif key == "down" or key == "s" then
-        self.selected = math.min(#self.slots, self.selected + 1)
-    elseif key == "return" or key == "kpenter" then
-        playSound('sfx', 'buttonClick')
-        self:activate()
+        return
+    end
+    if key == "delete" then
+        self:confirmDelete()
+        return
+    end
+    if self.focus:keypressed(key) then
+        local cur = self.focus:current()
+        if cur and cur.slotIndex then self:select(cur.slotIndex) end
     end
 end
 
@@ -420,6 +546,79 @@ function LoadGameState:activate()
     else
         self:loadProfile(slot.id)
     end
+end
+
+-- "Aldric of the Radiant Order", or just the name before a faction is chosen.
+local function whoIs(slot)
+    if slot.factionTitle then
+        return slot.name .. " of the " .. slot.factionTitle
+    end
+    return slot.name
+end
+
+-- What the slot's campaign would lose (facts for the confirm dialog).
+function LoadGameState:lossFacts(slot)
+    local cleared, stars = slot.cleared or 0, slot.stars or 0
+    local facts = {}
+    if cleared > 0 then
+        facts[#facts + 1] = { kind = "loss", text = cleared .. (cleared == 1 and " level cleared" or " levels cleared")
+            .. " and " .. stars .. (stars == 1 and " star" or " stars") .. " will be lost" }
+    else
+        facts[#facts + 1] = { kind = "loss", text = "No battles won yet, so no stars are lost" }
+    end
+    if slot.date then
+        facts[#facts + 1] = { kind = "info", text = "Last saved " .. slot.date }
+    end
+    return facts
+end
+
+function LoadGameState:confirmDelete()
+    local slot = self.slots[self.selected]
+    if not slot or slot.empty then Sfx.play("error"); return end
+    local numeral = Theme.roman(slot.id)
+    Gamestate.push(require('states.confirm').new({
+        eyebrow = "Slot " .. numeral,
+        title = "Delete this campaign?",
+        body = "Slot " .. numeral .. " holds " .. whoIs(slot) .. ". This cannot be undone.",
+        facts = self:lossFacts(slot),
+        safe = "Keep Campaign", risky = "Delete",
+        escHint = "keeps it",
+        onConfirm = function()
+            Save.deleteProfile(slot.id)
+            self:refreshSlots()
+            self:layout()
+            self:syncFocus()
+        end,
+    }))
+end
+
+-- Empty slots other than the given one, as "Slots III and IV are empty".
+function LoadGameState:emptySlotsFact(exceptId)
+    local names = {}
+    for _, s in ipairs(self.slots) do
+        if s.empty and s.id ~= exceptId then names[#names + 1] = Theme.roman(s.id) end
+    end
+    if #names == 0 then return nil end
+    if #names == 1 then return "Slot " .. names[1] .. " is empty" end
+    return "Slots " .. table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names] .. " are empty"
+end
+
+function LoadGameState:confirmOverwrite()
+    local slot = self.slots[self.selected]
+    if not slot or slot.empty then Sfx.play("error"); return end
+    local numeral = Theme.roman(slot.id)
+    local facts = self:lossFacts(slot)
+    local empty = self:emptySlotsFact(slot.id)
+    if empty then facts[#facts] = { kind = "info", text = empty } end
+    Gamestate.push(require('states.confirm').new({
+        eyebrow = "Slot " .. numeral,
+        title = "Overwrite this campaign?",
+        body = "Slot " .. numeral .. " holds " .. whoIs(slot) .. ". This cannot be undone.",
+        facts = facts,
+        safe = "Pick Another Slot", risky = "Overwrite",
+        escHint = "goes back",
+        onConfirm = function() self:createNewGame(slot.id) end,
+    }))
 end
 
 -- Makes the slot's profile the active one and resumes its campaign the same
@@ -444,14 +643,16 @@ function LoadGameState:loadProfile(slotId)
     end
 end
 
+-- Writes a fresh profile into the slot (replacing any old one) and starts
+-- the onboarding steps: commander name, training offer, then faction select.
 function LoadGameState:createNewGame(slotId)
-    -- Create default profile
     local profile = {
         playerName = "Player" .. slotId,
         selectedFaction = nil, -- Will be chosen in faction select
         selectedHero = nil,    -- Will be chosen in hero select
         currentLevel = 1,
         completedLevels = {},
+        levelResults = {},
         towerUpgrades = {},
         resources = 200,
         timestamp = os.time()
@@ -459,13 +660,11 @@ function LoadGameState:createNewGame(slotId)
 
     Save.saveProfile(profile, slotId)
     Save.setCurrentSlot(slotId)
-    -- Make the new profile the active one, so faction select writes the
-    -- choice into it rather than into whichever profile was loaded before
+    -- Make the new profile the active one, so the next screens write into
+    -- it rather than into whichever profile was loaded before
     Save.loadProfile(slotId)
 
-    -- Go to faction select
-    local factionSelectState = require('states.faction_select').new()
-    Gamestate.switch(factionSelectState)
+    Gamestate.switch(require('states.onboarding').new({ slot = slotId }))
 end
 
 return LoadGameState

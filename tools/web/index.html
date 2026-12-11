@@ -15,8 +15,9 @@
   PICTURE: the game itself, 4:3, as large as the pane allows.
   COLOUR and TYPE: the game's own dark stone and gold, Cinzel titles, EB Garamond text (the game's fonts).
   LAYOUT: title row, stage, then controls and browser notes side by side (stacked on phones).
-  Browser build: LOVE 11.4 in WebAssembly (love.js 11.4.1 compat, MIT). The game is one
-  .love archive split in parts (game.json lists them); the page joins them and starts LOVE on it.
+  Browser build: LOVE 11.4 in WebAssembly (love.js 11.4.1 compat, MIT). game.json lists the
+  game's files: assets under game/ at their own types, Lua and text in code.json. The page
+  downloads them, mounts them as the folder /game and starts LOVE on it.
 */
 :root{color-scheme:dark;--bg:#120f0b;--stone:#1d1812;--edge:#3a2f22;--ink:#efe4cc;--muted:#a99a80;--gold:#d9a441;--danger:#e0685a;
   --display:"Cinzel","Trajan Pro",Georgia,serif;--body:"EB Garamond",Georgia,serif}
@@ -140,37 +141,47 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
     return manifest;
   };
 
-  // The game archive, downloaded in parts (3 at a time) and joined
+  // The game's files: code.json plus each asset, 8 downloads at a time
   const download = async () => {
     const m = await getManifest();
-    const total = m.size, chunks = new Array(m.parts.length);
+    const jobs = [[m.code[0], m.code[1], null]].concat(m.assets.map(([p, n]) => ["game/" + p, n, p]));
+    const out = { code: null, assets: [] };
     let done = 0, next = 0;
+    const tick = () => {
+      $("fill").style.width = (100 * done / m.size).toFixed(1) + "%";
+      $("ov-text").textContent = (done / 1e6).toFixed(1) + " of " + (m.size / 1e6).toFixed(1) + " MB";
+    };
+    const url = path => path.split("/").map(encodeURIComponent).join("/");
     const worker = async () => {
-      while (next < m.parts.length) {
-        const i = next++, [name, size] = m.parts[i];
-        const r = await fetch(name);
-        if (!r.ok || !r.body) throw new Error("Download of part " + (i + 1) + " failed (HTTP " + r.status + ").");
-        const reader = r.body.getReader(), pieces = [];
-        let got = 0;
-        for (;;) {
-          const { done: end, value } = await reader.read();
-          if (end) break;
-          pieces.push(value); got += value.length; done += value.length;
-          $("fill").style.width = (100 * done / total).toFixed(1) + "%";
-          $("ov-text").textContent = (done / 1e6).toFixed(1) + " of " + (total / 1e6).toFixed(1) + " MB";
-        }
-        if (got !== size) throw new Error("Part " + (i + 1) + " arrived incomplete.");
-        const buf = new Uint8Array(size);
-        let o = 0;
-        for (const p of pieces) { buf.set(p, o); o += p.length; }
-        chunks[i] = buf;
+      while (next < jobs.length) {
+        const [src, size, path] = jobs[next++];
+        let r = null;
+        for (let tries = 0; tries < 3 && !(r && r.ok); tries++) r = await fetch(url(src)).catch(() => null);
+        if (!r || !r.ok) throw new Error("Download of " + src + " failed" + (r ? " (HTTP " + r.status + ")." : "."));
+        const data = new Uint8Array(await r.arrayBuffer());
+        if (data.length !== size) throw new Error(src + " arrived incomplete.");
+        if (path === null) out.code = JSON.parse(new TextDecoder().decode(data));
+        else out.assets.push([path, data]);
+        done += size; tick();
       }
     };
-    await Promise.all([worker(), worker(), worker()]);
-    const all = new Uint8Array(total);
-    let o = 0;
-    for (const c of chunks) { all.set(c, o); o += c.length; }
-    return all;
+    await Promise.all(Array.from({ length: 8 }, worker));
+    return out;
+  };
+
+  // Write every file under /game, making folders as needed
+  const mount = (Module, files) => {
+    const made = new Set();
+    const put = (path, data) => {
+      const cut = path.lastIndexOf("/");
+      const dir = cut < 0 ? "" : path.slice(0, cut);
+      if (dir && !made.has(dir)) { Module.FS_createPath("/game", dir, true, true); made.add(dir); }
+      Module.FS_createDataFile("/game" + (dir ? "/" + dir : ""), path.slice(cut + 1), data, true, true, true);
+    };
+    Module.FS_createPath("/", "game", true, true);
+    const enc = new TextEncoder();
+    for (const [path, text] of Object.entries(files.code)) put(path, enc.encode(text));
+    for (const [path, data] of files.assets) put(path, data);
   };
 
   const start = async () => {
@@ -180,18 +191,18 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
     $("bar").hidden = false;
     say("Loading", "Starting the download");
     try {
-      let game = await download();
+      let files = await download();
       say("Starting", "Starting the game engine");
       await loadScript("love.js");
       const Module = {
-        arguments: ["./game.love"],
+        arguments: ["/game"],
         INITIAL_MEMORY: 536870912,
         canvas,
         print: t => console.log(t),
         printErr: t => console.warn(t),
         preRun: [() => {
-          Module.FS_createDataFile("/", "game.love", game, true, true, true);
-          game = null;
+          mount(Module, files);
+          files = null;
         }],
         onRuntimeInitialized: () => { overlay.hidden = true; canvas.focus({ preventScroll: true }); },
         onExit: () => { say("Game closed", "Reload the page to play again."); offerReload(); },

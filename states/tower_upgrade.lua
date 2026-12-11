@@ -423,11 +423,9 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
         { "RANGE", tower.range, nextTier and nextTier.range, "" },
         { "SPEED", tower.attackSpeed, nextTier and nextTier.attackSpeed, "s" },
     }
-    if tower.slowAmount then
-        stats[4] = { "SLOWS", math.floor(tower.slowAmount * 100 + 0.5),
-            nextTier and nextTier.slowAmount and math.floor(nextTier.slowAmount * 100 + 0.5), "%" }
-    elseif tower.aoeRadius then
-        stats[4] = { "SPLASH", tower.aoeRadius, nextTier and nextTier.aoeRadius, "" }
+    local sp = Tiers.specialStat(tower)
+    if sp then
+        stats[4] = { sp.label, sp.value, Tiers.specialValue(sp, nextTier), sp.suffix, sp.prefix }
     end
     local sy = d.y + 178
     Theme.solid(d.x + 24, sy, d.width - 48, 84, 16, { 0, 0, 0, 0.22 })
@@ -436,7 +434,7 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
     local num, label, delta = Theme.font("caps", 22), Theme.font("capsSemi", 10), Theme.font("medium", 15)
     for i, st in ipairs(stats) do
         local cx = d.x + 24 + colW * (i - 0.5)
-        local valueText = fmt(st[2]) .. (type(st[2]) == "number" and st[4] or "")
+        local valueText = (st[5] or "") .. fmt(st[2]) .. (type(st[2]) == "number" and st[4] or "")
         Theme.setColor(Theme.colors.textBright)
         local w = num:getWidth(valueText)
         local change = (type(st[3]) == "number" and type(st[2]) == "number") and (st[3] - st[2]) or 0

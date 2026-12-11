@@ -370,7 +370,14 @@ function HubState:drawArmory()
         end
         local name = (t.data.name or t.id):gsub("%s+Tower$", "")
         Theme.setColor(Theme.colors.textBright)
-        Theme.printTracked(name:upper(), cx, r.y + 108, nameFont, 1, "center")
+        -- Two-word names that would touch the next column stack on two lines
+        local first, second = name:upper():match("^(%S+)%s+(.+)$")
+        if first and Theme.trackedWidth(name:upper(), nameFont, 1) > colW - 10 then
+            Theme.printTracked(first, cx, r.y + 101, nameFont, 1, "center")
+            Theme.printTracked(second, cx, r.y + 115, nameFont, 1, "center")
+        else
+            Theme.printTracked(name:upper(), cx, r.y + 108, nameFont, 1, "center")
+        end
         local costText = tostring(t.data.cost or 0)
         local w = 16 + costFont:getWidth(costText)
         Theme.coin(cx - w / 2 + 6, r.y + 138, 6)

@@ -41,6 +41,33 @@ function Tower.init()
             attackSpeed = 2.0,
             projectileType = "cannonball",
             sprite = "sprites/towers/cannon.png"
+        },
+        -- Radiant faction towers
+        holy_guardian = {
+            id = "holy_guardian",
+            name = "Holy Guardian",
+            description = "Blesses nearby towers: +15% damage",
+            faction = "human",
+            cost = 175,
+            damage = 14,
+            range = 130,
+            attackSpeed = 1.1,
+            projectileType = "holy",
+            sprite = "sprites/towers/holy_guardian.png",
+            special = { aura = 0.15, auraRange = 120 }
+        },
+        light_bringer = {
+            id = "light_bringer",
+            name = "Light Bringer",
+            description = "Long sight; every 4th shot smites",
+            faction = "human",
+            cost = 160,
+            damage = 18,
+            range = 210,
+            attackSpeed = 1.1,
+            projectileType = "light",
+            sprite = "sprites/towers/light_bringer.png",
+            special = { smiteEvery = 4, smiteMult = 2.5 }
         }
     }
     
@@ -72,6 +99,33 @@ function Tower.init()
                 slowAmount = 0.5,
                 slowDuration = 3.0
             }
+        },
+        -- Shadow faction towers
+        soul_harvester = {
+            id = "soul_harvester",
+            name = "Soul Harvester",
+            description = "Foes slain in its reach pay +2 gold",
+            faction = "elf",
+            cost = 150,
+            damage = 12,
+            range = 140,
+            attackSpeed = 0.9,
+            projectileType = "soul",
+            sprite = "sprites/towers/soul_harvester.png",
+            special = { soulBounty = 2 }
+        },
+        void_walker = {
+            id = "void_walker",
+            name = "Void Walker",
+            description = "Blights foes and slows them",
+            faction = "elf",
+            cost = 200,
+            damage = 14,
+            range = 160,
+            attackSpeed = 1.2,
+            projectileType = "void",
+            sprite = "sprites/towers/void_walker.png",
+            special = { dotDamage = 6, dotDuration = 3, slowAmount = 0.25, slowDuration = 1.5 }
         }
     }
     
@@ -103,6 +157,33 @@ function Tower.init()
                 aoeRadius = 60,
                 aoeDamageMultiplier = 0.5
             }
+        },
+        -- Twilight faction towers
+        balance_keeper = {
+            id = "balance_keeper",
+            name = "Balance Keeper",
+            description = "Double damage to foes above 70% health",
+            faction = "dwarf",
+            cost = 190,
+            damage = 18,
+            range = 150,
+            attackSpeed = 1.0,
+            projectileType = "balance",
+            sprite = "sprites/towers/balance_keeper.png",
+            special = { healthyMult = 2, healthyAt = 0.7 }
+        },
+        harmony_weaver = {
+            id = "harmony_weaver",
+            name = "Harmony Weaver",
+            description = "Shots chain to 2 more foes",
+            faction = "dwarf",
+            cost = 220,
+            damage = 14,
+            range = 160,
+            attackSpeed = 1.1,
+            projectileType = "harmony",
+            sprite = "sprites/towers/harmony_weaver.png",
+            special = { chain = 2, chainRange = 90, chainFalloff = 0.7 }
         }
     }
     
@@ -139,7 +220,13 @@ function Tower.init()
         magic = Tower.createDefaultProjectileSprite({0.5, 0, 0.8}),
         frost = Tower.createDefaultProjectileSprite({0, 0.7, 1}),
         bolt = Tower.createDefaultProjectileSprite({0.8, 0.5, 0}),
-        bomb = Tower.createDefaultProjectileSprite({1, 0.3, 0})
+        bomb = Tower.createDefaultProjectileSprite({1, 0.3, 0}),
+        holy = Tower.createDefaultProjectileSprite({1, 0.86, 0.4}),
+        light = Tower.createDefaultProjectileSprite({1, 0.95, 0.7}),
+        soul = Tower.createDefaultProjectileSprite({0.45, 0.95, 0.55}),
+        void = Tower.createDefaultProjectileSprite({0.6, 0.3, 0.9}),
+        balance = Tower.createDefaultProjectileSprite({1, 0.93, 0.75}),
+        harmony = Tower.createDefaultProjectileSprite({0.35, 0.9, 0.85})
     }
     
     Tower.initialized = true
@@ -518,6 +605,23 @@ function TowerInstance:update(dt, gameState)
         return -- Support towers don't attack
     end
     
+    -- Holy Guardian: towers in reach deal more damage while it stands
+    if self.aura and self.aura > 0 then
+        local reach = self.auraRange or 120
+        for _, tower in ipairs(gameState.towers or {}) do
+            if tower ~= self and tower.buffs then
+                local tx, ty = tower:getCenter()
+                if (x - tx)^2 + (y - ty)^2 <= reach * reach then
+                    tower.buffs["aura:" .. self.gridX .. ":" .. self.gridY] = {
+                        source = self, aura = true,
+                        damageMod = 1 + self.aura,
+                        duration = 0.5
+                    }
+                end
+            end
+        end
+    end
+
     -- Update attack timer
     self.attackTimer = self.attackTimer - dt
     
@@ -585,6 +689,17 @@ function TowerInstance:attack(gameState)
         if buff.damageMod then damage = damage * buff.damageMod end
     end
 
+    -- Light Bringer: every Nth shot smites
+    local smite = false
+    if self.smiteEvery and self.smiteMult then
+        self.shotCount = (self.shotCount or 0) + 1
+        if self.shotCount >= self.smiteEvery then
+            self.shotCount = 0
+            smite = true
+            damage = damage * self.smiteMult
+        end
+    end
+
     -- Create projectile
     local projectile = {
         x = x,
@@ -603,6 +718,12 @@ function TowerInstance:attack(gameState)
         slowDuration = self.slowDuration,
         dotDamage = self.dotDamage,
         dotDuration = self.dotDuration,
+        smite = smite,
+        healthyMult = self.healthyMult,
+        healthyAt = self.healthyAt,
+        chain = self.chain,
+        chainRange = self.chainRange,
+        chainFalloff = self.chainFalloff,
         
         -- Apply upgrades to projectile
         appliedUpgrades = self.appliedUpgrades,
@@ -667,7 +788,8 @@ function TowerInstance:attack(gameState)
             
             local sprite = Tower.projectileSprites[self.type]
             if sprite then
-                love.graphics.draw(sprite, self.x, self.y, self.angle, 0.5, 0.5, sprite:getWidth() / 2, sprite:getHeight() / 2)
+                local sc = self.smite and 0.9 or 0.5
+                love.graphics.draw(sprite, self.x, self.y, self.angle, sc, sc, sprite:getWidth() / 2, sprite:getHeight() / 2)
             else
                 -- Fallback if sprite is missing
                 love.graphics.circle("fill", self.x, self.y, 5)
@@ -684,8 +806,20 @@ function TowerInstance:attack(gameState)
                 end
             end
             
+            -- Balance Keeper: bonus against foes still near full health
+            if self.healthyMult and enemy.maxHealth and enemy.maxHealth > 0
+               and enemy.health / enemy.maxHealth >= (self.healthyAt or 0.7) then
+                totalDamage = totalDamage * self.healthyMult
+            end
+
             -- Apply damage
             enemy:takeDamage(totalDamage)
+
+            -- Harmony Weaver: the shot leaps on to nearby foes, weaker
+            -- each time (only the first hit chains)
+            if self.chain and self.chain > 0 and not self.chained then
+                self:chainFrom(enemy, gameState)
+            end
             
             -- Apply DoT effect
             if self.dotDamage and self.dotDuration then
@@ -724,6 +858,36 @@ function TowerInstance:attack(gameState)
             end
         end,
         
+        -- Leap from `first` to up to `chain` more foes, nearest unhit first
+        chainFrom = function(self, first, gameState)
+            local hit = { [first] = true }
+            local from = first
+            local dmg = self.damage
+            local points = { { first.x, first.y } }
+            local reach = self.chainRange or 90
+            for _ = 1, self.chain do
+                local best, bestD = nil, reach * reach
+                for _, e in ipairs(gameState.enemies or {}) do
+                    if not hit[e] and not e.dead and not e.reachedEnd then
+                        local d = (e.x - from.x)^2 + (e.y - from.y)^2
+                        if d <= bestD then best, bestD = e, d end
+                    end
+                end
+                if not best then break end
+                hit[best] = true
+                dmg = dmg * (self.chainFalloff or 0.7)
+                local saved = self.damage
+                self.damage, self.chained = dmg, true
+                self:damageEnemy(best, gameState)
+                self.damage, self.chained = saved, nil
+                table.insert(points, { best.x, best.y })
+                from = best
+            end
+            if #points > 1 and gameState.effects then
+                table.insert(gameState.effects, Tower.chainEffect(points))
+            end
+        end,
+
         -- Damage enemies in radius (for AOE attacks)
         damageEnemiesInRadius = function(self, centerX, centerY, gameState)
             -- Calculate total AOE radius with upgrades
@@ -821,13 +985,50 @@ function TowerInstance:attack(gameState)
         nature = "natureCast",
         bullet = "gunshot",
         bomb = "bombLaunch",
-        flame = "flamethrower"
+        flame = "flamethrower",
+        light = "bowShot",
+        balance = "bowShot",
+        holy = "magicCast",
+        soul = "magicCast",
+        void = "magicCast",
+        harmony = "magicCast"
     }
     
     local soundEffect = soundEffects[self.projectileType]
     if soundEffect then
         playSound('sfx', soundEffect)
     end
+end
+
+-- Short arc of light along a chain of hits (Harmony Weaver)
+function Tower.chainEffect(points)
+    return {
+        points = points, t = 0, life = 0.25,
+        update = function(self, dt)
+            self.t = self.t + dt
+            self.done = self.t >= self.life
+            return self.done
+        end,
+        draw = function(self)
+            local a = 1 - self.t / self.life
+            love.graphics.setLineWidth(3)
+            love.graphics.setColor(0.35, 0.9, 0.85, 0.35 * a)
+            for i = 1, #self.points - 1 do
+                local p, q = self.points[i], self.points[i + 1]
+                love.graphics.line(p[1], p[2], q[1], q[2])
+            end
+            love.graphics.setLineWidth(1.5)
+            love.graphics.setColor(0.85, 1, 0.97, 0.9 * a)
+            for i = 1, #self.points - 1 do
+                local p, q = self.points[i], self.points[i + 1]
+                local mx = (p[1] + q[1]) / 2 + (q[2] - p[2]) * 0.12
+                local my = (p[2] + q[2]) / 2 - (q[1] - p[1]) * 0.12
+                love.graphics.line(p[1], p[2], mx, my, q[1], q[2])
+            end
+            love.graphics.setLineWidth(1)
+            love.graphics.setColor(1, 1, 1, 1)
+        end,
+    }
 end
 
 -- On-map width of a painted tower in pixels, a little wider than one
@@ -881,6 +1082,14 @@ function TowerInstance:drawRange()
     love.graphics.setColor(0.2, 0.5, 0.8, 0.5)
     love.graphics.circle("line", cx, cy, self.range)
     love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- True while a Holy Guardian's aura covers this tower
+function TowerInstance:isBlessed()
+    for _, buff in pairs(self.buffs or {}) do
+        if buff.aura then return true end
+    end
+    return false
 end
 
 -- Draw the tower

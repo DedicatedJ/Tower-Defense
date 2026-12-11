@@ -754,13 +754,22 @@ function GameState:drawArmory()
 
         local tx = b.x + 66
         Theme.setColor(Theme.colors.textBright, a)
-        Theme.printTracked(shortTowerName(tower.name):upper(), tx, b.y + 11, nameFont, 1)
+        -- Long names (Harmony Weaver) step the font down to fit the card
+        local name = shortTowerName(tower.name):upper()
+        local room = b.x + b.width - 10 - tx
+        local nf, size = nameFont, 13
+        while size > 10 and Theme.trackedWidth(name, nf, 1) > room do
+            size = size - 1
+            nf = Theme.font("caps", size)
+        end
+        Theme.printTracked(name, tx, b.y + 11 + (13 - size) / 2, nf, 1)
         Theme.coin(tx + 6, b.y + 41, 6)
         Theme.setColor(affordable and Theme.colors.goldPale or Theme.colors.danger)
         Theme.print(tostring(tower.cost), tx + 18, b.y + 41 - costFont:getHeight() / 2 - 1, costFont)
 
+        -- hotkey on the cost row, clear of the name
         if i <= 6 then
-            Theme.keycap(Input.label("tower" .. i), b.x + b.width - 10, b.y + 10, { align = "right" })
+            Theme.keycap(Input.label("tower" .. i), b.x + b.width - 10, b.y + 32, { align = "right" })
         end
     end
 
@@ -1073,9 +1082,8 @@ function GameState:drawInfoCard()
         { "RANGE", tostring(tower.range or "-") },
         { "SPEED", tower.attackSpeed and (tower.attackSpeed .. "s") or "-" },
     }
-    local special = tower.special or {}
-    if special.slowAmount then stats[3] = { "SLOWS", math.floor(special.slowAmount * 100) .. "%" } end
-    if special.aoeRadius then stats[3] = { "SPLASH", tostring(special.aoeRadius) } end
+    local sp = Tiers.specialStat(tower)
+    if sp then stats[3] = { sp.label, Tiers.specialText(sp) } end
     local labelFont, valueFont = Theme.font("capsSemi", 11), Theme.font("medium", 17)
     for i, st in ipairs(stats) do
         local y = card.y + 20 + (i - 1) * 28
@@ -2107,6 +2115,22 @@ function GameState:enemyKilled(enemy)
     self.stats.kills = self.stats.kills + 1
     self.stats.bounty = self.stats.bounty + value
     self.stats.waveBounty = self.stats.waveBounty + value
+    -- Soul Harvester: the best harvester whose reach covers the foe adds gold
+    local soul = 0
+    for _, t in ipairs(self.towers or {}) do
+        if t.soulBounty and t.soulBounty > soul then
+            local tx, ty = t:getCenter()
+            local r = t.range or 0
+            if (tx - enemy.x)^2 + (ty - enemy.y)^2 <= r * r then soul = t.soulBounty end
+        end
+    end
+    if soul > 0 then
+        value = value + soul
+        self.resources = self.resources + soul
+        self.stats.bounty = self.stats.bounty + soul
+        self.stats.waveBounty = self.stats.waveBounty + soul
+        self.stats.soulGold = (self.stats.soulGold or 0) + soul
+    end
     self.fx:bounty(enemy.x, enemy.y, value)
     if self.resources >= 1000 and not Achievement.isEarned("resource_king") then self:noteDeed("gold") end
     -- coin chime, throttled so a splash kill does not ring five times
@@ -2530,6 +2554,13 @@ function GameState:drawWorld()
     if sel then
         local cx, cy = sel:getCenter()
         drawRangeRing(cx, cy, sel.range or 0, true)
+        -- Holy Guardian: the reach of its blessing, in solid gold
+        if sel.aura and sel.auraRange then
+            love.graphics.setColor(1, 0.84, 0.4, 0.55)
+            love.graphics.setLineWidth(2)
+            love.graphics.circle("line", cx, cy, sel.auraRange, 64)
+            love.graphics.setLineWidth(1)
+        end
     end
 
     -- Towers and enemies, back to front by where they touch the ground
@@ -2556,6 +2587,15 @@ function GameState:drawWorld()
                 love.graphics.setLineWidth(2)
                 love.graphics.ellipse("line", cx, cy + 2, 19, 9.5, 32)
                 love.graphics.setLineWidth(1)
+            end
+            -- Blessed by a Holy Guardian: warm glow at the base
+            if d.obj.isBlessed and d.obj:isBlessed() then
+                local cx, cy = d.obj:getCenter()
+                local pulse = Theme.reduceMotion() and 1 or (0.8 + 0.2 * math.sin(self.clock * 3))
+                love.graphics.setColor(1, 0.85, 0.45, 0.22 * pulse)
+                love.graphics.ellipse("fill", cx, cy + 3, 20, 10, 32)
+                love.graphics.setColor(1, 0.88, 0.5, 0.6 * pulse)
+                love.graphics.ellipse("line", cx, cy + 3, 17, 8.5, 32)
             end
             d.obj:draw()
         else

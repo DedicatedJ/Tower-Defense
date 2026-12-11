@@ -117,6 +117,10 @@ Tower Defense/
 
 This project is licensed under the MIT License - see the LICENSE file for details.
 
+## Developer handoff
+
+What is broken or missing, with file references and suggested order of work: [docs/HANDOFF.md](docs/HANDOFF.md).
+
 ## Credits
 
 - Game assets created by [Your Name/Team]

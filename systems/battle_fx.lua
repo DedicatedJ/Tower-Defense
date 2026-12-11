@@ -18,7 +18,7 @@ local INK = hex("#2A1A08")
 local function reduce() return Theme.reduceMotion() end
 
 function Fx.new()
-    return setmetatable({ numbers = {}, sparks = {}, bounties = {}, flights = {} }, Fx)
+    return setmetatable({ numbers = {}, sparks = {}, bounties = {}, flights = {}, assaults = {} }, Fx)
 end
 
 ------------------------------------------------------------------------
@@ -127,9 +127,13 @@ function Fx.isBoss(enemy)
     return enemy.isBoss == true
 end
 
-function Fx.drawEnemy(enemy)
+-- look (optional, for the keep assault): ox, oy offset, alpha, scale,
+-- frame (walk frame index), bare (no health bar or badges)
+function Fx.drawEnemy(enemy, look)
     if enemy.removed then return end
     local Enemy = require 'systems.enemy'
+    look = look or {}
+    local ox, oy, la, ls = look.ox or 0, look.oy or 0, look.alpha or 1, look.scale or 1
     local slowed = enemy.effects and enemy.effects.slowed
     local tint = slowed and { 0.72, 0.86, 1 } or { 1, 1, 1 }
     local barW = Fx.isBoss(enemy) and 46 or 30
@@ -140,12 +144,12 @@ function Fx.drawEnemy(enemy)
     if sheet then
         local meta = sheet.meta
         local h = Enemy.DRAW_HEIGHT[enemy.type] or Enemy.DRAW_HEIGHT.default
-        local s = h / meta.figureH
-        local groundY = enemy.y + Enemy.FOOT_OFFSET
+        local s = h / meta.figureH * ls
+        local groundY = enemy.y + Enemy.FOOT_OFFSET + oy
         local flying = meta.anchor == "mass"
-        local footX = enemy.x
+        local footX = enemy.x + ox
         local footY = flying and (groundY - Enemy.HOVER_HEIGHT) or groundY
-        local alpha = 1
+        local alpha = la
         if enemy.dead then alpha = math.max(0, 1 - (enemy.deadTime or 0)) end
 
         love.graphics.setColor(0, 0, 0, (flying and 0.18 or 0.3) * alpha)
@@ -153,28 +157,32 @@ function Fx.drawEnemy(enemy)
 
         local row = Enemy.FACING_ROW[enemy.direction] or 1
         local col = 2
-        if not enemy.dead then
+        if look.frame then
+            col = Enemy.WALK_CYCLE[(look.frame % #Enemy.WALK_CYCLE) + 1]
+        elseif not enemy.dead then
             local step = math.floor((enemy.animTime or 0) / Enemy.FRAME_TIME) % #Enemy.WALK_CYCLE
             col = Enemy.WALK_CYCLE[step + 1]
         end
         love.graphics.setColor(tint[1], tint[2], tint[3], alpha)
         love.graphics.draw(sheet.image, sheet.quads[row][col], footX, footY, 0, s, s, meta.footX, meta.footY)
-        if enemy.dead then love.graphics.setColor(1, 1, 1, 1); return end
+        if enemy.dead or look.bare then love.graphics.setColor(1, 1, 1, 1); return end
         barCX = enemy.x
         barY = footY - (meta.footY - (meta.topY or 0)) * s - 9
     else
-        local left, top = enemy.x - enemy.width / 2, enemy.y - enemy.height / 2
-        love.graphics.setColor(0, 0, 0, 0.3)
-        love.graphics.ellipse("fill", enemy.x, top + enemy.height - 5, enemy.width / 2 - 2, 6)
+        local cx, cy = enemy.x + ox, enemy.y + oy
+        local w, h = enemy.width * ls, enemy.height * ls
+        local left, top = cx - w / 2, cy - h / 2
+        love.graphics.setColor(0, 0, 0, 0.3 * la)
+        love.graphics.ellipse("fill", cx, top + h - 5, w / 2 - 2, 6)
         local sprite = Enemy.sprites and Enemy.sprites[enemy.type]
-        local alpha = enemy.dead and math.max(0, 1 - (enemy.deadTime or 0)) or 1
+        local alpha = enemy.dead and math.max(0, 1 - (enemy.deadTime or 0)) or la
         love.graphics.setColor(tint[1], tint[2], tint[3], alpha)
         if sprite then
-            love.graphics.draw(sprite, left, top)
+            love.graphics.draw(sprite, left, top, 0, ls, ls)
         else
-            love.graphics.circle("fill", enemy.x, enemy.y, enemy.width / 3)
+            love.graphics.circle("fill", cx, cy, w / 3)
         end
-        if enemy.dead then love.graphics.setColor(1, 1, 1, 1); return end
+        if enemy.dead or look.bare then love.graphics.setColor(1, 1, 1, 1); return end
         barCX, barY = enemy.x, top - 9
     end
 
@@ -231,8 +239,90 @@ function Fx:bounty(x, y, amount)
     table.insert(self.bounties, { x = x, y = y, value = amount, age = 0, life = reduce() and 0.7 or 1.0 })
 end
 
+------------------------------------------------------------------------
+-- A foe that reaches the keep: it winds up, throws itself at the gate and
+-- is gone (the life is already lost; this is only the picture). Dust
+-- kicks up on impact. With Reduce motion it simply fades at the gate.
+------------------------------------------------------------------------
+
+local DIRS = { right = { 1, 0 }, left = { -1, 0 }, down = { 0, 1 }, up = { 0, -1 } }
+Fx.ASSAULT_TIME = 0.6
+Fx.ASSAULT_HIT = 0.38 -- share of the time when it strikes the gate
+
+function Fx:keepAssault(enemy)
+    if #self.assaults > 12 then table.remove(self.assaults, 1) end
+    local d = DIRS[enemy.direction] or { 1, 0 }
+    local dust = {}
+    for i = 1, 5 do
+        local ang = math.atan2(-d[2], -d[1]) + (i - 3) * 0.45 + (love.math.random() - 0.5) * 0.3
+        dust[i] = { ang = ang, dist = 10 + love.math.random() * 10, r = 3 + love.math.random() * 2.5 }
+    end
+    table.insert(self.assaults, {
+        enemy = enemy, dx = d[1], dy = d[2], dust = dust,
+        age = 0, life = reduce() and 0.35 or Fx.ASSAULT_TIME,
+    })
+end
+
+-- True while a struck gate should shake (keep marker jitter)
+function Fx:keepShake()
+    if reduce() then return 0, 0 end
+    local sx, sy = 0, 0
+    for _, a in ipairs(self.assaults) do
+        local t = a.age / a.life
+        if t >= Fx.ASSAULT_HIT then
+            local k = 1 - (t - Fx.ASSAULT_HIT) / (1 - Fx.ASSAULT_HIT)
+            sx = sx + math.sin(a.age * 70) * 2.5 * k
+            sy = sy + math.cos(a.age * 55) * 1.2 * k
+        end
+    end
+    return sx, sy
+end
+
+function Fx:drawAssaults()
+    for _, a in ipairs(self.assaults) do
+        local e = a.enemy
+        local t = a.age / a.life
+        if reduce() then
+            Fx.drawEnemy(e, { alpha = 1 - t, bare = true, frame = 1 })
+        else
+            local hit = Fx.ASSAULT_HIT
+            local off, alpha, scale, frame
+            if t < hit * 0.55 then
+                -- wind up: lean back
+                local k = t / (hit * 0.55)
+                off, alpha, scale, frame = -14 - 6 * k, 1, 1, 0
+            elseif t < hit then
+                -- charge into the gate
+                local k = (t - hit * 0.55) / (hit * 0.45)
+                off, alpha, scale, frame = -20 + 26 * k * k, 1, 1 + 0.08 * k, 2
+            else
+                -- inside: shrink and fade into the gate
+                local k = (t - hit) / (1 - hit)
+                off, alpha, scale, frame = 6 + 6 * k, 1 - k, 1.08 - 0.35 * k, 2
+            end
+            Fx.drawEnemy(e, { ox = a.dx * off, oy = a.dy * off, alpha = alpha, scale = scale, frame = frame, bare = true })
+            -- dust and a flash on impact
+            if t >= hit then
+                local k = (t - hit) / (1 - hit)
+                for _, p in ipairs(a.dust) do
+                    local px = e.x + math.cos(p.ang) * p.dist * (0.4 + k)
+                    local py = e.y + 6 + math.sin(p.ang) * p.dist * (0.4 + k) * 0.6 - 6 * k
+                    love.graphics.setColor(0.55, 0.43, 0.3, 0.55 * (1 - k))
+                    love.graphics.circle("fill", px, py, p.r * (1 + k), 12)
+                end
+                if k < 0.35 then
+                    local f = 1 - k / 0.35
+                    love.graphics.setColor(1, 0.9, 0.7, 0.7 * f)
+                    love.graphics.circle("fill", e.x + a.dx * 8, e.y + a.dy * 8, 9 * (1 + k), 16)
+                end
+            end
+        end
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 function Fx:update(dt)
-    for _, list in ipairs({ self.numbers, self.sparks, self.bounties }) do
+    for _, list in ipairs({ self.numbers, self.sparks, self.bounties, self.assaults }) do
         for i = #list, 1, -1 do
             local it = list[i]
             it.age = it.age + dt

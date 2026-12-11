@@ -2215,6 +2215,7 @@ function GameState:simulate(dt)
 
         if enemy.state == "attacking" then
             table.remove(self.enemies, i)
+            self.fx:keepAssault(enemy)
             self:enemyLeaked(enemy)
             if self.lives <= 0 then
                 self:gameOver(false)
@@ -2359,7 +2360,8 @@ function GameState:enemyLeaked(enemy)
 
     self.livesFlash = 1.0
     self.vignette = Theme.reduceMotion() and 0.5 or 0.9
-    self.keepBurst = 0
+    -- The rays wait for the foe's strike (Fx:keepAssault); no wait with reduce motion
+    self.keepBurst = Theme.reduceMotion() and 0 or -(Fx.ASSAULT_HIT * Fx.ASSAULT_TIME)
     table.insert(self.livesFloats, { value = lost, age = 0, life = 1.1 })
     Sfx.play("bell")
 
@@ -2918,9 +2920,10 @@ function GameState:drawWorld()
         Fx.spawnMarker(sx, sy, self.clock)
         Fx.tag("SPAWN", sx + 30, sy + 26, Theme.hex("#E8CCFA"))
     end
-    Fx.keepMarker(kx, ky)
-    Fx.tag("KEEP", kx, ky + 18, Theme.colors.goldPale)
-    if self.keepBurst then Fx.keepBurst(kx, ky, self.keepBurst / 0.7) end
+    local shx, shy = self.fx:keepShake()
+    Fx.keepMarker(kx + shx, ky + shy)
+    Fx.tag("KEEP", kx + shx, ky + 18 + shy, Theme.colors.goldPale)
+    if self.keepBurst and self.keepBurst >= 0 then Fx.keepBurst(kx, ky, self.keepBurst / 0.7) end
 
     self:drawFlightLines()
     self:drawRaiseFx()
@@ -2989,6 +2992,8 @@ function GameState:drawWorld()
             Fx.drawEnemy(d.obj)
         end
     end
+    -- Foes throwing themselves at the keep (battle_fx.lua keepAssault)
+    self.fx:drawAssaults()
     self:drawBreathFx()
 
     -- Range of the tower under the mouse (or the gamepad cursor)

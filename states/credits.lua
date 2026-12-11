@@ -43,10 +43,7 @@ function CreditsState.new()
         }},
         { category = "Libraries", items = {
             "LÖVE Framework",
-            "HUMP (Helper Utilities for Massive Progression)",
-            "STI (Simple Tiled Implementation)",
-            "Bump.lua",
-            "Jumper"
+            "HUMP (Helper Utilities for Massive Progression)"
         }},
         { category = "Fonts", items = {
             { "Cinzel and Cinzel Decorative", "by Natanael Gama" },

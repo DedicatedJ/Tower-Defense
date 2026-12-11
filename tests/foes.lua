@@ -28,6 +28,9 @@ return function(T)
       setup()
       local Enemy = require 'systems.enemy'
       Enemy.init()
+      for id, def in pairs(Enemy.types) do
+        if def.spriteSheet then check(Enemy.sheets[id] ~= nil, "walk sheet loads for " .. id) end
+      end
       g = newGame()
       -- spawn helpers
       g.wave = 1
@@ -102,6 +105,43 @@ return function(T)
       g.enemies = {}; g.waveEnemies = {}; g.waveInProgress = false; g.wave = 7
       check(g:dragonLines(), "flight line warns before wave 8")
       g.wave = 3; check(not g:dragonLines(), "no flight line before wave 4")
+      -- a foe at the keep: life lost at once, then the assault plays out
+      g = newGame()
+      g.wave = 1
+      local Fx = require 'systems.battle_fx'
+      local zk = spawn("zombie")
+      local lives0 = g.lives
+      zk.currentPathIndex = #zk.path
+      zk.x, zk.y = (zk.path[#zk.path].x - 0.5) * g.tileSize - 4, (zk.path[#zk.path].y - 0.5) * g.tileSize
+      for _ = 1, 120 do g:simulate(1 / 60); if g.lives < lives0 then break end end
+      check(g.lives == lives0 - 1, "a foe at the keep costs a life at once")
+      check(#g.fx.assaults == 1 and g.fx.assaults[1].enemy == zk, "the foe's assault on the gate starts")
+      check(g.keepBurst and g.keepBurst < 0, "the keep's rays wait for the strike")
+      local found = false
+      for _, e in ipairs(g.enemies) do if e == zk then found = true end end
+      check(not found, "the foe leaves the field (no longer a target)")
+      g.fx:update(Fx.ASSAULT_TIME * 0.2)
+      local sx0 = g.fx:keepShake()
+      check(sx0 == 0, "the gate is still before the strike")
+      g.fx:update(Fx.ASSAULT_TIME * 0.3)
+      local sx1, sy1 = g.fx:keepShake()
+      check(sx1 ~= 0 or sy1 ~= 0, "the gate shakes after the strike")
+      g.fx:update(Fx.ASSAULT_TIME)
+      check(#g.fx.assaults == 0 and g.fx:keepShake() == 0, "the assault ends")
+      require('systems.prefs').set("reduceMotion", true)
+      g.fx:keepAssault(zk)
+      g.keepBurst = nil
+      local zr = spawn("zombie"); local l1 = g.lives
+      zr.currentPathIndex = #zr.path
+      zr.x, zr.y = (zr.path[#zr.path].x - 0.5) * g.tileSize - 4, (zr.path[#zr.path].y - 0.5) * g.tileSize
+      for _ = 1, 120 do g:simulate(1 / 60); if g.lives < l1 then break end end
+      check(g.keepBurst and g.keepBurst >= 0, "Reduce motion: the rays show at once")
+      g.fx:update(0.2)
+      check(g.fx:keepShake() == 0, "Reduce motion: no shake")
+      g.fx:update(0.2)
+      check(#g.fx.assaults == 0, "Reduce motion: a short fade")
+      require('systems.prefs').set("reduceMotion", false)
+
       -- wave mix
       for w = 1, 15 do
         local c = {}

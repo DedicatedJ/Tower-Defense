@@ -625,6 +625,7 @@ end
 function Save.deleteProfile(slot)
     local path = string.format("save/profile_%d.json", slot)
     if love.filesystem.getInfo(path) then love.filesystem.remove(path) end
+    require('systems.battle_save').clear(slot)
     if slot == currentSlot then gameState = nil end
     return true
 end

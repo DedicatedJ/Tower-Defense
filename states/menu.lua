@@ -82,6 +82,8 @@ end
 
 -- Short description of the saved campaign for the Continue button.
 local function continueSubtitle(profile)
+    local saved = require('systems.battle_save').read()
+    if saved then return "Resume " .. require('systems.battle_save').describe(saved) end
     local faction = Selection.resolveFaction(profile.selectedFaction)
     if not faction then return "Resume your campaign" end
     local parts = { FactionArt.title(faction) }
@@ -705,6 +707,13 @@ function MenuState:continueGame()
     local currentProfile = Save.getCurrentProfile()
     if not currentProfile then
         Error.handle(Error.TYPES.GAME, "NO_SAVE_FOUND", "No save game found to continue")
+        return
+    end
+
+    -- A saved battle comes first: straight back into it
+    local battle = require('systems.battle_save').resume()
+    if battle then
+        Gamestate.switch(battle)
         return
     end
 

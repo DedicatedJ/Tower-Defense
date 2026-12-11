@@ -18,8 +18,9 @@ local Theme = require 'systems.theme'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
 local Input = require 'systems.input'
+local BattleSave = require 'systems.battle_save'
 
-local SHEET_W, SHEET_H = 360, 440
+local SHEET_W, SHEET_H = 360, 520
 local CARD_W = 380
 local FOCUS_BODY = "The window lost focus, so the battle stopped. Your towers hold their fire until you return."
 
@@ -65,6 +66,7 @@ function PauseState:layout()
         local options = {
             { id = "resume", text = "Resume", primary = true, action = function() self:resumeGame() end },
             { id = "save", text = "Save Game", action = function() self:saveGame() end },
+            { id = "savequit", text = "Save and Quit", action = function() self:saveAndQuit() end },
             { id = "settings", text = "Settings", action = function() self:openSettings() end },
             { id = "mainmenu", text = "Main Menu", action = function() self:confirmMainMenu() end },
         }
@@ -88,9 +90,22 @@ function PauseState:enter(previous)
     -- The state underneath is the battle (or whatever pushed us)
     if previous and previous ~= self then self.previousState = previous end
     self.t = 0
+    self:refreshSaveLine()
     self:layout()
     self.focus:setById("resume")
     Sfx.play("select")
+end
+
+-- "Last save: wave 4 of 10 cleared", from the file itself
+function PauseState:refreshSaveLine()
+    local g = self.previousState
+    local snap = BattleSave.read()
+    if snap and g and snap.levelId == g.levelId then
+        local d = BattleSave.describe(snap)
+        self.saveLine = "Last save: " .. (d:match("· (.+)$") or d)
+    else
+        self.saveLine = "Not saved yet; it saves itself after each wave"
+    end
 end
 
 function PauseState:resume()
@@ -165,6 +180,10 @@ function PauseState:drawScroll(mx, my)
         Theme.keycap("ESC", x, hy + 1, { light = true })
         Theme.setColor(Theme.colors.inkMuted)
         Theme.print("to resume", x + kw + 6, hy, f, "left")
+    end
+    if self.saveLine then
+        Theme.setColor(Theme.colors.inkMuted)
+        Theme.print(self.saveLine, cx, hy + 26, Theme.font("italic", 14), "center")
     end
 end
 
@@ -285,25 +304,29 @@ function PauseState:showMenu()
     self.focus:setById("resume")
 end
 
--- Saves the campaign profile (faction, hero, level progress). The battle in
--- progress is not saved: the save system has no battle state yet
--- (Save.saveGame is a stub).
+-- Saves the campaign profile and the battle itself (systems/battle_save.lua);
+-- Continue on the main menu picks the battle up again.
 function PauseState:saveGame()
-    local success, result = Error.pcall(function()
-        local profile = Save.getCurrentProfile()
-        if not profile then
-            error("no profile loaded")
-        end
+    local g = self.previousState
+    local profile = Save.getCurrentProfile()
+    local ok, err = false, "no battle to save"
+    if profile and g and g.levelId and not g.isGameOver then
         Save.saveProfile(profile)
-    end)
-
-    if success then
+        ok, err = BattleSave.write(g)
+    end
+    if ok then
         Sfx.play("select")
-        self.notice = { text = "Campaign progress saved", timer = 2.5 }
+        self:refreshSaveLine()
+        self.notice = { text = "Battle saved", timer = 2.5 }
     else
         Sfx.play("error")
-        Error.handle(Error.TYPES.SAVE, "SAVE_FAILED", tostring(result))
+        Error.handle(Error.TYPES.SAVE, "SAVE_FAILED", tostring(err))
     end
+    return ok
+end
+
+function PauseState:saveAndQuit()
+    if self:saveGame() then self:returnToMenu() end
 end
 
 function PauseState:openSettings()
@@ -341,6 +364,9 @@ function PauseState:battleFacts()
         else text = table.concat(losses, ", ", 1, #losses - 1) .. " and " .. losses[#losses] end
         facts[#facts + 1] = { text = "Lose the " .. text .. " from this fight", kind = "loss" }
     end
+    if BattleSave.exists() then
+        facts[#facts + 1] = { text = "The saved copy of this battle is discarded", kind = "loss" }
+    end
     facts[#facts + 1] = { text = "Stars and best results from earlier battles are kept", kind = "keep" }
     return eyebrow, facts
 end
@@ -357,7 +383,10 @@ function PauseState:confirmMainMenu()
         facts = facts,
         safe = "Keep Fighting", risky = "Abandon",
         escHint = "keeps fighting",
-        onConfirm = function() self:returnToMenu() end,
+        onConfirm = function()
+            BattleSave.clear()
+            self:returnToMenu()
+        end,
     }))
 end
 

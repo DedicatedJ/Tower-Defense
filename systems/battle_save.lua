@@ -1,0 +1,249 @@
+-- Mid-battle saves: one battle per profile slot, in save/battle_<slot>.json.
+--
+-- Kept: gold, lives, the wave (in progress or cleared), foes still to come,
+-- every tower (type, cell, rank, gold put in, kills), every foe on the field
+-- (type, place on its road, health, power clocks), the champion (place and
+-- cooldowns) and the battle's running stats.
+-- Not kept: shots in flight, and short effects that run on clocks (slows,
+-- burns, hexes, champion buffs, frost); they end when a battle is loaded.
+--
+-- Written by Pause > Save Game / Save and Quit and after every cleared
+-- wave; removed when the battle is won, lost or abandoned, or when another
+-- battle starts. Read by the menu (Continue) and level select (Resume).
+
+local json = require 'utils.json'
+
+local BattleSave = {}
+BattleSave.VERSION = 1
+
+local function path(slot)
+    return string.format("save/battle_%d.json", slot or require('systems.save').activeSlot())
+end
+
+-- JSON objects cannot have number keys mixed in; tag them and untag on load
+local function pack(v)
+    if type(v) ~= "table" then return v end
+    local n = #v
+    local isList = true
+    for k in pairs(v) do
+        if type(k) ~= "number" or k < 1 or k > n or k % 1 ~= 0 then isList = false break end
+    end
+    local out = {}
+    if isList then
+        for i = 1, n do out[i] = pack(v[i]) end
+    else
+        for k, x in pairs(v) do
+            if type(x) ~= "function" then
+                out[type(k) == "number" and ("#" .. k) or tostring(k)] = pack(x)
+            end
+        end
+    end
+    return out
+end
+
+local function unpack_(v)
+    if type(v) ~= "table" then return v end
+    local out = {}
+    for k, x in pairs(v) do
+        local num = type(k) == "string" and k:match("^#(%-?[%d%.]+)$")
+        out[num and tonumber(num) or k] = unpack_(x)
+    end
+    return out
+end
+
+local function round(v, p)
+    local m = 10 ^ (p or 2)
+    return math.floor(v * m + 0.5) / m
+end
+
+------------------------------------------------------------------------
+-- Snapshot
+------------------------------------------------------------------------
+
+function BattleSave.snapshot(g)
+    local function factionId(f) return type(f) == "table" and f.id or f end
+    local function heroId(h) return type(h) == "table" and (h.id or h.name) or h end
+    local snap = {
+        version = BattleSave.VERSION,
+        savedAt = os.time(),
+        levelId = g.levelId,
+        levelName = g.level and g.level.name,
+        faction = factionId(g.selectedFaction),
+        hero = g.heroData and g.heroData.id or heroId(g.selectedHero),
+        resources = g.resources,
+        lives = g.lives,
+        maxLives = g.maxLives,
+        wave = g.wave,
+        maxWaves = g.maxWaves,
+        waveInProgress = g.waveInProgress and true or false,
+        waveEnemies = pack(g.waveEnemies or {}),
+        waveTotal = g.waveTotal,
+        enemySpawnTimer = round(g.enemySpawnTimer or 0, 3),
+        spawnTurn = g.spawnTurn,
+        clock = round(g.clock or 0, 2),
+        stats = pack(g.stats or {}),
+        foesSeen = pack(g.foesSeen or {}),
+        towers = {},
+        enemies = {},
+    }
+    for _, t in ipairs(g.towers or {}) do
+        snap.towers[#snap.towers + 1] = {
+            id = t.id, x = t.gridX, y = t.gridY, rank = t.level or 1,
+            invested = t.invested, kills = t.kills or 0,
+            scorched = t.scorched and round(t.scorched, 2) or nil,
+            attackTimer = round(math.max(0, t.attackTimer or 0), 3),
+        }
+    end
+    for _, e in ipairs(g.enemies or {}) do
+        if not e.dead and not e.reachedEnd and e.path and e.path[1] then
+            snap.enemies[#snap.enemies + 1] = {
+                type = e.type,
+                from = { x = e.path[1].x, y = e.path[1].y },
+                step = e.currentPathIndex,
+                x = round(e.x, 2), y = round(e.y, 2),
+                health = round(e.health, 2), maxHealth = round(e.maxHealth, 2),
+                value = e.value, raised = e.raised or nil,
+                direction = e.direction,
+                enraged = e.enraged or nil,
+                summoned = e.summoned, summonTimer = e.summonTimer and round(e.summonTimer, 2),
+                breathTimer = e.breathTimer and round(e.breathTimer, 2),
+            }
+        end
+    end
+    local h = g.hero
+    if h then
+        snap.champion = { x = round(h.x, 2), y = round(h.y, 2), cooldowns = pack(h.cooldowns or {}) }
+    end
+    return snap
+end
+
+------------------------------------------------------------------------
+-- Restore (after GameState:setup with the same level, faction and hero)
+------------------------------------------------------------------------
+
+function BattleSave.restore(g, snap)
+    local Enemy = require 'systems.enemy'
+    local Tower = require 'systems.tower'
+    local Tiers = require 'data.tower_tiers'
+
+    g.resources = snap.resources
+    g.lives = snap.lives
+    g.maxLives = snap.maxLives or g.maxLives
+    g.wave = snap.wave or 0
+    g.waveInProgress = snap.waveInProgress and true or false
+    g.waveEnemies = unpack_(snap.waveEnemies or {})
+    g.waveTotal = snap.waveTotal or #g.waveEnemies
+    g.enemySpawnTimer = snap.enemySpawnTimer or 0
+    g.spawnTurn = snap.spawnTurn
+    g.clock = snap.clock or 0
+    local stats = unpack_(snap.stats or {})
+    for k, v in pairs(stats) do g.stats[k] = v end
+    g.foesSeen = unpack_(snap.foesSeen or {})
+
+    -- Towers, as if built and raised again (same bonuses and ranks)
+    for _, s in ipairs(snap.towers or {}) do
+        local row = g.grid[s.y]
+        if g.towerData[s.id] and row and row[s.x] == 1 then
+            local t = Tower.create(s.id, s.x, s.y, g.tileSize)
+            if t then
+                t.kills = s.kills or 0
+                t.invested = s.invested or g.towerData[s.id].cost
+                g:applyTowerBonuses(t)
+                for r = 2, (s.rank or 1) do
+                    t.level = r
+                    Tiers.apply(t, t.id, r - 1, r)
+                    g:applyTowerBonuses(t)
+                end
+                t.scorched = s.scorched
+                t.scorchedFor = s.scorched
+                t.attackTimer = s.attackTimer or 0
+                table.insert(g.towers, t)
+                row[s.x] = 2
+            end
+        end
+    end
+
+    -- Foes, back on their roads where they were
+    for _, s in ipairs(snap.enemies or {}) do
+        local road = Enemy.findPath(s.from.x, s.from.y, g.endX, g.endY)
+        if road and #road > 0 then
+            local e = Enemy.create(s.type, road, g.tileSize)
+            if e then
+                g:addEnemy(e)
+                e.currentPathIndex = math.max(1, math.min(#e.path, s.step or 1))
+                e.x, e.y = s.x, s.y
+                e.health, e.maxHealth = s.health, s.maxHealth
+                e.value = s.value or e.value
+                e.raised = s.raised
+                e.direction = s.direction or e.direction
+                e.enraged = s.enraged
+                if s.summoned then e.summoned = s.summoned end
+                if s.summonTimer then e.summonTimer = s.summonTimer end
+                if s.breathTimer then e.breathTimer = s.breathTimer end
+            end
+        end
+    end
+
+    local c, h = snap.champion, g.hero
+    if c and h then
+        h.x, h.y = c.x, c.y
+        h.tx, h.ty = nil, nil
+        local cds = unpack_(c.cooldowns or {})
+        for i in pairs(h.cooldowns or {}) do h.cooldowns[i] = cds[i] or 0 end
+    end
+    g.resumedFrom = snap
+end
+
+------------------------------------------------------------------------
+-- Files
+------------------------------------------------------------------------
+
+function BattleSave.write(g, slot)
+    local ok, err = pcall(function()
+        love.filesystem.createDirectory("save")
+        local data = json.encode(BattleSave.snapshot(g))
+        assert(love.filesystem.write(path(slot), data))
+    end)
+    return ok, (not ok) and tostring(err) or nil
+end
+
+-- The saved battle, or nil (missing, unreadable or from an older version)
+function BattleSave.read(slot)
+    local p = path(slot)
+    if not love.filesystem.getInfo(p) then return nil end
+    local ok, snap = pcall(function() return json.decode(love.filesystem.read(p)) end)
+    if not ok or type(snap) ~= "table" or snap.version ~= BattleSave.VERSION then return nil end
+    if not require('data.levels').get(snap.levelId) then return nil end
+    return snap
+end
+
+function BattleSave.exists(slot)
+    return BattleSave.read(slot) ~= nil
+end
+
+function BattleSave.clear(slot)
+    local p = path(slot)
+    if love.filesystem.getInfo(p) then love.filesystem.remove(p) end
+end
+
+-- "Sunlit Meadows · wave 5 of 10" (or "before wave 1")
+function BattleSave.describe(snap)
+    if not snap then return nil end
+    local where = snap.levelName or snap.levelId
+    local wave = snap.wave or 0
+    if wave <= 0 then return where .. " · before wave 1" end
+    return where .. " · wave " .. wave .. " of " .. (snap.maxWaves or "?")
+        .. (snap.waveInProgress and "" or " cleared")
+end
+
+-- Start a battle from a save: the state to switch to, or nil
+function BattleSave.resume(slot)
+    local snap = BattleSave.read(slot)
+    if not snap then return nil end
+    local Selection = require 'utils.selection'
+    local g = require('states.game').new()
+    g:setup(Selection.resolveFaction(snap.faction), snap.hero, snap.levelId, nil, { resume = snap })
+    return g
+end
+
+return BattleSave

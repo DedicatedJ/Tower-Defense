@@ -257,9 +257,46 @@ function LevelSelectState:areaName()
     return FactionArt.title(self.selectedFaction)
 end
 
+-- The saved battle (systems/battle_save.lua) when it is on one of these fields
+function LevelSelectState:savedBattle()
+    local snap = require('systems.battle_save').read()
+    if not snap then return nil end
+    for _, card in ipairs(self.levelCards or {}) do
+        if card.level.id == snap.levelId then return snap end
+    end
+    return nil
+end
+
 function LevelSelectState:startLevel()
     local level = self.selectedLevel
     if not level or not level.unlocked then return false end
+
+    local BattleSave = require('systems.battle_save')
+    local saved = self.saved
+    if saved and saved.levelId == level.id then
+        local g = BattleSave.resume()
+        if g then
+            Gamestate.switch(g)
+            return true
+        end
+    elseif saved then
+        -- Another field: starting it discards the saved battle, so ask
+        Gamestate.push(require('states.confirm').new({
+            eyebrow = "Saved battle",
+            title = "Start " .. level.name .. "?",
+            body = "Your saved battle is discarded when a new one begins.",
+            facts = {
+                { text = BattleSave.describe(saved) .. " is discarded", kind = "loss" },
+                { text = "Stars and best results are kept", kind = "keep" },
+            },
+            safe = "Keep It", risky = "Start Fresh",
+            onConfirm = function()
+                self.saved = nil
+                self:startLevel()
+            end,
+        }))
+        return false
+    end
 
     local gameState = require('states.game').new()
     gameState:setup(self.selectedFaction, self.selectedHero, level.id, {
@@ -291,6 +328,13 @@ end
 
 function LevelSelectState:enter()
     self:refreshProgress()
+    -- A saved battle here: start on its field
+    self.saved = self:savedBattle()
+    if self.saved then
+        for _, card in ipairs(self.levelCards) do
+            if card.level.id == self.saved.levelId then self:selectLevel(card.level, true) end
+        end
+    end
     self.timer:clear()
     if not Theme.reduceMotion() then
         for i, card in ipairs(self.levelCards) do
@@ -447,7 +491,9 @@ function LevelSelectState:drawCard(card, hover)
     if level.completed then
         checkSeal(r.x + r.width - 27, r.y + 27, 17)
     end
-    if level.isNew then
+    if self.saved and self.saved.levelId == level.id then
+        giltTag("SAVED · WAVE " .. (self.saved.wave or 0), r.x + 10, r.y + 10)
+    elseif level.isNew then
         giltTag("NEW", r.x + 10, r.y + 10)
     end
 
@@ -683,7 +729,13 @@ function LevelSelectState:drawPanel(mx, my)
     else
         sub = level.lockReason or "Locked"
     end
-    Theme.giltButton(m, "March to War", { hover = enabled and Theme.hit(m, mx, my), disabled = not enabled, sub = sub, size = 15 })
+    local label = "March to War"
+    if enabled and self.saved and self.saved.levelId == level.id then
+        label = "Resume Battle"
+        local d = require('systems.battle_save').describe(self.saved)
+        sub = "Saved at " .. (d:match("· (.+)$") or d)
+    end
+    Theme.giltButton(m, label, { hover = enabled and Theme.hit(m, mx, my), disabled = not enabled, sub = sub, size = 15 })
 end
 
 function LevelSelectState:draw()

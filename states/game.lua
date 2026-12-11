@@ -86,7 +86,9 @@ end
 
 -- levelId: id from level select (results are saved under it, "training"
 -- when nil). levelInfo: optional { name, areaName, index }.
-function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
+-- opts.resume: a snapshot from systems/battle_save.lua to continue from
+function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts)
+    opts = opts or {}
     self.isSetUp = true
     self.map = nil
     self.grid = nil
@@ -199,6 +201,18 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
     -- The champion
     self.heroSelected = false
     self:initHero(selectedHero)
+
+    -- A saved battle: put everything back and stop (its supplies were
+    -- spent when it began)
+    local BattleSave = require 'systems.battle_save'
+    if opts.resume then
+        BattleSave.restore(self, opts.resume)
+        local n = self:showError("Battle resumed: " .. BattleSave.describe(opts.resume), "info")
+        n.timer = 4
+        return
+    end
+    -- A new battle replaces any saved one
+    BattleSave.clear()
 
     -- Supplies used automatically when a battle begins
     for _, ware in ipairs(Wares.list) do
@@ -1959,18 +1973,7 @@ function GameState:enter(previous, faction, hero)
     if faction and hero then
         self:setup(faction, hero)
     end
-
-    -- Initialize auto-save
-    local success, result = Error.pcall(function()
-        local Save = require('systems.save')
-        if Save and Save.autoSave then
-            Save.autoSave()
-        end
-    end)
-
-    if not success then
-        Error.show("Auto-save initialization failed: " .. tostring(result))
-    end
+    -- the battle saves itself at each wave break (see waveCleared)
 end
 
 ------------------------------------------------------------------------
@@ -2236,6 +2239,10 @@ function GameState:waveCleared()
         self:gameOver(true)
         return
     end
+    -- Autosave at every wave break (Continue picks it up)
+    if require('systems.battle_save').write(self) then
+        self.lastSaved = { wave = self.wave, auto = true, clock = self.clock }
+    end
     local lost = self.stats.waveLivesLost
     self.banner = {
         kind = "cleared", wave = self.wave, age = 0, life = Theme.reduceMotion() and 2.2 or 3.0,
@@ -2381,7 +2388,7 @@ function GameState:handleFoeEvents(enemy)
                     minion.currentPathIndex = enemy.currentPathIndex
                     minion.direction = enemy.direction
                     minion.value = ev.value or minion.value
-                    minion.summoned = true
+                    minion.raised = true
                     self:addEnemy(minion, ev.health)
                     self.waveTotal = self.waveTotal + 1
                 end
@@ -3166,6 +3173,8 @@ end
 function GameState:gameOver(victory)
     if self.isGameOver then return end
     self.isGameOver = true
+    -- The battle is over: nothing left to resume
+    require('systems.battle_save').clear()
     self.victory = victory
     self.hold = nil
     self.showKeys = false

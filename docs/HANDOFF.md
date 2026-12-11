@@ -8,7 +8,7 @@ Line numbers are approximate (files moved during the restyle). Function names ar
 
 ```
 first launch (no profile) -> load_game -> onboarding (name, optional tutorial) -> faction_select -> hero_select -> hub
-menu -> Continue -> hub            menu -> New/Load -> load_game (delete / overwrite ask first)
+menu -> Continue -> hub (or straight into a saved battle)            menu -> New/Load -> load_game (delete / overwrite ask first)
 hub -> level_select -> game -> (pause) -> results scroll -> next battlefield / replay / hub
 hub -> tower_upgrade | shop        menu/pause -> settings (overlay)
 menu Quit / Esc and pause Main Menu -> confirm dialog (overlay)
@@ -18,6 +18,7 @@ launch -> splash -> menu (or load_game on first launch)
 menu -> achievements (overlay; shows definitions, nothing unlocks yet, see 2.5)
 hub champion card (or C) -> hero_select (change mode) -> hub
 hub P or Prestige stat -> prestige -> confirm dialog
+pause -> Save and Quit -> menu; level select on the saved field -> Resume Battle (another field asks first)
 battle: H or click the champion, click the field to move it; Q / W / E cast abilities
 ```
 
@@ -38,12 +39,12 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 |---|---|---|---|---|
 | 1.1 | **Fixed.** `systems/prefs.lua` keeps all settings in `settings.json` in the save directory and applies them at boot; the tracked `save/settings.json` is deleted. Left over: `Save:loadSettings/saveSettings/getSettings/setSetting` and `systems/settings.lua` have no callers. | `systems/save.lua` (~188-234), `systems/settings.lua` | Delete the dead settings code. | S |
 | 1.2 | Two Save APIs collide. Dot functions overwrite colon methods with the same name (`saveGame` ~55 vs ~329, `setCurrentSlot` ~278 vs ~287). `Save:saveGame(1)` crashes (concatenates the module table). `Save:getCurrentSlot()` reads `self.currentSlot`, nil on the module. `Save:loadGame` uses undefined globals `Hero`, `Map`, `Tower`, `Enemy`, `Projectile`. | `systems/save.lua` | Pick one style (module functions), delete the dead instance API (`Save.new`, `update`, colon methods, `AUTO_SAVE_*`). | S |
-| 1.3 | Mid-battle save does not exist. `Save.saveGame` is a stub that only prints; there are no serializers. Pause > Save Game now saves the campaign profile only (honest label on screen). | `systems/save.lua` saveGame/loadGame; `states/pause.lua` saveGame | Decide if mid-battle saves are wanted. If yes: serialize towers/enemies/wave/gold and restore in `GameState`. | L |
+| 1.3 | **Fixed.** `systems/battle_save.lua` keeps one battle per slot in `save/battle_<slot>.json`: level, gold, lives, wave and queue, towers (rank, invested gold, kills, scorch), foes (position on the path, health, raised flag, power timers), champion position and cooldowns, battle stats. Shots in flight and short timed effects (slows, burns, auras) end on load. Pause has Save Game and Save and Quit; menu Continue, hub and level select offer Resume; starting another field asks before discarding. A new battle, defeat, victory, Abandon and deleting the profile clear it. Left over: the old `Save.saveGame/loadGame` stubs (1.2). | `systems/battle_save.lua`, `states/pause.lua`, `states/game.lua` setup/waveCleared | | |
 | 1.4 | **Fixed.** The last slot is stored in Prefs (`lastSlot`) and restored in `love.load` when its profile file exists. | | | |
 | 1.5 | **Partly fixed:** `loadProfile` now caches only the active slot, so previewing slots no longer switches profiles. `loadProfile` also makes the slot active (sets the cached profile). Any code that previews slots through it silently switches profiles; `setCurrentSlot` does not reload the cache, so the next save writes the old profile into the new slot. `load_game.lua` now reads slot files directly to avoid this. | `systems/save.lua` loadProfile, setCurrentSlot, getAllProfiles | Split into pure `readProfile(slot)` and `setActiveProfile(slot)`. | M |
 | 1.6 | **Fixed.** Battle end records the level result and pays crowns; the old `saveGameState` call (which overwrote profile fields with battle leftovers) is gone. `Save.saveGameState` has no callers now; delete it with 1.2. | | | |
 | 1.7 | **Fixed.** `Save.deleteProfile` with a confirm in load_game; onboarding asks for a commander name (`Save.setPlayerName`). Left over: Back on the name step leaves the new `PlayerN` profile in the slot because load_game writes it first. | `states/load_game.lua`, `states/onboarding.lua` | Write the profile only when the name step is confirmed. | S |
-| 1.8 | Autosave runs once and does nothing (stub). | `states/game.lua` enter; `systems/save.lua` autoSave (~175) | Remove, or autosave the profile after each battle once 2.1 exists. | S |
+| 1.8 | **Fixed.** The battle autosaves at each wave break (not after the last wave); the stub call in `GameState:enter` is gone. `Save.autoSave` is dead code now; delete it with 1.2. | | | |
 
 ## 2. Campaign progression
 
@@ -197,7 +198,7 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 | 10.4.8 | The focus ring is a rounded rectangle even on the arched hero portraits in faction select. | `states/faction_select.lua` | Add an arch variant of `Theme.focusRing`. | S |
 | 10.4.9 | Color-vision palettes cover battle health, placement and boss colors only. | `Theme.cv` callers | Audit faction colors and the level-select difficulty pips. | S |
 | 10.4.10 | No localization: strings are inline. | all states | Move copy to a strings table if translation is planned. | L |
-| 10.4.11 | Pause > Save Game still saves only the campaign profile (1.3); its notice reads "Campaign progress saved", and the battle itself is not kept. | `states/pause.lua` | Part of 1.3. | - |
+| 10.4.11 | **Fixed** with 1.3: Save Game keeps the battle; the pause sheet shows when it last saved. | | | |
 
 ---
 

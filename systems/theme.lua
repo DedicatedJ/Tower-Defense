@@ -425,7 +425,7 @@ function Theme.diamond(cx, cy, r, color, mode)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Gold line with a diamond in the middle: "——•◆•——".
+-- Gold line with a diamond in the middle: a gold rule, a dot, a diamond, a dot, a gold rule.
 function Theme.divider(cx, cy, halfWidth, color)
     color = color or Theme.colors.gold
     Theme.setColor(color)

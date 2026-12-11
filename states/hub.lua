@@ -215,6 +215,8 @@ function HubState:enter()
     self.profile = Save.getCurrentProfile()
     self.stars = Save.totalStars()
     self.prestigeReady = require('systems.prestige').canAscend(self.profile)
+    local BattleSave = require('systems.battle_save')
+    self.savedLine = BattleSave.describe(BattleSave.read())
 end
 
 function HubState:update(dt)
@@ -469,7 +471,8 @@ function HubState:draw()
     Theme.setColor(Theme.colors.inkButton)
     Theme.printTracked(label, gx + 30, ty, font, 2)
     love.graphics.setColor(0.29, 0.2, 0.06, 1)
-    Theme.print("Choose a battlefield", b.x + b.width / 2, ty + font:getHeight() - 4, subFont, "center")
+    Theme.print(self.savedLine and ("Saved battle: " .. self.savedLine) or "Choose a battlefield",
+        b.x + b.width / 2, ty + font:getHeight() - 4, subFont, "center")
 
     Theme.ghostButton(self.upgradeRect, "Tower Upgrades", { hover = Theme.hit(self.upgradeRect, mx, my), size = 14 })
     Theme.ghostButton(self.shopRect, "Shop", { hover = Theme.hit(self.shopRect, mx, my), size = 14 })

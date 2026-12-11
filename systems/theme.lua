@@ -893,18 +893,28 @@ end
 
 -- Colors that change with Settings > Accessibility > Color vision.
 -- Keys: healthy, hurt, critical, boss, valid, blocked.
+-- loss / keep / info: fact marks on parchment (confirm dialogs).
+-- better / worse: stat changes on dark panels (workshop).
+-- Each mode keeps every pair apart under its own color-vision type, and
+-- meaning never rests on color alone (marks differ in shape too).
 local PALETTES = {
     standard = {
         healthy = Theme.hex("#5CB848"), hurt = Theme.hex("#E09A2A"), critical = Theme.hex("#C8321E"),
         boss = Theme.hex("#8A4AC0"), valid = Theme.hex("#F0D27A"), blocked = Theme.hex("#FF8A70"),
+        loss = Theme.hex("#8A2219"), keep = Theme.hex("#2E6A2A"), info = Theme.hex("#8A6A32"),
+        better = Theme.hex("#8EE07A"), worse = Theme.hex("#FF9E8E"),
     },
     deutan = {
         healthy = Theme.hex("#3A8FD9"), hurt = Theme.hex("#F2C94C"), critical = Theme.hex("#E07020"),
         boss = Theme.hex("#B07CE0"), valid = Theme.hex("#6FB4FF"), blocked = Theme.hex("#FF9A3C"),
+        loss = Theme.hex("#9A4A00"), keep = Theme.hex("#1F5FA8"), info = Theme.hex("#6E6E6E"),
+        better = Theme.hex("#7FB8FF"), worse = Theme.hex("#FFB45A"),
     },
     tritan = {
         healthy = Theme.hex("#2EA37A"), hurt = Theme.hex("#E86FA0"), critical = Theme.hex("#D8281E"),
         boss = Theme.hex("#7A5AD0"), valid = Theme.hex("#F0F0F0"), blocked = Theme.hex("#FF5A5A"),
+        loss = Theme.hex("#A8201A"), keep = Theme.hex("#1D6E62"), info = Theme.hex("#7A6440"),
+        better = Theme.hex("#5FE0C8"), worse = Theme.hex("#FF8AA0"),
     },
 }
 PALETTES.protan = PALETTES.deutan
@@ -1080,6 +1090,25 @@ function Theme.checkMark(cx, cy, s, color, width)
     love.graphics.setLineJoin("miter")
     love.graphics.setLineWidth(1)
     love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Mark for a fact line by kind, so the kind reads by shape as well as
+-- color: "loss" a cross, "keep" a check, anything else a diamond.
+function Theme.factMark(kind, cx, cy, size)
+    size = size or 5
+    local color = Theme.cv(kind == "loss" and "loss" or kind == "keep" and "keep" or "info")
+    if kind == "loss" then
+        Theme.setColor(color)
+        love.graphics.setLineWidth(2.2)
+        love.graphics.line(cx - size * 0.8, cy - size * 0.8, cx + size * 0.8, cy + size * 0.8)
+        love.graphics.line(cx - size * 0.8, cy + size * 0.8, cx + size * 0.8, cy - size * 0.8)
+        love.graphics.setLineWidth(1)
+        love.graphics.setColor(1, 1, 1, 1)
+    elseif kind == "keep" then
+        Theme.checkMark(cx, cy, size * 0.22, color, 2.4)
+    else
+        Theme.diamond(cx, cy, size, color)
+    end
 end
 
 -- Red wax seal with a check mark (completed).

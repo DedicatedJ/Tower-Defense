@@ -439,13 +439,23 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
         local w = num:getWidth(valueText)
         local change = (type(st[3]) == "number" and type(st[2]) == "number") and (st[3] - st[2]) or 0
         local deltaText = change ~= 0 and ((change > 0 and "+" or "") .. fmt(change)) or nil
-        local total = w + (deltaText and (8 + delta:getWidth(deltaText)) or 0)
+        -- the change gets a chevron (up better, down worse) so it reads
+        -- without color: the sign alone does not, as lower speed is better
+        local total = w + (deltaText and (8 + delta:getWidth(deltaText) + 12) or 0)
         Theme.print(valueText, cx - total / 2, sy + 14, num)
         if deltaText then
             -- Speed is the time between shots: lower is better
             local better = (i == 3) and change < 0 or (i ~= 3 and change > 0)
-            Theme.setColor(better and Theme.colors.success or Theme.colors.danger)
-            Theme.print(deltaText, cx - total / 2 + w + 8, sy + 20, delta)
+            local c = Theme.cv(better and "better" or "worse")
+            local dx = cx - total / 2 + w + 8
+            local my = sy + 20 + delta:getHeight() / 2
+            Theme.setColor(c)
+            if better then
+                love.graphics.polygon("fill", dx, my + 3, dx + 8, my + 3, dx + 4, my - 4)
+            else
+                love.graphics.polygon("fill", dx, my - 3, dx + 8, my - 3, dx + 4, my + 4)
+            end
+            Theme.print(deltaText, dx + 12, sy + 20, delta)
         end
         Theme.setColor(Theme.colors.textMuted)
         Theme.printTracked(st[1], cx, sy + 54, label, 1.8, "center")

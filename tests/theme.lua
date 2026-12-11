@@ -32,6 +32,23 @@ return function(T)
     local pts = Theme.starPoints(0, 0, 10)
     check(#pts == 20 and math.abs(pts[2] + 10) < 1e-6, "starPoints: 10 points, first tip straight up")
 
+    -- color-vision palettes: every mode has every color, and the pairs that
+    -- carry meaning differ in that mode
+    local Prefs = require 'systems.prefs'
+    local names = { "healthy", "hurt", "critical", "boss", "valid", "blocked", "loss", "keep", "info", "better", "worse" }
+    local function same(a, b) return math.abs(a[1] - b[1]) + math.abs(a[2] - b[2]) + math.abs(a[3] - b[3]) < 0.05 end
+    for _, mode in ipairs({ "standard", "deutan", "protan", "tritan" }) do
+        Prefs.set("colorVision", mode)
+        local missing = {}
+        for _, n in ipairs(names) do if not Theme.cv(n) then missing[#missing + 1] = n end end
+        check(#missing == 0, mode .. ": every palette color is set" .. (#missing > 0 and (" (missing " .. table.concat(missing, ", ") .. ")") or ""))
+        check(not same(Theme.cv("loss"), Theme.cv("keep")) and not same(Theme.cv("better"), Theme.cv("worse")),
+            mode .. ": loss/keep and better/worse differ")
+    end
+    Prefs.set("colorVision", "deutan")
+    check(not same(Theme.cv("keep"), Theme.hex("#2E6A2A")), "deutan swaps the green keep mark for another hue")
+    Prefs.set("colorVision", "standard")
+
     -- every helper draws (onto a canvas, so a bad call shows up here)
     local canvas = love.graphics.newCanvas(400, 300)
     local ok, err = pcall(function()
@@ -49,6 +66,7 @@ return function(T)
         Theme.giltTag("SUGGESTED", 390, 150, { size = 10, height = 18, tracking = 1.2, pad = 16, align = "right", shadow = false })
         Theme.parchment(10, 180, 200, 100, 20, { hairlineInset = 7 })
         Theme.focusRing({ x = 240, y = 180, width = 116, height = 118, arch = 12 })
+        Theme.factMark("loss", 20, 290); Theme.factMark("keep", 40, 290); Theme.factMark("info", 60, 290)
         Theme.focusRing({ x = 240, y = 20, width = 100, height = 40 }, 18)
         love.graphics.setCanvas()
     end)

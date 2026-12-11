@@ -154,6 +154,9 @@ local TYPE_COLORS = {
     NETWORK = { 0.85, 0.7, 1 },
 }
 
+-- Types that are notices, not problems
+local NOTICE_TYPES = { INFO = true }
+
 function Error.draw()
     if not Error.notifications or #Error.notifications == 0 then return end
     local Theme = require('systems.theme')
@@ -165,10 +168,7 @@ function Error.draw()
     for _, n in ipairs(Error.notifications) do
         local alpha = math.min(1, n.time / 0.2, (n.duration - n.time) / 1)
         alpha = math.max(0, alpha)
-        local text = n.message
-        while font:getWidth(text) > maxW - 56 and #text > 4 do
-            text = text:sub(1, -6) .. "..."
-        end
+        local text = Theme.ellipsize(n.message, font, maxW - 56)
         local w = font:getWidth(text) + 56
         local h = 34
         local x = cx - w / 2
@@ -176,8 +176,18 @@ function Error.draw()
 
         Theme.solid(x, y, w, h, h / 2, { 0.12, 0.08, 0.05, 0.9 * alpha })
         Theme.outline(x, y, w, h, h / 2, { c[1], c[2], c[3], 0.55 * alpha }, 1)
+        -- a problem gets a circled "!", a notice a plain dot (shape, not only color)
         love.graphics.setColor(c[1], c[2], c[3], alpha)
-        love.graphics.circle("fill", x + 20, y + h / 2, 4, 16)
+        if NOTICE_TYPES[n.type] then
+            love.graphics.circle("fill", x + 20, y + h / 2, 4, 16)
+        else
+            local ix, iy = x + 20, y + h / 2
+            love.graphics.setLineWidth(1.6)
+            love.graphics.circle("line", ix, iy, 7, 20)
+            love.graphics.line(ix, iy - 3.5, ix, iy + 1)
+            love.graphics.circle("fill", ix, iy + 3.6, 1.1, 8)
+            love.graphics.setLineWidth(1)
+        end
         Theme.setColor(Theme.colors.textBright, alpha)
         Theme.print(text, x + 34, y + h / 2 - font:getHeight() / 2 - 1, font)
 

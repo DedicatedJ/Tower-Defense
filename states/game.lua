@@ -3538,7 +3538,8 @@ function GameState:drawErrorMessages()
         if msg.kind == "gold" then edge, ink = { 0.94, 0.82, 0.48 }, Theme.colors.goldPale end
         Theme.solid(cx - w / 2, y, w, 34, 17, { 0.16, 0.1, 0.07, 0.88 * a })
         Theme.outline(cx - w / 2, y, w, 34, 17, { edge[1], edge[2], edge[3], (msg.kind == "leak" and 0.8 or 0.55) * a }, 1)
-        -- icon: circled "!" for problems, coin for gold
+        -- icon: circled "!" for problems, circled "i" for notices, coin for
+        -- gold (the kind reads by shape, not only color)
         local ix, iy = cx - w / 2 + 22, y + 17
         if msg.kind == "gold" then
             Theme.coin(ix, iy, 7)
@@ -3546,8 +3547,13 @@ function GameState:drawErrorMessages()
             Theme.setColor(ink, a)
             love.graphics.setLineWidth(1.8)
             love.graphics.circle("line", ix, iy, 7, 20)
-            love.graphics.line(ix, iy - 3.5, ix, iy + 1)
-            love.graphics.circle("fill", ix, iy + 3.8, 1.1, 8)
+            if msg.kind == "info" then
+                love.graphics.circle("fill", ix, iy - 3.6, 1.1, 8)
+                love.graphics.line(ix, iy - 1, ix, iy + 3.5)
+            else
+                love.graphics.line(ix, iy - 3.5, ix, iy + 1)
+                love.graphics.circle("fill", ix, iy + 3.8, 1.1, 8)
+            end
             love.graphics.setLineWidth(1)
         end
         Theme.setColor(ink, a)

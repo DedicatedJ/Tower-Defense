@@ -91,10 +91,6 @@ end
 
 function ConfirmState:resize() self:layout() end
 
-local FACT_COLORS = {
-    loss = Theme.hex("#8A2219"), keep = Theme.hex("#2E6A2A"), info = Theme.hex("#8A6A32"),
-}
-
 function ConfirmState:draw()
     if self.previous and self.previous.draw then self.previous:draw() end
     local sw, sh = love.graphics.getDimensions()
@@ -145,7 +141,7 @@ function ConfirmState:draw()
         Theme.solid(x + 40, ty, W - 80, fh, 14, { 0.54, 0.42, 0.2, 0.13 })
         local fy = ty + 10
         for _, f in ipairs(self.factLines) do
-            Theme.diamond(x + 62, fy + 11, 5, FACT_COLORS[f.kind] or FACT_COLORS.info)
+            Theme.factMark(f.kind, x + 62, fy + 11, 5)
             Theme.setColor(Theme.colors.ink)
             for _, line in ipairs(f.lines) do
                 Theme.print(line, x + 78, fy, Theme.font("body", 16), "left")

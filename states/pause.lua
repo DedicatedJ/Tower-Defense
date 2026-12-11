@@ -167,9 +167,11 @@ function PauseState:openSettings()
     Gamestate.push(settingsState)
 end
 
+-- Pop back to the battle first, then replace it: switching from the pushed
+-- pause state would leave the abandoned battle on the state stack.
 function PauseState:returnToMenu()
-    local menuState = require('states.menu').new()
-    Gamestate.switch(menuState)
+    Gamestate.pop()
+    Gamestate.switch(require('states.menu').new())
 end
 
 function PauseState:keypressed(key)

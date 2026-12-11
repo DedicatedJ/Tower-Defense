@@ -1,26 +1,43 @@
+-- Tower workshop between battles: the faction's towers on the left, the
+-- chosen tower's stats and upgrade tiers on the right. Laid out at
+-- 1024 x 768 (Theme.designTransform scales it to the window).
+--
+-- NOTE: the purse (self.resources) is a placeholder, and upgrades only live
+-- in this screen instance (nothing is read from or saved to the profile's
+-- towerUpgrades). The towers the game really uses (GameState.towersFor)
+-- define no upgrade tiers, so every tower shows "No upgrades yet".
+
 local TowerUpgradeState = {}
 TowerUpgradeState.__index = TowerUpgradeState
 
 local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
 local Error = require 'utils.error'
+local Theme = require 'systems.theme'
+local FactionArt = require 'data.faction_art'
+
+local LIST = { x = 40, y = 136, width = 300, height = 548 }
+local DETAIL = { x = 364, y = 136, width = 620, height = 548 }
+local ENTRY_H, ENTRY_PITCH, LIST_TOP = 80, 90, 56
+local ROW_TOP, ROW_H, ROW_PITCH = 318, 64, 74
+local CARD_FILL = { 30 / 255, 22 / 255, 16 / 255, 0.84 }
+local BODY = Theme.hex("#D6C4A4")
 
 function TowerUpgradeState.new()
     local self = setmetatable({}, TowerUpgradeState)
-    
-    -- UI properties
-    self.buttons = {}
-    self.background = nil
+
     self.selectedFaction = nil
     self.selectedHero = nil
     self.title = "Tower Upgrades"
     self.towers = {}
     self.selectedTower = nil
     self.resources = 1000 -- Placeholder for player's resources
-    
+    self.fadeAlpha = 0
+    self.notice = nil
+
     -- Timer for animations
     self.timer = Timer.new()
-    
+
     return self
 end
 
@@ -39,48 +56,45 @@ function TowerUpgradeState:setup(faction, hero)
     local Selection = require("utils.selection")
     self.selectedFaction = Selection.resolveFaction(faction)
     self.selectedHero = Selection.resolveHero(self.selectedFaction, hero)
-    
-    -- Load background image
-    local success, result = pcall(function()
-        self.background = love.graphics.newImage("assets/backgrounds/tower_upgrade.png")
-    end)
-    
-    if not success then
-        -- Try loading a fallback background
-        success, result = pcall(function()
-            self.background = love.graphics.newImage("sprites/ui/backgrounds/faction_select.jpg")
-        end)
-        
-        if not success then
-            -- No need to throw an error, we'll use a fallback color background
-            self.background = nil
-            print("Using fallback color background for tower upgrade screen")
-        end
-    end
-    
+
+    self.background = Theme.image("assets/backgrounds/tower_upgrade.png")
+        or Theme.image("sprites/ui/backgrounds/faction_select.jpg")
+
     -- Load available towers
     self:loadTowers()
-    
+
     -- Create UI
     self:createUI()
-    
-    -- Play background music
-    -- playSound('music', 'tower_upgrade')
 end
 
 function TowerUpgradeState:loadTowers()
+    self.towers = {}
     -- Load towers based on faction
     local Tower = require('systems.tower')
     if not Tower or not self.selectedFaction then
         Error.handle(Error.TYPES.GAME, "MISSING_FACTION", "Cannot load towers")
         return
     end
-    
+
     -- Get tower types from the Tower module
     local towerTypes = {}
-    
-    if Tower.getTowersByFaction then
-        towerTypes = Tower.getTowersByFaction(self.selectedFaction.id)
+
+    -- The towers this faction builds in battle (same source as the hub and
+    -- the game). Entries are copied: upgrades here must not change the
+    -- shared tables the battle reads.
+    local ok, set = pcall(function()
+        return require('states.game').towersFor(self.selectedFaction)
+    end)
+    if ok and type(set) == "table" and next(set) then
+        for id, data in pairs(set) do
+            local copy = {}
+            for k, v in pairs(data) do copy[k] = v end
+            copy.id = copy.id or id
+            table.insert(towerTypes, copy)
+        end
+    elseif Tower.getTowersByFaction then
+        -- Takes the faction table (it reads faction.id); passing the id string crashed
+        towerTypes = Tower.getTowersByFaction(self.selectedFaction)
     else
         -- Fallback tower definitions
         if self.selectedFaction.id == "radiant" then
@@ -269,71 +283,53 @@ function TowerUpgradeState:loadTowers()
         end
     end
     
-    -- Load tower icons
     for _, tower in ipairs(towerTypes) do
+        -- Optional per-tower icon file (none ship today; Tower.drawIcon is used)
         local iconPath = "assets/towers/" .. tower.id .. ".png"
-        
-        -- Load tower image if available
         if love.filesystem.getInfo(iconPath) then
-            local success, result = Error.pcall(function()
+            local success = Error.pcall(function()
                 tower.icon = love.graphics.newImage(iconPath)
             end)
-            
             if not success then
                 tower.icon = nil
             end
         end
-        
+
+        -- Tower.getTowersByFaction returns no upgrade data; treat such towers
+        -- as rank 1 of 1 instead of crashing on nil comparisons.
+        tower.upgrades = tower.upgrades or {}
+        tower.upgradeLevel = tower.upgradeLevel or 1
+        tower.maxLevel = tower.maxLevel or (#tower.upgrades + 1)
+
         table.insert(self.towers, tower)
     end
+
+    -- getTowersByFaction comes from pairs(): give it a stable order
+    table.sort(self.towers, function(a, b)
+        if (a.cost or 0) ~= (b.cost or 0) then return (a.cost or 0) < (b.cost or 0) end
+        return tostring(a.id) < tostring(b.id)
+    end)
 end
 
 function TowerUpgradeState:createUI()
-    local screenWidth = love.graphics.getWidth()
-    local screenHeight = love.graphics.getHeight()
-    
-    -- Back button
-    table.insert(self.buttons, {
-        text = "Back",
-        x = 20,
-        y = screenHeight - 80,
-        width = 120,
-        height = 40,
-        hovered = false,
-        action = function() self:goBack() end
-    })
-    
+    self.backRect = { x = 40, y = 30, width = 104, height = 44 }
+
     -- Tower list (left side)
     self.towerList = {
-        x = 50,
-        y = 150,
-        width = 300,
-        height = screenHeight - 250,
+        x = LIST.x, y = LIST.y, width = LIST.width, height = LIST.height,
         towers = self.towers,
         scrollOffset = 0,
-        maxScroll = math.max(0, #self.towers * 90 - (screenHeight - 250)),
-        selectedIndex = nil
+        maxScroll = math.max(0, #self.towers * ENTRY_PITCH - (LIST.height - LIST_TOP - 16)),
+        selectedIndex = nil,
     }
-    
+
     -- Tower details (right side)
-    self.towerDetails = {
-        x = screenWidth - 450,
-        y = 150,
-        width = 400,
-        height = screenHeight - 250
-    }
-    
-    -- Upgrade button
-    table.insert(self.buttons, {
-        text = "Upgrade Tower",
-        x = screenWidth - 300,
-        y = screenHeight - 80,
-        width = 250,
-        height = 40,
-        hovered = false,
-        enabled = false,
-        action = function() self:upgradeTower() end
-    })
+    self.towerDetails = { x = DETAIL.x, y = DETAIL.y, width = DETAIL.width, height = DETAIL.height }
+
+    local descFont = Theme.font("italic", 16)
+    for _, tower in ipairs(self.towers) do
+        tower.descLines = Theme.wrap(tower.description or "", descFont, DETAIL.width - 200)
+    end
 end
 
 function TowerUpgradeState:goBack()
@@ -345,94 +341,76 @@ end
 function TowerUpgradeState:selectTower(index)
     self.towerList.selectedIndex = index
     self.selectedTower = self.towers[index]
-    
-    -- Update upgrade button
-    for _, button in ipairs(self.buttons) do
-        if button.text == "Upgrade Tower" then
-            -- Check if can be upgraded
-            local canUpgrade = self.selectedTower and 
-                              self.selectedTower.upgradeLevel < self.selectedTower.maxLevel and
-                              self.resources >= self:getUpgradeCost()
-            button.enabled = canUpgrade
-        end
-    end
+end
+
+-- True when the selected tower has a next tier and the purse covers it.
+function TowerUpgradeState:canUpgrade()
+    local t = self.selectedTower
+    return t ~= nil and t.upgradeLevel < t.maxLevel and t.upgrades[t.upgradeLevel] ~= nil
+        and self.resources >= self:getUpgradeCost()
 end
 
 function TowerUpgradeState:getUpgradeCost()
-    if not self.selectedTower or 
+    if not self.selectedTower or
        self.selectedTower.upgradeLevel >= self.selectedTower.maxLevel then
         return 0
     end
-    
+
     local nextUpgrade = self.selectedTower.upgrades[self.selectedTower.upgradeLevel]
     if nextUpgrade then
         return nextUpgrade.cost
     end
-    
+
     return 0
 end
 
 function TowerUpgradeState:upgradeTower()
-    if not self.selectedTower or 
+    if not self.selectedTower or
        self.selectedTower.upgradeLevel >= self.selectedTower.maxLevel then
         return
     end
-    
+
     local upgradeCost = self:getUpgradeCost()
     if self.resources < upgradeCost then
         Error.handle(Error.TYPES.GAME, "INSUFFICIENT_RESOURCES", "Not enough resources to upgrade")
         return
     end
-    
+
     -- Perform the upgrade
     local nextLevel = self.selectedTower.upgradeLevel + 1
     local upgrade = self.selectedTower.upgrades[self.selectedTower.upgradeLevel]
-    
+
     if upgrade then
         -- Update stats
         self.selectedTower.upgradeLevel = nextLevel
         self.selectedTower.damage = upgrade.damage
         self.selectedTower.range = upgrade.range
         self.selectedTower.attackSpeed = upgrade.attackSpeed
-        
+
         -- Deduct resources
         self.resources = self.resources - upgradeCost
-        
-        -- Update button state
-        for _, button in ipairs(self.buttons) do
-            if button.text == "Upgrade Tower" then
-                button.enabled = nextLevel < self.selectedTower.maxLevel and
-                                self.resources >= self:getUpgradeCost()
-            end
-        end
-        
-        -- Play upgrade sound
-        -- playSound('sfx', 'upgrade')
-        
+
         -- Show upgrade animation
         self:playUpgradeAnimation()
+        self.notice = {
+            text = (self.selectedTower.name or "Tower") .. " raised to rank " .. Theme.roman(nextLevel),
+            timer = 2.5,
+        }
     end
 end
 
 function TowerUpgradeState:playUpgradeAnimation()
-    -- Animation parameters
     self.upgradeAnimation = {
         active = true,
         scale = 1.0,
         alpha = 1.0,
         rotation = 0
     }
-    
-    -- Scale up animation
+
     self.timer:tween(0.3, self.upgradeAnimation, {scale = 1.5}, 'out-quad', function()
-        -- Scale down animation
         self.timer:tween(0.2, self.upgradeAnimation, {scale = 1.0}, 'in-out-quad')
     end)
-    
-    -- Rotate animation
     self.timer:tween(0.5, self.upgradeAnimation, {rotation = math.pi * 2}, 'linear')
-    
-    -- Fade out animation
     self.timer:after(0.4, function()
         self.timer:tween(0.3, self.upgradeAnimation, {alpha = 0}, 'in-quad', function()
             self.upgradeAnimation.active = false
@@ -441,13 +419,10 @@ function TowerUpgradeState:playUpgradeAnimation()
 end
 
 function TowerUpgradeState:enter()
-    -- Animation or transition effect when entering this state
     self.timer:clear()
-    
-    -- Fade in effect
     self.fadeAlpha = 1
     self.timer:tween(0.5, self, {fadeAlpha = 0}, 'out-quad')
-    
+
     -- Select first tower by default
     if #self.towers > 0 then
         self:selectTower(1)
@@ -455,474 +430,424 @@ function TowerUpgradeState:enter()
 end
 
 function TowerUpgradeState:update(dt)
-    -- Update timer for animations
     self.timer:update(dt)
-    
-    -- Update error notifications
-    Error.update(dt)
+    if self.notice then
+        self.notice.timer = self.notice.timer - dt
+        if self.notice.timer <= 0 then self.notice = nil end
+    end
+end
+
+------------------------------------------------------------------------
+-- Drawing
+------------------------------------------------------------------------
+
+function TowerUpgradeState:factionId()
+    local f = self.selectedFaction
+    return f and f.id and f.id:lower() or nil
+end
+
+function TowerUpgradeState:entryRect(i)
+    local list = self.towerList
+    return {
+        x = list.x + 14,
+        y = list.y + LIST_TOP + (i - 1) * ENTRY_PITCH - list.scrollOffset,
+        width = list.width - 28,
+        height = ENTRY_H,
+    }
+end
+
+-- Rect of the tier row i in the detail panel, and of its button
+function TowerUpgradeState:rowRect(i)
+    local d = self.towerDetails
+    return { x = d.x + 24, y = d.y + ROW_TOP + (i - 1) * ROW_PITCH, width = d.width - 48, height = ROW_H }
+end
+
+function TowerUpgradeState:rowButtonRect(i)
+    local r = self:rowRect(i)
+    return { x = r.x + r.width - 150, y = r.y + (r.height - 40) / 2, width = 138, height = 40 }
+end
+
+local function drawTowerIcon(tower, cx, cy, boxW, boxH)
+    if tower.icon then
+        local iw, ih = tower.icon:getDimensions()
+        local s = math.min(boxW / iw, boxH / ih)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.draw(tower.icon, cx, cy, 0, s, s, iw / 2, ih / 2)
+        return
+    end
+    if not require("systems.tower").drawIcon(tower.id, cx - boxW / 2, cy - boxH / 2 - 2, boxW, boxH) then
+        Theme.diamond(cx, cy, boxW * 0.16, Theme.colors.goldDeep)
+    end
+end
+
+local function selectedRing(r, accent, radius)
+    love.graphics.setColor(accent[1], accent[2], accent[3], 0.14)
+    love.graphics.setLineWidth(5)
+    love.graphics.rectangle("line", r.x - 2.5, r.y - 2.5, r.width + 5, r.height + 5, radius + 2, radius + 2, 32)
+    love.graphics.setLineWidth(1)
+    Theme.outline(r.x, r.y, r.width, r.height, radius, accent, 1.5)
+end
+
+-- Purse capsule, same look as the battle top bar's gold readout.
+local function drawPurse(amount)
+    local num = Theme.font("caps", 17)
+    local label = Theme.font("capsSemi", 10)
+    local text = tostring(amount)
+    local w = 68 + num:getWidth(text) + Theme.trackedWidth("PURSE", label, 1.6)
+    local h = 44
+    local x, y = Theme.DESIGN_W - 40 - w, 30
+    Theme.glass(x, y, w, h, h / 2)
+    local cy = y + h / 2
+    Theme.coin(x + 24, cy, 9)
+    Theme.setColor(Theme.colors.goldPale)
+    Theme.print(text, x + 40, cy - num:getHeight() / 2 - 1, num)
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.printTracked("PURSE", x + w - 18, cy - label:getHeight() / 2, label, 1.6, "right")
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+local function fmt(v)
+    if type(v) ~= "number" then return "-" end
+    if v == math.floor(v) then return tostring(v) end
+    local text = string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", "")
+    return text
+end
+
+function TowerUpgradeState:drawTowerList(mx, my)
+    local list = self.towerList
+    local accent = Theme.factionColors[self:factionId()] or Theme.colors.goldLight
+    Theme.glass(list.x, list.y, list.width, list.height, 20, { fill = CARD_FILL })
+    Theme.setColor(Theme.colors.gold)
+    Theme.printTracked("YOUR TOWERS", list.x + 22, list.y + 22, Theme.font("caps", 13), 2.6)
+
+    if #list.towers == 0 then
+        Theme.setColor(BODY)
+        Theme.print("No towers for this faction", list.x + list.width / 2, list.y + 90, Theme.font("italic", 16), "center")
+        return
+    end
+
+    local nameFont, rankFont = Theme.font("caps", 15), Theme.font("italic", 15)
+    local function drawEntries()
+        for i, tower in ipairs(list.towers) do
+            local r = self:entryRect(i)
+            local selected = i == list.selectedIndex
+            local hover = Theme.hit(r, mx, my)
+            Theme.solid(r.x, r.y, r.width, r.height, 16, selected and { 0.94, 0.82, 0.48, 0.08 } or { 0, 0, 0, 0.22 })
+            if selected then
+                selectedRing(r, accent, 16)
+            else
+                Theme.outline(r.x, r.y, r.width, r.height, 16, { 0.83, 0.67, 0.31, hover and 0.6 or 0.25 }, 1)
+            end
+            local cx, cy = r.x + 42, r.y + r.height / 2
+            Theme.orb(cx, cy, 27, { ring = selected and accent or nil })
+            drawTowerIcon(tower, cx, cy, 46, 50)
+            Theme.setColor(selected and Theme.colors.textBright or Theme.colors.text)
+            Theme.printTracked((tower.name or tower.id or "?"):upper(), r.x + 84, r.y + 18, nameFont, 0.8)
+            Theme.setColor(Theme.colors.textMuted)
+            local rank = #tower.upgrades == 0 and "No upgrades yet"
+                or ("Rank " .. Theme.roman(tower.upgradeLevel) .. " of " .. Theme.roman(tower.maxLevel))
+            Theme.print(rank, r.x + 84, r.y + 42, rankFont)
+        end
+    end
+    if list.maxScroll > 0 then
+        Theme.withMask(function()
+            love.graphics.rectangle("fill", list.x, list.y + LIST_TOP - 8, list.width, list.height - LIST_TOP)
+        end, drawEntries)
+    else
+        drawEntries()
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function TowerUpgradeState:drawTowerDetails(mx, my)
+    local d = self.towerDetails
+    local accent = Theme.factionColors[self:factionId()] or Theme.colors.goldLight
+    Theme.glass(d.x, d.y, d.width, d.height, 20, { fill = CARD_FILL })
+
+    local tower = self.selectedTower
+    if not tower then
+        Theme.setColor(BODY)
+        Theme.print("Choose a tower to see its upgrades", d.x + d.width / 2, d.y + d.height / 2 - 12,
+            Theme.font("italic", 18), "center")
+        return
+    end
+
+    -- Portrait orb, name, rank, description
+    local ox, oy = d.x + 96, d.y + 100
+    Theme.orb(ox, oy, 62, { glow = true, ring = accent, ringWidth = 2.5 })
+    drawTowerIcon(tower, ox, oy, 104, 112)
+
+    local tx = d.x + 184
+    Theme.setColor(accent)
+    Theme.printTracked("TOWER", tx, d.y + 34, Theme.font("caps", 11), 2.4)
+    Theme.setColor(Theme.colors.textBright)
+    Theme.printTracked((tower.name or tower.id or "?"):upper(), tx, d.y + 52, Theme.font("caps", 24), 1.2)
+    Theme.setColor(Theme.colors.textMuted)
+    local rank = #tower.upgrades == 0 and "Rank I  ·  no upgrade tiers"
+        or ("Rank " .. Theme.roman(tower.upgradeLevel) .. " of " .. Theme.roman(tower.maxLevel))
+    Theme.print(rank, tx, d.y + 88, Theme.font("italic", 16))
+    Theme.setColor(BODY)
+    for i = 1, math.min(#(tower.descLines or {}), 2) do
+        Theme.print(tower.descLines[i], tx, d.y + 114 + (i - 1) * 20, Theme.font("italic", 16))
+    end
+
+    -- Current stats, with the next tier's change
+    local nextTier = tower.upgradeLevel < tower.maxLevel and tower.upgrades[tower.upgradeLevel] or nil
+    local stats = {
+        { "DAMAGE", tower.damage, nextTier and nextTier.damage, "" },
+        { "RANGE", tower.range, nextTier and nextTier.range, "" },
+        { "SPEED", tower.attackSpeed, nextTier and nextTier.attackSpeed, "s" },
+    }
+    local sy = d.y + 178
+    Theme.solid(d.x + 24, sy, d.width - 48, 84, 16, { 0, 0, 0, 0.22 })
+    Theme.outline(d.x + 24, sy, d.width - 48, 84, 16, { 0.83, 0.67, 0.31, 0.25 }, 1)
+    local colW = (d.width - 48) / #stats
+    local num, label, delta = Theme.font("caps", 22), Theme.font("capsSemi", 10), Theme.font("medium", 15)
+    for i, st in ipairs(stats) do
+        local cx = d.x + 24 + colW * (i - 0.5)
+        local valueText = fmt(st[2]) .. (type(st[2]) == "number" and st[4] or "")
+        Theme.setColor(Theme.colors.textBright)
+        local w = num:getWidth(valueText)
+        local change = (type(st[3]) == "number" and type(st[2]) == "number") and (st[3] - st[2]) or 0
+        local deltaText = change ~= 0 and ((change > 0 and "+" or "") .. fmt(change)) or nil
+        local total = w + (deltaText and (8 + delta:getWidth(deltaText)) or 0)
+        Theme.print(valueText, cx - total / 2, sy + 14, num)
+        if deltaText then
+            -- Damage and range up are better; speed is a cooldown, so neutral
+            Theme.setColor(i < 3 and (change > 0 and Theme.colors.success or Theme.colors.danger) or Theme.colors.goldPale)
+            Theme.print(deltaText, cx - total / 2 + w + 8, sy + 20, delta)
+        end
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.printTracked(st[1], cx, sy + 54, label, 1.8, "center")
+        if i > 1 then
+            love.graphics.setColor(0.94, 0.82, 0.48, 0.18)
+            love.graphics.line(d.x + 24 + colW * (i - 1), sy + 16, d.x + 24 + colW * (i - 1), sy + 68)
+        end
+    end
+
+    -- Upgrade path
+    Theme.setColor(Theme.colors.gold)
+    Theme.printTracked("UPGRADE PATH", d.x + 28, d.y + 286, Theme.font("caps", 13), 2.6)
+    local lineEnd = d.x + d.width - 28
+    if #tower.upgrades > 0 and tower.upgradeLevel >= tower.maxLevel then
+        local f = Theme.font("italic", 16)
+        Theme.setColor(Theme.colors.goldPale)
+        Theme.print("Highest rank reached", lineEnd, d.y + 284, f, "right")
+        lineEnd = lineEnd - f:getWidth("Highest rank reached") - 14
+    end
+    love.graphics.setColor(0.94, 0.82, 0.48, 0.22)
+    love.graphics.line(d.x + 190, d.y + 294, lineEnd, d.y + 294)
+
+    if #tower.upgrades == 0 then
+        local cx = d.x + d.width / 2
+        Theme.setColor(BODY)
+        Theme.print("No upgrade tiers are defined for this tower yet.", cx, d.y + 348, Theme.font("italic", 17), "center")
+        Theme.giltButton({ x = cx - 110, y = d.y + 404, width = 220, height = 46 }, "No upgrades", { disabled = true, size = 14 })
+        love.graphics.setColor(1, 1, 1, 1)
+        return
+    end
+
+    local nameFont, infoFont = Theme.font("caps", 15), Theme.font("italic", 15)
+    local costFont = Theme.font("caps", 16)
+    for i, tier in ipairs(tower.upgrades) do
+        local r = self:rowRect(i)
+        local learned = tower.upgradeLevel > i
+        local isNext = tower.upgradeLevel == i
+        Theme.solid(r.x, r.y, r.width, r.height, 16, isNext and { 0.94, 0.82, 0.48, 0.07 } or { 0, 0, 0, 0.22 })
+        Theme.outline(r.x, r.y, r.width, r.height, 16,
+            isNext and { accent[1], accent[2], accent[3], 0.7 } or { 0.83, 0.67, 0.31, 0.22 }, isNext and 1.5 or 1)
+
+        local cy = r.y + r.height / 2
+        Theme.seal(r.x + 34, cy, 18, Theme.roman(tier.level or (i + 1)), Theme.font("caps", 13))
+        local alpha = (learned or isNext) and 1 or 0.6
+        Theme.setColor(Theme.colors.textBright, alpha)
+        Theme.printTracked((tier.name or ("Tier " .. i)):upper(), r.x + 66, r.y + 12, nameFont, 0.8)
+        Theme.setColor(BODY, alpha)
+        Theme.print("Damage " .. fmt(tier.damage) .. "  ·  Range " .. fmt(tier.range) .. "  ·  Speed " .. fmt(tier.attackSpeed) .. "s",
+            r.x + 66, r.y + 34, infoFont)
+
+        local b = self:rowButtonRect(i)
+        if learned then
+            Theme.setColor(Theme.colors.success)
+            love.graphics.setLineWidth(2.5)
+            love.graphics.line(b.x + 30, cy, b.x + 36, cy + 6, b.x + 47, cy - 6)
+            love.graphics.setLineWidth(1)
+            Theme.printTracked("LEARNED", b.x + 56, cy - Theme.font("capsSemi", 12):getHeight() / 2, Theme.font("capsSemi", 12), 1.6)
+        else
+            -- Cost, then the button (or lock)
+            local costText = tostring(tier.cost or 0)
+            local cw = costFont:getWidth(costText)
+            local afford = self.resources >= (tier.cost or 0)
+            local costX = b.x - 18 - cw
+            Theme.coin(costX - 12, cy, 8)
+            Theme.setColor(afford and Theme.colors.goldPale or Theme.colors.danger, alpha)
+            Theme.print(costText, costX, cy - costFont:getHeight() / 2 - 1, costFont)
+            if isNext then
+                if afford then
+                    Theme.giltButton(b, "Upgrade", { hover = Theme.hit(b, mx, my), size = 13 })
+                else
+                    Theme.giltButton(b, "Can't afford", { disabled = true, size = 12 })
+                end
+            else
+                Theme.ghostButton(b, "", { disabled = true })
+                Theme.padlock(b.x + 34, cy - 2, 16, Theme.colors.textMuted)
+                Theme.setColor(Theme.colors.textMuted)
+                local lf = Theme.font("capsSemi", 12)
+                Theme.printTracked("LOCKED", b.x + 50, cy - lf:getHeight() / 2, lf, 1.6)
+            end
+        end
+    end
+
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 function TowerUpgradeState:draw()
-    -- Check if fonts are defined, use fallbacks if not
-    if not fonts.subTitle then
-        fonts.subTitle = fonts.main or love.graphics.newFont(18)
-    end
-    if not fonts.small then
-        fonts.small = fonts.main or love.graphics.newFont(12)
-    end
-    
-    -- Draw background
-    love.graphics.setColor(1, 1, 1, 1)
-    if self.background then
-        love.graphics.draw(self.background, 0, 0, 0, 
-            love.graphics.getWidth() / self.background:getWidth(),
-            love.graphics.getHeight() / self.background:getHeight())
-    else
-        -- Fallback background
-        love.graphics.setColor(0.1, 0.1, 0.2, 1)
-        love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
-    end
-    
-    -- Draw title
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.title)
-    local titleWidth = fonts.title:getWidth(self.title)
-    love.graphics.print(self.title, love.graphics.getWidth() / 2 - titleWidth / 2, 50)
-    
-    -- Draw faction name
-    if self.selectedFaction then
-        love.graphics.setFont(fonts.subTitle)
-        local factionText = self.selectedFaction.name .. " Towers"
-        local factionWidth = fonts.subTitle:getWidth(factionText)
-        love.graphics.print(factionText, love.graphics.getWidth() / 2 - factionWidth / 2, 100)
-    end
-    
-    -- Draw resources
-    love.graphics.setFont(fonts.main)
-    love.graphics.setColor(1, 0.8, 0.2, 1)
-    love.graphics.print("Resources: " .. self.resources, 50, 120)
-    
-    -- Draw tower list
-    self:drawTowerList()
-    
-    -- Draw tower details
-    self:drawTowerDetails()
-    
-    -- Draw buttons
-    for _, button in ipairs(self.buttons) do
-        -- Button background
-        if button.enabled == false then
-            love.graphics.setColor(0.2, 0.2, 0.2, 0.5)  -- Disabled button
-        elseif button.hovered then
-            love.graphics.setColor(0.4, 0.4, 0.6, 0.9)  -- Hovered button
-        else
-            love.graphics.setColor(0.2, 0.2, 0.4, 0.8)  -- Normal button
-        end
-        
-        love.graphics.rectangle("fill", button.x, button.y, button.width, button.height, 10, 10)
-        
-        -- Button border
-        if button.enabled == false then
-            love.graphics.setColor(0.3, 0.3, 0.3, 0.5)
-        else
-            love.graphics.setColor(0.6, 0.6, 0.8, 0.8)
-        end
-        love.graphics.rectangle("line", button.x, button.y, button.width, button.height, 10, 10)
-        
-        -- Button text
-        if button.enabled == false then
-            love.graphics.setColor(0.6, 0.6, 0.6, 0.5)
-        else
-            love.graphics.setColor(1, 1, 1, 1)
-        end
-        love.graphics.setFont(fonts.main)
-        local textWidth = fonts.main:getWidth(button.text)
-        local textHeight = fonts.main:getHeight()
-        love.graphics.print(
-            button.text, 
-            button.x + button.width / 2 - textWidth / 2,
-            button.y + button.height / 2 - textHeight / 2
-        )
-    end
-    
-    -- Draw upgrade animation if active
+    Theme.background(self.background, {
+        stops = { { 0.055, 0.04, 0.03, 0.62 }, { 0.055, 0.04, 0.03, 0.84 } },
+    })
+
+    local mx, my = Theme.toDesign(love.mouse.getPosition())
+    Theme.pushDesign()
+
+    Theme.backButton(self.backRect, "Camp", Theme.hit(self.backRect, mx, my))
+    local title = FactionArt.title(self.selectedFaction)
+    Theme.header(Theme.DESIGN_W / 2, (title and (title .. " · ") or "") .. "Workshop", "Tower Upgrades")
+    drawPurse(self.resources)
+
+    self:drawTowerList(mx, my)
+    self:drawTowerDetails(mx, my)
+
     if self.upgradeAnimation and self.upgradeAnimation.active then
         self:drawUpgradeAnimation()
     end
-    
-    -- Draw fade overlay
+
+    local cx = Theme.DESIGN_W / 2
+    if self.notice then
+        Theme.setColor(Theme.colors.goldPale, math.min(1, self.notice.timer))
+        Theme.printTracked(self.notice.text:upper(), cx, 700, Theme.font("caps", 15), 1.6, "center")
+    else
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.print("Up / Down  tower   ·   Enter  upgrade   ·   Esc  camp", cx, 700, Theme.font("italic", 15), "center")
+    end
+    local anyTiers = false
+    for _, t in ipairs(self.towers) do
+        if #t.upgrades > 0 then anyTiers = true end
+    end
+    if anyTiers then
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.print("Upgrades are not kept after you leave the workshop yet", cx, 722, Theme.font("italic", 14), "center")
+    end
+
+    love.graphics.pop()
+
     if self.fadeAlpha > 0 then
         love.graphics.setColor(0, 0, 0, self.fadeAlpha)
         love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
     end
-    
-    -- Draw error notifications
-    Error.draw()
-end
-
-function TowerUpgradeState:drawTowerList()
-    local list = self.towerList
-    
-    -- Draw list background
-    love.graphics.setColor(0.1, 0.1, 0.2, 0.8)
-    love.graphics.rectangle("fill", list.x, list.y, list.width, list.height, 10, 10)
-    
-    -- Draw list border
-    love.graphics.setColor(0.4, 0.4, 0.6, 0.6)
-    love.graphics.rectangle("line", list.x, list.y, list.width, list.height, 10, 10)
-    
-    -- Draw list title
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.subTitle)
-    love.graphics.print("Available Towers", list.x + 20, list.y + 10)
-    
-    -- Set up clipping region for tower entries
-    love.graphics.setScissor(list.x, list.y + 50, list.width, list.height - 50)
-    
-    -- Draw tower entries
-    love.graphics.setFont(fonts.main)
-    for i, tower in ipairs(list.towers) do
-        local y = list.y + 50 + (i-1) * 90 - list.scrollOffset
-        
-        -- Skip if outside visible area
-        if y + 80 >= list.y + 50 and y <= list.y + list.height then
-            -- Entry background
-            if i == list.selectedIndex then
-                love.graphics.setColor(0.3, 0.3, 0.5, 0.9)
-            else
-                love.graphics.setColor(0.2, 0.2, 0.3, 0.7)
-            end
-            love.graphics.rectangle("fill", list.x + 10, y, list.width - 20, 80, 8, 8)
-            
-            -- Entry border
-            if i == list.selectedIndex then
-                love.graphics.setColor(0.7, 0.7, 0.9, 0.9)
-            else
-                love.graphics.setColor(0.4, 0.4, 0.6, 0.6)
-            end
-            love.graphics.rectangle("line", list.x + 10, y, list.width - 20, 80, 8, 8)
-            
-            -- Tower icon
-            love.graphics.setColor(1, 1, 1, 1)
-            if tower.icon then
-                love.graphics.draw(tower.icon, list.x + 30, y + 10, 0, 0.6, 0.6)
-            else
-                -- Placeholder icon
-                love.graphics.setColor(0.5, 0.5, 0.6, 0.8)
-                love.graphics.rectangle("fill", list.x + 20, y + 10, 60, 60)
-            end
-            
-            -- Tower name
-            love.graphics.setColor(1, 1, 1, 1)
-            love.graphics.print(tower.name, list.x + 100, y + 15)
-            
-            -- Tower level
-            love.graphics.setColor(1, 0.8, 0.2, 1)
-            love.graphics.print("Level " .. tower.upgradeLevel .. "/" .. tower.maxLevel, list.x + 100, y + 45)
-        end
-    end
-    
-    -- Reset scissor
-    love.graphics.setScissor()
-    
-    -- Draw scroll indicators if needed
-    if list.maxScroll > 0 then
-        if list.scrollOffset > 0 then
-            love.graphics.setColor(1, 1, 1, 0.7)
-            love.graphics.polygon("fill", 
-                list.x + list.width / 2, list.y + 35,
-                list.x + list.width / 2 - 10, list.y + 45,
-                list.x + list.width / 2 + 10, list.y + 45
-            )
-        end
-        
-        if list.scrollOffset < list.maxScroll then
-            love.graphics.setColor(1, 1, 1, 0.7)
-            love.graphics.polygon("fill",
-                list.x + list.width / 2, list.y + list.height - 35,
-                list.x + list.width / 2 - 10, list.y + list.height - 45,
-                list.x + list.width / 2 + 10, list.y + list.height - 45
-            )
-        end
-    end
-end
-
-function TowerUpgradeState:drawTowerDetails()
-    local details = self.towerDetails
-    
-    -- Draw details background
-    love.graphics.setColor(0.1, 0.1, 0.2, 0.8)
-    love.graphics.rectangle("fill", details.x, details.y, details.width, details.height, 10, 10)
-    
-    -- Draw details border
-    love.graphics.setColor(0.4, 0.4, 0.6, 0.6)
-    love.graphics.rectangle("line", details.x, details.y, details.width, details.height, 10, 10)
-    
-    -- Draw title
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.subTitle)
-    love.graphics.print("Tower Details", details.x + 20, details.y + 10)
-    
-    -- If no tower selected
-    if not self.selectedTower then
-        love.graphics.setFont(fonts.main)
-        love.graphics.setColor(0.8, 0.8, 0.8, 0.7)
-        love.graphics.printf("Select a tower to view details", details.x + 50, details.y + details.height / 2 - 20, details.width - 100, "center")
-        return
-    end
-    
-    local tower = self.selectedTower
-    
-    -- Tower icon
-    love.graphics.setColor(1, 1, 1, 1)
-    if tower.icon then
-        love.graphics.draw(tower.icon, details.x + 50, details.y + 60, 0, 1, 1)
-    else
-        -- Placeholder icon
-        love.graphics.setColor(0.5, 0.5, 0.6, 0.8)
-        love.graphics.rectangle("fill", details.x + 30, details.y + 60, 100, 100)
-    end
-    
-    -- Tower name and level
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.subTitle)
-    love.graphics.print(tower.name, details.x + 150, details.y + 60)
-    
-    love.graphics.setFont(fonts.main)
-    love.graphics.setColor(1, 0.8, 0.2, 1)
-    love.graphics.print("Level " .. tower.upgradeLevel .. "/" .. tower.maxLevel, details.x + 150, details.y + 90)
-    
-    -- Tower description
-    love.graphics.setColor(0.9, 0.9, 0.9, 0.9)
-    love.graphics.setFont(fonts.small)
-    love.graphics.printf(tower.description, details.x + 150, details.y + 115, details.width - 180, "left")
-    
-    -- Tower stats
-    love.graphics.setFont(fonts.main)
-    
-    local statY = details.y + 180
-    local statSpacing = 30
-    
-    -- Current stats
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.print("Current Stats:", details.x + 30, statY)
-    
-    love.graphics.setColor(0.9, 0.9, 0.9, 0.9)
-    love.graphics.print("Damage: " .. tower.damage, details.x + 50, statY + statSpacing)
-    love.graphics.print("Range: " .. tower.range, details.x + 50, statY + statSpacing * 2)
-    love.graphics.print("Attack Speed: " .. tower.attackSpeed, details.x + 50, statY + statSpacing * 3)
-    
-    -- Next level stats (if upgradeable)
-    if tower.upgradeLevel < tower.maxLevel then
-        local nextUpgrade = tower.upgrades[tower.upgradeLevel]
-        
-        if nextUpgrade then
-            love.graphics.setColor(1, 1, 1, 1)
-            love.graphics.print("Next Level: " .. nextUpgrade.name, details.x + 230, statY)
-            
-            -- Damage comparison
-            local damageChange = nextUpgrade.damage - tower.damage
-            local damageColor = damageChange > 0 and {0.2, 1, 0.2, 0.9} or {1, 0.2, 0.2, 0.9}
-            love.graphics.setColor(0.9, 0.9, 0.9, 0.9)
-            love.graphics.print("Damage: " .. nextUpgrade.damage, details.x + 250, statY + statSpacing)
-            if damageChange ~= 0 then
-                love.graphics.setColor(damageColor)
-                love.graphics.print(damageChange > 0 and "+" .. damageChange or damageChange, details.x + 350, statY + statSpacing)
-            end
-            
-            -- Range comparison
-            local rangeChange = nextUpgrade.range - tower.range
-            local rangeColor = rangeChange > 0 and {0.2, 1, 0.2, 0.9} or {1, 0.2, 0.2, 0.9}
-            love.graphics.setColor(0.9, 0.9, 0.9, 0.9)
-            love.graphics.print("Range: " .. nextUpgrade.range, details.x + 250, statY + statSpacing * 2)
-            if rangeChange ~= 0 then
-                love.graphics.setColor(rangeColor)
-                love.graphics.print(rangeChange > 0 and "+" .. rangeChange or rangeChange, details.x + 350, statY + statSpacing * 2)
-            end
-            
-            -- Attack Speed comparison
-            local speedChange = nextUpgrade.attackSpeed - tower.attackSpeed
-            local speedColor = speedChange > 0 and {0.2, 1, 0.2, 0.9} or {1, 0.2, 0.2, 0.9}
-            love.graphics.setColor(0.9, 0.9, 0.9, 0.9)
-            love.graphics.print("Attack Speed: " .. nextUpgrade.attackSpeed, details.x + 250, statY + statSpacing * 3)
-            if speedChange ~= 0 then
-                love.graphics.setColor(speedColor)
-                love.graphics.print(speedChange > 0 and "+" .. string.format("%.1f", speedChange) or string.format("%.1f", speedChange), details.x + 350, statY + statSpacing * 3)
-            end
-            
-            -- Upgrade cost
-            love.graphics.setColor(1, 0.8, 0.2, 1)
-            love.graphics.print("Upgrade Cost: " .. nextUpgrade.cost, details.x + 30, statY + statSpacing * 5)
-            
-            -- Insufficient resources warning
-            if self.resources < nextUpgrade.cost then
-                love.graphics.setColor(1, 0.3, 0.3, 1)
-                love.graphics.print("Insufficient resources!", details.x + 200, statY + statSpacing * 5)
-            end
-        end
-    else
-        -- Max level reached
-        love.graphics.setColor(1, 0.8, 0.2, 1)
-        love.graphics.print("Maximum level reached!", details.x + 230, statY)
-    end
 end
 
 function TowerUpgradeState:drawUpgradeAnimation()
     if not self.selectedTower or not self.upgradeAnimation then return end
-    
+    local anim = self.upgradeAnimation
+    local d = self.towerDetails
+
     love.graphics.push()
-    
-    -- Get tower position in details panel
-    local details = self.towerDetails
-    local centerX = details.x + 80
-    local centerY = details.y + 110
-    
-    -- Set color with alpha from animation
-    love.graphics.setColor(1, 0.8, 0.2, self.upgradeAnimation.alpha)
-    
-    -- Draw at center with rotation and scale
-    love.graphics.translate(centerX, centerY)
-    love.graphics.rotate(self.upgradeAnimation.rotation)
-    love.graphics.scale(self.upgradeAnimation.scale)
-    
-    -- Draw upgrade effect (a star shape)
+    love.graphics.translate(d.x + 96, d.y + 100)
+    love.graphics.rotate(anim.rotation)
+    love.graphics.scale(anim.scale)
+    Theme.setColor(Theme.colors.goldLight, anim.alpha)
     local size = 50
     for i = 1, 5 do
         local angle = (i - 1) * math.pi * 2 / 5 - math.pi / 2
         local nextAngle = angle + math.pi * 2 / 10
-        
-        local outerX = math.cos(angle) * size
-        local outerY = math.sin(angle) * size
-        
-        local innerX = math.cos(nextAngle) * (size * 0.4)
-        local innerY = math.sin(nextAngle) * (size * 0.4)
-        
-        love.graphics.polygon("fill", 
+        love.graphics.polygon("fill",
             0, 0,
-            outerX, outerY,
-            innerX, innerY
+            math.cos(angle) * size, math.sin(angle) * size,
+            math.cos(nextAngle) * (size * 0.4), math.sin(nextAngle) * (size * 0.4)
         )
     end
-    
     love.graphics.pop()
+    love.graphics.setColor(1, 1, 1, 1)
 end
+
+------------------------------------------------------------------------
+-- Input
+------------------------------------------------------------------------
 
 function TowerUpgradeState:mousepressed(x, y, button)
-    if button == 1 then
-        -- Check tower list entries
-        local list = self.towerList
-        if x >= list.x and x <= list.x + list.width and
-           y >= list.y + 50 and y <= list.y + list.height then
-            -- Calculate which tower was clicked
-            local clickedIndex = nil
-            for i, tower in ipairs(list.towers) do
-                local towerY = list.y + 50 + (i-1) * 90 - list.scrollOffset
-                if y >= towerY and y <= towerY + 80 then
-                    clickedIndex = i
-                    break
-                end
-            end
-            
-            if clickedIndex then
-                self:selectTower(clickedIndex)
+    if button ~= 1 then return end
+    local mx, my = Theme.toDesign(x, y)
+
+    if Theme.hit(self.backRect, mx, my) then
+        playSound('sfx', 'buttonClick')
+        self:goBack()
+        return
+    end
+
+    -- Tower list entries
+    local list = self.towerList
+    if Theme.hit(list, mx, my) and my >= list.y + LIST_TOP - 8 then
+        for i = 1, #list.towers do
+            if Theme.hit(self:entryRect(i), mx, my) then
+                self:selectTower(i)
                 return
             end
         end
-        
-        -- Check scroll indicators
-        if list.maxScroll > 0 and x >= list.x and x <= list.x + list.width then
-            -- Up arrow
-            if y >= list.y + 30 and y <= list.y + 50 and list.scrollOffset > 0 then
-                list.scrollOffset = math.max(0, list.scrollOffset - 90)
-                return
-            end
-            
-            -- Down arrow
-            if y >= list.y + list.height - 50 and y <= list.y + list.height - 30 and
-               list.scrollOffset < list.maxScroll then
-                list.scrollOffset = math.min(list.maxScroll, list.scrollOffset + 90)
-                return
-            end
-        end
-        
-        -- Check UI buttons
-        for _, btn in ipairs(self.buttons) do
-            if self:isPointInRect(x, y, btn.x, btn.y, btn.width, btn.height) then
-                if btn.action and (btn.enabled ~= false) then
-                    btn.action()
-                end
-                return
-            end
+    end
+
+    -- Upgrade button on the next tier's row
+    local t = self.selectedTower
+    if t and t.upgrades[t.upgradeLevel] and Theme.hit(self:rowButtonRect(t.upgradeLevel), mx, my) then
+        if self:canUpgrade() then
+            playSound('sfx', 'buttonClick')
+            self:upgradeTower()
         end
     end
 end
 
-function TowerUpgradeState:mousemoved(x, y, dx, dy)
-    -- Update button hover states
-    for _, btn in ipairs(self.buttons) do
-        btn.hovered = self:isPointInRect(x, y, btn.x, btn.y, btn.width, btn.height)
-    end
-    
-    -- Handle mouse wheel for scrolling
-    function TowerUpgradeState:wheelmoved(x, y)
-        if y ~= 0 and self.towerList.maxScroll > 0 then
-            -- Check if mouse is over the tower list
-            local mx, my = love.mouse.getPosition()
-            if mx >= self.towerList.x and mx <= self.towerList.x + self.towerList.width and
-               my >= self.towerList.y and my <= self.towerList.y + self.towerList.height then
-                -- Scroll up or down
-                self.towerList.scrollOffset = math.max(0, math.min(
-                    self.towerList.maxScroll,
-                    self.towerList.scrollOffset - y * 30
-                ))
-            end
+function TowerUpgradeState:wheelmoved(x, y)
+    local list = self.towerList
+    if y ~= 0 and list.maxScroll > 0 then
+        local mx, my = Theme.toDesign(love.mouse.getPosition())
+        if Theme.hit(list, mx, my) then
+            list.scrollOffset = math.max(0, math.min(list.maxScroll, list.scrollOffset - y * 30))
         end
     end
 end
 
-function TowerUpgradeState:isPointInRect(x, y, rx, ry, rw, rh)
-    return x >= rx and x <= rx + rw and y >= ry and y <= ry + rh
+-- Keep the selected entry inside the visible part of the list
+function TowerUpgradeState:scrollToSelected()
+    local list = self.towerList
+    local i = list.selectedIndex
+    if not i or list.maxScroll <= 0 then return end
+    local top = (i - 1) * ENTRY_PITCH
+    local visible = list.height - LIST_TOP - 16
+    if top < list.scrollOffset then
+        list.scrollOffset = top
+    elseif top + ENTRY_H > list.scrollOffset + visible then
+        list.scrollOffset = math.min(list.maxScroll, top + ENTRY_H - visible)
+    end
 end
 
 function TowerUpgradeState:keypressed(key)
     if key == "escape" then
         self:goBack()
     elseif key == "up" then
-        -- Navigate up in tower list
         if self.towerList.selectedIndex and self.towerList.selectedIndex > 1 then
             self:selectTower(self.towerList.selectedIndex - 1)
-            
-            -- Adjust scroll if needed
-            local towerY = self.towerList.y + 50 + (self.towerList.selectedIndex - 1) * 90 - self.towerList.scrollOffset
-            if towerY < self.towerList.y + 50 then
-                self.towerList.scrollOffset = (self.towerList.selectedIndex - 1) * 90
-            end
+            self:scrollToSelected()
         end
     elseif key == "down" then
-        -- Navigate down in tower list
         if self.towerList.selectedIndex and self.towerList.selectedIndex < #self.towers then
             self:selectTower(self.towerList.selectedIndex + 1)
-            
-            -- Adjust scroll if needed
-            local towerY = self.towerList.y + 50 + (self.towerList.selectedIndex - 1) * 90 - self.towerList.scrollOffset
-            if towerY + 80 > self.towerList.y + self.towerList.height then
-                self.towerList.scrollOffset = (self.towerList.selectedIndex - 1) * 90 - (self.towerList.height - 130)
-            end
+            self:scrollToSelected()
         end
-    elseif key == "return" or key == "space" then
-        -- Upgrade selected tower
-        local upgradeBtn = nil
-        for _, btn in ipairs(self.buttons) do
-            if btn.text == "Upgrade Tower" then
-                upgradeBtn = btn
-                break
-            end
-        end
-        
-        if upgradeBtn and upgradeBtn.enabled ~= false then
+    elseif key == "return" or key == "kpenter" or key == "space" then
+        if self:canUpgrade() then
             self:upgradeTower()
         end
     end
 end
 
-return TowerUpgradeState 
+return TowerUpgradeState

@@ -60,7 +60,7 @@ function FactionSelectState:enter()
             if f.id == profile.selectedFaction then
                 self.selectedIndex = i
                 for h, hero in ipairs(f.heroes) do
-                    if hero.id == profile.selectedHero then self.heroIndex[i] = h end
+                    if hero.id == (require("data.heroes").legacy[profile.selectedHero] or profile.selectedHero) then self.heroIndex[i] = h end
                 end
             end
         end

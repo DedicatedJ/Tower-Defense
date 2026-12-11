@@ -10,7 +10,7 @@ A Tower Defense game built with Lua and the LÖVE framework, featuring a faction
   - Twilight Balance: Hybrid faction with versatile abilities
 
 - **Hero System**: Each faction has two unique heroes with special abilities
-  - Level up heroes through combat
+  - Your champion fights in battle: move it with H or a click, cast abilities with Q / W / E
   - Unlock and upgrade abilities
   - Passive bonuses for towers
 

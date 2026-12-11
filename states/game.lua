@@ -19,6 +19,9 @@ local Sfx = require 'systems.sfx'
 local Fx = require 'systems.battle_fx'
 local Levels = require 'data.levels'
 local Plate = require 'systems.plate'
+local Hero = require 'systems.hero'
+local Heroes = require 'data.heroes'
+local Selection = require 'utils.selection'
 
 -- Rules the player was told about (UX brief)
 GameState.SPEEDS = { 1, 2, 3 }
@@ -164,6 +167,10 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
 
     -- Initialize tower system
     require("systems.tower").init()
+
+    -- The champion
+    self.heroSelected = false
+    self:initHero(selectedHero)
 end
 
 function GameState:initMap()
@@ -305,16 +312,35 @@ function GameState:drawDefaultMap()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
-function GameState:initHero(selectedHero)
-    local success, result = Error.pcall(function()
-        local Hero = require('systems.hero')
-        self.currentHero = Hero.create(selectedHero, self.selectedFaction)
-        table.insert(self.heroes, self.currentHero)
-    end)
-
-    if not success then
-        Error.show("Failed to create hero: " .. tostring(result))
+-- The champion from data/heroes.lua: the chosen hero, or the faction's
+-- first when the selection is missing. Starts on the road a few steps in
+-- front of the keep.
+function GameState:resolveHeroData(selectedHero)
+    local faction = Selection.resolveFaction(self:factionKey())
+    local hero = Selection.resolveHero(faction, selectedHero)
+    if type(hero) == "table" and not hero.attack then hero = Heroes.get(hero.id) end
+    if not hero then
+        local list = Heroes.forFaction(self:factionKey())
+        hero = list[1] or Heroes.list[1]
     end
+    return hero
+end
+
+function GameState:initHero(selectedHero)
+    self.hero = nil
+    local data = self:resolveHeroData(selectedHero)
+    if not data then return end
+    self.heroData = data
+    local cells = self.roadCells or {}
+    local c = cells[math.max(1, #cells - 3)]
+    local ts = self.tileSize
+    local x, y
+    if c then
+        x, y = (c[1] - 0.5) * ts, (c[2] - 0.5) * ts
+    else
+        x, y = (self.endX - 0.5) * ts, (self.endY - 0.5) * ts
+    end
+    self.hero = Hero.new(self, data, x, y)
 end
 
 ------------------------------------------------------------------------
@@ -985,32 +1011,62 @@ function GameState:drawSelectedCard(card)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Hero abilities for the plate, from the hero's data (names only).
+-- Hero abilities for the plate and key help.
 function GameState:heroAbilities()
-    local hero = self.selectedHero
-    if type(hero) ~= "table" then
-        local ok, Factions = pcall(require, 'data.factions')
-        local f = ok and Factions[self:factionKey()]
-        for _, h in ipairs(f and f.heroes or {}) do
-            if h.id == hero then hero = h end
+    local data = self.hero and self.hero.data or self:resolveHeroData(self.selectedHero)
+    return data and data.abilities or {}
+end
+
+-- Small white glyph for an ability, from its first effect
+local function abilityGlyph(ab, cx, cy, a)
+    local kind = ab.effects and ab.effects[1] and ab.effects[1].kind or "nova"
+    love.graphics.setColor(1, 0.98, 0.92, a or 1)
+    love.graphics.setLineWidth(1.8)
+    if kind == "nova" or kind == "strike" then
+        for k = 0, 7 do
+            local ang = k * math.pi / 4
+            local r0, r1 = 3, (k % 2 == 0) and 9 or 6
+            love.graphics.line(cx + math.cos(ang) * r0, cy + math.sin(ang) * r0, cx + math.cos(ang) * r1, cy + math.sin(ang) * r1)
         end
-    end
-    local out = {}
-    if type(hero) == "table" and type(hero.abilities) == "table" then
-        for i = 1, math.min(3, #hero.abilities) do
-            out[i] = hero.abilities[i].name or ("Ability " .. i)
+        love.graphics.circle("fill", cx, cy, 2.4, 12)
+    elseif kind == "smite" then
+        love.graphics.polygon("fill", cx + 2, cy - 9, cx - 5, cy + 1, cx - 0.5, cy + 1, cx - 2, cy + 9, cx + 5, cy - 1, cx + 0.5, cy - 1)
+    elseif kind == "burn" then
+        love.graphics.polygon("fill", cx, cy - 9, cx + 6, cy + 1, cx + 4, cy + 7, cx - 4, cy + 7, cx - 6, cy + 1)
+    elseif kind == "slow" then
+        for k = 0, 2 do
+            local ang = k * math.pi / 3
+            love.graphics.line(cx - math.cos(ang) * 8, cy - math.sin(ang) * 8, cx + math.cos(ang) * 8, cy + math.sin(ang) * 8)
         end
+    elseif kind == "stun" then
+        love.graphics.ellipse("line", cx - 3.5, cy, 4.5, 3, 16)
+        love.graphics.ellipse("line", cx + 3.5, cy, 4.5, 3, 16)
+    elseif kind == "hex" then
+        love.graphics.ellipse("line", cx, cy, 8, 4.5, 20)
+        love.graphics.circle("fill", cx, cy, 2.6, 12)
+    elseif kind == "rally" then
+        love.graphics.line(cx - 7, cy + 1, cx, cy - 6, cx + 7, cy + 1)
+        love.graphics.line(cx - 7, cy + 7, cx, cy, cx + 7, cy + 7)
+    elseif kind == "empower" then
+        love.graphics.polygon("fill", cx, cy - 9, cx + 7, cy - 1, cx + 3, cy - 1, cx + 3, cy + 8, cx - 3, cy + 8, cx - 3, cy - 1, cx - 7, cy - 1)
+    elseif kind == "mend" then
+        love.graphics.circle("fill", cx - 3.2, cy - 2, 3.6, 12)
+        love.graphics.circle("fill", cx + 3.2, cy - 2, 3.6, 12)
+        love.graphics.polygon("fill", cx - 6.7, cy - 0.8, cx + 6.7, cy - 0.8, cx, cy + 7)
     end
-    return out
+    love.graphics.setLineWidth(1)
 end
 
 function GameState:drawHeroPlate()
     local plate = self.ui.hero
     if plate.width < 160 then return end
     Theme.glass(plate.x, plate.y, plate.width, plate.height, 16, { shadow = false })
+    local hero = self.hero
+    local data = hero and hero.data or self:resolveHeroData(self.selectedHero)
 
     local px, py, pw, ph = plate.x + 12, plate.y + 12, 64, plate.height - 24
-    local path = FactionArt.portrait(self.selectedHero)
+    self.ui.heroPortrait = { x = px, y = py, width = pw, height = ph }
+    local path = FactionArt.portrait(data)
     local img = path and Theme.image(path)
     if img then
         Theme.withMask(function()
@@ -1022,46 +1078,148 @@ function GameState:drawHeroPlate()
         Theme.solid(px, py, pw, ph, 12, { 0.2, 0.14, 0.1, 1 })
         Theme.shield(px + pw / 2, py + ph / 2, 30, self:factionKey())
     end
-    Theme.outline(px, py, pw, ph, 12, { 0.94, 0.82, 0.48, 0.7 }, 1)
+    if self.heroSelected then
+        Theme.outline(px - 2, py - 2, pw + 4, ph + 4, 14, Theme.colors.goldLight, 2)
+    else
+        Theme.outline(px, py, pw, ph, 12, { 0.94, 0.82, 0.48, 0.7 }, 1)
+    end
+    Theme.keycap(Input.label("hero"), px + pw - 2, py + ph - 13, { size = 9, height = 15, minWidth = 15, align = "right" })
 
     local tx = px + pw + 12
     local accent = Theme.factionColors[self:factionKey()] or Theme.colors.gold
     Theme.setColor(accent)
     Theme.printTracked("CHAMPION", tx, py + 2, Theme.font("capsSemi", 10), 1.6)
     Theme.setColor(Theme.colors.textBright)
-    Theme.print(heroName(self.selectedHero), tx, py + 13, Theme.font("caps", 14))
+    Theme.print(data and data.name or heroName(self.selectedHero), tx, py + 13, Theme.font("caps", 14))
 
-    -- Abilities: Coming soon treatment (heroes do not fight in battle yet)
-    local abilities = self:heroAbilities()
-    local n = math.max(1, #abilities)
+    local abilities = data and data.abilities or {}
     local areaW = plate.x + plate.width - 10 - tx
     local step = math.min(64, areaW / 3)
     self.abilityRects = {}
-    for i = 1, math.min(3, n) do
+    local mdx, mdy = self:mouseDesign()
+    local hovered
+    for i = 1, math.min(3, #abilities) do
+        local ab = abilities[i]
         local cx = tx + 16 + (i - 1) * step
         local cy = py + 52
-        love.graphics.setColor(0.12, 0.08, 0.04, 0.35)
-        love.graphics.circle("fill", cx, cy + 2, 15, 32)
-        Theme.circle(cx, cy, 14, { Theme.hex("#BDB5A4"), Theme.hex("#9A9282"), Theme.hex("#77705F") }, { alpha = 0.6 })
-        love.graphics.setColor(0.54, 0.48, 0.37, 1)
-        love.graphics.setLineWidth(2)
-        love.graphics.circle("line", cx, cy, 15, 32)
-        Theme.dashedCircle(cx, cy, 7, 3, 3, 1.8)
-        Theme.soonSeal(cx + 13, cy - 11, 9)
+        local cd = hero and hero.cooldowns[i] or 0
+        local total = ab.cooldown or 1
+        local flash = hero and hero.flash[i] or 0
+        local rect = { x = cx - 16, y = cy - 16, width = 32, height = 32, index = i }
+        self.abilityRects[i] = rect
+        local over = self:pointInRect(mdx, mdy, rect)
+        if over then hovered = i end
+
+        love.graphics.setColor(0.12, 0.08, 0.04, 0.45)
+        love.graphics.circle("fill", cx, cy + 2, 16, 32)
+        if cd > 0 then
+            love.graphics.setColor(0.22, 0.19, 0.16, 1)
+            love.graphics.circle("fill", cx, cy, 15, 32)
+            -- recharge sweep
+            local frac = 1 - cd / total
+            love.graphics.setColor(accent[1], accent[2], accent[3], 0.45)
+            love.graphics.arc("fill", cx, cy, 15, -math.pi / 2, -math.pi / 2 + frac * 2 * math.pi, 32)
+            love.graphics.setColor(0.54, 0.48, 0.37, 1)
+            love.graphics.setLineWidth(2)
+            love.graphics.circle("line", cx, cy, 15, 32)
+            love.graphics.setLineWidth(1)
+            Fx.outlined(tostring(math.ceil(cd)), cx, cy - 8, Theme.font("caps", 13), Theme.colors.textBright, 1, "center")
+        else
+            love.graphics.setColor(accent[1] * 0.55, accent[2] * 0.55, accent[3] * 0.55, 1)
+            love.graphics.circle("fill", cx, cy, 15, 32)
+            love.graphics.setColor(accent[1], accent[2], accent[3], over and 1 or 0.85)
+            love.graphics.circle("fill", cx, cy - 1.5, 12.5, 32)
+            love.graphics.setColor(1, 1, 1, 0.25)
+            love.graphics.ellipse("fill", cx, cy - 6, 8, 4, 16)
+            Theme.setColor(Theme.colors.goldLight)
+            love.graphics.setLineWidth(over and 2.5 or 2)
+            love.graphics.circle("line", cx, cy, 15, 32)
+            love.graphics.setLineWidth(1)
+            love.graphics.setColor(0, 0, 0, 0.35)
+            abilityGlyph(ab, cx + 0.8, cy + 0.8, 0.45)
+            abilityGlyph(ab, cx, cy, 1)
+        end
+        if flash > 0 then
+            love.graphics.setColor(1, 0.95, 0.75, flash * 0.8)
+            love.graphics.setLineWidth(2)
+            love.graphics.circle("line", cx, cy, 15 + (1 - flash) * 8, 32)
+            love.graphics.setLineWidth(1)
+        end
         Theme.keycap(Input.label("ability" .. i), cx + 18, cy + 2, { size = 9, height = 15, minWidth = 15 })
-        self.abilityRects[i] = { x = cx - 15, y = cy - 15, width = 30, height = 30, name = abilities[i] }
+    end
+
+    -- Status line
+    local note
+    if hero and hero.empower then
+        note = "Empowered for " .. math.ceil(hero.empower.t) .. "s"
+    elseif self.heroSelected then
+        note = "Click the field to send " .. (data and data.name or "the champion")
+    else
+        note = Input.label("hero") .. " or click the champion to move"
     end
     Theme.setColor(Theme.colors.textMuted)
-    local note = "Arrives in a later update"
-    local hovered
-    for _, r in ipairs(self.abilityRects) do
-        if self:isMouseOver(r) and r.name then hovered = r.name end
-    end
-    if hovered then note = hovered .. ": arrives in a later update" end
     local f = Theme.font("italic", 13)
     local lines = Theme.wrap(note, f, plate.x + plate.width - 12 - tx)
     Theme.print(lines[1] or note, tx, py + ph - 16, f)
+
+    if hovered then self:drawAbilityTip(abilities[hovered], hovered, self.abilityRects[hovered]) end
     love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Ability card above the hero plate
+function GameState:drawAbilityTip(ab, i, rect)
+    local w = 270
+    local descFont = Theme.font("italic", 14)
+    local lines = Theme.wrap(ab.description or "", descFont, w - 28)
+    local h = 62 + #lines * 18
+    local x = math.max(8, math.min(rect.x + rect.width / 2 - w / 2, self.ui.hero.x + self.ui.hero.width - w))
+    local y = self.ui.hero.y - h - 8
+    Theme.solid(x, y, w, h, 12, { 0.12, 0.08, 0.05, 0.95 })
+    Theme.outline(x, y, w, h, 12, { 0.94, 0.82, 0.48, 0.6 }, 1)
+    Theme.setColor(Theme.colors.textBright)
+    Theme.print(ab.name or "", x + 14, y + 10, Theme.font("caps", 14))
+    local hero = self.hero
+    local cd = hero and hero.cooldowns[i] or 0
+    local status
+    if cd > 0 then
+        status = "ready in " .. math.ceil(cd) .. "s"
+    else
+        local why = hero and hero:blocked(i)
+        status = why and "ready, nothing in reach" or "ready"
+    end
+    Theme.setColor(cd > 0 and Theme.colors.textMuted or Theme.colors.goldLight)
+    Theme.print(status:sub(1, 1):upper() .. status:sub(2) .. " · " .. (ab.cooldown or 0) .. "s cooldown", x + 14, y + 30, Theme.font("italic", 13))
+    Theme.setColor(Theme.hex("#D6C4A4"))
+    for k, line in ipairs(lines) do
+        Theme.print(line, x + 14, y + 48 + (k - 1) * 18, descFont)
+    end
+end
+
+function GameState:castAbility(i)
+    if not self.hero then
+        Sfx.play("error")
+        return
+    end
+    local ok, msg = self.hero:cast(i)
+    if ok then
+        Sfx.play("cast")
+        if msg then self:showError(msg, "gold") end
+    else
+        Sfx.play("error")
+        self:showError(msg or "Not now", "info")
+    end
+end
+
+function GameState:toggleHeroSelected()
+    if not self.hero then return end
+    self.heroSelected = not self.heroSelected
+    if self.heroSelected then
+        self.selectedTower = nil
+        self.towerPreview = nil
+        self.selectedPlaced = nil
+        self.hold = nil
+    end
+    Sfx.play("select")
 end
 
 -- Faction ids from data/factions.lua mapped to the tower sets that
@@ -1150,6 +1308,7 @@ end
 function GameState:selectTowerType(id)
     local tower = self.towerData[id]
     if not tower then return end
+    self.heroSelected = false
 
     self.selectedPlaced = nil
     self.hold = nil
@@ -1198,6 +1357,7 @@ function GameState:mousepressed(x, y, button)
 
     -- Right click cancels placement / selection
     if button == 2 then
+        self.heroSelected = false
         self.selectedTower = nil
         self.towerPreview = nil
         self.selectedPlaced = nil
@@ -1251,7 +1411,18 @@ function GameState:mousepressed(x, y, button)
         end
     end
 
-    -- Hero ability orbs are not clickable (coming soon)
+    -- Hero plate: ability orbs cast, the portrait selects the champion
+    for _, r in ipairs(self.abilityRects or {}) do
+        if self:pointInRect(dx, dy, r) then
+            self:castAbility(r.index)
+            return
+        end
+    end
+    if self.ui.heroPortrait and self:pointInRect(dx, dy, self.ui.heroPortrait) then
+        self:toggleHeroSelected()
+        return
+    end
+
     if self:pointInRect(dx, dy, self.ui.info) or self:pointInRect(dx, dy, self.ui.hero)
         or self:pointInRect(dx, dy, self.ui.topBar) or self:pointInRect(dx, dy, self.ui.towerPanel) then
         return
@@ -1260,6 +1431,22 @@ function GameState:mousepressed(x, y, button)
     -- Only clicks in the field reach the map
     if not self:pointInRect(dx, dy, self.ui.field) then return end
     local gridX, gridY = self:pixelToGrid(x, y)
+    local wx, wy = self:screenToWorld(x, y)
+
+    -- The champion: click selects it; with it selected, a click on open
+    -- ground sends it there (a click on a tower selects the tower instead)
+    if self.hero and not self.selectedTower then
+        if self.hero:contains(wx, wy) then
+            self:toggleHeroSelected()
+            return
+        end
+        if self.heroSelected and not self:towerAt(gridX, gridY) then
+            self.hero:moveTo(wx, wy)
+            Sfx.play("click")
+            return
+        end
+        self.heroSelected = false
+    end
 
     if self.selectedTower then
         local kind, reason = self:placementState(gridX, gridY, self.selectedTower)
@@ -1334,6 +1521,8 @@ function GameState:keypressed(key)
         -- Esc cancels first (hold, selection, placement), then pauses
         if self.hold then
             self.hold = nil
+        elseif self.heroSelected then
+            self.heroSelected = false
         elseif self.selectedPlaced then
             self.selectedPlaced = nil
         elseif self.selectedTower then
@@ -1360,9 +1549,14 @@ function GameState:keypressed(key)
         self:tryUpgrade()
     elseif Input.is(key, "nextTower") then
         self:cycleTowers()
-    elseif Input.is(key, "ability1") or Input.is(key, "ability2") or Input.is(key, "ability3") then
-        Sfx.play("error")
-        self:showError("Hero abilities arrive in a later update", "info")
+    elseif Input.is(key, "ability1") then
+        self:castAbility(1)
+    elseif Input.is(key, "ability2") then
+        self:castAbility(2)
+    elseif Input.is(key, "ability3") then
+        self:castAbility(3)
+    elseif Input.is(key, "hero") then
+        self:toggleHeroSelected()
     else
         for i = 1, 6 do
             if Input.is(key, "tower" .. i) then
@@ -1563,6 +1757,7 @@ end
 -- Banners, notices, flashes: real time
 function GameState:updateFeedback(dt)
     self.fx:update(dt)
+    if self.hero then self.hero:updateReal(dt) end
     if self.banner then
         self.banner.age = self.banner.age + dt
         if self.banner.age >= self.banner.life then self.banner = nil end
@@ -1581,6 +1776,8 @@ function GameState:updateFeedback(dt)
 end
 
 function GameState:simulate(dt)
+    if self.hero then self.hero:update(dt) end
+
     -- Towers get the whole game state (towers, enemies, projectiles, effects)
     for _, tower in ipairs(self.towers) do
         tower:update(dt, self)
@@ -1676,6 +1873,8 @@ end
 function GameState:enemyKilled(enemy)
     enemy._counted = true
     local value = enemy.value or 0
+    -- Dark Ritual and the like: kills pay more while the hero is empowered
+    if self.hero then value = math.floor(value * self.hero:bountyMult() + 0.5) end
     self.resources = self.resources + value
     self.stats.kills = self.stats.kills + 1
     self.stats.bounty = self.stats.bounty + value
@@ -1823,6 +2022,8 @@ function GameState:spawnEnemy()
         local takeDamage = enemy.takeDamage
         enemy.takeDamage = function(e, amount)
             local before = e.health
+            -- Hexed foes take extra damage from everything
+            if game.hero then amount = amount * game.hero:damageMult(e) end
             takeDamage(e, amount)
             if e.health < before then
                 game.fx:damage(e, math.min(before, before - e.health))
@@ -2075,6 +2276,15 @@ function GameState:drawWorld()
     Fx.tag("KEEP", kx, ky + 18, Theme.colors.goldPale)
     if self.keepBurst then Fx.keepBurst(kx, ky, self.keepBurst / 0.7) end
 
+    -- Champion: range ring, move order, rallied towers
+    local hero = self.hero
+    local heroHover = false
+    if hero and not self.isGameOver then
+        local hmx, hmy = self:screenToWorld(love.mouse.getPosition())
+        heroHover = hero:contains(hmx, hmy) and not self.towerPreview
+        hero:drawGround(self.heroSelected, heroHover, self.clock)
+    end
+
     -- Selected tower: range and a ring at its base
     local sel = self.selectedPlaced
     if sel then
@@ -2091,9 +2301,12 @@ function GameState:drawWorld()
     for _, enemy in ipairs(self.enemies) do
         drawables[#drawables + 1] = { y = enemy.y + (enemy.height or 32) / 4, obj = enemy }
     end
+    if hero then drawables[#drawables + 1] = { y = hero.y + 8, obj = hero, hero = true } end
     table.sort(drawables, function(a, b) return a.y < b.y end)
     for _, d in ipairs(drawables) do
-        if d.tower then
+        if d.hero then
+            d.obj:draw(self.heroSelected, self.clock)
+        elseif d.tower then
             if d.obj == sel then
                 local cx, cy = d.obj:getCenter()
                 love.graphics.setColor(0.94, 0.82, 0.48, 0.4)
@@ -2133,6 +2346,7 @@ function GameState:drawWorld()
     for _, effect in ipairs(self.effects) do
         effect:draw()
     end
+    if hero then hero:drawEffects() end
     self.fx:drawWorld()
 
     -- Wave start: point at every entrance
@@ -2299,7 +2513,8 @@ function GameState:keyHelpRows()
     return {
         { towerLabel, "Pick tower from Armory", Input.padLabel("tower1") },
         { Input.label("ability1") .. " " .. Input.label("ability2") .. " " .. Input.label("ability3"),
-            "Hero abilities (later update)", Input.padLabel("ability1") },
+            "Hero abilities", Input.padLabel("ability1") },
+        { Input.label("hero"), "Select champion, then click to move", Input.padLabel("hero") },
         { Input.label("upgrade"), "Upgrade selected tower", Input.padLabel("upgrade") },
         { Input.label("sell"), Prefs.get("holdToSell") and "Sell selected tower (hold)" or "Sell selected tower", Input.padLabel("sell") },
         { Input.label("speed"), "Cycle speed 1×, 2×, 3×", Input.padLabel("speed") },
@@ -2407,6 +2622,7 @@ function GameState:loadMap(level)
     if type(level) ~= "table" then level = Levels.get(level) or Levels.get("sunlit_meadows") end
     self.grid = Levels.grid(level)
     local cells = Levels.cells(level)
+    self.roadCells = cells
     self.startX, self.startY = cells[1][1], cells[1][2]
     self.endX, self.endY = cells[#cells][1], cells[#cells][2]
     -- Every entrance (painted maps can have more than one); waves take turns

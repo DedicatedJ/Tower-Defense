@@ -1,862 +1,502 @@
-local Hero = {
-    types = {}
-}
+-- The champion in battle: one hero per battle, from data/heroes.lua.
+--
+--   local hero = Hero.new(game, heroData, x, y)
+--   hero:update(dt)          game seconds (called from GameState:simulate)
+--   hero:cast(i)             ability 1..3; returns ok, message
+--   hero:moveTo(x, y)        map pixels; the hero walks there
+--   hero:drawGround(sel)     ring and range under the hero (world space)
+--   hero:draw()              token (world space, sorted with towers/enemies)
+--   hero:drawEffects()       ability rings, beams and hex marks (world space)
+--   hero:bountyMult()        kill gold multiplier while empowered
+--   hero:damageMult(enemy)   extra damage taken by a hexed foe
+--
+-- The hero has no health: foes walk past it, it strikes the nearest foe in
+-- range when standing still, and its abilities act around where it stands.
 
--- Dependencies
-local Error = require 'utils.error'
-local Timer = require 'libs.hump.timer'
+local Theme = require 'systems.theme'
+local FactionArt = require 'data.faction_art'
 
--- Hero class
-local HeroInstance = {}
-HeroInstance.__index = HeroInstance
+local Hero = {}
+Hero.__index = Hero
 
--- Initialize the hero data
-function Hero.init()
-    Hero.types = {
-        -- Human faction heroes
-        knight = {
-            id = "knight",
-            name = "Knight",
-            description = "Heavily armored fighter with powerful melee attacks",
-            faction = "human",
-            health = 200,
-            damage = 40,
-            range = 60,
-            attackSpeed = 1.5,
-            moveSpeed = 100,
-            abilities = {
-                {
-                    id = "shield_bash",
-                    name = "Shield Bash",
-                    description = "Stun enemies in a cone in front of you",
-                    cooldown = 10,
-                    icon = "shield_bash"
-                },
-                {
-                    id = "rally",
-                    name = "Rally",
-                    description = "Increase damage of nearby towers by 30% for 10 seconds",
-                    cooldown = 30,
-                    icon = "rally"
-                },
-                {
-                    id = "charge",
-                    name = "Charge",
-                    description = "Dash forward, damaging all enemies in your path",
-                    cooldown = 15,
-                    icon = "charge"
-                }
-            }
-        },
-        mage = {
-            id = "mage",
-            name = "Battle Mage",
-            description = "Magic user with powerful area damage spells",
-            faction = "human",
-            health = 120,
-            damage = 60,
-            range = 200,
-            attackSpeed = 2.0,
-            moveSpeed = 90,
-            abilities = {
-                {
-                    id = "fireball",
-                    name = "Fireball",
-                    description = "Launch a fireball that deals area damage",
-                    cooldown = 8,
-                    icon = "fireball"
-                },
-                {
-                    id = "ice_nova",
-                    name = "Ice Nova",
-                    description = "Freeze enemies around you, slowing them by 50% for 5 seconds",
-                    cooldown = 20,
-                    icon = "ice_nova"
-                },
-                {
-                    id = "teleport",
-                    name = "Teleport",
-                    description = "Instantly teleport to a different location",
-                    cooldown = 25,
-                    icon = "teleport"
-                }
-            }
-        },
-        
-        -- Elf faction heroes
-        ranger = {
-            id = "ranger",
-            name = "Ranger",
-            description = "Long-range archer with high damage and evasion",
-            faction = "elf",
-            health = 140,
-            damage = 50,
-            range = 250,
-            attackSpeed = 1.0,
-            moveSpeed = 120,
-            abilities = {
-                {
-                    id = "multishot",
-                    name = "Multishot",
-                    description = "Fire arrows at the 3 closest enemies",
-                    cooldown = 12,
-                    icon = "multishot"
-                },
-                {
-                    id = "trap",
-                    name = "Trap",
-                    description = "Place a trap that slows and damages enemies",
-                    cooldown = 15,
-                    icon = "trap"
-                },
-                {
-                    id = "nature_blessing",
-                    name = "Nature's Blessing",
-                    description = "Increase tower attack speed by 25% for 10 seconds",
-                    cooldown = 30,
-                    icon = "nature_blessing"
-                }
-            }
-        },
-        druid = {
-            id = "druid",
-            name = "Druid",
-            description = "Nature magic user who can summon allies",
-            faction = "elf",
-            health = 160,
-            damage = 30,
-            range = 150,
-            attackSpeed = 1.8,
-            moveSpeed = 100,
-            abilities = {
-                {
-                    id = "entangle",
-                    name = "Entangle",
-                    description = "Root enemies in an area, preventing movement for 3 seconds",
-                    cooldown = 15,
-                    icon = "entangle"
-                },
-                {
-                    id = "summon_treants",
-                    name = "Summon Treants",
-                    description = "Summon 3 treants to fight for you",
-                    cooldown = 40,
-                    icon = "summon_treants"
-                },
-                {
-                    id = "healing_circle",
-                    name = "Healing Circle",
-                    description = "Create a circle that heals summoned units and increases tower damage",
-                    cooldown = 25,
-                    icon = "healing_circle"
-                }
-            }
-        },
-        
-        -- Dwarf faction heroes
-        engineer = {
-            id = "engineer",
-            name = "Engineer",
-            description = "Tower specialist who can build and upgrade structures",
-            faction = "dwarf",
-            health = 180,
-            damage = 35,
-            range = 100,
-            attackSpeed = 1.3,
-            moveSpeed = 80,
-            abilities = {
-                {
-                    id = "turret",
-                    name = "Deploy Turret",
-                    description = "Deploy a temporary turret that attacks enemies",
-                    cooldown = 20,
-                    icon = "turret"
-                },
-                {
-                    id = "overcharge",
-                    name = "Overcharge",
-                    description = "Overcharge a tower, doubling its attack speed for 5 seconds",
-                    cooldown = 30,
-                    icon = "overcharge"
-                },
-                {
-                    id = "repair",
-                    name = "Repair",
-                    description = "Instantly complete tower construction and refill tower ammo",
-                    cooldown = 45,
-                    icon = "repair"
-                }
-            }
-        },
-        berserker = {
-            id = "berserker",
-            name = "Berserker",
-            description = "Melee fighter who gains power as health decreases",
-            faction = "dwarf",
-            health = 220,
-            damage = 45,
-            range = 70,
-            attackSpeed = 1.0,
-            moveSpeed = 110,
-            abilities = {
-                {
-                    id = "battle_cry",
-                    name = "Battle Cry",
-                    description = "Increase your damage by 50% for 8 seconds",
-                    cooldown = 25,
-                    icon = "battle_cry"
-                },
-                {
-                    id = "whirlwind",
-                    name = "Whirlwind",
-                    description = "Spin in a circle, dealing damage to all nearby enemies",
-                    cooldown = 15,
-                    icon = "whirlwind"
-                },
-                {
-                    id = "last_stand",
-                    name = "Last Stand",
-                    description = "Become invulnerable for 5 seconds when health drops below 30%",
-                    cooldown = 60,
-                    icon = "last_stand"
-                }
-            }
-        }
-    }
-    
-    -- Load hero sprites
-    Hero.sprites = {}
-    local success, result = Error.pcall(function()
-        for id, _ in pairs(Hero.types) do
-            Hero.sprites[id] = love.graphics.newImage("sprites/heroes/" .. id .. ".png")
-        end
-    end)
-    
-    if not success then
-        Error.show("Failed to load hero sprites: " .. tostring(result))
+Hero.SPEED = 110       -- map pixels per game second
+Hero.RADIUS = 17       -- token radius
+Hero.PICK_RADIUS = 22  -- click distance that selects the hero
+
+local function dist(ax, ay, bx, by)
+    local dx, dy = ax - bx, ay - by
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+local function alive(e)
+    return e and not e.dead and not e.reachedEnd and e.state ~= "dead"
+end
+
+function Hero.new(game, data, x, y)
+    local self = setmetatable({}, Hero)
+    self.game = game
+    self.data = data
+    self.id = data.id
+    self.name = data.name
+    self.attack = data.attack or { damage = 10, range = 120, interval = 1 }
+    self.color = data.color or { 0.94, 0.82, 0.48 }
+    self.x, self.y = x, y
+    self.homeX, self.homeY = x, y
+    self.tx, self.ty = nil, nil
+    self.time = 0
+    self.cooldowns = { 0, 0, 0 }
+    self.flash = { 0, 0, 0 }       -- real-time glow on cast / ready
+    self.attackTimer = 0
+    self.empower = nil             -- { damage, rate, bounty, t }
+    self.vfx = {}
+    self.kills = 0
+    self.casts = 0
+    self.facing = 1
+    self.walk = 0
+    self.target = nil
+    return self
+end
+
+function Hero:abilities()
+    return self.data.abilities or {}
+end
+
+------------------------------------------------------------------------
+-- Update
+------------------------------------------------------------------------
+
+function Hero:update(dt)
+    self.time = self.time + dt
+    for i = 1, 3 do
+        local was = self.cooldowns[i]
+        self.cooldowns[i] = math.max(0, was - dt)
+        if was > 0 and self.cooldowns[i] == 0 then self.flash[i] = 1 end
     end
-    
-    -- Load ability icons
-    Hero.abilityIcons = {}
-    success, result = Error.pcall(function()
-        for id, hero in pairs(Hero.types) do
-            for _, ability in ipairs(hero.abilities) do
-                Hero.abilityIcons[ability.icon] = love.graphics.newImage("sprites/abilities/" .. ability.icon .. ".png")
+    if self.empower then
+        self.empower.t = self.empower.t - dt
+        if self.empower.t <= 0 then self.empower = nil end
+    end
+
+    -- Walk toward the ordered point
+    local moving = false
+    if self.tx then
+        local d = dist(self.x, self.y, self.tx, self.ty)
+        local step = Hero.SPEED * dt
+        if d <= step then
+            self.x, self.y = self.tx, self.ty
+            self.tx, self.ty = nil, nil
+        else
+            local dx, dy = (self.tx - self.x) / d, (self.ty - self.y) / d
+            self.x, self.y = self.x + dx * step, self.y + dy * step
+            if math.abs(dx) > 0.2 then self.facing = dx > 0 and 1 or -1 end
+            moving = true
+        end
+    end
+    self.walk = moving and (self.walk + dt) or 0
+
+    -- Strike the nearest foe in range while standing
+    self.attackTimer = self.attackTimer - dt
+    if not alive(self.target) or dist(self.x, self.y, self.target.x, self.target.y) > self.attack.range then
+        self.target = self:nearest(self.attack.range)
+    end
+    if not moving and self.target and self.attackTimer <= 0 then
+        local mult, rate = 1, 1
+        if self.empower then mult, rate = self.empower.damage or 1, self.empower.rate or 1 end
+        local e = self.target
+        self:hit(e, self.attack.damage * mult)
+        if self.attack.slow and alive(e) and e.applySlowEffect then
+            local cur = e.effects and e.effects.slowed
+            if not cur or cur.amount <= self.attack.slow then
+                e:applySlowEffect(self.attack.slow, self.attack.slowTime or 1)
             end
         end
+        self:addFx({ kind = "beam", x1 = self.x, y1 = self.y - 6, x2 = e.x, y2 = e.y - 6, life = 0.16 })
+        self.attackTimer = self.attack.interval / rate
+        if e.x ~= self.x then self.facing = e.x > self.x and 1 or -1 end
+    end
+
+    for i = #self.vfx, 1, -1 do
+        local v = self.vfx[i]
+        v.age = v.age + dt
+        if v.age >= v.life then table.remove(self.vfx, i) end
+    end
+end
+
+-- Real-time glow decay (not game speed)
+function Hero:updateReal(dt)
+    for i = 1, 3 do self.flash[i] = math.max(0, self.flash[i] - dt * 1.5) end
+end
+
+function Hero:addFx(v)
+    v.age = 0
+    v.color = v.color or self.color
+    self.vfx[#self.vfx + 1] = v
+end
+
+function Hero:moveTo(x, y)
+    local mapW = #self.game.grid[1] * self.game.tileSize
+    local mapH = #self.game.grid * self.game.tileSize
+    self.tx = math.max(Hero.RADIUS, math.min(mapW - Hero.RADIUS, x))
+    self.ty = math.max(Hero.RADIUS, math.min(mapH - Hero.RADIUS, y))
+    self.target = nil
+end
+
+function Hero:isMoving()
+    return self.tx ~= nil
+end
+
+function Hero:contains(x, y)
+    return dist(x, y, self.x, self.y - 4) <= Hero.PICK_RADIUS
+end
+
+------------------------------------------------------------------------
+-- Targets
+------------------------------------------------------------------------
+
+function Hero:foesWithin(radius)
+    local out = {}
+    for _, e in ipairs(self.game.enemies) do
+        if alive(e) and dist(self.x, self.y, e.x, e.y) <= radius then out[#out + 1] = e end
+    end
+    return out
+end
+
+function Hero:nearest(radius, count)
+    local list = self:foesWithin(radius)
+    table.sort(list, function(a, b)
+        return dist(self.x, self.y, a.x, a.y) < dist(self.x, self.y, b.x, b.y)
     end)
-    
-    if not success then
-        Error.show("Failed to load ability icons: " .. tostring(result))
-    end
+    if not count then return list[1] end
+    local out = {}
+    for i = 1, math.min(count, #list) do out[i] = list[i] end
+    return out
 end
 
--- Get all heroes for a specific faction
-function Hero.getHeroesByFaction(faction)
-    local heroes = {}
-    
-    for id, hero in pairs(Hero.types) do
-        if hero.faction == faction then
-            table.insert(heroes, hero)
-        end
+function Hero:toughest(radius)
+    local best
+    for _, e in ipairs(self:foesWithin(radius)) do
+        if not best or e.health > best.health then best = e end
     end
-    
-    return heroes
+    return best
 end
 
--- Create a new hero instance
-function Hero.create(heroType, faction)
-    local heroData
-    
-    -- Find the hero by type
-    for id, data in pairs(Hero.types) do
-        if id == heroType and data.faction == faction then
-            heroData = data
-            break
+function Hero:towersWithin(radius)
+    local out = {}
+    for _, t in ipairs(self.game.towers) do
+        local cx, cy = t:getCenter()
+        if not radius or dist(self.x, self.y, cx, cy) <= radius then out[#out + 1] = t end
+    end
+    return out
+end
+
+function Hero:hit(e, amount)
+    if not alive(e) then return end
+    e:takeDamage(amount)
+    if e.dead then self.kills = self.kills + 1 end
+end
+
+------------------------------------------------------------------------
+-- Modifiers read by the battle
+------------------------------------------------------------------------
+
+function Hero:bountyMult()
+    return self.empower and self.empower.bounty or 1
+end
+
+function Hero:damageMult(e)
+    if e.hexUntil and e.hexUntil > self.time then return e.hexMult or 1 end
+    return 1
+end
+
+------------------------------------------------------------------------
+-- Abilities
+------------------------------------------------------------------------
+
+-- What an ability would touch right now: foes, towers, lives, self.
+function Hero:reach(ability)
+    local foes, towers, mend, selfBuff = 0, 0, false, false
+    for _, fx in ipairs(ability.effects or {}) do
+        local k = fx.kind
+        if k == "nova" or k == "slow" or k == "stun" or k == "burn" or k == "hex" or k == "strike" then
+            foes = math.max(foes, #self:foesWithin(fx.radius or 0))
+        elseif k == "smite" then
+            if self:toughest(fx.range or 0) then foes = math.max(foes, 1) end
+        elseif k == "rally" then
+            towers = math.max(towers, #self:towersWithin(not fx.all and fx.radius or nil))
+        elseif k == "mend" then
+            mend = mend or (self.game.lives < (self.game.maxLives or self.game.lives))
+        elseif k == "empower" then
+            selfBuff = true
         end
     end
-    
-    if not heroData then
-        Error.show("Invalid hero type or faction mismatch: " .. tostring(heroType))
+    return foes, towers, mend, selfBuff
+end
+
+-- Why an ability cannot be cast now, or nil when it can.
+function Hero:blocked(i)
+    local ability = self:abilities()[i]
+    if not ability then return "No ability on that key" end
+    if self.cooldowns[i] > 0 then
+        return ability.name .. " is ready in " .. math.ceil(self.cooldowns[i]) .. "s"
+    end
+    local foes, towers, mend, selfBuff = self:reach(ability)
+    if foes > 0 or towers > 0 or mend then return nil end
+    if selfBuff then
+        if #self.game.enemies == 0 then return "No foes on the field" end
         return nil
     end
-    
-    local hero = setmetatable({}, HeroInstance)
-    
-    -- Copy hero data
-    for k, v in pairs(heroData) do
-        hero[k] = v
+    -- Explain what was missing
+    local wantsFoes, wantsTowers, wantsMend = false, false, false
+    for _, fx in ipairs(ability.effects or {}) do
+        if fx.kind == "rally" then wantsTowers = true
+        elseif fx.kind == "mend" then wantsMend = true
+        else wantsFoes = true end
     end
-    
-    -- Instance-specific properties
-    hero.x = 0
-    hero.y = 0
-    hero.currentHealth = hero.health
-    hero.maxHealth = hero.health
-    hero.level = 1
-    hero.experience = 0
-    hero.experienceToNextLevel = 100
-    hero.targetX = 0
-    hero.targetY = 0
-    hero.isMoving = false
-    hero.direction = "right"
-    hero.abilities = {}
-    hero.timer = Timer.new()
-    hero.state = "idle"  -- idle, moving, attacking, casting
-    hero.targetEnemy = nil
-    
-    -- Initialize abilities
-    for i, abilityData in ipairs(heroData.abilities) do
-        table.insert(hero.abilities, {
-            id = abilityData.id,
-            name = abilityData.name,
-            description = abilityData.description,
-            cooldown = abilityData.cooldown,
-            currentCooldown = 0,
-            ready = true,
-            icon = Hero.abilityIcons[abilityData.icon]
-        })
-    end
-    
-    return hero
+    if wantsFoes then return "No foes in reach of " .. ability.name end
+    if wantsTowers then return "No towers in reach of " .. ability.name end
+    if wantsMend then return "Lives are already full" end
+    return "Nothing to do"
 end
 
--- Hero instance methods
-
--- Update hero logic
-function HeroInstance:update(dt, gameState)
-    -- Update timer
-    self.timer:update(dt)
-    
-    -- Update ability cooldowns
-    for _, ability in ipairs(self.abilities) do
-        if not ability.ready then
-            ability.currentCooldown = ability.currentCooldown - dt
-            if ability.currentCooldown <= 0 then
-                ability.ready = true
-                ability.currentCooldown = 0
-                
-                -- Play sound effect
-                playSound('sfx', 'abilitReady')
+function Hero:cast(i)
+    local why = self:blocked(i)
+    if why then return false, why end
+    local ability = self:abilities()[i]
+    local game = self.game
+    local notes = {}
+    for _, fx in ipairs(ability.effects) do
+        local k = fx.kind
+        if k == "nova" then
+            for _, e in ipairs(self:foesWithin(fx.radius)) do self:hit(e, fx.damage) end
+            self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.55 })
+        elseif k == "strike" then
+            local gold = 0
+            for _, e in ipairs(self:nearest(fx.radius, fx.count or 99)) do
+                self:addFx({ kind = "beam", x1 = self.x, y1 = self.y - 6, x2 = e.x, y2 = e.y - 6, life = 0.35, wide = true })
+                self:hit(e, fx.damage)
+                if fx.gold then
+                    gold = gold + fx.gold
+                    game.fx:bounty(e.x, e.y - 10, fx.gold)
+                end
             end
-        end
-    end
-    
-    -- Handle hero movement
-    if self.isMoving and self.state ~= "casting" then
-        local dx = self.targetX - self.x
-        local dy = self.targetY - self.y
-        local distance = math.sqrt(dx*dx + dy*dy)
-        
-        if distance < 5 then
-            -- Reached destination
-            self.isMoving = false
-            self.state = "idle"
-        else
-            -- Move towards target
-            local moveDistance = self.moveSpeed * dt
-            local moveX = (dx / distance) * moveDistance
-            local moveY = (dy / distance) * moveDistance
-            
-            self.x = self.x + moveX
-            self.y = self.y + moveY
-            
-            -- Update direction
-            if math.abs(dx) > math.abs(dy) then
-                self.direction = dx > 0 and "right" or "left"
+            if gold > 0 then
+                game.resources = game.resources + gold
+                game.stats.bounty = game.stats.bounty + gold
+                game.stats.waveBounty = game.stats.waveBounty + gold
+            end
+        elseif k == "smite" then
+            local e = self:toughest(fx.range)
+            if e then
+                self:addFx({ kind = "smite", x = e.x, y = e.y, life = 0.6 })
+                self:hit(e, fx.damage)
+                if fx.stun and alive(e) then e:applySlowEffect(1, fx.stun) end
+            end
+        elseif k == "slow" then
+            for _, e in ipairs(self:foesWithin(fx.radius)) do
+                local cur = e.effects and e.effects.slowed
+                if not cur or cur.amount <= fx.amount then e:applySlowEffect(fx.amount, fx.time) end
+            end
+            self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.7, soft = true, color = { 0.6, 0.78, 1 } })
+        elseif k == "stun" then
+            local list = fx.count and self:nearest(fx.radius, fx.count) or self:foesWithin(fx.radius)
+            for _, e in ipairs(list) do
+                e:applySlowEffect(1, fx.time)
+                self:addFx({ kind = "bind", x = e.x, y = e.y, life = fx.time, target = e })
+            end
+        elseif k == "burn" then
+            for _, e in ipairs(self:foesWithin(fx.radius)) do
+                e:applyDotEffect(fx.dps * 0.5, fx.time, 0.5)
+            end
+            self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.7, soft = true, color = { 1, 0.55, 0.25 } })
+        elseif k == "hex" then
+            for _, e in ipairs(self:foesWithin(fx.radius)) do
+                e.hexMult = math.max(e.hexUntil and e.hexUntil > self.time and e.hexMult or 1, fx.mult)
+                e.hexUntil = self.time + fx.time
+            end
+            self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.7, soft = true, color = { 0.78, 0.5, 1 } })
+        elseif k == "rally" then
+            for _, t in ipairs(self:towersWithin(not fx.all and fx.radius or nil)) do
+                t.buffs = t.buffs or {}
+                t.buffs.hero = { damageMod = fx.damage, attackSpeedMod = fx.rate, duration = fx.time, hero = true }
+            end
+            if fx.all then
+                notes[#notes + 1] = "every tower rallied"
             else
-                self.direction = dy > 0 and "down" or "up"
+                self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.8, soft = true })
             end
-            
-            self.state = "moving"
+        elseif k == "empower" then
+            self.empower = { damage = fx.damage, rate = fx.rate, bounty = fx.bounty, t = fx.time, time = fx.time }
+            self.attackTimer = 0
+        elseif k == "mend" then
+            local before = game.lives
+            game.lives = math.min(game.maxLives or game.lives, game.lives + fx.lives)
+            local got = game.lives - before
+            if got > 0 then
+                notes[#notes + 1] = "+" .. got .. (got == 1 and " life" or " lives")
+            end
         end
     end
-    
-    -- Auto-attack nearby enemies if not moving or casting
-    if not self.isMoving and self.state ~= "casting" then
-        -- Find the closest enemy within range
-        local closestEnemy = nil
-        local closestDistance = self.range
-        
-        for _, enemy in ipairs(gameState.enemies) do
-            if not enemy.dead and not enemy.reachedEnd then
-                local dx = enemy.x - self.x
-                local dy = enemy.y - self.y
-                local distance = math.sqrt(dx*dx + dy*dy)
-                
-                if distance < closestDistance then
-                    closestEnemy = enemy
-                    closestDistance = distance
-                end
-            end
-        end
-        
-        -- If we found an enemy, attack it
-        if closestEnemy then
-            self.targetEnemy = closestEnemy
-            self:attack(gameState)
-        else
-            self.targetEnemy = nil
-        end
+    self.cooldowns[i] = ability.cooldown or 10
+    self.flash[i] = 1
+    self.casts = self.casts + 1
+    return true, #notes > 0 and (ability.name .. ": " .. table.concat(notes, ", ")) or nil
+end
+
+------------------------------------------------------------------------
+-- Drawing (world space; 1 unit = 1 map pixel)
+------------------------------------------------------------------------
+
+local function dashedCircle(cx, cy, r, dash, gap, phase)
+    local c = 2 * math.pi * r
+    local n = math.max(6, math.floor(c / (dash + gap)))
+    local step = 2 * math.pi / n
+    local frac = dash / (dash + gap)
+    for k = 0, n - 1 do
+        local a0 = k * step + (phase or 0)
+        love.graphics.arc("line", "open", cx, cy, r, a0, a0 + step * frac, 6)
     end
-    
-    -- Gain experience from nearby enemy deaths
-    for _, enemy in ipairs(gameState.enemies) do
-        if enemy.dead and not enemy.experienceGiven and
-           math.sqrt((self.x - enemy.x)^2 + (self.y - enemy.y)^2) < 300 then
-            local expGain = 5
-            if enemy.boss then
-                expGain = 50
-            end
-            
-            self:gainExperience(expGain)
-            enemy.experienceGiven = true
+end
+
+-- Range ring, move order and selection ring: drawn under everything
+function Hero:drawGround(selected, hover, clock)
+    local c = self.color
+    if selected or hover then
+        local a = selected and 1 or 0.55
+        love.graphics.setColor(c[1], c[2], c[3], 0.08 * a)
+        love.graphics.circle("fill", self.x, self.y, self.attack.range, 64)
+        love.graphics.setColor(c[1], c[2], c[3], 0.55 * a)
+        love.graphics.setLineWidth(1.5)
+        dashedCircle(self.x, self.y, self.attack.range, 8, 6, (clock or 0) * 0.15)
+        love.graphics.setLineWidth(1)
+    end
+    if self.tx then
+        love.graphics.setColor(c[1], c[2], c[3], 0.5)
+        love.graphics.setLineWidth(1.5)
+        love.graphics.line(self.x, self.y, self.tx, self.ty)
+        love.graphics.ellipse("line", self.tx, self.ty, 9, 4.5, 20)
+        love.graphics.setLineWidth(1)
+    end
+    -- Buffed towers glow while a rally lasts
+    for _, t in ipairs(self.game.towers) do
+        local b = t.buffs and t.buffs.hero
+        if b and b.duration > 0 then
+            local cx, cy = t:getCenter()
+            local pulse = 0.5 + 0.5 * math.sin((clock or 0) * 4)
+            love.graphics.setColor(c[1], c[2], c[3], 0.18 + 0.12 * pulse)
+            love.graphics.ellipse("fill", cx, cy + 4, 20, 10, 28)
+            love.graphics.setColor(c[1], c[2], c[3], 0.6)
+            love.graphics.ellipse("line", cx, cy + 4, 20, 10, 28)
         end
     end
 end
 
--- Move to a target position
-function HeroInstance:moveTo(x, y)
-    self.targetX = x
-    self.targetY = y
-    self.isMoving = true
-    
-    -- Clear target enemy when moving
-    self.targetEnemy = nil
-    
-    return true
-end
+function Hero:draw(selected, clock)
+    local r = Hero.RADIUS
+    local bob = self.walk > 0 and math.abs(math.sin(self.walk * 9)) * 3 or math.sin((clock or 0) * 2) * 0.8
+    local x, y = self.x, self.y - 6 - bob
+    local c = self.color
 
--- Attack the current target
-function HeroInstance:attack(gameState)
-    if not self.targetEnemy or self.state == "attacking" then return end
-    
-    self.state = "attacking"
-    
-    -- Face the enemy
-    local dx = self.targetEnemy.x - self.x
-    local dy = self.targetEnemy.y - self.y
-    
-    if math.abs(dx) > math.abs(dy) then
-        self.direction = dx > 0 and "right" or "left"
-    else
-        self.direction = dy > 0 and "down" or "up"
+    -- Ground shadow and selection ring
+    love.graphics.setColor(0, 0, 0, 0.35)
+    love.graphics.ellipse("fill", self.x, self.y + 9, r * 0.95, r * 0.42, 24)
+    if selected then
+        Theme.setColor(Theme.colors.goldLight)
+        love.graphics.setLineWidth(2)
+        love.graphics.ellipse("line", self.x, self.y + 9, r + 5, (r + 5) * 0.45, 32)
+        love.graphics.setLineWidth(1)
     end
-    
-    -- Create a projectile or apply damage directly depending on hero type
-    if self.range > 80 then  -- Ranged hero
-        local angle = math.atan2(dy, dx)
-        
-        -- Create projectile
-        local projectile = {
-            x = self.x,
-            y = self.y,
-            targetX = self.targetEnemy.x,
-            targetY = self.targetEnemy.y,
-            angle = angle,
-            speed = 300,
-            damage = self.damage,
-            source = self,
-            target = self.targetEnemy,
-            destroyed = false,
-            
-            update = function(self, dt, gameState)
-                -- Move projectile
-                self.x = self.x + math.cos(self.angle) * self.speed * dt
-                self.y = self.y + math.sin(self.angle) * self.speed * dt
-                
-                -- Check if projectile is out of bounds
-                if self.x < 0 or self.x > love.graphics.getWidth() or
-                   self.y < 0 or self.y > love.graphics.getHeight() then
-                    self.destroyed = true
-                    return
-                end
-                
-                -- Check for collision with target
-                if not self.target.dead and not self.target.reachedEnd then
-                    local dist = math.sqrt((self.x - self.target.x)^2 + (self.y - self.target.y)^2)
-                    if dist < self.target.radius then
-                        -- Hit enemy
-                        self.target:takeDamage(self.damage)
-                        self.destroyed = true
-                    end
-                else
-                    -- Target already dead or reached end
-                    self.destroyed = true
-                end
-            end,
-            
-            draw = function(self)
-                love.graphics.setColor(1, 1, 1, 1)
-                love.graphics.circle("fill", self.x, self.y, 5)
-            end
-        }
-        
-        -- Add projectile to game state
-        table.insert(gameState.projectiles, projectile)
-        
-        -- Play sound effect
-        if self.id == "ranger" then
-            playSound('sfx', 'bowShot')
-        elseif self.id == "mage" or self.id == "druid" then
-            playSound('sfx', 'magicCast')
-        else
-            playSound('sfx', 'heroAttack')
-        end
-    else  -- Melee hero
-        -- Apply damage directly
-        self.targetEnemy:takeDamage(self.damage)
-        
-        -- Play sound effect
-        playSound('sfx', 'meleeHit')
-    end
-    
-    -- Reset state after attack animation
-    self.timer:after(1 / self.attackSpeed, function()
-        if self.state == "attacking" then
-            self.state = "idle"
-        end
-    end)
-end
 
--- Use an ability
-function HeroInstance:useAbility(abilityIndex, gameState)
-    local ability = self.abilities[abilityIndex]
-    if not ability or not ability.ready then return false end
-    
-    -- Set ability on cooldown
-    ability.ready = false
-    ability.currentCooldown = ability.cooldown
-    
-    -- Play sound effect
-    playSound('sfx', 'abilityCast')
-    
-    -- Set casting state
-    self.state = "casting"
-    
-    -- Execute ability based on ID
-    local abilityHandlers = {
-        -- Knight abilities
-        shield_bash = function()
-            -- Stun enemies in a cone in front of the hero
-            local coneAngle = math.pi / 3  -- 60 degrees
-            local coneRange = 100
-            
-            -- Determine cone direction based on hero direction
-            local baseAngle = 0
-            if self.direction == "right" then
-                baseAngle = 0
-            elseif self.direction == "down" then
-                baseAngle = math.pi / 2
-            elseif self.direction == "left" then
-                baseAngle = math.pi
-            elseif self.direction == "up" then
-                baseAngle = 3 * math.pi / 2
-            end
-            
-            -- Check enemies in cone
-            for _, enemy in ipairs(gameState.enemies) do
-                if not enemy.dead and not enemy.reachedEnd then
-                    local dx = enemy.x - self.x
-                    local dy = enemy.y - self.y
-                    local distance = math.sqrt(dx*dx + dy*dy)
-                    local angle = math.atan2(dy, dx)
-                    
-                    -- Normalize angle difference
-                    local angleDiff = math.abs((angle - baseAngle + math.pi) % (2 * math.pi) - math.pi)
-                    
-                    if distance <= coneRange and angleDiff <= coneAngle / 2 then
-                        -- Stun enemy (implement stun effect on enemies)
-                        enemy:applySlow(1.0, 3.0)  -- 100% slow = stun
-                        enemy:takeDamage(self.damage * 1.5)
-                    end
-                end
-            end
-            
-            -- Visual effect
-            self:spawnConeEffect(baseAngle, coneAngle, coneRange)
-            
-            -- Return to idle after animation
-            self.timer:after(0.5, function()
-                self.state = "idle"
-            end)
-            
-            return true
-        end,
-        
-        rally = function()
-            -- Increase nearby tower damage
-            local buffRange = 200
-            local buffDuration = 10
-            
-            -- Visual effect
-            self:spawnAuraEffect(buffRange)
-            
-            -- Buff nearby towers
-            for _, tower in ipairs(gameState.towers) do
-                local towerX, towerY = gameState.map:gridToWorld(tower.gridX, tower.gridY)
-                towerX = towerX + gameState.map.tileSize / 2
-                towerY = towerY + gameState.map.tileSize / 2
-                
-                local dx = towerX - self.x
-                local dy = towerY - self.y
-                local distance = math.sqrt(dx*dx + dy*dy)
-                
-                if distance <= buffRange then
-                    -- Apply buff
-                    tower.buffs["hero_rally"] = {
-                        source = "hero",
-                        damageMod = 1.3,  -- 30% damage increase
-                        duration = buffDuration
-                    }
-                end
-            end
-            
-            -- Return to idle after animation
-            self.timer:after(1.0, function()
-                self.state = "idle"
-            end)
-            
-            return true
-        end,
-        
-        -- Other ability implementations would go here
-    }
-    
-    -- Call the appropriate handler
-    if abilityHandlers[ability.id] then
-        return abilityHandlers[ability.id]()
-    else
-        -- Default implementation for abilities without handlers
-        Error.show("Ability not implemented: " .. ability.id)
-        
-        -- Return to idle after a short delay
-        self.timer:after(0.5, function()
-            self.state = "idle"
+    -- Empowered aura
+    if self.empower then
+        local k = 0.5 + 0.5 * math.sin((clock or 0) * 8)
+        love.graphics.setColor(c[1], c[2], c[3], 0.25 + 0.2 * k)
+        love.graphics.circle("fill", x, y, r + 6 + k * 2, 32)
+    end
+
+    -- Portrait medallion
+    love.graphics.setColor(0.1, 0.07, 0.05, 1)
+    love.graphics.circle("fill", x, y, r + 3, 32)
+    love.graphics.setColor(c[1], c[2], c[3], 1)
+    love.graphics.circle("fill", x, y, r + 2, 32)
+    local img = Theme.image(FactionArt.portrait(self.data))
+    if img then
+        Theme.withMask(function()
+            love.graphics.circle("fill", x, y, r, 32)
+        end, function()
+            Theme.drawCover(img, x - r, y - r, 2 * r, 2 * r, 0.5, 0.1)
         end)
-        
-        return false
-    end
-end
-
--- Gain experience
-function HeroInstance:gainExperience(amount)
-    self.experience = self.experience + amount
-    
-    -- Level up if enough experience
-    if self.experience >= self.experienceToNextLevel then
-        self:levelUp()
-    end
-end
-
--- Level up
-function HeroInstance:levelUp()
-    self.level = self.level + 1
-    self.experience = self.experience - self.experienceToNextLevel
-    
-    -- Increase experience required for next level
-    self.experienceToNextLevel = math.floor(self.experienceToNextLevel * 1.5)
-    
-    -- Increase stats
-    self.maxHealth = math.floor(self.maxHealth * 1.2)
-    self.currentHealth = self.maxHealth
-    self.damage = math.floor(self.damage * 1.15)
-    
-    -- Play level up effect
-    self:spawnLevelUpEffect()
-    
-    -- Play sound
-    playSound('sfx', 'levelUp')
-    
-    -- Check for achievement
-    if self.level >= 10 then
-        local Achievement = require('systems.achievement')
-        if Achievement and Achievement.unlock then
-            Achievement.unlock("hero_legend")
-        end
-    end
-    
-    -- Check for further level up
-    if self.experience >= self.experienceToNextLevel then
-        self:levelUp()
-    end
-end
-
--- Draw the hero
-function HeroInstance:draw()
-    love.graphics.setColor(1, 1, 1, 1)
-    
-    -- Draw hero sprite
-    local sprite = Hero.sprites[self.id]
-    if sprite then
-        love.graphics.draw(sprite, self.x, self.y, 0, 1, 1, sprite:getWidth() / 2, sprite:getHeight() / 2)
     else
-        -- Fallback if sprite is missing
-        love.graphics.circle("fill", self.x, self.y, 20)
+        love.graphics.setColor(0.25, 0.18, 0.12, 1)
+        love.graphics.circle("fill", x, y, r, 32)
     end
-    
-    -- Draw health bar
-    local healthBarWidth = 40
-    local healthBarHeight = 5
-    local healthPercentage = self.currentHealth / self.maxHealth
-    
-    -- Background
-    love.graphics.setColor(0.3, 0.3, 0.3, 0.8)
-    love.graphics.rectangle("fill", self.x - healthBarWidth / 2, self.y - 35, healthBarWidth, healthBarHeight)
-    
-    -- Health
-    love.graphics.setColor(0, 1, 0, 0.8)
-    love.graphics.rectangle("fill", self.x - healthBarWidth / 2, self.y - 35, healthBarWidth * healthPercentage, healthBarHeight)
-    
-    -- Draw level
-    love.graphics.setColor(1, 1, 0, 1)
-    love.graphics.circle("fill", self.x - 20, self.y - 20, 10)
-    
-    love.graphics.setColor(0, 0, 0, 1)
-    love.graphics.setFont(fonts.small)
-    love.graphics.print(tostring(self.level), self.x - 24, self.y - 25)
-    love.graphics.setFont(fonts.main)
-    
-    -- Draw state indicator (for debugging)
-    --[[
-    love.graphics.setColor(1, 1, 1, 0.8)
-    love.graphics.print(self.state, self.x - 20, self.y + 30)
-    --]]
+    love.graphics.setColor(1, 0.95, 0.8, 0.9)
+    love.graphics.setLineWidth(1)
+    love.graphics.circle("line", x, y, r, 32)
+    -- little pennant on the faction side so the token reads as a unit
+    love.graphics.setColor(c[1], c[2], c[3], 1)
+    local px = x + self.facing * (r - 2)
+    love.graphics.polygon("fill", px, y - r - 9, px + self.facing * 9, y - r - 5, px, y - r - 1)
+    love.graphics.setColor(0.2, 0.14, 0.1, 1)
+    love.graphics.setLineWidth(1.5)
+    love.graphics.line(px, y - r - 10, px, y - r + 3)
+    love.graphics.setLineWidth(1)
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Visual effects
-
--- Spawn a circular aura effect
-function HeroInstance:spawnAuraEffect(radius)
-    local gameState = _G.gameState
-    if not gameState or not gameState.effects then return end
-    
-    local effect = {
-        x = self.x,
-        y = self.y,
-        radius = 0,
-        maxRadius = radius,
-        duration = 1.0,
-        currentTime = 0,
-        
-        update = function(self, dt)
-            self.currentTime = self.currentTime + dt
-            self.radius = (self.currentTime / self.duration) * self.maxRadius
-            
-            if self.currentTime >= self.duration then
-                return true -- Done
+function Hero:drawEffects()
+    for _, v in ipairs(self.vfx) do
+        local t = v.age / v.life
+        local c = v.color
+        if v.kind == "ring" then
+            local rr = v.soft and v.r or v.r * (0.35 + 0.65 * t)
+            local a = 1 - t
+            love.graphics.setColor(c[1], c[2], c[3], (v.soft and 0.14 or 0.2) * a)
+            love.graphics.circle("fill", v.x, v.y, rr, 64)
+            love.graphics.setColor(c[1], c[2], c[3], 0.85 * a)
+            love.graphics.setLineWidth(v.soft and 2 or 3)
+            love.graphics.circle("line", v.x, v.y, v.soft and v.r * (0.9 + 0.1 * t) or rr, 64)
+            love.graphics.setLineWidth(1)
+        elseif v.kind == "beam" then
+            local a = 1 - t
+            love.graphics.setColor(c[1], c[2], c[3], 0.35 * a)
+            love.graphics.setLineWidth(v.wide and 6 or 4)
+            love.graphics.line(v.x1, v.y1, v.x2, v.y2)
+            love.graphics.setColor(1, 1, 0.95, 0.9 * a)
+            love.graphics.setLineWidth(v.wide and 2 or 1.5)
+            love.graphics.line(v.x1, v.y1, v.x2, v.y2)
+            love.graphics.setLineWidth(1)
+        elseif v.kind == "smite" then
+            local a = 1 - t
+            love.graphics.setColor(c[1], c[2], c[3], 0.5 * a)
+            love.graphics.rectangle("fill", v.x - 6, v.y - 140, 12, 140)
+            love.graphics.setColor(1, 1, 0.95, 0.9 * a)
+            love.graphics.rectangle("fill", v.x - 2, v.y - 140, 4, 140)
+            love.graphics.setColor(c[1], c[2], c[3], 0.6 * a)
+            love.graphics.setLineWidth(3)
+            love.graphics.circle("line", v.x, v.y, 10 + 30 * t, 32)
+            love.graphics.setLineWidth(1)
+        elseif v.kind == "bind" then
+            local e = v.target
+            if e and not e.dead then
+                local a = math.min(1, (v.life - v.age) * 2)
+                love.graphics.setColor(0.55, 0.35, 0.9, 0.8 * a)
+                love.graphics.setLineWidth(2)
+                love.graphics.ellipse("line", e.x, e.y + 8, 14, 6, 20)
+                love.graphics.ellipse("line", e.x, e.y + 4, 11, 5, 20)
+                love.graphics.setLineWidth(1)
             end
-            return false
-        end,
-        
-        draw = function(self)
-            love.graphics.setColor(0.8, 0.8, 0, 0.3 * (1 - self.currentTime / self.duration))
-            love.graphics.circle("fill", self.x, self.y, self.radius)
-            
-            love.graphics.setColor(1, 1, 0, 0.5 * (1 - self.currentTime / self.duration))
-            love.graphics.circle("line", self.x, self.y, self.radius)
         end
-    }
-    
-    table.insert(gameState.effects, effect)
+    end
+    -- Hexed foes: a violet sigil at their feet
+    for _, e in ipairs(self.game.enemies) do
+        if alive(e) and e.hexUntil and e.hexUntil > self.time then
+            love.graphics.setColor(0.78, 0.5, 1, 0.55)
+            love.graphics.setLineWidth(1.5)
+            dashedCircle(e.x, e.y + 8, 13, 4, 3, self.time * 2)
+            love.graphics.setLineWidth(1)
+        end
+    end
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Spawn a cone attack effect
-function HeroInstance:spawnConeEffect(angle, coneAngle, range)
-    local gameState = _G.gameState
-    if not gameState or not gameState.effects then return end
-    
-    local effect = {
-        x = self.x,
-        y = self.y,
-        angle = angle,
-        coneAngle = coneAngle,
-        range = range,
-        duration = 0.5,
-        currentTime = 0,
-        
-        update = function(self, dt)
-            self.currentTime = self.currentTime + dt
-            
-            if self.currentTime >= self.duration then
-                return true -- Done
-            end
-            return false
-        end,
-        
-        draw = function(self)
-            local progress = self.currentTime / self.duration
-            love.graphics.setColor(0.8, 0.8, 1, 0.5 * (1 - progress))
-            
-            -- Draw cone
-            local segments = 20
-            local startAngle = self.angle - self.coneAngle / 2
-            local endAngle = self.angle + self.coneAngle / 2
-            local angleStep = (endAngle - startAngle) / segments
-            
-            love.graphics.polygon("fill", 
-                self.x, self.y,
-                self.x + math.cos(startAngle) * self.range, self.y + math.sin(startAngle) * self.range,
-                self.x + math.cos(startAngle + angleStep) * self.range, self.y + math.sin(startAngle + angleStep) * self.range,
-                self.x + math.cos(startAngle + 2 * angleStep) * self.range, self.y + math.sin(startAngle + 2 * angleStep) * self.range,
-                self.x + math.cos(startAngle + 3 * angleStep) * self.range, self.y + math.sin(startAngle + 3 * angleStep) * self.range,
-                self.x + math.cos(startAngle + 4 * angleStep) * self.range, self.y + math.sin(startAngle + 4 * angleStep) * self.range,
-                self.x + math.cos(startAngle + 5 * angleStep) * self.range, self.y + math.sin(startAngle + 5 * angleStep) * self.range,
-                self.x + math.cos(startAngle + 6 * angleStep) * self.range, self.y + math.sin(startAngle + 6 * angleStep) * self.range,
-                self.x + math.cos(startAngle + 7 * angleStep) * self.range, self.y + math.sin(startAngle + 7 * angleStep) * self.range,
-                self.x + math.cos(startAngle + 8 * angleStep) * self.range, self.y + math.sin(startAngle + 8 * angleStep) * self.range,
-                self.x + math.cos(startAngle + 9 * angleStep) * self.range, self.y + math.sin(startAngle + 9 * angleStep) * self.range,
-                self.x + math.cos(startAngle + 10 * angleStep) * self.range, self.y + math.sin(startAngle + 10 * angleStep) * self.range
-            )
-        end
-    }
-    
-    table.insert(gameState.effects, effect)
-end
-
--- Spawn level up effect
-function HeroInstance:spawnLevelUpEffect()
-    local gameState = _G.gameState
-    if not gameState or not gameState.effects then return end
-    
-    local effect = {
-        x = self.x,
-        y = self.y,
-        radius = 20,
-        duration = 1.0,
-        currentTime = 0,
-        
-        update = function(self, dt)
-            self.currentTime = self.currentTime + dt
-            
-            if self.currentTime >= self.duration then
-                return true -- Done
-            end
-            return false
-        end,
-        
-        draw = function(self)
-            local progress = self.currentTime / self.duration
-            
-            -- Outer circle
-            love.graphics.setColor(1, 1, 0, 0.7 * (1 - progress))
-            love.graphics.circle("line", self.x, self.y, self.radius + progress * 30)
-            
-            -- Inner circle
-            love.graphics.setColor(1, 0.8, 0, 0.5 * (1 - progress))
-            love.graphics.circle("fill", self.x, self.y, self.radius * (1 - progress/2))
-            
-            -- Level up text
-            love.graphics.setColor(1, 1, 1, 1 - progress)
-            love.graphics.setFont(fonts.main)
-            local text = "Level " .. self.level
-            local textWidth = fonts.main:getWidth(text)
-            love.graphics.print(text, self.x - textWidth / 2, self.y - 50 - progress * 20)
-        end
-    }
-    
-    table.insert(gameState.effects, effect)
-end
-
--- Return the module
-return Hero 
+return Hero

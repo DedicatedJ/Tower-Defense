@@ -5,7 +5,7 @@
 -- NOTE: the purse (self.resources) is a placeholder and purchases only live
 -- in this screen instance: nothing is read from or written to the profile,
 -- and item effects are never applied (see purchaseItem). Hero gear is shown
--- as Coming soon (heroes do not fight in battle yet, see SOON_CATEGORIES).
+-- as Coming soon (gear effects need the economy update, see SOON_CATEGORIES).
 
 local ShopState = {}
 ShopState.__index = ShopState
@@ -26,7 +26,7 @@ local BODY = Theme.hex("#D6C4A4")
 -- treatment (hatch + SOON seal, no price, never buyable). The value is the
 -- reason shown on each card. Remove an entry when its effects exist.
 local SOON_CATEGORIES = {
-    Heroes = "Arrives when heroes join battles",
+    Heroes = "Arrives with the economy update",
 }
 local TAB_LABELS = { Heroes = "Hero Gear" }
 

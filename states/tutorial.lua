@@ -49,7 +49,7 @@ function TutorialState.new()
         },
         {
             title = "Choose Your Hero",
-            content = "Every faction has its own heroes. Pick a champion to lead your army; the War Camp shows their portrait and abilities before each battle.",
+            content = "Every faction has two heroes. Your champion fights beside the towers: press H or click it to move it, and cast its three abilities with Q, W and E.",
             illustration = "heroes",
         },
         {
@@ -245,9 +245,9 @@ end
 
 function Illustrations.heroes(self, cx, top, h)
     local heroes = {
-        { id = "paladin", faction = "radiant" },
-        { id = "necromancer", faction = "shadow" },
-        { id = "balance_mage", faction = "twilight" },
+        { id = "galahad", faction = "radiant" },
+        { id = "malachi", faction = "shadow" },
+        { id = "lyra", faction = "twilight" },
     }
     local pw, ph, gap = 86, 112, 176
     for i, hero in ipairs(heroes) do

@@ -78,40 +78,8 @@ local Factions = {
                     }
                 }
             }
-        },
-        heroes = {
-            {
-                id = "paladin",
-                name = "Paladin",
-                description = "A holy warrior who protects and heals allies",
-                cost = 500,
-                sprite = "sprites/heroes/radiant/paladin.png",
-                abilities = {
-                    {
-                        name = "Holy Light",
-                        description = "Heals nearby towers and deals damage to enemies",
-                        cooldown = 20,
-                        range = 150,
-                        damage = 30,
-                        healing = 50
-                    },
-                    {
-                        name = "Divine Shield",
-                        description = "Creates a protective barrier around the hero",
-                        cooldown = 30,
-                        duration = 8,
-                        damageReduction = 0.5
-                    },
-                    {
-                        name = "Judgment",
-                        description = "Deals massive holy damage to all enemies in range",
-                        cooldown = 45,
-                        range = 200,
-                        damage = 100
-                    }
-                }
-            }
         }
+
     },
     
     shadow = {
@@ -194,39 +162,8 @@ local Factions = {
                     }
                 }
             }
-        },
-        heroes = {
-            {
-                id = "necromancer",
-                name = "Necromancer",
-                description = "A dark mage who commands the forces of death",
-                cost = 500,
-                sprite = "sprites/heroes/shadow/necromancer.png",
-                abilities = {
-                    {
-                        name = "Death Bolt",
-                        description = "Fires a bolt of death energy",
-                        cooldown = 15,
-                        range = 200,
-                        damage = 40
-                    },
-                    {
-                        name = "Soul Harvest",
-                        description = "Steals life from all enemies in range",
-                        cooldown = 25,
-                        range = 150,
-                        lifeSteal = 0.4
-                    },
-                    {
-                        name = "Death Wave",
-                        description = "Releases a wave of death energy",
-                        cooldown = 40,
-                        range = 250,
-                        damage = 80
-                    }
-                }
-            }
         }
+
     },
     
     twilight = {
@@ -310,70 +247,15 @@ local Factions = {
                     }
                 }
             }
-        },
-        heroes = {
-            {
-                id = "balance_mage",
-                name = "Balance Mage",
-                description = "A spellcaster who harnesses both light and dark energies",
-                cost = 500,
-                sprite = "sprites/heroes/twilight/balance_mage.png",
-                abilities = {
-                    {
-                        name = "Twilight Bolt",
-                        description = "Fires a bolt of balanced energy",
-                        cooldown = 15,
-                        range = 200,
-                        damage = 35
-                    },
-                    {
-                        name = "Equilibrium",
-                        description = "Creates a field of balance that affects all units",
-                        cooldown = 25,
-                        range = 180,
-                        duration = 8
-                    },
-                    {
-                        name = "Cosmic Balance",
-                        description = "Unleashes the power of perfect harmony",
-                        cooldown = 40,
-                        range = 220,
-                        damage = 90
-                    }
-                }
-            },
-            {
-                id = "dream_walker",
-                name = "Dream Walker",
-                description = "A mystic who travels between realities",
-                cost = 550,
-                sprite = "sprites/heroes/twilight/dream_walker.png",
-                abilities = {
-                    {
-                        name = "Dream Shift",
-                        description = "Phase shifts through reality",
-                        cooldown = 12,
-                        range = 150,
-                        duration = 3
-                    },
-                    {
-                        name = "Astral Projection",
-                        description = "Creates an astral copy that attacks enemies",
-                        cooldown = 25,
-                        duration = 10,
-                        damage = 15
-                    },
-                    {
-                        name = "Reality Warp",
-                        description = "Warps reality around enemies",
-                        cooldown = 40,
-                        range = 200,
-                        effect = "confusion"
-                    }
-                }
-            }
         }
+
     }
 }
+
+-- Heroes live in data/heroes.lua (two per faction); each faction lists its own.
+local Heroes = require('data.heroes')
+for id, faction in pairs(Factions) do
+    faction.heroes = Heroes.forFaction(id)
+end
 
 return Factions 

@@ -578,13 +578,20 @@ function TowerInstance:attack(gameState)
     local dx, dy = targetX - x, targetY - y
     local angle = math.atan2(dy, dx)
     
+    -- Buffs (hero rallies, support towers) raise the shot's damage;
+    -- upgrades are applied when it lands (damageEnemy)
+    local damage = self.damage
+    for _, buff in pairs(self.buffs or {}) do
+        if buff.damageMod then damage = damage * buff.damageMod end
+    end
+
     -- Create projectile
     local projectile = {
         x = x,
         y = y,
         angle = angle,
         speed = self.projectileSpeed,
-        damage = self.damage,
+        damage = damage,
         type = self.projectileType,
         source = self,
         target = self.target,

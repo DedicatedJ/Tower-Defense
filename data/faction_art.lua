@@ -1,16 +1,7 @@
 -- Presentation data for factions and heroes: display titles, card blurbs
 -- and hero portraits. Gameplay data stays in data/factions.lua.
 --
--- Hero portraits: the painted portraits in assets/hero images/ are named
--- after the heroes in systems/faction.lua (Sir Galahad, Malachi, ...), but
--- the playable heroes come from data/factions.lua (paladin, necromancer, ...).
--- Each playable hero is matched to the portrait whose hero shares its
--- abilities:
---   paladin      -> Sir Galahad  (both have Holy Light and Divine Shield)
---   necromancer  -> Malachi      (both have Soul Harvest)
---   balance_mage -> Lyra         (Equilibrium / Equilibrium Wave)
---   dream_walker -> Zephyr       (Dream Shift / Dusk Shift)
--- Lady Celestia and Morgana have no playable hero in data/factions.lua yet.
+-- Hero portraits: one painted portrait per hero in data/heroes.lua.
 
 local FactionArt = {}
 
@@ -36,10 +27,12 @@ FactionArt.factions = {
 }
 
 FactionArt.portraits = {
-    paladin      = "assets/hero images/radiant order/Galahad/Sir Galahad.jpg",
-    necromancer  = "assets/hero images/shadow covenant/Malachi/Malachi.jpg",
-    balance_mage = "assets/hero images/twilight balance/Lyra/Lyra.jpg",
-    dream_walker = "assets/hero images/twilight balance/Zephyr/Zephyr.jpg",
+    galahad  = "assets/hero images/radiant order/Galahad/Sir Galahad.jpg",
+    celestia = "assets/hero images/radiant order/Celestia/Lady Celestia.jpg",
+    malachi  = "assets/hero images/shadow covenant/Malachi/Malachi.jpg",
+    morgana  = "assets/hero images/shadow covenant/Morgana/Morgana.jpg",
+    zephyr   = "assets/hero images/twilight balance/Zephyr/Zephyr.jpg",
+    lyra     = "assets/hero images/twilight balance/Lyra/Lyra.jpg",
 }
 
 -- Display title for a faction id or table ("radiant" -> "Radiant Order").
@@ -54,6 +47,9 @@ end
 -- Portrait path for a hero id or table, or nil.
 function FactionArt.portrait(hero)
     local id = type(hero) == "table" and hero.id or hero
+    if id and not FactionArt.portraits[id] then
+        id = require('data.heroes').legacy[id] or id
+    end
     return id and FactionArt.portraits[id] or nil
 end
 

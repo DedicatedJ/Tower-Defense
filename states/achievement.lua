@@ -29,7 +29,7 @@ local SCROLL_STEP = 48
 
 -- Achievements whose condition needs a feature that is not built yet.
 local SOON_IDS = {
-    hero_legend = "Heroes do not join battles yet",
+    hero_legend = "Hero levels are not built yet",
     tower_synergy = "Tower synergies are not built yet",
 }
 

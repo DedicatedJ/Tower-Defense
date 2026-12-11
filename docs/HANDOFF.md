@@ -17,6 +17,7 @@ menu -> tutorial | credits (overlays)
 launch -> splash -> menu (or load_game on first launch)
 menu -> achievements (overlay; shows definitions, nothing unlocks yet, see 2.5)
 unreachable: hero_select (superseded by faction_select)
+battle: H or click the champion, click the field to move it; Q / W / E cast abilities
 ```
 
 ## Suggested order of work
@@ -24,7 +25,7 @@ unreachable: hero_select (superseded by faction_select)
 1. **Save foundation** (section 1): one save API, settings that persist, slot handling. Everything else writes into it.
 2. **Campaign progression** (section 2): record wins, real per-level maps, unlocks from progress.
 3. **Economy** (section 3): one persistent currency; make shop and upgrades spend and keep it; wave rewards.
-4. **Heroes in battle** (section 4), **tower upgrade data** (section 3), **audio** (section 5).
+4. **Tower upgrade data** (section 3), **audio** (section 5). Heroes in battle are done (section 4).
 5. **Window scaling, tests, cleanup** (sections 6 to 8; window scaling is done).
 6. **UX follow-ups** (section 10.4).
 
@@ -67,8 +68,8 @@ unreachable: hero_select (superseded by faction_select)
 
 | # | Issue | Where | What to do | Size |
 |---|---|---|---|---|
-| 4.1 | Heroes never appear in battle. `initHero` is never called; it would also fail: `Hero.init()` is never run, `Hero.create` needs ids from a third roster (knight, mage, ranger...), and abilities in `data/factions.lua` have no `id` while `useAbility` dispatches on `ability.id`. | `states/game.lua` initHero; `systems/hero.lua` | Choose one hero roster, implement the ability handlers, spawn the hero in battle, add ability buttons to the HUD hero plate. | L |
-| 4.2 | Three incompatible hero rosters. `data/factions.lua` (paladin, necromancer, balance_mage, dream_walker) is what the screens use; `systems/faction.lua` has named heroes (Sir Galahad, Lady Celestia, Malachi, Morgana, Zephyr, Lyra) matching the portrait art; `systems/hero.lua` has a third set. Portraits are mapped by shared ability names in `data/faction_art.lua`; Celestia and Morgana are unused (Radiant and Shadow have only one hero). | `data/factions.lua`, `systems/faction.lua`, `systems/hero.lua`, `data/faction_art.lua` | Consolidate into one roster with two heroes per faction (matches the art and README). | M |
+| 4.1 | **Fixed.** The champion fights in every battle (`systems/hero.lua`). It starts on the road in front of the keep, strikes the nearest foe in range while standing, and walks where it is sent (H or click it, then click the field). Q / W / E cast its three abilities; each ability is a list of effects (nova, smite, strike, slow, stun, burn, hex, rally, empower, mend) read from `data/heroes.lua`, refuses with a reason when nothing is in reach, and goes on cooldown in game time. The HUD plate shows cooldown sweeps and an ability card on hover; the hub lists abilities with keys and cooldowns. Left over: the hero has no health, levels or gear (achievement `hero_legend` and shop Hero Gear stay Coming soon). | `systems/hero.lua`, `data/heroes.lua`, `states/game.lua` | Hero levels from battle kills; gear once the shop applies effects (3.2). | - |
+| 4.2 | **Fixed.** One roster: `data/heroes.lua`, two heroes per faction, one per portrait (Sir Galahad, Lady Celestia, Malachi, Morgana, Zephyr, Lyra). `data/factions.lua` lists them per faction. Saved ids from older profiles (paladin, necromancer, balance_mage, dream_walker) map to the hero with the same portrait (`Heroes.legacy`). `systems/faction.lua` (old roster) is now used only by the broken tests (7.1); delete it with them. | | | |
 | 4.3 | Faction towers are placeholders. `FACTION_TOWER_SETS` maps radiant/shadow/twilight to the generic HUMAN/ELF/DWARF sets; the faction towers in `data/factions.lua` (Holy Guardian, Light Bringer, Soul Harvester, Void Walker, Balance Keeper, Harmony Weaver) are unused and have no sprites. | `states/game.lua` FACTION_TOWER_SETS / `GameState.towersFor` | Build the real faction tower sets (likely from `sprites/towers/{magic,melee,ranged}/`). | M-L |
 | 4.4 | `Tower.getTowersByFaction` gives Twilight the Radiant towers (`("twilight"):find("light")` matches first) and duplicates `FACTION_TOWER_SETS` with different ids. | `systems/tower.lua` (~229-308) | Delete it; use `GameState.towersFor` everywhere. | S |
 
@@ -77,7 +78,7 @@ unreachable: hero_select (superseded by faction_select)
 | # | Issue | Where | What to do | Size |
 |---|---|---|---|---|
 | 5.1 | Bombard splash hits its target twice at full damage (direct hit plus radius pass). `aoeDamageMultiplier` (0.5) and the distance falloff are ignored. Measured: base 25 dealt 50 to the target. | `systems/tower.lua` (~639-735) | Exclude the primary target from the splash; apply multiplier and falloff. | S |
-| 5.2 | Tower buffs never change damage (projectile uses `self.damage`, not `totalDamage`). Harmless until support towers exist. | `systems/tower.lua` (~452-587) | Use the buffed value. | S |
+| 5.2 | **Fixed.** Shots carry buff damage (hero rallies); upgrades still apply on impact. | | | |
 | 5.3 | Enemy data is placeholder: animation data unused, no special abilities (necromancer does not summon, dragon walks the ground path), `attacking` state never plays. `wave.lua` armor/magicResist unused; reward field named `reward` vs `value`. | `systems/enemy.lua`; `systems/wave.lua` | Implement or trim. | M |
 | 5.4 | **Partly fixed:** interface cues (hover, click, back, error, build, sell, coin, horn, bell, fanfare, dirge) are synthesized in `systems/sfx.lua` and follow the volume channels. The file problems below remain. Audio is mostly silent. Code loads `sounds/music/...` but the folder is `sounds/Music` (fails on Linux and in .love builds). Five sfx files it loads do not exist (`enemy_death`, `player_damage`, `hero_ability`, `purchase`, `level_up`); existing ones (`shot_*`, `enemy_hit`, `enemy_die`, `game_over`, `victory`, `tower_upgrade`) are never loaded. Towers play names that are not loaded (`bowShot`, `cannonFire`, `magicCast`). No battle/victory/defeat music; music never loops. Missing sounds fail silently. | `main.lua` initSounds/playSound; `systems/tower.lua` (~810-823) | Fix the folder case, map existing files to the names the code plays, add battle and result music, loop music. | S-M |
 | 5.5 | **Fixed.** 1x / 2x / 3x speed (F, RB, or the top-bar control) with simulation sub-stepping. | | | |
@@ -179,12 +180,11 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 
 | Coming soon marker | Where | Remove when |
 |---|---|---|
-| Hero abilities panel; battle hero plate | `states/hub.lua`, `states/game.lua` hero plate | 4.1 |
-| Hero Gear tab | `states/shop.lua` `SOON_CATEGORIES` | 4.1 and 3.2 |
+| Hero Gear tab | `states/shop.lua` `SOON_CATEGORIES` | 3.2 (gear effects on the hero) |
 | Shop footer note | `states/shop.lua` | 3.1 and 3.2 |
 | Tower rank track; Upgrade disabled | `states/tower_upgrade.lua`, battle tower card | 3.3 |
 | Prestige card and hub stat | `states/menu.lua`, `states/hub.lua` | 2.4 |
-| Achievements banner, `hero_legend` / `tower_synergy` | `states/achievement.lua` `SOON_IDS` | 2.5, 4.1 |
+| Achievements banner, `hero_legend` / `tower_synergy` | `states/achievement.lua` `SOON_IDS` | 2.5; hero levels for `hero_legend` |
 
 ### 10.4 Still missing
 

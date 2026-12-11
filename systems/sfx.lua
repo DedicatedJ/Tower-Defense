@@ -4,7 +4,7 @@
 --   Sfx.play("click")
 --
 -- Cues: hover, click, back, error, build, sell, coin, horn, bell,
---       fanfare, dirge, select
+--       fanfare, dirge, select, cast
 
 local Prefs = require 'systems.prefs'
 
@@ -15,7 +15,7 @@ local sources = {}
 local channelOf = {
     hover = "interface", click = "interface", back = "interface", error = "interface", select = "interface",
     build = "effects", sell = "effects", coin = "effects", horn = "effects", bell = "effects",
-    fanfare = "effects", dirge = "effects",
+    fanfare = "effects", dirge = "effects", cast = "effects",
 }
 local lastPlay = {}
 
@@ -75,6 +75,9 @@ local function build()
         fanfare = function() return render(1.4, {
             { 392, 0, 0.18, 0.28, "horn" }, { 523, 0.18, 0.18, 0.28, "horn" },
             { 659, 0.36, 0.18, 0.28, "horn" }, { 784, 0.54, 0.8, 0.32, "horn", 0, 3 } }) end,
+        cast   = function() return render(0.5, {
+            { 523, 0, 0.35, 0.2, "sine", 260 }, { 784, 0.05, 0.4, 0.16, "sine", 390 },
+            { 1046, 0.1, 0.4, 0.1, "tri", 0, 5 } }, { 0, 0.12, 0.12 }) end,
         dirge  = function() return render(1.4, {
             { 330, 0, 0.4, 0.28, "horn" }, { 294, 0.4, 0.4, 0.28, "horn" }, { 220, 0.8, 0.6, 0.3, "horn", 0, 3 } }) end,
     }

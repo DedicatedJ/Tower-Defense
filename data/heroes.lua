@@ -1,0 +1,218 @@
+-- The champions: two per faction, one per painted portrait in
+-- assets/hero images/. This is the only hero roster; data/factions.lua
+-- lists each faction's heroes from here, and systems/hero.lua runs them in
+-- battle.
+--
+-- Units are battle units: distances in map pixels (one grid cell is 32),
+-- times in game seconds (they run faster at 2x and 3x speed).
+--
+-- attack    the hero's own strike at the nearest foe in range
+--           { damage, range, interval [, slow, slowTime] }
+-- abilities three, on Q / W / E. Each has a cooldown and a list of
+--           effects applied around the hero when cast:
+--   nova     { damage, radius }             hit every foe in the radius
+--   smite    { damage, range [, stun] }      the toughest foe in range
+--   strike   { damage, radius, count [, gold] }  the nearest `count` foes;
+--                                            gold per foe hit
+--   slow     { amount, time, radius }       amount 0..1 of speed removed
+--   stun     { time, radius [, count] }     foes stop walking
+--   burn     { dps, time, radius }          damage over time
+--   hex      { mult, time, radius }         foes take `mult` times damage
+--   rally    { radius | all, damage, rate, time }  towers hit harder
+--                                            (damage x) and fire faster (rate x)
+--   empower  { damage, rate, time [, bounty] }  the hero's own strike;
+--                                            bounty multiplies kill gold
+--   mend     { lives }                      restore lives (up to the level's start)
+
+local Heroes = {}
+
+Heroes.list = {
+    -- Radiant Order
+    {
+        id = "galahad",
+        faction = "radiant",
+        name = "Sir Galahad",
+        role = "Guardian knight",
+        description = "A knight of the dawn who fights at the front and steadies every tower around him.",
+        attack = { damage = 24, range = 80, interval = 0.8 },
+        color = { 1.0, 0.86, 0.45 },
+        abilities = {
+            {
+                id = "holy_light", name = "Holy Light", cooldown = 18,
+                description = "Burst of light: 45 damage to nearby foes and 1 life restored.",
+                effects = { { kind = "nova", damage = 45, radius = 110 }, { kind = "mend", lives = 1 } },
+            },
+            {
+                id = "aegis_of_dawn", name = "Aegis of Dawn", cooldown = 26,
+                description = "Towers near him fire 40% faster for 8 seconds.",
+                effects = { { kind = "rally", radius = 160, rate = 1.4, time = 8 } },
+            },
+            {
+                id = "judgment", name = "Judgment", cooldown = 45,
+                description = "Strikes the toughest foe in reach for 320 damage and stuns it.",
+                effects = { { kind = "smite", damage = 320, range = 260, stun = 2 } },
+            },
+        },
+    },
+    {
+        id = "celestia",
+        faction = "radiant",
+        name = "Lady Celestia",
+        role = "Healer and light mage",
+        description = "A priestess of the sun who burns the dead and keeps the keep standing.",
+        attack = { damage = 14, range = 150, interval = 0.7 },
+        color = { 1.0, 0.95, 0.7 },
+        abilities = {
+            {
+                id = "radiant_burst", name = "Radiant Burst", cooldown = 14,
+                description = "40 damage to every foe close to her.",
+                effects = { { kind = "nova", damage = 40, radius = 120 } },
+            },
+            {
+                id = "purifying_flame", name = "Purifying Flame", cooldown = 22,
+                description = "Sets nearby foes ablaze: 20 damage a second for 5 seconds.",
+                effects = { { kind = "burn", dps = 20, time = 5, radius = 130 } },
+            },
+            {
+                id = "lights_blessing", name = "Light's Blessing", cooldown = 50,
+                description = "Restores 3 lives; nearby towers deal 30% more damage for 10 seconds.",
+                effects = { { kind = "mend", lives = 3 }, { kind = "rally", radius = 180, damage = 1.3, time = 10 } },
+            },
+        },
+    },
+
+    -- Shadow Covenant
+    {
+        id = "malachi",
+        faction = "shadow",
+        name = "Malachi",
+        role = "Soul reaper",
+        description = "A necromancer who rots the living where they stand and turns their souls to gold.",
+        attack = { damage = 12, range = 140, interval = 0.6 },
+        color = { 0.62, 0.95, 0.55 },
+        abilities = {
+            {
+                id = "necrotic_aura", name = "Necrotic Aura", cooldown = 16,
+                description = "Rot spreads around him: 12 damage a second and 25% slower for 6 seconds.",
+                effects = { { kind = "burn", dps = 12, time = 6, radius = 120 }, { kind = "slow", amount = 0.25, time = 6, radius = 120 } },
+            },
+            {
+                id = "soul_harvest", name = "Soul Harvest", cooldown = 24,
+                description = "Rips 45 damage from up to 6 nearby foes and 3 gold from each.",
+                effects = { { kind = "strike", damage = 45, radius = 170, count = 6, gold = 3 } },
+            },
+            {
+                id = "dark_ritual", name = "Dark Ritual", cooldown = 45,
+                description = "For 8 seconds his strikes hit 3 times as hard, twice as fast, and kills pay double.",
+                effects = { { kind = "empower", damage = 3, rate = 2, time = 8, bounty = 2 } },
+            },
+        },
+    },
+    {
+        id = "morgana",
+        faction = "shadow",
+        name = "Morgana",
+        role = "Hexer and binder",
+        description = "A witch of the covenant whose curses hold the enemy in place for the towers.",
+        attack = { damage = 10, range = 150, interval = 0.8, slow = 0.2, slowTime = 1.2 },
+        color = { 0.8, 0.55, 1.0 },
+        abilities = {
+            {
+                id = "veil_of_despair", name = "Veil of Despair", cooldown = 15,
+                description = "Foes near her walk 45% slower for 4 seconds.",
+                effects = { { kind = "slow", amount = 0.45, time = 4, radius = 140 } },
+            },
+            {
+                id = "dark_binding", name = "Dark Binding", cooldown = 24,
+                description = "Binds up to 5 foes in place for 2.5 seconds and deals 30 damage.",
+                effects = { { kind = "stun", time = 2.5, radius = 150, count = 5 }, { kind = "strike", damage = 30, radius = 150, count = 5 } },
+            },
+            {
+                id = "soul_shackles", name = "Soul Shackles", cooldown = 45,
+                description = "Chains every foe in reach for 2 seconds; they take 50% more damage for 6.",
+                effects = { { kind = "stun", time = 2, radius = 220 }, { kind = "hex", mult = 1.5, time = 6, radius = 220 } },
+            },
+        },
+    },
+
+    -- Twilight Balance
+    {
+        id = "zephyr",
+        faction = "twilight",
+        name = "Zephyr",
+        role = "Storm duelist",
+        description = "A wanderer of dusk who switches between fire and frost faster than foes can follow.",
+        attack = { damage = 18, range = 110, interval = 0.5 },
+        color = { 0.55, 0.85, 1.0 },
+        abilities = {
+            {
+                id = "dusk_shift", name = "Dusk Shift", cooldown = 14,
+                description = "Strikes twice as fast and 50% harder for 6 seconds.",
+                effects = { { kind = "empower", damage = 1.5, rate = 2, time = 6 } },
+            },
+            {
+                id = "elemental_burst", name = "Elemental Burst", cooldown = 20,
+                description = "Fire and frost: 50 damage nearby and foes slowed by half for 2 seconds.",
+                effects = { { kind = "nova", damage = 50, radius = 120 }, { kind = "slow", amount = 0.5, time = 2, radius = 120 } },
+            },
+            {
+                id = "primal_storm", name = "Primal Storm", cooldown = 45,
+                description = "A storm of 120 damage across a wide area that stuns for 1.5 seconds.",
+                effects = { { kind = "nova", damage = 120, radius = 200 }, { kind = "stun", time = 1.5, radius = 200 } },
+            },
+        },
+    },
+    {
+        id = "lyra",
+        faction = "twilight",
+        name = "Lyra",
+        role = "Harmony weaver",
+        description = "A singer of the balance whose songs make towers sharper and enemies frail.",
+        attack = { damage = 10, range = 160, interval = 0.8 },
+        color = { 1.0, 0.7, 0.95 },
+        abilities = {
+            {
+                id = "equilibrium_wave", name = "Equilibrium Wave", cooldown = 18,
+                description = "Towers near her deal 30% more damage and fire 30% faster for 8 seconds.",
+                effects = { { kind = "rally", radius = 180, damage = 1.3, rate = 1.3, time = 8 } },
+            },
+            {
+                id = "discord", name = "Discord", cooldown = 22,
+                description = "Foes near her take 40% more damage from everything for 6 seconds.",
+                effects = { { kind = "hex", mult = 1.4, time = 6, radius = 150 } },
+            },
+            {
+                id = "perfect_harmony", name = "Perfect Harmony", cooldown = 50,
+                description = "Every tower on the field fires 50% faster for 10 seconds; restores 1 life.",
+                effects = { { kind = "rally", all = true, rate = 1.5, time = 10 }, { kind = "mend", lives = 1 } },
+            },
+        },
+    },
+}
+
+-- Ids saved by earlier versions (one hero per faction) map to the hero that
+-- shares their portrait.
+Heroes.legacy = {
+    paladin = "galahad",
+    necromancer = "malachi",
+    balance_mage = "lyra",
+    dream_walker = "zephyr",
+}
+
+Heroes.byId = {}
+for _, h in ipairs(Heroes.list) do Heroes.byId[h.id] = h end
+
+function Heroes.get(id)
+    if type(id) ~= "string" then return nil end
+    return Heroes.byId[id] or Heroes.byId[Heroes.legacy[id] or ""]
+end
+
+function Heroes.forFaction(factionId)
+    local out = {}
+    for _, h in ipairs(Heroes.list) do
+        if h.faction == factionId then out[#out + 1] = h end
+    end
+    return out
+end
+
+return Heroes

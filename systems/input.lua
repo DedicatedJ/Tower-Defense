@@ -23,6 +23,7 @@ Input.actions = {
     { id = "ability1",  name = "Hero ability 1",        key = "q",      pad = "LB" },
     { id = "ability2",  name = "Hero ability 2",        key = "w",      pad = "Not mapped" },
     { id = "ability3",  name = "Hero ability 3",        key = "e",      pad = "Not mapped" },
+    { id = "hero",      name = "Select champion",       key = "h",      pad = "Not mapped" },
     { id = "upgrade",   name = "Upgrade tower",         key = "u",      pad = "Not mapped" },
     { id = "sell",      name = "Sell tower",            key = "s",      pad = "X" },
     { id = "nextTower", name = "Next tower on the map", key = "tab",    pad = "RS" },

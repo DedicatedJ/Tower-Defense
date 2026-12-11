@@ -85,7 +85,7 @@ function HubState:layout()
             table.insert(self.abilities, {
                 name = ability.name or "?",
                 cooldown = ability.cooldown,
-                lines = Theme.wrap(ability.description or "", descFont, 332),
+                lines = Theme.wrap(ability.description or "", descFont, 318),
             })
         end
     end
@@ -269,36 +269,34 @@ function HubState:drawChampion()
         y = y + 19
     end
 
-    -- Abilities: heroes do not fight in battle yet, so the hero's
-    -- abilities are shown as Coming soon (hatched, SOON seal, muted, never
-    -- clickable). Remove the treatment once heroes join battles.
+    -- Abilities, cast in battle with their keys
     local cx = r.x + r.width / 2
     Theme.divider(cx, r.y + 248, 150, { 0.83, 0.67, 0.31, 0.7 })
     Theme.setColor(Theme.colors.gold)
     Theme.printTracked("ABILITIES", r.x + 24, r.y + 266, Theme.font("capsSemi", 12), 2.4)
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print("Heroes do not join battles yet", r.x + r.width - 24, r.y + 263, Theme.font("italic", 15), "right")
+    Theme.print(hero.role or "", r.x + r.width - 24, r.y + 263, Theme.font("italic", 15), "right")
 
     local bx, by, bw, bh = r.x + 16, r.y + 292, r.width - 32, r.height - 292 - 16
-    Theme.hatch(bx, by, bw, bh, 14)
+    Theme.solid(bx, by, bw, bh, 14, { 0.08, 0.055, 0.035, 0.45 })
     Theme.outline(bx, by, bw, bh, 14, { 0.94, 0.82, 0.48, 0.3 }, 1.5)
     local abilityFont = Theme.font("caps", 14)
+    local Input = require 'systems.input'
     y = by + 14
-    for _, ability in ipairs(self.abilities) do
-        Theme.diamond(bx + 16, y + 9, 4, { 0.54, 0.48, 0.37, 1 })
-        Theme.setColor(Theme.colors.textMuted)
-        Theme.printTracked(ability.name:upper(), bx + 30, y, abilityFont, 0.8)
-        Theme.setColor(Theme.hex("#D6C4A4"), 0.6)
-        for i = 1, math.min(#ability.lines, 2) do
-            Theme.print(ability.lines[i], bx + 30, y + 20 + (i - 1) * 18, descFont)
+    for i, ability in ipairs(self.abilities) do
+        Theme.keycap(Input.label("ability" .. i), bx + 12, y + 1, { size = 10, height = 18, minWidth = 18 })
+        Theme.setColor(Theme.colors.textBright)
+        Theme.printTracked(ability.name:upper(), bx + 38, y, abilityFont, 0.8)
+        if ability.cooldown then
+            Theme.setColor(Theme.colors.textMuted)
+            Theme.print(ability.cooldown .. "s cooldown", bx + bw - 14, y, Theme.font("italic", 14), "right")
+        end
+        Theme.setColor(Theme.hex("#D6C4A4"))
+        for k = 1, math.min(#ability.lines, 2) do
+            Theme.print(ability.lines[k], bx + 38, y + 20 + (k - 1) * 18, descFont)
         end
         y = y + 74
     end
-    if #self.abilities == 0 then
-        Theme.setColor(Theme.colors.textMuted)
-        Theme.print("Abilities arrive in a later update", bx + bw / 2, by + bh / 2 - 10, Theme.font("italic", 16), "center")
-    end
-    Theme.soonSeal(bx + bw - 8, by + 8, 17)
     love.graphics.setColor(1, 1, 1, 1)
 end
 

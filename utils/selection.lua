@@ -30,14 +30,18 @@ function Selection.resolveHero(faction, hero)
     if type(hero) == 'table' then
         return hero
     end
-    if type(hero) == 'string' and type(faction) == 'table' and faction.heroes then
+    if type(hero) ~= 'string' then return nil end
+    -- Profiles from earlier versions saved ids that were renamed
+    local Heroes = require('data.heroes')
+    hero = Heroes.legacy[hero] or hero
+    if type(faction) == 'table' and faction.heroes then
         for _, h in ipairs(faction.heroes) do
             if h.id == hero or h.name == hero then
                 return h
             end
         end
     end
-    return nil
+    return Heroes.get(hero)
 end
 
 return Selection

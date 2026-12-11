@@ -2,30 +2,15 @@
 require('systems.web').install()
 
 local Gamestate = require 'libs.hump.gamestate'
-local Timer = require 'libs.hump.timer'
-
--- Load states
+-- Screens load on demand (each requires the ones it opens)
 local SplashState = require 'states.splash'
-local MenuState = require 'states.menu'
-local GameState = require 'states.game'
-local PauseState = require 'states.pause'
-local SettingsState = require 'states.settings'
-local TutorialState = require 'states.tutorial'
-local CreditsState = require 'states.credits'
-local AchievementState = require 'states.achievement'
-local FactionSelectState = require 'states.faction_select'
-local HeroSelectState = require 'states.hero_select'
-local LoadGameState = require 'states.load_game'
 
--- Load systems
 local Save = require 'systems.save'
-local UI = require 'systems.ui'
 local Error = require 'utils.error'
 local Prefs = require 'systems.prefs'
 local Input = require 'systems.input'
 local Sfx = require 'systems.sfx'
 local Music = require 'systems.music'
-local Theme = require 'systems.theme'
 
 ------------------------------------------------------------------------
 -- Screen transitions: every Gamestate.switch crossfades from a snapshot of
@@ -69,48 +54,11 @@ do
     end
 end
 
--- Global game state
-gameState = {
-    resources = 100,
-    lives = 3,
-    currentWave = 0,
-    totalWaves = 10,
-    towers = {},
-    enemies = {},
-    projectiles = {},
-    selectedTower = nil,
-    hero = nil,
-    selectedFaction = nil,
-    settings = {
-        musicVolume = 1.0,
-        sfxVolume = 1.0,
-        showTutorial = true,
-        fullscreen = false
-    }
-}
-
--- Global fonts
-fonts = {
-    main = nil,
-    title = nil
-}
-
 function love.load()
-    -- Initialize fonts from the fonts folder
-    local success, error = pcall(function()
-        fonts.main = love.graphics.newFont("fonts/main.ttf", 14)
-        fonts.title = love.graphics.newFont("fonts/title.ttf", 32)
-    end)
-    
-    if not success then
-        print("Warning: Could not load custom fonts, using defaults instead. Error: " .. error)
-        fonts.main = love.graphics.newFont(14)
-        fonts.title = love.graphics.newFont(32)
-    end
-    
-    -- Set default font
-    love.graphics.setFont(fonts.main)
-    
+    -- Default font for anything drawn before a screen picks its own
+    local okFont, font = pcall(love.graphics.newFont, "fonts/main.ttf", 14)
+    love.graphics.setFont(okFont and font or love.graphics.newFont(14))
+
     -- Initialize random seed
     love.math.setRandomSeed(os.time())
     
@@ -320,25 +268,3 @@ function love.gamepadreleased(joystick, button)
         Gamestate.current():keyreleased(key)
     end
 end
-
--- Global helpers kept for older callers: music goes to systems/music.lua,
--- effects to the matching Sfx cue.
-local OLD_SFX = { buttonClick = "click", towerPlace = "build", towerSell = "sell",
-    waveStart = "horn", purchase = "coin", levelUp = "fanfare", prestige = "fanfare",
-    heroAbility = "cast", enemyDeath = "kill", playerDamage = "bell" }
-function playSound(soundType, soundName)
-    if soundType == 'music' then
-        Music.play(soundName)
-    else
-        Sfx.play(OLD_SFX[soundName] or soundName)
-    end
-end
-
-function stopSound(soundType, soundName)
-    if soundType == 'music' and Music.current() == soundName then Music.play(nil) end
-end
-
-function setVolume(soundType, volume)
-    Prefs.set(soundType == 'music' and 'musicVolume' or 'effectsVolume', volume)
-    Prefs.applyAudio()
-end 

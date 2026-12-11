@@ -1,11 +1,8 @@
 local Tower = {
-    types = {},
-    factionTowers = {}
+    types = {}
 }
 
 -- Dependencies
-local Error = require 'utils.error'
-local Bump = require 'libs.bump.bump'
 local Timer = require 'libs.hump.timer'
 
 -- Tower class
@@ -312,88 +309,6 @@ function Tower.createDefaultProjectileSprite(color)
     return canvas
 end
 
--- Get all towers for a specific faction
-function Tower.getTowersByFaction(faction)
-    if not Tower.initialized then
-        Tower.init()
-    end
-    
-    if not faction then
-        print("ERROR: Faction is nil in getTowersByFaction")
-        -- Return basic towers as fallback
-        return {
-            {
-                id = "basic_archer",
-                name = "Archer Tower",
-                description = "Basic tower with medium range",
-                cost = 100,
-                damage = 10,
-                range = 150,
-                attackSpeed = 1.0
-            },
-            {
-                id = "basic_cannon",
-                name = "Cannon Tower",
-                description = "Slow but powerful tower",
-                cost = 150,
-                damage = 30,
-                range = 120,
-                attackSpeed = 2.0
-            }
-        }
-    end
-    
-    -- Try to find by faction id first
-    local factionId = faction.id
-    if not factionId and faction.name then
-        -- Try to use lowercase name as fallback
-        factionId = string.lower(faction.name)
-    end
-    
-    print("Getting towers for faction: " .. tostring(factionId))
-    
-    -- Get faction towers
-    local factionTowers = {}
-    
-    if factionId == "radiant" or factionId:find("radiant") or factionId:find("light") then
-        factionTowers = Tower.HUMAN
-    elseif factionId == "shadow" or factionId:find("shadow") or factionId:find("dark") then
-        factionTowers = Tower.ELF
-    elseif factionId == "twilight" or factionId:find("twilight") or factionId:find("balance") then
-        factionTowers = Tower.DWARF
-    else
-        -- Return a mix of basic towers as fallback
-        factionTowers = {
-            Tower.HUMAN.archer_tower,
-            Tower.ELF.magic_tower,
-            Tower.DWARF.bombard_tower
-        }
-    end
-    
-    -- Convert to array
-    local result = {}
-    for id, tower in pairs(factionTowers) do
-        if type(tower) == "table" then
-            -- Clone the tower data
-            local towerCopy = {}
-            for k, v in pairs(tower) do
-                towerCopy[k] = v
-            end
-            
-            -- Ensure id is set from key if not present
-            if not towerCopy.id then
-                towerCopy.id = id
-            end
-            
-            table.insert(result, towerCopy)
-        end
-    end
-    
-    print("Found " .. #result .. " towers for faction " .. tostring(factionId))
-    
-    return result
-end
-
 -- Create a new tower instance
 function Tower.create(towerType, gridX, gridY, tileSize)
     if not Tower.initialized then
@@ -465,54 +380,6 @@ function Tower.create(towerType, gridX, gridY, tileSize)
     
     print("Tower created successfully")
     return instance
-end
-
--- Draw tower preview during placement
-function Tower.drawPreview(towerType, x, y)
-    if not Tower.initialized then
-        Tower.init()
-    end
-    
-    -- Find tower data
-    local towerData = nil
-    
-    -- Search through all factions
-    for _, faction in pairs({Tower.HUMAN, Tower.ELF, Tower.DWARF}) do
-        for id, tower in pairs(faction) do
-            if id == towerType or tower.id == towerType then
-                towerData = tower
-                break
-            end
-        end
-        if towerData then break end
-    end
-    
-    if not towerData then
-        -- Draw default preview
-        love.graphics.setColor(0.7, 0.7, 0.7, 0.5)
-        love.graphics.rectangle("fill", x, y, 32, 32)
-        return
-    end
-    
-    -- Draw tower sprite or placeholder
-    local sprite = Tower.sprites and Tower.sprites[towerType]
-    
-    if sprite then
-        love.graphics.setColor(1, 1, 1, 0.7)
-        love.graphics.draw(sprite, x + 16, y + 16, 0, 1, 1, sprite:getWidth() / 2, sprite:getHeight() / 2)
-    else
-        -- Draw placeholder
-        love.graphics.setColor(0.7, 0.7, 0.7, 0.5)
-        love.graphics.rectangle("fill", x, y, 32, 32)
-    end
-    
-    -- Draw range indicator
-    if towerData.range then
-        love.graphics.setColor(0, 0.5, 0.8, 0.2)
-        love.graphics.circle("fill", x + 16, y + 16, towerData.range)
-        love.graphics.setColor(0, 0.7, 1, 0.5)
-        love.graphics.circle("line", x + 16, y + 16, towerData.range)
-    end
 end
 
 -- Tower instance methods
@@ -735,18 +602,8 @@ function TowerInstance:attack(gameState)
         -- Apply upgrades to projectile
         appliedUpgrades = self.appliedUpgrades,
         
-        -- Cone attack for flamethrower
-        coneAngle = self.coneAngle,
-        
         -- Update projectile logic
         update = function(self, dt, gameState)
-            -- Special case for flamethrower - damage all enemies in cone immediately
-            if self.type == "flame" then
-                self:damageEnemiesInCone(gameState)
-                self.destroyed = true
-                return
-            end
-            
             -- Home in on the target while it is alive, so moving enemies
             -- can't sidestep a shot that was aimed at their old position
             local t = self.target
@@ -758,11 +615,15 @@ function TowerInstance:attack(gameState)
             self.x = self.x + math.cos(self.angle) * self.speed * dt
             self.y = self.y + math.sin(self.angle) * self.speed * dt
             
-            -- Check if projectile is out of bounds
-            if self.x < 0 or self.x > love.graphics.getWidth() or
-               self.y < 0 or self.y > love.graphics.getHeight() then
-                self.destroyed = true
-                return
+            -- Gone once it leaves the map (world coordinates, any window size)
+            local grid, ts = gameState.grid, gameState.tileSize
+            if grid and grid[1] and ts then
+                local m = ts
+                if self.x < -m or self.x > #grid[1] * ts + m or
+                   self.y < -m or self.y > #grid * ts + m then
+                    self.destroyed = true
+                    return
+                end
             end
             
             -- Check for collision with enemies
@@ -773,10 +634,7 @@ function TowerInstance:attack(gameState)
                         -- Hit enemy
                         self:damageEnemy(enemy, gameState)
                         
-                        -- Destroy projectile unless it's a penetrating type
-                        if self.type ~= "nature" then
-                            self.destroyed = true
-                        end
+                        self.destroyed = true
                         
                         -- AOE damage
                         if self.aoeRadius then
@@ -950,39 +808,6 @@ function TowerInstance:attack(gameState)
             if gameState.effects then
                 table.insert(gameState.effects, effect)
             end
-        end,
-        
-        -- Damage enemies in cone (for flamethrower)
-        damageEnemiesInCone = function(self, gameState)
-            -- Calculate cone angle with upgrades
-            local totalConeAngle = self.coneAngle
-            for _, upgrade in ipairs(self.appliedUpgrades) do
-                if upgrade.coneAngleMod then
-                    totalConeAngle = totalConeAngle * upgrade.coneAngleMod
-                end
-            end
-            
-            -- Convert to radians and half-angle
-            local halfAngle = math.rad(totalConeAngle) / 2
-            
-            -- Get tower position
-            local x, y = self.x, self.y
-            
-            for _, enemy in ipairs(gameState.enemies) do
-                if not enemy.dead and not enemy.reachedEnd then
-                    local dx, dy = enemy.x - x, enemy.y - y
-                    local dist = math.sqrt(dx*dx + dy*dy)
-                    
-                    if dist <= self.source.range then
-                        local angle = math.atan2(dy, dx)
-                        local angleDiff = math.abs((angle - self.angle + math.pi) % (2 * math.pi) - math.pi)
-                        
-                        if angleDiff <= halfAngle then
-                            self:damageEnemy(enemy, gameState)
-                        end
-                    end
-                end
-            end
         end
     }
     
@@ -1066,17 +891,6 @@ function Tower.drawIcon(id, x, y, boxW, boxH)
     return false
 end
 
--- Range circle, drawn by the game only for the hovered or selected tower
-function TowerInstance:drawRange()
-    if not self.range then return end
-    local cx, cy = self:getCenter()
-    love.graphics.setColor(0.2, 0.5, 0.8, 0.15)
-    love.graphics.circle("fill", cx, cy, self.range)
-    love.graphics.setColor(0.2, 0.5, 0.8, 0.5)
-    love.graphics.circle("line", cx, cy, self.range)
-    love.graphics.setColor(1, 1, 1, 1)
-end
-
 -- True while a Holy Guardian's aura covers this tower
 function TowerInstance:isBlessed()
     for _, buff in pairs(self.buffs or {}) do
@@ -1131,111 +945,6 @@ function TowerInstance:draw()
     
     -- Reset color
     love.graphics.setColor(1, 1, 1, 1)
-end
-
--- Upgrade the tower
-function TowerInstance:upgrade(upgradeIndex)
-    if not self.upgrades then return false end
-    
-    local upgrade = self.upgrades[upgradeIndex]
-    if not upgrade then return false end
-    
-    -- Check if this upgrade is already applied
-    for _, appliedUpgrade in ipairs(self.appliedUpgrades) do
-        if appliedUpgrade.name == upgrade.name then
-            return false
-        end
-    end
-    
-    -- Apply the upgrade
-    table.insert(self.appliedUpgrades, upgrade)
-    self.upgradeLevel = self.upgradeLevel + 1
-    
-    return true, upgrade.cost
-end
-
--- Get available upgrades for this tower
-function TowerInstance:getAvailableUpgrades()
-    if not self.upgrades then return {} end
-    
-    local availableUpgrades = {}
-    
-    for i, upgrade in ipairs(self.upgrades) do
-        local alreadyApplied = false
-        
-        -- Check if this upgrade is already applied
-        for _, appliedUpgrade in ipairs(self.appliedUpgrades) do
-            if appliedUpgrade.name == upgrade.name then
-                alreadyApplied = true
-                break
-            end
-        end
-        
-        if not alreadyApplied then
-            table.insert(availableUpgrades, {
-                index = i,
-                name = upgrade.name,
-                description = upgrade.description,
-                cost = upgrade.cost
-            })
-        end
-    end
-    
-    return availableUpgrades
-end
-
--- Get tower info for display
-function TowerInstance:getInfo()
-    -- Calculate total stats with upgrades and buffs
-    local totalDamage = self.damage
-    local totalRange = self.range
-    local totalAttackSpeed = self.attackSpeed
-    
-    -- Apply upgrades
-    for _, upgrade in ipairs(self.appliedUpgrades) do
-        if upgrade.damageMod then
-            totalDamage = totalDamage * upgrade.damageMod
-        end
-        if upgrade.rangeMod then
-            totalRange = totalRange * upgrade.rangeMod
-        end
-        if upgrade.attackSpeedMod then
-            totalAttackSpeed = totalAttackSpeed / upgrade.attackSpeedMod
-        end
-    end
-    
-    -- Apply buffs
-    for _, buff in pairs(self.buffs) do
-        if buff.damageMod then
-            totalDamage = totalDamage * buff.damageMod
-        end
-        if buff.rangeMod then
-            totalRange = totalRange * buff.rangeMod
-        end
-        if buff.attackSpeedMod then
-            totalAttackSpeed = totalAttackSpeed / buff.attackSpeedMod
-        end
-    end
-    
-    return {
-        name = self.name,
-        description = self.description,
-        level = self.upgradeLevel + 1,
-        damage = math.floor(totalDamage),
-        range = math.floor(totalRange),
-        attackSpeed = string.format("%.2f", math.floor(1 / totalAttackSpeed * 100) / 100),
-        upgrades = self:getAvailableUpgrades(),
-        special = {
-            aoeRadius = self.aoeRadius,
-            slowAmount = self.slowAmount,
-            slowDuration = self.slowDuration,
-            dotDamage = self.dotDamage,
-            dotDuration = self.dotDuration,
-            coneAngle = self.coneAngle,
-            buffAmount = self.buffAmount,
-            buffRange = self.buffRange
-        }
-    }
 end
 
 -- Return the module

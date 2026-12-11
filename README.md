@@ -32,18 +32,14 @@ A Tower Defense game built with Lua and the LÖVE framework, featuring a faction
 
 ## Dependencies
 
-- LÖVE 11.4 or higher
-- Jumper (for pathfinding)
-- Bump.lua (for collision detection)
-- STI (for map loading)
-- HUMP (for state management and timers)
-- LoveFrames (submodule, not used by the game yet)
+- LÖVE 11.5
+- HUMP (git submodule: state management and timers)
 
 ## Installation
 
 1. Install LÖVE framework from [love2d.org](https://love2d.org/)
 2. Clone this repository
-3. Fetch the libraries (git submodules):
+3. Fetch HUMP (a git submodule):
    ```bash
    git submodule update --init
    ```
@@ -53,9 +49,7 @@ A Tower Defense game built with Lua and the LÖVE framework, featuring a faction
 
 ```
 Tower Defense/
-├── fonts/
-│   ├── main.ttf
-│   └── title.ttf
+├── fonts/            (Cinzel, EB Garamond, main.ttf; licenses/)
 ├── sounds/
 │   ├── music/
 │   │   ├── defeat.mp3
@@ -80,11 +74,7 @@ Tower Defense/
 │   ├── game.lua
 │   └── pause.lua
 ├── libs/
-│   ├── jumper/
-│   ├── bump/
-│   ├── sti/
-│   ├── hump/
-│   └── suite/
+│   └── hump/
 ├── main.lua
 └── README.md
 ```

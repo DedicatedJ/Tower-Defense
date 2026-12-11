@@ -2,9 +2,10 @@
 --   1 Name      commander name (typed, or the dice suggests one)
 --   2 Training  read the field manual first (states/tutorial.lua), or not
 --   3 Faction   states/faction_select.lua (its own screen)
--- Switched to by states/load_game.lua once the new profile exists and is
--- the active one:
---   Gamestate.switch(require('states.onboarding').new({ slot = 2 }))
+-- Switched to by states/load_game.lua with the fresh profile, unsaved:
+--   Gamestate.switch(require('states.onboarding').new({ slot = 2, profile = p }))
+-- Confirming the name writes it into the slot (replacing any old campaign)
+-- and makes it the active one; Back before that leaves the slot untouched.
 -- Laid out at 1024 x 768 (Theme.pushDesign scales it to the window).
 
 local OnboardingState = {}
@@ -50,7 +51,7 @@ function OnboardingState:init()
 end
 
 function OnboardingState:enter()
-    local profile = Save.getCurrentProfile()
+    local profile = self.opts.profile or Save.getCurrentProfile()
     local current = profile and profile.playerName
     if type(current) == "string" and current ~= "" and not current:match("^Player%d*$") then
         self.nameText = current:sub(1, MAX_NAME)
@@ -481,7 +482,19 @@ function OnboardingState:submitName()
         return false
     end
     self.nameText = name
-    Save.setPlayerName(name)
+    local fresh = self.opts.profile
+    if fresh and not self.written then
+        fresh.playerName = name
+        fresh.timestamp = os.time()
+        if not Save.startProfile(self.slot, fresh) then
+            Sfx.play("error")
+            self.error = "This campaign could not be saved."
+            return false
+        end
+        self.written = true
+    else
+        Save.setPlayerName(name)
+    end
     Sfx.play("click")
     self:setStep(2)
     return true

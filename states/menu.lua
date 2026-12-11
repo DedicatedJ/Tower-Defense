@@ -258,7 +258,7 @@ function MenuState:layoutColumn()
 end
 
 function MenuState:prestigeLevel()
-    local profile = self.profile or gameState
+    local profile = self.profile or Save.getCurrentProfile()
     return (profile and profile.prestigeLevel) or 0
 end
 

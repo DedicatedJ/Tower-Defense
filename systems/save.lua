@@ -1,11 +1,15 @@
+-- Campaign profiles: one JSON file per slot (save/profile_<slot>.json).
+-- Module functions only. The active slot's profile is cached; reading
+-- another slot (Save.readProfile) never changes the active one.
+--   Save.readProfile(slot)        pure read, nil when empty or unreadable
+--   Save.setActiveProfile(slot)   make a slot active and load it
+--   Save.getCurrentProfile()      the active profile (cached)
+--   Save.saveProfile(profile, slot)
 local Save = {}
-Save.__index = Save
 
--- Import dependencies
 local Error = require 'utils.error'
 local json = require 'utils.json'
 
--- Save slot definitions
 local SAVE_SLOTS = {
     {id = 1, name = "Slot 1"},
     {id = 2, name = "Slot 2"},
@@ -14,523 +18,115 @@ local SAVE_SLOTS = {
     {id = 5, name = "Slot 5"}
 }
 
--- Auto-save settings
-local AUTO_SAVE_INTERVAL = 300 -- 5 minutes
-local AUTO_SAVE_BEFORE_WAVE = true
-local AUTO_SAVE_ON_QUIT = true
 local currentSlot = 1
-local lastSaveTime = 0
+local active = nil -- cached profile of currentSlot (nil until read)
 
--- Add global state variable for non-instanced access
-local gameState = nil
-
-function Save.new()
-    local self = setmetatable({}, Save)
-    
-    self.currentSlot = 1
-    self.autoSaveTimer = 0
-    self.lastSaveTime = 0
-    self.settings = {
-        musicVolume = 1.0,
-        sfxVolume = 1.0,
-        fullscreen = false,
-        showTutorial = true,
-        autoSave = true,
-        autoSaveInterval = AUTO_SAVE_INTERVAL
-    }
-    
-    return self
+local function profilePath(slot)
+    return string.format("save/profile_%d.json", slot)
 end
 
-function Save:update(dt)
-    if not self.settings.autoSave then return end
-    
-    self.autoSaveTimer = self.autoSaveTimer + dt
-    if self.autoSaveTimer >= self.settings.autoSaveInterval then
-        self:autoSave()
-        self.autoSaveTimer = 0
-    end
+-- Slot definitions ({ id, name }), in order
+function Save.slots()
+    return SAVE_SLOTS
 end
 
-function Save:saveGame(slot)
-    if not slot then slot = self.currentSlot end
-    
-    local success, error = Error.pcall(function()
-        local saveData = {
-            timestamp = os.time(),
-            gameState = {
-                resources = gameState.resources,
-                lives = gameState.lives,
-                currentWave = gameState.currentWave,
-                selectedFaction = gameState.selectedFaction,
-                selectedHero = gameState.selectedHero,
-                towers = {},
-                enemies = {},
-                projectiles = {},
-                hero = gameState.hero and gameState.hero:serialize() or nil,
-                map = gameState.map and gameState.map:serialize() or nil
-            }
-        }
-        
-        -- Serialize towers
-        for _, tower in ipairs(gameState.towers) do
-            table.insert(saveData.gameState.towers, tower:serialize())
-        end
-        
-        -- Serialize enemies
-        for _, enemy in ipairs(gameState.enemies) do
-            table.insert(saveData.gameState.enemies, enemy:serialize())
-        end
-        
-        -- Serialize projectiles
-        for _, projectile in ipairs(gameState.projectiles) do
-            table.insert(saveData.gameState.projectiles, projectile:serialize())
-        end
-        
-        -- Save to file
-        local file = io.open(string.format("save/slot_%d.json", slot), "w")
-        if file then
-            file:write(json.encode(saveData))
-            file:close()
-            self.lastSaveTime = os.time()
-            return true
-        end
-        return false
-    end, Error.TYPES.SAVE, "SAVE_FAILED")
-    
-    if not success then
-        Error.handle(Error.TYPES.SAVE, "SAVE_FAILED", error)
-        return false
-    end
-    
-    return true
-end
-
-function Save:loadGame(slot)
-    if not slot then slot = self.currentSlot end
-    
-    local success, error = Error.pcall(function()
-        local file = io.open(string.format("save/slot_%d.json", slot), "r")
-        if not file then
-            Error.handle(Error.TYPES.LOAD, "MISSING_FILE", slot)
-            return false
-        end
-        
-        local data = json.decode(file:read("*all"))
-        file:close()
-        
-        if not data or not data.gameState then
-            Error.handle(Error.TYPES.LOAD, "INVALID_DATA", slot)
-            return false
-        end
-        
-        -- Restore game state
-        gameState.resources = data.gameState.resources
-        gameState.lives = data.gameState.lives
-        gameState.currentWave = data.gameState.currentWave
-        gameState.selectedFaction = data.gameState.selectedFaction
-        gameState.selectedHero = data.gameState.selectedHero
-        
-        -- Restore hero
-        if data.gameState.hero then
-            gameState.hero = Hero.deserialize(data.gameState.hero)
-        end
-        
-        -- Restore map
-        if data.gameState.map then
-            gameState.map = Map.deserialize(data.gameState.map)
-        end
-        
-        -- Restore towers
-        gameState.towers = {}
-        for _, towerData in ipairs(data.gameState.towers) do
-            table.insert(gameState.towers, Tower.deserialize(towerData))
-        end
-        
-        -- Restore enemies
-        gameState.enemies = {}
-        for _, enemyData in ipairs(data.gameState.enemies) do
-            table.insert(gameState.enemies, Enemy.deserialize(enemyData))
-        end
-        
-        -- Restore projectiles
-        gameState.projectiles = {}
-        for _, projectileData in ipairs(data.gameState.projectiles) do
-            table.insert(gameState.projectiles, Projectile.deserialize(projectileData))
-        end
-        
-        self.lastSaveTime = data.timestamp
-        return true
-    end, Error.TYPES.LOAD, "LOAD_FAILED")
-    
-    if not success then
-        Error.handle(Error.TYPES.LOAD, "LOAD_FAILED", error)
-        return false
-    end
-    
-    return true
-end
-
--- Making autoSave a module function instead of an instance method
-function Save.autoSave()
-    if not gameState or gameState.gameOver then return end
-    
-    -- We don't need to do anything in autoSave yet since we don't have a proper game state
-    -- This is just a stub to prevent errors when called from game.lua
-    print("Auto-save would happen here if we had game data")
-    
-    -- When properly implemented, it would do something like:
-    -- if Save.saveGame(currentSlot) then
-    --     -- Show auto-save notification if needed
-    -- end
-end
-
-function Save:saveSettings()
-    local success, error = Error.pcall(function()
-        local file = io.open("save/settings.json", "w")
-        if file then
-            file:write(json.encode(self.settings))
-            file:close()
-            return true
-        end
-        return false
-    end, Error.TYPES.SAVE, "SETTINGS_SAVE_FAILED")
-    
-    if not success then
-        Error.handle(Error.TYPES.SAVE, "SETTINGS_SAVE_FAILED", error)
-        return false
-    end
-    
-    return true
-end
-
-function Save:loadSettings()
-    local success, error = Error.pcall(function()
-        local file = io.open("save/settings.json", "r")
-        if file then
-            local data = json.decode(file:read("*all"))
-            file:close()
-            
-            -- Merge with default settings
-            if data then
-                for k, v in pairs(data) do
-                    if self.settings[k] ~= nil then
-                        self.settings[k] = v
-                    end
-                end
-            end
-            
-            return true
-        end
-        return false
-    end, Error.TYPES.LOAD, "SETTINGS_LOAD_FAILED")
-    
-    if not success then
-        Error.handle(Error.TYPES.LOAD, "SETTINGS_LOAD_FAILED", error)
-        return false
-    end
-    
-    return true
-end
-
-function Save:getSaveInfo(slot)
-    local file = io.open(string.format("save/slot_%d.json", slot), "r")
-    if not file then return nil end
-    
-    local data = json.decode(file:read("*all"))
-    file:close()
-    
-    return {
-        slot = slot,
-        timestamp = data.timestamp,
-        faction = data.gameState.selectedFaction,
-        wave = data.gameState.currentWave,
-        resources = data.gameState.resources,
-        lives = data.gameState.lives
-    }
-end
-
-function Save:getAllSaveInfo()
-    local saves = {}
-    for _, slot in ipairs(SAVE_SLOTS) do
-        local info = self:getSaveInfo(slot.id)
-        if info then
-            table.insert(saves, info)
-        end
-    end
-    return saves
-end
-
-function Save:deleteSave(slot)
-    local success, error = Error.pcall(function()
-        os.remove(string.format("save/slot_%d.json", slot))
-        return true
-    end, Error.TYPES.SAVE, "DELETE_FAILED")
-    
-    if not success then
-        Error.handle(Error.TYPES.SAVE, "DELETE_FAILED", error)
-        return false
-    end
-    
-    return true
-end
-
-function Save:setCurrentSlot(slot)
-    if slot >= 1 and slot <= #SAVE_SLOTS then
-        self.currentSlot = slot
-        return true
-    end
-    return false
-end
-
--- Module version of setCurrentSlot
 function Save.setCurrentSlot(slot)
     if type(slot) ~= "number" then
         print("Error: Invalid slot type, expected number but got " .. type(slot))
         return false
     end
-    
-    if slot >= 1 and slot <= #SAVE_SLOTS then
-        if slot ~= currentSlot then gameState = nil end -- next getCurrentProfile reads the new slot
-        currentSlot = slot
-        local ok, Prefs = pcall(require, 'systems.prefs')
-        if ok then Prefs.set("lastSlot", slot); Prefs.save() end
-        print("Set current slot to " .. slot)
-        return true
-    end
-    
-    print("Error: Slot " .. slot .. " is out of range (1-" .. #SAVE_SLOTS .. ")")
-    return false
-end
-
-function Save:getCurrentSlot()
-    return self.currentSlot
-end
-
-function Save:getLastSaveTime()
-    return self.lastSaveTime
-end
-
-function Save:getSaveSlots()
-    return SAVE_SLOTS
-end
-
-function Save:getSettings()
-    return self.settings
-end
-
-function Save:setSetting(key, value)
-    if self.settings[key] ~= nil then
-        self.settings[key] = value
-        self:saveSettings()
-        return true
-    end
-    return false
-end
-
--- Making saveGame a module function as well
-function Save.saveGame(slot)
-    if not slot then slot = currentSlot end
-    
-    -- Simple static implementation
-    -- This is just a stub but would prevent errors if called
-    print("Static saveGame called for slot " .. slot)
-    lastSaveTime = os.time()
-    return true
-end
-
--- Add the saveGameState function that's being called from game.lua
-function Save.saveGameState(data)
-    -- Ensure save directory exists
-    love.filesystem.createDirectory("save")
-    
-    -- If we don't have a proper gameState yet, create a simple one
-    if not gameState then
-        gameState = {
-            playerName = "Player1",
-            selectedFaction = data.faction or "default",
-            selectedHero = data.hero or "default_hero",
-            currentLevel = 1,
-            completedLevels = {},
-            towerUpgrades = {},
-            resources = data.resources or 0,
-            lives = data.lives or 0,
-            currentWave = data.wave or 1,
-            victory = data.victory or false,
-            timestamp = os.time()
-        }
-    else
-        -- Update existing gameState with new data
-        gameState.selectedFaction = data.faction or gameState.selectedFaction
-        gameState.selectedHero = data.hero or gameState.selectedHero
-        gameState.resources = data.resources or gameState.resources
-        gameState.lives = data.lives or gameState.lives
-        gameState.currentWave = data.wave or gameState.currentWave
-        gameState.victory = data.victory or gameState.victory
-        gameState.timestamp = os.time()
-    end
-    
-    -- Save the current profile
-    Save.saveProfile(gameState, currentSlot)
-    
-    return true
-end
-
--- Save player profile (including faction/hero selections and progress)
-function Save.saveProfile(profile, slot)
-    if not slot then slot = currentSlot end
-    
-    local filePath = string.format("save/profile_%d.json", slot)
-    
-    local success, error = Error.pcall(function()
-        -- Create minimal profile if not provided
-        if not profile then
-            profile = {
-                playerName = "Player" .. slot,
-                selectedFaction = "default",
-                selectedHero = "default_hero",
-                currentLevel = 1,
-                completedLevels = {},
-                towerUpgrades = {},
-                resources = 200,
-                timestamp = os.time()
-            }
-        end
-        
-        -- Ensure the save directory exists
-        love.filesystem.createDirectory("save")
-        
-        -- Save to file using LÖVE's filesystem for better cross-platform support
-        if love.filesystem.getInfo("save") then
-            local success = love.filesystem.write(filePath, json.encode(profile))
-            if success then
-                lastSaveTime = os.time()
-                print("Profile saved to " .. filePath)
-                return true
-            end
-        else
-            Error.handle(Error.TYPES.SAVE, "DIRECTORY_MISSING", "save")
-            return false
-        end
-    end, Error.TYPES.SAVE, "PROFILE_SAVE_FAILED")
-    
-    if not success then
-        Error.handle(Error.TYPES.SAVE, "PROFILE_SAVE_FAILED", error)
+    if slot < 1 or slot > #SAVE_SLOTS then
+        print("Error: Slot " .. slot .. " is out of range (1-" .. #SAVE_SLOTS .. ")")
         return false
     end
-    
+    if slot ~= currentSlot then active = nil end -- next getCurrentProfile reads the new slot
+    currentSlot = slot
+    local ok, Prefs = pcall(require, 'systems.prefs')
+    if ok then Prefs.set("lastSlot", slot); Prefs.save() end
     return true
 end
 
--- Load player profile (including faction/hero selections and progress)
-function Save.loadProfile(slot)
-    if not slot then slot = currentSlot end
-    
-    local filePath = string.format("save/profile_%d.json", slot)
-
-    -- No profile in this slot yet is normal (first run, empty slot): no toast
-    if not love.filesystem.getInfo(filePath) then
-        print("No profile in slot " .. tostring(slot))
-        return nil
+-- Writes a profile to its slot (the active slot when none is given).
+-- One toast when it fails; returns true on success.
+function Save.saveProfile(profile, slot)
+    slot = slot or currentSlot
+    if type(profile) ~= "table" then return false end
+    love.filesystem.createDirectory("save")
+    local okEncode, data = pcall(json.encode, profile)
+    local written, err = false, data
+    if okEncode then written, err = love.filesystem.write(profilePath(slot), data) end
+    if not written then
+        Error.handle(Error.TYPES.SAVE, "PROFILE_SAVE_FAILED", tostring(err))
+        return false
     end
-
-    local success, result = Error.pcall(function()
-        
-        local content = love.filesystem.read(filePath)
-        if not content then
-            Error.handle(Error.TYPES.LOAD, "PROFILE_READ_FAILED", slot)
-            return nil
-        end
-        
-        local profile = json.decode(content)
-        if not profile then
-            Error.handle(Error.TYPES.LOAD, "PROFILE_DECODE_FAILED", slot)
-            return nil
-        end
-        
-        -- Cache only the active slot; previewing other slots must not
-        -- switch the current profile.
-        if slot == currentSlot then gameState = profile end
-        
-        return profile
-    end, Error.TYPES.LOAD, "PROFILE_LOAD_FAILED")
-    
-    if not success then
-        Error.handle(Error.TYPES.LOAD, "PROFILE_LOAD_FAILED", slot)
-        return nil
-    end
-
-    return result
+    return true
 end
 
--- Get all profiles (for the profile selection screen)
+-- Reads a slot's profile from disk. Pure: the active profile is untouched.
+-- Nil (without a toast) when the slot is empty; a toast when the file is
+-- there but cannot be read, unless `quiet` (slot lists show it themselves).
+function Save.readProfile(slot, quiet)
+    slot = slot or currentSlot
+    local filePath = profilePath(slot)
+    if not love.filesystem.getInfo(filePath) then return nil end
+    local content = love.filesystem.read(filePath)
+    local ok, profile = pcall(json.decode, content or "")
+    if not content or not ok or type(profile) ~= "table" then
+        if not quiet then Error.handle(Error.TYPES.LOAD, "PROFILE_LOAD_FAILED", slot) end
+        return nil
+    end
+    return profile
+end
+
+-- Makes the slot active and loads its profile into the cache.
+-- Returns the profile (nil when the slot is empty).
+function Save.setActiveProfile(slot)
+    if not Save.setCurrentSlot(slot) then return nil end
+    active = Save.readProfile(slot)
+    return active
+end
+
+-- Every stored profile, each tagged with its slot (profile selection)
 function Save.getAllProfiles()
     local profiles = {}
-    
     for i = 1, #SAVE_SLOTS do
-        local profile = Save.loadProfile(i)
+        local profile = Save.readProfile(i)
         if profile then
             profile.slot = i
             table.insert(profiles, profile)
         end
     end
-    
     return profiles
 end
 
--- Get current profile
+-- The active slot's profile (nil when that slot is empty)
 function Save.getCurrentProfile()
-    if not gameState then
-        gameState = Save.loadProfile(currentSlot)
-    end
-    
-    return gameState
+    if not active then active = Save.readProfile(currentSlot) end
+    return active
 end
 
--- Update faction selection in current profile
+-- The active profile, or a fresh one for the active slot
+local function activeOrNew()
+    return Save.getCurrentProfile() or {
+        playerName = "Player" .. currentSlot,
+        currentLevel = 1,
+        completedLevels = {},
+        levelResults = {},
+        towerUpgrades = {},
+        timestamp = os.time()
+    }
+end
+
 function Save.updateFactionSelection(factionId)
-    if not gameState then
-        gameState = Save.loadProfile(currentSlot) or {
-            playerName = "Player1",
-            selectedFaction = factionId,
-            currentLevel = 1,
-            completedLevels = {},
-            towerUpgrades = {},
-            resources = 200,
-            timestamp = os.time()
-        }
-    else
-        gameState.selectedFaction = factionId
-    end
-    
-    -- Debug info
-    print("Saving faction selection: " .. (factionId or "nil"))
-    
-    Save.saveProfile(gameState, currentSlot)
-    return true
+    active = activeOrNew()
+    active.selectedFaction = factionId
+    return Save.saveProfile(active, currentSlot)
 end
 
--- Update hero selection in current profile
 function Save.updateHeroSelection(heroId)
-    if not gameState then
-        gameState = Save.loadProfile(currentSlot) or {
-            playerName = "Player1",
-            selectedHero = heroId,
-            currentLevel = 1,
-            completedLevels = {},
-            towerUpgrades = {},
-            resources = 200,
-            timestamp = os.time()
-        }
-    else
-        gameState.selectedHero = heroId
-    end
-    
-    -- Debug info
-    print("Saving hero selection: " .. (heroId or "nil"))
-    
-    Save.saveProfile(gameState, currentSlot)
-    return true
+    active = activeOrNew()
+    active.selectedHero = heroId
+    return Save.saveProfile(active, currentSlot)
 end
 
 ------------------------------------------------------------------------
@@ -623,11 +219,19 @@ end
 
 -- Delete a campaign slot. If it is the active slot, the cached profile is dropped.
 function Save.deleteProfile(slot)
-    local path = string.format("save/profile_%d.json", slot)
+    local path = profilePath(slot)
     if love.filesystem.getInfo(path) then love.filesystem.remove(path) end
     require('systems.battle_save').clear(slot)
-    if slot == currentSlot then gameState = nil end
+    if slot == currentSlot then active = nil end
     return true
+end
+
+-- Starts a new campaign in a slot: replaces whatever was there (profile and
+-- saved battle), writes the fresh profile and makes the slot active.
+function Save.startProfile(slot, profile)
+    Save.deleteProfile(slot)
+    if not Save.saveProfile(profile, slot) then return false end
+    return Save.setActiveProfile(slot) ~= nil
 end
 
 return Save 

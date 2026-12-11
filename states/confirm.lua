@@ -18,7 +18,6 @@ local Gamestate = require 'libs.hump.gamestate'
 local Theme = require 'systems.theme'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
-local Input = require 'systems.input'
 
 local ConfirmState = {}
 ConfirmState.__index = ConfirmState

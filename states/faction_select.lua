@@ -55,7 +55,7 @@ end
 function FactionSelectState:enter()
     -- Start on the saved choice when there is one
     -- (or on what the champion screen passed back)
-    local profile = self.preset and { selectedFaction = self.preset.faction, selectedHero = self.preset.hero } or gameState
+    local profile = self.preset and { selectedFaction = self.preset.faction, selectedHero = self.preset.hero } or require('systems.save').getCurrentProfile()
     if profile and profile.selectedFaction then
         for i, f in ipairs(self.factions) do
             if f.id == profile.selectedFaction then

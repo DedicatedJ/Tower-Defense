@@ -19,7 +19,6 @@ local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
 local FactionArt = require 'data.faction_art'
 local Selection = require 'utils.selection'
-local json = require 'utils.json'
 
 local CARD_X, CARD_W, CARD_H, CARD_GAP, CARDS_Y = 192, 640, 78, 12, 146
 local BODY = Theme.hex("#D6C4A4")
@@ -45,16 +44,9 @@ end
 -- Data
 ------------------------------------------------------------------------
 
--- Reads a profile file without touching the save system's current profile
--- (Save.loadProfile makes the slot it reads the active one).
+-- Reads a profile file without touching the active profile
 local function readProfile(slot)
-    local path = string.format("save/profile_%d.json", slot)
-    if not love.filesystem.getInfo(path) then return nil end
-    local content = love.filesystem.read(path)
-    if not content then return nil end
-    local ok, data = pcall(json.decode, content)
-    if ok and type(data) == "table" then return data end
-    return nil
+    return Save.readProfile(slot, true)
 end
 
 local function countEntries(t)
@@ -99,7 +91,7 @@ end
 function LoadGameState:refreshSlots()
     self.slots = {}
     self.filledCount = 0
-    local defs = Save:getSaveSlots()
+    local defs = Save.slots()
     for i, def in ipairs(defs) do
         local profile = readProfile(def.id)
         local slot = { id = def.id, index = i, profile = profile, empty = profile == nil }
@@ -118,15 +110,10 @@ end
 
 -- Selects the active profile's slot, else the first filled slot, else slot 1.
 function LoadGameState:defaultSelection()
-    -- The save system does not expose its current slot number (the module's
-    -- getCurrentSlot reads an instance field), so match the active profile.
-    local active = Save.getCurrentProfile()
-    if active then
+    if Save.getCurrentProfile() then
+        local current = Save.activeSlot()
         for i, slot in ipairs(self.slots) do
-            local p = slot.profile
-            if p and p.playerName == active.playerName and p.timestamp == active.timestamp then
-                return i
-            end
+            if slot.id == current and not slot.empty then return i end
         end
     end
     for i, slot in ipairs(self.slots) do
@@ -625,8 +612,7 @@ end
 -- way the main menu's Continue does: hub when faction and hero are chosen,
 -- faction select otherwise.
 function LoadGameState:loadProfile(slotId)
-    Save.setCurrentSlot(slotId)
-    local profile = Save.loadProfile(slotId)
+    local profile = Save.setActiveProfile(slotId)
     if not profile then
         Error.handle(Error.TYPES.LOAD, "PROFILE_LOAD_FAILED", slotId)
         self:refreshSlots()
@@ -643,8 +629,9 @@ function LoadGameState:loadProfile(slotId)
     end
 end
 
--- Writes a fresh profile into the slot (replacing any old one) and starts
--- the onboarding steps: commander name, training offer, then faction select.
+-- Starts the onboarding steps for a fresh profile in the slot: commander
+-- name, training offer, then faction select. Nothing is written (and an old
+-- campaign in the slot is kept) until the name step is confirmed.
 function LoadGameState:createNewGame(slotId)
     local profile = {
         playerName = "Player" .. slotId,
@@ -658,13 +645,7 @@ function LoadGameState:createNewGame(slotId)
         timestamp = os.time()
     }
 
-    Save.saveProfile(profile, slotId)
-    Save.setCurrentSlot(slotId)
-    -- Make the new profile the active one, so the next screens write into
-    -- it rather than into whichever profile was loaded before
-    Save.loadProfile(slotId)
-
-    Gamestate.switch(require('states.onboarding').new({ slot = slotId }))
+    Gamestate.switch(require('states.onboarding').new({ slot = slotId, profile = profile }))
 end
 
 return LoadGameState

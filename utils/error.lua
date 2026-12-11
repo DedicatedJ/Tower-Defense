@@ -3,6 +3,7 @@ local Error = {}
 -- Error types
 Error.TYPES = {
     SYSTEM = "SYSTEM",
+    INFO = "INFO",
     GAME = "GAME",
     UI = "UI",
     SAVE = "SAVE",
@@ -34,7 +35,8 @@ Error.MESSAGES = {
         INVALID_WAVE = "Invalid wave configuration: %s",
         INVALID_MAP = "Invalid map configuration: %s",
         INSUFFICIENT_RESOURCES = "Insufficient resources for %s",
-        INVALID_PLACEMENT = "Invalid tower placement at (%d, %d)"
+        INVALID_PLACEMENT = "Invalid tower placement at (%d, %d)",
+        MISSING_TOWERS = "%s"
     },
     
     -- UI errors
@@ -113,11 +115,15 @@ function Error.assert(condition, errorType, message, ...)
     return true
 end
 
--- Safe function call with error handling
-function Error.pcall(f, ...)
-    local success, result = pcall(f, ...)
+-- Calls f() safely. On failure the error is logged; it is shown to the
+-- player only when a type and message code are given (one toast, never two:
+-- callers that toast on their own pass neither).
+--   local ok, result = Error.pcall(f [, errorType, code])
+function Error.pcall(f, errorType, code)
+    local success, result = pcall(f)
     if not success then
-        Error.handle(Error.TYPES.SYSTEM, "INVALID_OPERATION", result)
+        print("[error] " .. tostring(result))
+        if errorType and code then Error.handle(errorType, code, tostring(result)) end
         return false, result
     end
     return true, result
@@ -140,6 +146,7 @@ end
 -- Draw notifications as glass toasts at the top center of the window.
 local TYPE_COLORS = {
     SYSTEM  = { 1, 0.62, 0.56 },
+    INFO    = { 0.93, 0.88, 0.76 },
     GAME    = { 0.96, 0.83, 0.47 },
     UI      = { 0.56, 0.88, 0.48 },
     SAVE    = { 0.6, 0.78, 1 },
@@ -179,9 +186,16 @@ function Error.draw()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Show simple error message (convenience function)
-function Error.show(message)
-    Error.handle(Error.TYPES.SYSTEM, "INVALID_OPERATION", message)
+-- Shows a plain message as a toast (type defaults to SYSTEM; INFO for
+-- notices that are not failures).
+function Error.show(message, errorType)
+    errorType = errorType or Error.TYPES.SYSTEM
+    local text = tostring(message)
+    print(string.format("[%s] %s", errorType, text))
+    if love.graphics then
+        Error.notifications = Error.notifications or {}
+        table.insert(Error.notifications, { message = text, type = errorType, time = 0, duration = 5 })
+    end
 end
 
 return Error 

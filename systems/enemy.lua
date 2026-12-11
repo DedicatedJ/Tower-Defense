@@ -2,7 +2,6 @@
 local Timer = require("libs.hump.timer")
 local Utils = require("utils")
 local Error = require("utils.error")
-local Animations = require("systems.animations")
 
 -- Use local pathfinding instead of Jumper library which may be missing
 local Pathfinder = {}
@@ -636,110 +635,8 @@ function Enemy.create(type, path, gridSize)
     enemy.applySlow = enemy.applySlowEffect
     enemy.applyDot = enemy.applyDotEffect
     
-    -- Draw enemy
-    enemy.draw = function(self)
-        -- Skip if flagged for removal
-        if self.removed then return end
+    -- Drawn by systems/battle_fx.lua (Fx.drawEnemy): sprite, health bar, badges
 
-        -- self.x/self.y are the center; drawing below works from the top-left
-        local left, top = self.x - self.width/2, self.y - self.height/2
-        local barWidth = self.width - 4
-        local barX, barY = left + 2, top - 8
-
-        local sheet = Enemy.sheets and Enemy.sheets[self.type]
-        if sheet then
-            -- Painted walk sheet: feet stand a little below the cell center
-            local meta = sheet.meta
-            local h = Enemy.DRAW_HEIGHT[self.type] or Enemy.DRAW_HEIGHT.default
-            local s = h / meta.figureH
-            local groundY = self.y + Enemy.FOOT_OFFSET
-            local flying = meta.anchor == "mass"
-            -- Walkers: the anchor is the feet, on the ground. Flyers: the
-            -- anchor is the body center, held above the ground.
-            local footX = self.x
-            local footY = flying and (groundY - Enemy.HOVER_HEIGHT) or groundY
-            local alpha = 1
-            if self.dead then alpha = math.max(0, 1 - (self.deadTime or 0)) end
-
-            -- Shadow drawn in code on the ground, falling down-right like the
-            -- towers'. A flyer's shadow is smaller and fainter.
-            love.graphics.setColor(0, 0, 0, (flying and 0.18 or 0.3) * alpha)
-            love.graphics.ellipse("fill", footX + 2, groundY, h * (flying and 0.22 or 0.28),
-                h * (flying and 0.07 or 0.09))
-
-            local row = Enemy.FACING_ROW[self.direction] or 1
-            local col = 2 -- standing frame when dead
-            if not self.dead then
-                local step = math.floor((self.animTime or 0) / Enemy.FRAME_TIME) % #Enemy.WALK_CYCLE
-                col = Enemy.WALK_CYCLE[step + 1]
-            end
-            love.graphics.setColor(1, 1, 1, alpha)
-            love.graphics.draw(sheet.image, sheet.quads[row][col], footX, footY, 0, s, s,
-                meta.footX, meta.footY)
-
-            -- Health bar just above the highest point any frame reaches
-            local topY = meta.topY or 0
-            barX, barY = self.x - barWidth / 2, footY - (meta.footY - topY) * s - 6
-            if self.dead then
-                love.graphics.setColor(1, 1, 1, 1)
-                return
-            end
-        else
-            -- Draw shadow
-            love.graphics.setColor(0, 0, 0, 0.3)
-            love.graphics.ellipse("fill", left + self.width/2, top + self.height - 5, self.width/2 - 2, 6)
-
-            -- Draw enemy
-            love.graphics.setColor(1, 1, 1, 1)
-
-            -- Use sprite if available, otherwise use default
-            local sprite = Enemy.sprites[self.type]
-            if sprite then
-                love.graphics.draw(sprite, left, top)
-            else
-                -- Fallback: draw a colored circle
-                love.graphics.setColor(1, 0, 0)
-                love.graphics.circle("fill", left + self.width/2, top + self.height/2, self.width/3)
-                love.graphics.setColor(0, 0, 0)
-                love.graphics.circle("line", left + self.width/2, top + self.height/2, self.width/3)
-            end
-        end
-
-        -- Draw health bar
-        local healthPercentage = math.max(0, self.health / self.maxHealth)
-        local barHeight = 4
-
-        -- Background
-        love.graphics.setColor(0.2, 0.2, 0.2, 0.8)
-        love.graphics.rectangle("fill", barX, barY, barWidth, barHeight)
-
-        -- Health
-        love.graphics.setColor(1 - healthPercentage, healthPercentage, 0, 0.8)
-        love.graphics.rectangle("fill", barX, barY, barWidth * healthPercentage, barHeight)
-
-        -- Border
-        love.graphics.setColor(0, 0, 0, 0.8)
-        love.graphics.rectangle("line", barX, barY, barWidth, barHeight)
-
-        -- Reset color
-        love.graphics.setColor(1, 1, 1, 1)
-
-        -- Status markers above the health bar
-        local effectY = barY - 6
-        if self.effects.slowed then
-            love.graphics.setColor(0, 0.7, 1, 0.8)
-            love.graphics.circle("fill", barX + barWidth - 4, effectY, 3)
-            effectY = effectY - 6
-        end
-        if self.effects.dot then
-            love.graphics.setColor(0.7, 0.2, 0, 0.8)
-            love.graphics.circle("fill", barX + barWidth - 4, effectY, 3)
-        end
-
-        -- Reset color
-        love.graphics.setColor(1, 1, 1, 1)
-    end
-    
     return enemy
 end
 

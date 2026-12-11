@@ -7,7 +7,7 @@
 import sys, os, json, subprocess, shutil, hashlib
 repo, out = sys.argv[1], sys.argv[2]
 INCLUDE = ["main.lua", "conf.lua", "data", "states", "systems", "utils", "libs",
-           "sprites", "sounds", "assets", "fonts", "maps"]
+           "sprites", "sounds", "assets", "fonts"]
 files = subprocess.run(["git", "-C", repo, "ls-files", "-z"] + INCLUDE, capture_output=True).stdout.decode().split("\0")
 files = [f for f in files if f]
 # Submodules (libs/*) are directories in the index: take their Lua files from disk

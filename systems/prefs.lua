@@ -1,5 +1,5 @@
 -- Player preferences: one table, saved to settings.json in the LÖVE save
--- directory. Replaces the broken Save:loadSettings/saveSettings pair.
+-- directory. Replaces the old settings code that lived in save.lua.
 --
 --   Prefs.load()            read from disk (missing keys get defaults)
 --   Prefs.get(key)          current value
@@ -80,7 +80,6 @@ function Prefs.load()
         end
     end
     fillDefaults()
-    Prefs.syncLegacy()
     return values
 end
 
@@ -100,7 +99,6 @@ end
 
 function Prefs.set(key, value)
     values[key] = value
-    Prefs.syncLegacy()
 end
 
 function Prefs.snapshot()
@@ -111,25 +109,12 @@ end
 function Prefs.restore(snap)
     values = copy(snap)
     fillDefaults()
-    Prefs.syncLegacy()
 end
 
 function Prefs.resetGroup(name)
     for _, key in ipairs(Prefs.groups[name] or {}) do
         values[key] = copy(Prefs.defaults[key])
     end
-    Prefs.syncLegacy()
-end
-
--- Older code reads gameState.settings.{musicVolume,sfxVolume,showTutorial,fullscreen}.
-function Prefs.syncLegacy()
-    if not gameState then return end
-    gameState.settings = gameState.settings or {}
-    local s = gameState.settings
-    s.musicVolume = (values.musicVolume or 0.6)
-    s.sfxVolume = (values.effectsVolume or 0.75)
-    s.showTutorial = values.showTutorial ~= false
-    s.fullscreen = values.windowMode == "fullscreen"
 end
 
 -- Volume a sound should play at: channel = "music" | "effects" | "interface".

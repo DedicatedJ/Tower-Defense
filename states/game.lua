@@ -10,8 +10,6 @@ GameState.MAP_OFFSET_X = 8
 GameState.MAP_OFFSET_Y = 56
 
 local Gamestate = require 'libs.hump.gamestate'
-local Timer = require 'libs.hump.timer'
-local Error = require 'utils.error'
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
 local Prefs = require 'systems.prefs'
@@ -46,8 +44,6 @@ function GameState.new()
     local self = setmetatable({}, GameState)
 
     -- Game properties
-    self.map = nil
-    self.heroes = {}
     self.towers = {}
     self.enemies = {}
     self.projectiles = {}
@@ -55,7 +51,6 @@ function GameState.new()
     self.lives = 20
     self.wave = 0
     self.waveInProgress = false
-    self.currentHero = nil
     self.selectedFaction = nil
     self.selectedTower = nil
     self.placingTower = false
@@ -63,15 +58,6 @@ function GameState.new()
     -- GameState:gameOver() method and make every call to it crash.
     self.isGameOver = false
     self.victory = false
-
-    -- UI properties
-    self.buttons = {}
-    self.tooltip = nil
-    self.waveTimer = 0
-    self.waveDelay = 30
-
-    -- Timer for game events
-    self.timer = Timer.new()
 
     return self
 end
@@ -91,7 +77,6 @@ end
 function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts)
     opts = opts or {}
     self.isSetUp = true
-    self.map = nil
     self.grid = nil
     self.tileSize = 32
     self.selectedFaction = selectedFaction or "human"
@@ -130,7 +115,6 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts
     self.enemySpawnTimer = 0
     self.enemySpawnDelay = 1.5
     self.waveEnemies = {}
-    self.tooltip = nil
     self.errorMessages = {}
     self.deedToasts = {}          -- deeds earned this battle, shown in turn
 
@@ -153,18 +137,6 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts
         waveBounty = 0, waveLivesLost = 0,
     }
     self.result = nil
-
-    -- Set default fonts if global fonts are not available
-    if not gFonts then
-        self.fonts = {
-            small = love.graphics.newFont(12),
-            medium = love.graphics.newFont(18),
-            large = love.graphics.newFont(24),
-            title = love.graphics.newFont(36)
-        }
-    else
-        self.fonts = gFonts
-    end
 
     -- Load map
     self:loadMap(self.level)
@@ -225,145 +197,6 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts
             end
         end
     end
-end
-
-function GameState:initMap()
-    local success, result = Error.pcall(function()
-        local Map = require('systems.map')
-        self.map = Map.new('map1')
-
-        -- Add fallback rendering if map fails to load properly
-        if not self.map or not self.map.map then
-            -- Create a default grid-based map
-            self:createDefaultMap()
-        end
-    end)
-
-    if not success then
-        Error.handle(Error.TYPES.SYSTEM, "MAP_LOAD_FAILED", tostring(result))
-        -- Create a default map as fallback
-        self:createDefaultMap()
-    end
-end
-
-function GameState:createDefaultMap()
-    print("Creating default map as fallback")
-    self.useDefaultMap = true
-    self.defaultMapData = {
-        gridSize = 32,
-        width = 30,
-        height = 20,
-        towerSpots = {
-            {x = 160, y = 96, width = 32, height = 32},
-            {x = 160, y = 352, width = 32, height = 32},
-            {x = 768, y = 96, width = 32, height = 32},
-            {x = 768, y = 352, width = 32, height = 32}
-        },
-        waypoints = {
-            {x = 0, y = 224, order = 1},
-            {x = 464, y = 224, order = 2},
-            {x = 960, y = 224, order = 3}
-        },
-        spawnPoints = {
-            {x = 0, y = 224, type = "default"}
-        },
-        exitPoints = {
-            {x = 960, y = 224}
-        },
-        pathArea = {
-            x = 224, y = 192, width = 512, height = 64
-        }
-    }
-
-    -- Add methods to default map
-    self.map = {
-        draw = function()
-            self:drawDefaultMap()
-        end,
-        update = function(_, dt)
-            -- Nothing to update in default map
-        end,
-        worldToGrid = function(_, x, y)
-            return math.floor(x / self.defaultMapData.gridSize) + 1,
-                   math.floor(y / self.defaultMapData.gridSize) + 1
-        end,
-        gridToWorld = function(_, gridX, gridY)
-            return (gridX - 0.5) * self.defaultMapData.gridSize,
-                   (gridY - 0.5) * self.defaultMapData.gridSize
-        end,
-        canPlaceTower = function(_, gridX, gridY)
-            local worldX = (gridX - 0.5) * self.defaultMapData.gridSize
-            local worldY = (gridY - 0.5) * self.defaultMapData.gridSize
-
-            -- Check if position is on a tower spot
-            for _, spot in ipairs(self.defaultMapData.towerSpots) do
-                if worldX >= spot.x and worldX < spot.x + spot.width and
-                   worldY >= spot.y and worldY < spot.y + spot.height then
-                    return true
-                end
-            end
-
-            -- Check if not on path
-            local path = self.defaultMapData.pathArea
-            if worldX >= path.x and worldX < path.x + path.width and
-               worldY >= path.y and worldY < path.y + path.height then
-                return false
-            end
-
-            return false
-        end,
-        getSpawnPoint = function(_, type)
-            for _, point in ipairs(self.defaultMapData.spawnPoints) do
-                if point.type == type then
-                    return point.x, point.y
-                end
-            end
-            return self.defaultMapData.spawnPoints[1].x, self.defaultMapData.spawnPoints[1].y
-        end,
-        getExitPoint = function(_)
-            return self.defaultMapData.exitPoints[1].x, self.defaultMapData.exitPoints[1].y
-        end,
-        getWaypoints = function(_)
-            return self.defaultMapData.waypoints
-        end,
-        findPath = function(_, startX, startY, endX, endY)
-            -- Simple direct path through waypoints
-            local path = {}
-            for _, waypoint in ipairs(self.defaultMapData.waypoints) do
-                table.insert(path, {x = waypoint.x, y = waypoint.y})
-            end
-            return path
-        end
-    }
-end
-
-function GameState:drawDefaultMap()
-    -- Draw background
-    love.graphics.setColor(0.1, 0.1, 0.2, 1)
-    love.graphics.rectangle("fill", 0, 0,
-        self.defaultMapData.width * self.defaultMapData.gridSize,
-        self.defaultMapData.height * self.defaultMapData.gridSize)
-
-    -- Draw grass border
-    love.graphics.setColor(0.2, 0.5, 0.2, 1)
-    love.graphics.rectangle("fill",
-        32, 32,
-        (self.defaultMapData.width - 2) * self.defaultMapData.gridSize,
-        (self.defaultMapData.height - 2) * self.defaultMapData.gridSize)
-
-    -- Draw path
-    love.graphics.setColor(0.6, 0.5, 0.3, 1)
-    local path = self.defaultMapData.pathArea
-    love.graphics.rectangle("fill", path.x, path.y, path.width, path.height)
-
-    -- Draw tower spots
-    love.graphics.setColor(0.3, 0.3, 0.6, 1)
-    for _, spot in ipairs(self.defaultMapData.towerSpots) do
-        love.graphics.rectangle("fill", spot.x, spot.y, spot.width, spot.height)
-    end
-
-    -- Reset color
-    love.graphics.setColor(1, 1, 1, 1)
 end
 
 -- The champion from data/heroes.lua: the chosen hero, or the faction's
@@ -1905,7 +1738,7 @@ function GameState:mousepressed(x, y, button)
     if button ~= 1 then return end
 
     if self:pointInRect(dx, dy, self.ui.pause) then
-        playSound('sfx', 'buttonClick')
+        Sfx.play("click")
         self:pauseGame()
         return
     end

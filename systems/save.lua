@@ -291,7 +291,10 @@ function Save.setCurrentSlot(slot)
     end
     
     if slot >= 1 and slot <= #SAVE_SLOTS then
+        if slot ~= currentSlot then gameState = nil end -- next getCurrentProfile reads the new slot
         currentSlot = slot
+        local ok, Prefs = pcall(require, 'systems.prefs')
+        if ok then Prefs.set("lastSlot", slot); Prefs.save() end
         print("Set current slot to " .. slot)
         return true
     end
@@ -526,6 +529,102 @@ function Save.updateHeroSelection(heroId)
     print("Saving hero selection: " .. (heroId or "nil"))
     
     Save.saveProfile(gameState, currentSlot)
+    return true
+end
+
+------------------------------------------------------------------------
+-- Campaign progress (per level best results, stars, unlocks)
+------------------------------------------------------------------------
+
+-- Active slot number (module API).
+function Save.activeSlot()
+    return currentSlot
+end
+
+-- Star rules shown on the results scroll.
+Save.STAR_RULES = {
+    { id = "victory", text = "Victory" },
+    { id = "lives", text = "15+ lives left" },
+    { id = "nosell", text = "No tower sold" },
+}
+
+-- result = { victory, lives, maxLives, time, kills, bounty, soldTower, wave, totalWaves }
+-- Returns { stars, earned = {victory=bool, lives=bool, nosell=bool},
+--           firstClear, newBest, best = stored best }
+function Save.recordLevelResult(levelId, result)
+    local profile = Save.getCurrentProfile()
+    if not profile or not levelId then return nil end
+    levelId = tostring(levelId)
+    local earned = {
+        victory = result.victory == true,
+        lives = result.victory == true and (result.lives or 0) >= 15,
+        nosell = result.victory == true and not result.soldTower,
+    }
+    local stars = (earned.victory and 1 or 0) + (earned.lives and 1 or 0) + (earned.nosell and 1 or 0)
+
+    profile.levelResults = profile.levelResults or {}
+    local prev = profile.levelResults[levelId]
+    local best = prev and {
+        stars = prev.stars or 0, lives = prev.lives, time = prev.time, kills = prev.kills,
+        wins = prev.wins or 0, attempts = prev.attempts or 0,
+    } or { stars = 0, wins = 0, attempts = 0 }
+    best.attempts = best.attempts + 1
+
+    local firstClear = result.victory and best.wins == 0
+    local newBest = false
+    if result.victory then
+        best.wins = best.wins + 1
+        if stars > best.stars or (stars == best.stars and (result.lives or 0) > (best.lives or -1)) then
+            newBest = prev ~= nil and prev.wins and prev.wins > 0
+            best.stars, best.lives = stars, result.lives
+        end
+        if not best.time or (result.time and result.time < best.time) then best.time = result.time end
+        if not best.kills or (result.kills or 0) > best.kills then best.kills = result.kills end
+
+        profile.completedLevels = profile.completedLevels or {}
+        local seen = false
+        for _, id in ipairs(profile.completedLevels) do if tostring(id) == levelId then seen = true end end
+        if not seen then table.insert(profile.completedLevels, levelId) end
+        profile.currentLevel = math.max(profile.currentLevel or 1, #profile.completedLevels + 1)
+    end
+    profile.levelResults[levelId] = best
+    profile.lastPlayedLevel = levelId
+    profile.timestamp = os.time()
+    Save.saveProfile(profile, currentSlot)
+    return { stars = stars, earned = earned, firstClear = firstClear, newBest = newBest, best = best }
+end
+
+function Save.getLevelResult(levelId)
+    local profile = Save.getCurrentProfile()
+    if not profile or not profile.levelResults or not levelId then return nil end
+    return profile.levelResults[tostring(levelId)]
+end
+
+function Save.isLevelCompleted(levelId)
+    local r = Save.getLevelResult(levelId)
+    return r ~= nil and (r.wins or 0) > 0
+end
+
+function Save.totalStars()
+    local profile = Save.getCurrentProfile()
+    local n = 0
+    for _, r in pairs(profile and profile.levelResults or {}) do n = n + (r.stars or 0) end
+    return n
+end
+
+function Save.setPlayerName(name, slot)
+    local profile = Save.getCurrentProfile()
+    if not profile then return false end
+    profile.playerName = name
+    profile.timestamp = os.time()
+    return Save.saveProfile(profile, slot or currentSlot)
+end
+
+-- Delete a campaign slot. If it is the active slot, the cached profile is dropped.
+function Save.deleteProfile(slot)
+    local path = string.format("save/profile_%d.json", slot)
+    if love.filesystem.getInfo(path) then love.filesystem.remove(path) end
+    if slot == currentSlot then gameState = nil end
     return true
 end
 

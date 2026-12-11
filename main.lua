@@ -18,6 +18,44 @@ local LoadGameState = require 'states.load_game'
 local Save = require 'systems.save'
 local UI = require 'systems.ui'
 local Error = require 'utils.error'
+local Prefs = require 'systems.prefs'
+local Input = require 'systems.input'
+local Sfx = require 'systems.sfx'
+local Theme = require 'systems.theme'
+
+------------------------------------------------------------------------
+-- Screen transitions: every Gamestate.switch crossfades from a snapshot of
+-- the old screen (shorter with Reduce motion). Pushed overlays fade
+-- themselves.
+------------------------------------------------------------------------
+local transition = nil -- { canvas, t, dur }
+do
+    local rawSwitch = Gamestate.switch
+    local started = false -- HUMP's current() errors until the first switch
+    Gamestate.switch = function(to, ...)
+        local from = started and Gamestate.current() or nil
+        started = true
+        if from and from.draw and love.graphics and love.window.isOpen() then
+            local ok = pcall(function()
+                local w, h = love.graphics.getDimensions()
+                local canvas = transition and transition.canvas
+                if not canvas or canvas:getWidth() ~= w or canvas:getHeight() ~= h then
+                    canvas = love.graphics.newCanvas(w, h)
+                end
+                love.graphics.push("all")
+                love.graphics.setCanvas({ canvas, stencil = true })
+                love.graphics.clear(0, 0, 0, 1)
+                love.graphics.origin()
+                from:draw()
+                love.graphics.setCanvas()
+                love.graphics.pop()
+                transition = { canvas = canvas, t = 0, dur = Prefs.get("reduceMotion") and 0.08 or 0.28 }
+            end)
+            if not ok then transition = nil end
+        end
+        return rawSwitch(to, ...)
+    end
+end
 
 -- Global game state
 gameState = {
@@ -70,16 +108,22 @@ function love.load()
     -- Initialize random seed
     love.math.setRandomSeed(os.time())
     
+    -- Settings first (window mode, volumes, key bindings)
+    Prefs.load()
+    Prefs.apply()
+
     -- Initialize sounds
     initSounds()
-    
-    -- Load settings
-    Save:loadSettings()
+    Sfx.init()
     
     -- Check for save directory
     love.filesystem.createDirectory("save")
     
-    -- Check for last played game
+    -- Return to the campaign slot played last
+    local lastSlot = tonumber(Prefs.get("lastSlot")) or 1
+    if love.filesystem.getInfo(string.format("save/profile_%d.json", lastSlot)) then
+        Save.setCurrentSlot(lastSlot)
+    end
     local lastProfile = Save.getCurrentProfile()
     
     -- Determine which state to show initially
@@ -132,7 +176,13 @@ function initSounds()
     sounds.sfx.levelUp = safeAudioLoad("sounds/sfx/level_up.wav", "static")
 end
 
+local nextFrame = nil
+
 function love.update(dt)
+    if transition then
+        transition.t = transition.t + dt
+        if transition.t >= transition.dur then transition = nil end
+    end
     -- Update current state
     if Gamestate.current() then
         Gamestate.current():update(dt)
@@ -148,15 +198,38 @@ function love.draw()
         Gamestate.current():draw()
     end
     
+    -- Crossfade from the previous screen
+    if transition then
+        local a = 1 - transition.t / transition.dur
+        love.graphics.push("all")
+        love.graphics.origin()
+        love.graphics.setColor(1, 1, 1, a * a)
+        love.graphics.draw(transition.canvas, 0, 0)
+        love.graphics.pop()
+    end
+
     -- Draw error notifications
     Error.draw()
+
+    -- Frame cap (Settings > Display)
+    local ft = Prefs.frameTime()
+    if ft then
+        local now = love.timer.getTime()
+        if nextFrame and nextFrame > now then love.timer.sleep(nextFrame - now) end
+        nextFrame = math.max((nextFrame or now) + ft, love.timer.getTime())
+    else
+        nextFrame = nil
+    end
 end
 
 function love.keypressed(key)
+    Input.noteKey()
     -- Handle global key presses
     if key == "f11" then
-        local fullscreen = love.window.getFullscreen()
-        love.window.setFullscreen(not fullscreen)
+        Prefs.set("windowMode", Prefs.get("windowMode") == "windowed" and "fullscreen" or "windowed")
+        Prefs.applyWindow()
+        Prefs.save()
+        return
     end
     
     -- Handle state key presses
@@ -172,6 +245,7 @@ function love.keyreleased(key)
 end
 
 function love.mousepressed(x, y, button)
+    Input.noteMouse()
     if Gamestate.current() and Gamestate.current().mousepressed then
         Gamestate.current():mousepressed(x, y, button)
     end
@@ -184,6 +258,7 @@ function love.mousereleased(x, y, button)
 end
 
 function love.mousemoved(x, y, dx, dy)
+    if math.abs(dx) + math.abs(dy) > 0 then Input.noteMouse() end
     if Gamestate.current() and Gamestate.current().mousemoved then
         Gamestate.current():mousemoved(x, y, dx, dy)
     end
@@ -203,15 +278,54 @@ end
 
 function love.quit()
     -- Save settings before quitting
-    Save:saveSettings()
+    Prefs.save()
+end
+
+function love.resize(w, h)
+    if Gamestate.current() and Gamestate.current().resize then
+        Gamestate.current():resize(w, h)
+    end
+end
+
+-- Window focus: optional mute, and let the battle pause itself.
+function love.focus(focused)
+    if Prefs.get("muteInBackground") then
+        love.audio.setVolume(focused and 1 or 0)
+    end
+    local state = Gamestate.current()
+    if not focused and Prefs.get("pauseOnFocusLoss") and state and state.focusLost then
+        state:focusLost()
+    end
+end
+
+-- Gamepads drive the same code paths as the keyboard.
+function love.gamepadpressed(joystick, button)
+    Input.notePad()
+    local key = Input.keyForPad(button)
+    if key and Gamestate.current() and Gamestate.current().keypressed then
+        Gamestate.current():keypressed(key)
+    end
+end
+
+function love.gamepadreleased(joystick, button)
+    local key = Input.keyForPad(button)
+    if key and Gamestate.current() and Gamestate.current().keyreleased then
+        Gamestate.current():keyreleased(key)
+    end
 end
 
 -- Global helper functions
 function playSound(soundType, soundName)
+    -- The old button click file does not exist; use the synthesized one.
+    if soundType == 'sfx' and soundName == 'buttonClick' then
+        Sfx.play('click')
+        return
+    end
     if sounds[soundType] and sounds[soundType][soundName] then
-        local volume = soundType == 'music' and gameState.settings.musicVolume or gameState.settings.sfxVolume
-        sounds[soundType][soundName]:setVolume(volume)
-        sounds[soundType][soundName]:play()
+        local src = sounds[soundType][soundName]
+        src:setVolume(Prefs.volume(soundType == 'music' and 'music' or 'effects'))
+        if soundType == 'music' then src:setLooping(true) end
+        src:play()
     end
 end
 
@@ -222,15 +336,6 @@ function stopSound(soundType, soundName)
 end
 
 function setVolume(soundType, volume)
-    if soundType == 'music' then
-        gameState.settings.musicVolume = volume
-        for _, sound in pairs(sounds.music) do
-            sound:setVolume(volume)
-        end
-    elseif soundType == 'sfx' then
-        gameState.settings.sfxVolume = volume
-        for _, sound in pairs(sounds.sfx) do
-            sound:setVolume(volume)
-        end
-    end
+    Prefs.set(soundType == 'music' and 'musicVolume' or 'effectsVolume', volume)
+    Prefs.applyAudio()
 end 

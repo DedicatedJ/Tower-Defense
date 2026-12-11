@@ -91,17 +91,27 @@ local fontCache = {}
 
 -- Theme.font(kind, size): cached Font; falls back to LÖVE's default font
 -- if the file is missing so a bad install still renders.
+-- Fonts are rasterized at Theme.fontScale (set by pushDesign) so text stays
+-- sharp when screens are scaled up. Metrics stay in design units.
+Theme.fontScale = 1
+
+function Theme.setFontScale(s)
+    s = math.max(1, math.min(3, s or 1))
+    Theme.fontScale = math.ceil(s * 4) / 4
+end
+
 function Theme.font(kind, size)
-    local key = kind .. ":" .. size
+    local dpi = Theme.fontScale or 1
+    local key = kind .. ":" .. size .. "@" .. dpi
     if not fontCache[key] then
         local file = FONT_FILES[kind]
         local ok, font = false, nil
         if file and love.filesystem.getInfo(file) then
-            ok, font = pcall(love.graphics.newFont, file, size)
+            ok, font = pcall(love.graphics.newFont, file, size, "normal", dpi)
         end
         if not ok or not font then
             print("Theme: font '" .. tostring(kind) .. "' missing, using default")
-            font = love.graphics.newFont(size)
+            font = love.graphics.newFont(size, "normal", dpi)
         end
         fontCache[key] = font
     end
@@ -668,14 +678,29 @@ end
 -- Screen layout shared by the menu-style screens
 ------------------------------------------------------------------------
 
--- Screens are laid out at 1024 x 768 and scaled down (never up) to fit,
--- centered in the window. Returns scale, offsetX, offsetY.
+-- Screens are laid out at 1024 x 768 and scaled to fit the window,
+-- centered. They grow on big windows up to the player's Interface scale
+-- (Settings > Display, Prefs "uiScale"). Returns scale, offsetX, offsetY.
 Theme.DESIGN_W, Theme.DESIGN_H = 1024, 768
+
+function Theme.uiScale()
+    local ok, Prefs = pcall(require, 'systems.prefs')
+    local v = ok and Prefs.get("uiScale") or 1.5
+    return math.max(0.75, math.min(2, tonumber(v) or 1.5))
+end
 
 function Theme.designTransform()
     local w, h = love.graphics.getDimensions()
-    local s = math.min(1, w / Theme.DESIGN_W, h / Theme.DESIGN_H)
+    local s = math.min(w / Theme.DESIGN_W, h / Theme.DESIGN_H, Theme.uiScale())
     return s, (w - Theme.DESIGN_W * s) / 2, (h - Theme.DESIGN_H * s) / 2
+end
+
+-- Visible window edges in design coordinates. On a wide window left < 0
+-- and right > 1024: anchor things to these to use the extra space.
+function Theme.designBounds()
+    local w, h = love.graphics.getDimensions()
+    local s, ox, oy = Theme.designTransform()
+    return { left = -ox / s, top = -oy / s, right = (w - ox) / s, bottom = (h - oy) / s, scale = s }
 end
 
 function Theme.toDesign(x, y)
@@ -686,6 +711,7 @@ end
 -- push() + transform into design space; pair with love.graphics.pop().
 function Theme.pushDesign()
     local s, ox, oy = Theme.designTransform()
+    Theme.setFontScale(s)
     love.graphics.push()
     love.graphics.translate(ox, oy)
     love.graphics.scale(s, s)
@@ -747,6 +773,115 @@ function Theme.padlock(cx, cy, size, color)
     love.graphics.setColor(0.2, 0.13, 0.06, 1)
     love.graphics.circle("fill", cx, cy + 6.5 * s, 2 * s, 12)
     love.graphics.setColor(1, 1, 1, 1)
+end
+
+------------------------------------------------------------------------
+-- Accessibility and state helpers
+------------------------------------------------------------------------
+
+-- Keyboard focus ring: 3 px blue, 3 px outside the rect. Blue stands out
+-- on gold, parchment, glass and grass alike.
+Theme.FOCUS = { 0.435, 0.706, 1, 1 }
+function Theme.focusRing(rect, radius)
+    local x, y, w, h = rect.x - 4.5, rect.y - 4.5, rect.width + 9, rect.height + 9
+    local r = (radius or math.min(rect.height, rect.width) / 2) + 4.5
+    love.graphics.setColor(0.05, 0.1, 0.2, 0.55)
+    love.graphics.setLineWidth(5)
+    love.graphics.rectangle("line", x, y, w, h, r, r)
+    Theme.setColor(Theme.FOCUS)
+    love.graphics.setLineWidth(3)
+    love.graphics.rectangle("line", x, y, w, h, r, r)
+    love.graphics.setLineWidth(1)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Red wax seal reading SOON: marks features that are not built yet.
+-- Never put it on something clickable.
+function Theme.soonSeal(cx, cy, radius)
+    radius = radius or 14
+    Theme.seal(cx, cy, radius, "SOON", Theme.font("caps", math.max(7, math.floor(radius * 0.55))))
+end
+
+-- Diagonal hatching inside a rounded rect (coming soon / unavailable areas).
+function Theme.hatch(x, y, w, h, r, color, gap)
+    gap = gap or 12
+    Theme.withMask(function()
+        love.graphics.rectangle("fill", x, y, w, h, r or 0, r or 0)
+    end, function()
+        Theme.setColor(color or { 0.94, 0.82, 0.48, 0.07 })
+        love.graphics.setLineWidth(gap / 2)
+        for i = -h, w, gap * 1.5 do
+            love.graphics.line(x + i, y + h, x + i + h, y)
+        end
+        love.graphics.setLineWidth(1)
+    end)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Dashed circle (blocked placement, frost nova, rally rings).
+function Theme.dashedCircle(cx, cy, radius, dash, gap, width)
+    dash, gap = dash or 6, gap or 5
+    local circ = 2 * math.pi * radius
+    local steps = math.max(4, math.floor(circ / (dash + gap)))
+    local da = 2 * math.pi / steps
+    local frac = dash / (dash + gap)
+    love.graphics.setLineWidth(width or 2)
+    for i = 0, steps - 1 do
+        local a0 = i * da
+        love.graphics.arc("line", "open", cx, cy, radius, a0, a0 + da * frac, 6)
+    end
+    love.graphics.setLineWidth(1)
+end
+
+-- Colors that change with Settings > Accessibility > Color vision.
+-- Keys: healthy, hurt, critical, boss, valid, blocked.
+local PALETTES = {
+    standard = {
+        healthy = Theme.hex("#5CB848"), hurt = Theme.hex("#E09A2A"), critical = Theme.hex("#C8321E"),
+        boss = Theme.hex("#8A4AC0"), valid = Theme.hex("#F0D27A"), blocked = Theme.hex("#FF8A70"),
+    },
+    deutan = {
+        healthy = Theme.hex("#3A8FD9"), hurt = Theme.hex("#F2C94C"), critical = Theme.hex("#E07020"),
+        boss = Theme.hex("#B07CE0"), valid = Theme.hex("#6FB4FF"), blocked = Theme.hex("#FF9A3C"),
+    },
+    tritan = {
+        healthy = Theme.hex("#2EA37A"), hurt = Theme.hex("#E86FA0"), critical = Theme.hex("#D8281E"),
+        boss = Theme.hex("#7A5AD0"), valid = Theme.hex("#F0F0F0"), blocked = Theme.hex("#FF5A5A"),
+    },
+}
+PALETTES.protan = PALETTES.deutan
+
+function Theme.cv(name)
+    local ok, Prefs = pcall(require, 'systems.prefs')
+    local mode = ok and Prefs.get("colorVision") or "standard"
+    local p = PALETTES[mode] or PALETTES.standard
+    return p[name] or PALETTES.standard[name]
+end
+
+function Theme.reduceMotion()
+    local ok, Prefs = pcall(require, 'systems.prefs')
+    return ok and Prefs.get("reduceMotion") == true
+end
+
+-- Small key cap ("Q", "Space") for hotkey hints. Returns its width.
+function Theme.keycap(label, x, y, opts)
+    opts = opts or {}
+    local font = Theme.font("caps", opts.size or 10)
+    local w = math.max(opts.minWidth or 18, font:getWidth(label) + 10)
+    local h = opts.height or 18
+    if opts.align == "center" then x = x - w / 2 elseif opts.align == "right" then x = x - w end
+    if opts.light then
+        Theme.solid(x, y, w, h, 4, { 1, 0.98, 0.94, 1 })
+        Theme.outline(x, y, w, h, 4, { 0.54, 0.42, 0.2, 1 }, 1)
+        Theme.setColor(Theme.colors.ink)
+    else
+        Theme.solid(x, y, w, h, 4, { 0, 0, 0, 0.25 })
+        Theme.outline(x, y, w, h, 4, { 0.94, 0.82, 0.48, 0.55 }, 1)
+        Theme.setColor(Theme.colors.goldPale)
+    end
+    Theme.print(label, x + w / 2, y + (h - font:getHeight()) / 2, font, "center")
+    love.graphics.setColor(1, 1, 1, 1)
+    return w
 end
 
 return Theme

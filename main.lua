@@ -95,8 +95,8 @@ function love.load()
         initialState = require('states.load_game').new()
     end
     
-    -- Start with the determined initial screen
-    Gamestate.switch(initialState)
+    -- Title splash first, then the determined initial screen
+    Gamestate.switch(SplashState.new(initialState))
 end
 
 -- Initialize all game sounds

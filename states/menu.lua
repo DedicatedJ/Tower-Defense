@@ -90,28 +90,37 @@ function MenuState:layout()
         x = bx, y = y, width = bw, height = 46, action = function() self:loadGame() end }
     y = y + 60
 
-    -- Settings ◆ Tutorial ◆ Credits
+    -- Settings ◆ Tutorial / Achievements ◆ Credits (two rows fit the banner)
     local font = Theme.font("caps", 13)
-    local links = {
-        { label = "Settings", action = function() self:openSettings() end },
-        { label = "Tutorial", action = function() self:openTutorial() end },
-        { label = "Credits", action = function() self:openCredits() end },
+    local rows = {
+        {
+            { label = "Settings", action = function() self:openSettings() end },
+            { label = "Tutorial", action = function() self:openTutorial() end },
+        },
+        {
+            { label = "Achievements", action = function() self:openAchievements() end },
+            { label = "Credits", action = function() self:openCredits() end },
+        },
     }
     local gap = 26
-    local total = -gap
-    for _, l in ipairs(links) do
-        l.textW = Theme.trackedWidth(l.label:upper(), font, 1)
-        total = total + l.textW + gap
-    end
-    local lx = cx - total / 2
     self.separators = {}
-    for i, l in ipairs(links) do
-        items[#items + 1] = { id = l.label, label = l.label, style = "link",
-            x = lx - 6, y = y, width = l.textW + 12, height = 44, action = l.action }
-        lx = lx + l.textW + gap
-        if i < #links then self.separators[#self.separators + 1] = lx - gap / 2 end
+    for _, links in ipairs(rows) do
+        local total = -gap
+        for _, l in ipairs(links) do
+            l.textW = Theme.trackedWidth(l.label:upper(), font, 1)
+            total = total + l.textW + gap
+        end
+        local lx = cx - total / 2
+        for i, l in ipairs(links) do
+            items[#items + 1] = { id = l.label, label = l.label, style = "link",
+                x = lx - 6, y = y, width = l.textW + 12, height = 40, action = l.action }
+            lx = lx + l.textW + gap
+            if i < #links then
+                self.separators[#self.separators + 1] = { x = lx - gap / 2, y = y + 20 }
+            end
+        end
+        y = y + 40
     end
-    self.linkRowY = y
 
     -- Quit, at the foot of the banner
     local quitW = Theme.trackedWidth("QUIT", font, 2) + 32
@@ -266,8 +275,8 @@ function MenuState:drawBannerContent()
                 item.y + (item.height - linkFont:getHeight()) / 2, linkFont, 2, "center")
         end
     end
-    for _, sx in ipairs(self.separators or {}) do
-        Theme.diamond(sx, self.linkRowY + 22, 3.5, Theme.colors.gold)
+    for _, sep in ipairs(self.separators or {}) do
+        Theme.diamond(sep.x, sep.y, 3.5, Theme.colors.gold)
     end
 
     Theme.setColor(Theme.hex("#CBAE98"))
@@ -383,6 +392,10 @@ end
 
 function MenuState:openTutorial()
     Gamestate.push(require('states.tutorial').new())
+end
+
+function MenuState:openAchievements()
+    Gamestate.push(require('states.achievement').new())
 end
 
 function MenuState:openCredits()

@@ -12,7 +12,9 @@ menu -> Continue -> hub            menu -> New/Load -> load_game
 hub -> level_select -> game -> (pause) -> results scroll -> hub / retry / menu
 hub -> tower_upgrade | shop        menu/pause -> settings (overlay)
 menu -> tutorial | credits (overlays)
-unreachable: splash, achievement, hero_select (superseded by faction_select)
+launch -> splash -> menu (or load_game on first launch)
+menu -> achievements (overlay; shows definitions, nothing unlocks yet, see 2.5)
+unreachable: hero_select (superseded by faction_select)
 ```
 
 ## Suggested order of work
@@ -46,8 +48,7 @@ unreachable: splash, achievement, hero_select (superseded by faction_select)
 | 2.2 | Every level plays the same map. `GameState:setup(faction, hero, levelId)` ignores `levelId`; `loadMap` builds one hardcoded 24x18 path with one plate (`sprites/maps/level1.png`). `systems/map.lua` MAP_PRESETS has entries for all 9 faction levels but nothing reads it; `initMap` is dead; `systems/level.lua` uses an undefined `sti` and points at `maps/<area>/<map>.lua` files that do not exist. | `states/game.lua` setup/loadMap; `systems/map.lua`; `systems/level.lua` | One level source of truth (id -> grid, path, start/end, plate image). Make `loadMap(levelId)` use it. Needs map plates per level (art). | M-L |
 | 2.3 | Level unlocks are hardcoded per faction (third level always locked). | `states/level_select.lua` loadLevels | Derive `unlocked` from `completedLevels`. Move the level list into data (it duplicates map.lua/level.lua). | S |
 | 2.4 | Prestige can never be earned. `Prestige.prestige` has no callers; `calculatePrestigePoints` reads fields no profile has (`waveNumber`, `hero.level`) and would crash; the reset uses lives 3 / gold 100 instead of the battle's 20 / 200. | `systems/prestige.lua` | Define the trigger (for example all levels cleared), store `prestigeLevel` on the profile, apply the bonuses (`Prestige.getBonus`) in battle setup. | M |
-| 2.5 | Achievements are never unlocked. `Achievement.new()` is never called and `update`/`checkAchievements` never run. The only caller is dead hero code calling a nonexistent `Achievement.unlock` (the method is `:unlockAchievement`). Conditions read the global `gameState.towers/resources/currentWave/lives`, but battles keep their own `self.*`; `faction_master` reads `gameState.saveData.completedFactions` (nil, would crash); `perfect_wave` needs fields never set. Save/load use an undefined global `json` (should be `require 'utils.json'`) and `io.open`. Rewards go to the global table, not battle gold. No progress/target data, so the screen's progress bars never show. | `systems/achievement.lua`; `states/game.lua` gameOver (commented out) | Create one tracker, feed it battle data from game.lua, persist unlocks in the profile via love.filesystem, pass it to `AchievementState.new(tracker)`. | M |
-| 2.6 | Splash and achievements screens are restyled but unreachable. | `main.lua` love.load; `states/menu.lua` layout | Splash: `Gamestate.switch(SplashState.new(initialState))` in love.load (keeps the no-profile -> load_game logic). Achievements: add a link to the menu's Settings · Tutorial · Credits row that pushes `require('states.achievement').new(tracker)`. | S |
+| 2.5 | Achievements are never unlocked. `Achievement.new()` is never called and `update`/`checkAchievements` never run. The only caller is dead hero code calling a nonexistent `Achievement.unlock` (the method is `:unlockAchievement`). Conditions read the global `gameState.towers/resources/currentWave/lives`, but battles keep their own `self.*`; `faction_master` reads `gameState.saveData.completedFactions` (nil, would crash); `perfect_wave` needs fields never set. Save/load use an undefined global `json` (should be `require 'utils.json'`) and `io.open`. Rewards go to the global table, not battle gold. No progress/target data, so the screen's progress bars never show. | `systems/achievement.lua`; `states/game.lua` gameOver (commented out) | Create one tracker, feed it battle data from game.lua, persist unlocks in the profile via love.filesystem, and pass it to `AchievementState.new(tracker)` in `MenuState:openAchievements` (today it passes nothing, so the screen builds a fresh, all-locked tracker). | M |
 
 ## 3. Economy, shop and tower upgrades
 
@@ -119,7 +120,7 @@ unreachable: splash, achievement, hero_select (superseded by faction_select)
 **On disk but unused**
 
 - `Tower Defense assets/` (235 PNG), `sprites/towers/{magic,melee,ranged}/` (93 PNG, likely the faction towers), `sprites/enemies/{air,ground}/` (90 sheets), `sprites/details` (24), `sprites/landscape` (40), `sprites/tiles/terrain.png`.
-- Lady Celestia and Morgana portraits; `assets/backgrounds/pause.png`; `sprites/ui/backgrounds/pause.jpg`; `splash.jpg` and `sprites/ui/achievements/*` (only used by unreachable screens).
+- Lady Celestia and Morgana portraits; `assets/backgrounds/pause.png`; `sprites/ui/backgrounds/pause.jpg`; `splash.jpg` and `sprites/ui/achievements/*` (not used).
 
 **Must replace before publishing**
 

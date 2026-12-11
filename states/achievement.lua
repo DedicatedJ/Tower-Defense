@@ -1,6 +1,6 @@
 -- Achievements: a grid of dark glass cards, each with the achievement's
 -- medallion (dimmed with a padlock while locked), name and description.
--- Not reached yet: main.lua requires this file but never switches to it.
+-- Opened from the main menu (Achievements link), pushed over the menu.
 --
 -- Data comes from systems/achievement.lua (the definitions and their
 -- unlocked flags). Pass a live tracker (Achievement.new() instance) to

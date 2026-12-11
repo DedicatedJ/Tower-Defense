@@ -1,408 +1,291 @@
+-- Achievements: a grid of dark glass cards, each with the achievement's
+-- medallion (dimmed with a padlock while locked), name and description.
+-- Not reached yet: main.lua requires this file but never switches to it.
+--
+-- Data comes from systems/achievement.lua (the definitions and their
+-- unlocked flags). Pass a live tracker (Achievement.new() instance) to
+-- AchievementState.new(tracker) to show its unlocked state; without one,
+-- a fresh tracker is made, so every achievement shows as locked.
+-- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
+
 local AchievementState = {}
 AchievementState.__index = AchievementState
 
 local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
-local Error = require 'utils.error'
+local Theme = require 'systems.theme'
 
-function AchievementState.new()
+local GRID = { x = 72, y = 160, width = 880, height = 516 }
+local COLS = 2
+local CARD_H = 112
+local GAP_X, GAP_Y = 24, 18
+local SCROLL_STEP = 48
+
+function AchievementState.new(tracker)
     local self = setmetatable({}, AchievementState)
-    
+
     self.title = "Achievements"
+    self.tracker = tracker
     self.achievements = {}
     self.scrollY = 0
     self.maxScrollY = 0
-    self.backButton = nil
+    self.scrollSpeed = SCROLL_STEP
+    self.backRect = { x = 40, y = 30, width = 104, height = 44 }
     self.timer = Timer.new() -- Create timer instance for this state
-    
-    -- Load achievements data
+
     self:loadAchievements()
-    
+
     return self
 end
 
 function AchievementState:init()
-    -- Create back button
-    self.backButton = {
-        text = "Back",
-        x = 20,
-        y = love.graphics.getHeight() - 60,
-        width = 100,
-        height = 40,
-        hovered = false
-    }
-    
-    -- Load achievements
-    self:loadAchievements()
+    self.background = Theme.image("sprites/ui/backgrounds/menu.jpg")
 end
 
+-- Builds the display list from systems/achievement.lua, cheapest reward
+-- first (roughly easiest to hardest).
 function AchievementState:loadAchievements()
-    -- In a real implementation, this would load from the Achievement system
-    -- For now, use placeholder achievements
-    self.achievements = {
-        {
-            id = "first_win",
-            title = "First Victory",
-            description = "Win your first game",
-            icon = nil,
-            unlocked = true,
-            date = "2023-06-15"
-        },
-        {
-            id = "tower_master",
-            title = "Tower Master",
-            description = "Build 50 towers in total",
-            icon = nil,
-            unlocked = true,
-            date = "2023-06-20"
-        },
-        {
-            id = "wave_survivor",
-            title = "Wave Survivor",
-            description = "Survive 20 waves in a single game",
-            icon = nil,
-            unlocked = true,
-            date = "2023-07-01"
-        },
-        {
-            id = "resource_king",
-            title = "Resource King",
-            description = "Accumulate 10,000 resources in a single game",
-            icon = nil,
-            unlocked = false,
-            progress = 7500,
-            maxProgress = 10000
-        },
-        {
-            id = "hero_legend",
-            title = "Hero Legend",
-            description = "Level up your hero to level 10",
-            icon = nil,
-            unlocked = false,
-            progress = 7,
-            maxProgress = 10
-        },
-        {
-            id = "faction_master",
-            title = "Faction Master",
-            description = "Win a game with each faction",
-            icon = nil,
-            unlocked = false,
-            progress = 1,
-            maxProgress = 3
-        },
-        {
-            id = "perfect_defense",
-            title = "Perfect Defense",
-            description = "Complete a game without losing any lives",
-            icon = nil,
-            unlocked = false
-        },
-        {
-            id = "speed_run",
-            title = "Speed Run",
-            description = "Win a game in under 10 minutes",
-            icon = nil,
-            unlocked = false
-        },
-        {
-            id = "upgrade_expert",
-            title = "Upgrade Expert",
-            description = "Fully upgrade 20 towers",
-            icon = nil,
-            unlocked = false,
-            progress = 12,
-            maxProgress = 20
-        },
-        {
-            id = "synergy_master",
-            title = "Synergy Master",
-            description = "Have 5 different tower types with synergy bonuses active at once",
-            icon = nil,
-            unlocked = false,
-            progress = 3,
-            maxProgress = 5
-        }
-    }
-    
-    -- Try to load achievement icons. Icon files are named after the ids in
-    -- systems/achievement.lua; this screen uses some different ids for the
-    -- same achievements, mapped here. speed_run and upgrade_expert have no
-    -- icon yet. Missing files are skipped quietly (no error popup).
-    local ICON_FOR = {
-        first_win = "first_tower",
-        perfect_defense = "perfect_wave",
-        synergy_master = "tower_synergy",
-    }
-    for _, achievement in ipairs(self.achievements) do
-        local path = "sprites/ui/achievements/" .. (ICON_FOR[achievement.id] or achievement.id) .. ".png"
-        achievement.icon = nil
-        if love.filesystem.getInfo(path) then
-            local success, img = pcall(love.graphics.newImage, path, { mipmaps = true })
-            if success then
-                img:setFilter("linear", "linear")
-                img:setMipmapFilter("linear")
-                achievement.icon = img
-            end
+    self.achievements = {}
+    local ok, err = pcall(function()
+        local tracker = self.tracker or require('systems.achievement').new()
+        for id, entry in pairs(tracker.achievements or {}) do
+            local data = entry.data or {}
+            table.insert(self.achievements, {
+                id = id,
+                title = data.title or id,
+                description = data.description or "",
+                reward = data.reward or 0,
+                iconPath = data.icon,
+                unlocked = entry.unlocked == true,
+                -- The system has no progress targets yet; a bar is shown
+                -- only when both numbers exist.
+                progress = entry.progress,
+                maxProgress = data.maxProgress or data.target,
+            })
         end
+    end)
+    if not ok then
+        print("Achievements: could not read systems/achievement.lua: " .. tostring(err))
     end
+    table.sort(self.achievements, function(a, b)
+        if a.reward ~= b.reward then return a.reward < b.reward end
+        return a.id < b.id
+    end)
+
+    local descFont = Theme.font("italic", 16)
+    for _, a in ipairs(self.achievements) do
+        a.icon = Theme.image(a.iconPath or ("sprites/ui/achievements/" .. a.id .. ".png"))
+        a.lines = Theme.wrap(a.description, descFont, self:cardWidth() - 136)
+    end
+
+    local rows = math.ceil(#self.achievements / COLS)
+    local contentH = rows * CARD_H + math.max(0, rows - 1) * GAP_Y
+    self.maxScrollY = math.max(0, contentH - GRID.height + 10)
 end
 
-function AchievementState:enter()
-    -- Reset scroll position
+function AchievementState:cardWidth()
+    return (GRID.width - GAP_X * (COLS - 1)) / COLS
+end
+
+function AchievementState:enter(previous)
+    self.previousState = previous
     self.scrollY = 0
-    
-    -- Play sound effect
     playSound('sfx', 'buttonClick')
 end
 
 function AchievementState:update(dt)
-    -- Update timer
     self.timer:update(dt)
-    
-    -- Update error notifications
-    Error.update(dt)
+end
+
+------------------------------------------------------------------------
+-- Drawing
+------------------------------------------------------------------------
+
+function AchievementState:cardRect(i)
+    local col = (i - 1) % COLS
+    local row = math.floor((i - 1) / COLS)
+    local w = self:cardWidth()
+    return {
+        x = GRID.x + col * (w + GAP_X),
+        y = GRID.y + 6 + row * (CARD_H + GAP_Y) - self.scrollY,
+        width = w,
+        height = CARD_H,
+    }
+end
+
+local function drawMedallion(a, cx, cy, r)
+    local unlocked = a.unlocked
+    -- soft ring behind
+    if unlocked then
+        love.graphics.setColor(0.94, 0.82, 0.48, 0.22)
+        love.graphics.setLineWidth(5)
+        love.graphics.circle("line", cx, cy, r + 5, 48)
+        love.graphics.setLineWidth(1)
+    end
+    love.graphics.setColor(0, 0, 0, 0.4)
+    love.graphics.circle("fill", cx, cy + 3, r + 1, 48)
+    if a.icon then
+        Theme.withMask(function()
+            love.graphics.circle("fill", cx, cy, r, 48)
+        end, function()
+            local iw = a.icon:getWidth()
+            local s = (r * 2 + 4) / iw
+            love.graphics.setColor(1, 1, 1, unlocked and 1 or 0.42)
+            love.graphics.draw(a.icon, cx, cy, 0, s, s, iw / 2, a.icon:getHeight() / 2)
+            if not unlocked then
+                love.graphics.setColor(0.08, 0.06, 0.04, 0.45)
+                love.graphics.circle("fill", cx, cy, r, 48)
+            end
+        end)
+    else
+        Theme.orb(cx, cy, r, { alpha = unlocked and 1 or 0.45 })
+        Theme.diamond(cx, cy, r * 0.28, Theme.colors.goldDeep)
+    end
+    local ring = unlocked and Theme.colors.gold or { 0.83, 0.67, 0.31, 0.5 }
+    Theme.setColor(ring)
+    love.graphics.setLineWidth(1.5)
+    love.graphics.circle("line", cx, cy, r + 0.5, 48)
+    love.graphics.setLineWidth(1)
+    if not unlocked then
+        Theme.padlock(cx, cy - 2, 30, Theme.colors.goldLight)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function AchievementState:drawCard(a, r, hover)
+    local accent = Theme.colors.goldLight
+    if a.unlocked then
+        Theme.shadow(r.x, r.y, r.width, r.height, 20, { alpha = 0.45, spread = 16, offsetY = 10 })
+        love.graphics.setColor(accent[1], accent[2], accent[3], 0.14)
+        love.graphics.setLineWidth(5)
+        love.graphics.rectangle("line", r.x - 2.5, r.y - 2.5, r.width + 5, r.height + 5, 22, 22, 32)
+        love.graphics.setLineWidth(1)
+    else
+        Theme.shadow(r.x, r.y, r.width, r.height, 20, { alpha = 0.3, spread = 12, offsetY = 6 })
+    end
+    Theme.solid(r.x, r.y, r.width, r.height, 20, { 30 / 255, 22 / 255, 16 / 255, a.unlocked and 0.88 or 0.8 })
+    if a.unlocked then
+        Theme.outline(r.x, r.y, r.width, r.height, 20, accent, 1.5)
+    else
+        Theme.outline(r.x, r.y, r.width, r.height, 20, { 0.83, 0.67, 0.31, hover and 0.5 or 0.24 }, 1)
+    end
+
+    drawMedallion(a, r.x + 62, r.y + r.height / 2, 38)
+
+    local tx = r.x + 120
+    local nameFont = Theme.font("caps", 16)
+    local name = a.title:upper()
+    Theme.setColor(a.unlocked and Theme.colors.textBright or Theme.colors.textMuted)
+    local textTop = r.y + (#a.lines > 1 and 22 or 30)
+    Theme.printTracked(name, tx, textTop, nameFont, 1.4)
+
+    -- Status, top right
+    local statusFont = Theme.font("capsSemi", 10)
+    if a.unlocked then
+        Theme.setColor(Theme.colors.success)
+        Theme.printTracked("EARNED", r.x + r.width - 20, textTop + 4, statusFont, 2, "right")
+    else
+        Theme.setColor(Theme.colors.textMuted, 0.8)
+        Theme.printTracked("LOCKED", r.x + r.width - 20, textTop + 4, statusFont, 2, "right")
+    end
+
+    local descFont = Theme.font("italic", 16)
+    Theme.setColor(Theme.hex("#D6C4A4"), a.unlocked and 1 or 0.8)
+    for i = 1, math.min(#a.lines, 2) do
+        Theme.print(a.lines[i], tx, textTop + 26 + (i - 1) * 19, descFont)
+    end
+
+    -- Progress bar, only when the data has a target
+    if not a.unlocked and a.progress and a.maxProgress and a.maxProgress > 0 then
+        local bw = r.width - 136 - 70
+        local by = r.y + r.height - 22
+        local t = math.max(0, math.min(1, a.progress / a.maxProgress))
+        Theme.solid(tx, by, bw, 6, 3, { 0, 0, 0, 0.45 })
+        if t > 0 then Theme.fill(tx, by, math.max(6, bw * t), 6, 3, Theme.stops.gilt) end
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.print(a.progress .. " / " .. a.maxProgress, r.x + r.width - 20, by - 7, Theme.font("medium", 14), "right")
+    end
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 function AchievementState:draw()
-    -- Draw background
-    love.graphics.setColor(0.1, 0.1, 0.2, 1)
-    love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
-    
-    -- Draw title
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.title)
-    local titleWidth = fonts.title:getWidth(self.title)
-    love.graphics.print(self.title, love.graphics.getWidth() / 2 - titleWidth / 2, 50)
-    
-    -- Draw achievements
-    love.graphics.setFont(fonts.main)
-    
-    local achievementWidth = 700
-    local achievementHeight = 100
-    local spacing = 20
-    local startY = 120 - self.scrollY
-    
-    local totalHeight = #self.achievements * (achievementHeight + spacing)
-    local visibleHeight = love.graphics.getHeight() - 180
-    
-    -- Draw scrollbar if needed
-    if totalHeight > visibleHeight then
-        -- Scrollbar background
-        love.graphics.setColor(0.2, 0.2, 0.2, 0.5)
-        love.graphics.rectangle("fill", 
-            love.graphics.getWidth() - 20, 
-            120, 
-            10, 
-            visibleHeight)
-        
-        -- Scrollbar handle
-        local handleHeight = visibleHeight * (visibleHeight / totalHeight)
-        local handleY = 120 + (self.scrollY / totalHeight) * visibleHeight
-        
-        love.graphics.setColor(0.8, 0.8, 0.8, 0.7)
-        love.graphics.rectangle("fill", 
-            love.graphics.getWidth() - 20, 
-            handleY, 
-            10, 
-            handleHeight)
-    end
-    
-    -- Draw each achievement
-    for i, achievement in ipairs(self.achievements) do
-        local y = startY + (i - 1) * (achievementHeight + spacing)
-        
-        -- Only draw visible achievements (simple culling)
-        if y + achievementHeight > 120 and y < love.graphics.getHeight() - 60 then
-            -- Achievement background
-            if achievement.unlocked then
-                love.graphics.setColor(0.3, 0.3, 0.4, 0.8)
-            else
-                love.graphics.setColor(0.2, 0.2, 0.2, 0.6)
-            end
-            
-            love.graphics.rectangle("fill", 
-                love.graphics.getWidth() / 2 - achievementWidth / 2, 
-                y, 
-                achievementWidth, 
-                achievementHeight)
-            
-            -- Achievement border
-            love.graphics.setColor(0.5, 0.5, 0.5, 0.5)
-            love.graphics.rectangle("line", 
-                love.graphics.getWidth() / 2 - achievementWidth / 2, 
-                y, 
-                achievementWidth, 
-                achievementHeight)
-            
-            -- Achievement icon
-            if achievement.icon then
-                love.graphics.setColor(1, 1, 1, 1)
-                -- Fit any icon file into 70 px so it ends before the text at +100
-                local iconScale = 70 / achievement.icon:getWidth()
-                love.graphics.draw(achievement.icon,
-                    love.graphics.getWidth() / 2 - achievementWidth / 2 + 20,
-                    y + 10,
-                    0, iconScale, iconScale)
-            else
-                -- Placeholder icon
-                if achievement.unlocked then
-                    love.graphics.setColor(0.8, 0.8, 0.2, 1)
-                else
-                    love.graphics.setColor(0.5, 0.5, 0.5, 0.5)
-                end
-                
-                love.graphics.rectangle("fill", 
-                    love.graphics.getWidth() / 2 - achievementWidth / 2 + 20, 
-                    y + 20, 
-                    60, 
-                    60)
-                
-                love.graphics.setColor(0, 0, 0, 0.3)
-                love.graphics.rectangle("line", 
-                    love.graphics.getWidth() / 2 - achievementWidth / 2 + 20, 
-                    y + 20, 
-                    60, 
-                    60)
-            end
-            
-            -- Achievement title
-            if achievement.unlocked then
-                love.graphics.setColor(1, 0.8, 0.2, 1)
-            else
-                love.graphics.setColor(0.7, 0.7, 0.7, 0.7)
-            end
-            
-            love.graphics.print(achievement.title, 
-                love.graphics.getWidth() / 2 - achievementWidth / 2 + 100, 
-                y + 20)
-            
-            -- Achievement description
-            love.graphics.setColor(1, 1, 1, 1)
-            love.graphics.print(achievement.description, 
-                love.graphics.getWidth() / 2 - achievementWidth / 2 + 100, 
-                y + 50)
-            
-            -- Achievement progress or date
-            if achievement.unlocked then
-                love.graphics.setColor(0.5, 1, 0.5, 1)
-                love.graphics.print("Unlocked" .. (achievement.date and " on " .. achievement.date or ""), 
-                    love.graphics.getWidth() / 2 - achievementWidth / 2 + 100, 
-                    y + 70)
-            elseif achievement.progress and achievement.maxProgress then
-                -- Draw progress bar
-                love.graphics.setColor(0.3, 0.3, 0.3, 0.8)
-                love.graphics.rectangle("fill", 
-                    love.graphics.getWidth() / 2 - achievementWidth / 2 + 100, 
-                    y + 75, 
-                    300, 
-                    10)
-                
-                local progressWidth = (achievement.progress / achievement.maxProgress) * 300
-                love.graphics.setColor(0.3, 0.7, 0.3, 0.8)
-                love.graphics.rectangle("fill", 
-                    love.graphics.getWidth() / 2 - achievementWidth / 2 + 100, 
-                    y + 75, 
-                    progressWidth, 
-                    10)
-                
-                -- Progress text
-                love.graphics.setColor(0.8, 0.8, 0.8, 1)
-                local progressText = achievement.progress .. " / " .. achievement.maxProgress
-                love.graphics.print(progressText, 
-                    love.graphics.getWidth() / 2 - achievementWidth / 2 + 410, 
-                    y + 70)
-            else
-                love.graphics.setColor(0.6, 0.6, 0.6, 0.8)
-                love.graphics.print("Locked", 
-                    love.graphics.getWidth() / 2 - achievementWidth / 2 + 100, 
-                    y + 70)
-            end
-        end
-    end
-    
-    -- Draw back button
-    if self.backButton.hovered then
-        love.graphics.setColor(0.3, 0.3, 0.3, 0.8)
-    else
-        love.graphics.setColor(0.2, 0.2, 0.2, 0.8)
-    end
-    love.graphics.rectangle("fill", self.backButton.x, self.backButton.y, self.backButton.width, self.backButton.height)
-    
-    love.graphics.setColor(1, 1, 1, 0.5)
-    love.graphics.rectangle("line", self.backButton.x, self.backButton.y, self.backButton.width, self.backButton.height)
-    
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.print(self.backButton.text, self.backButton.x + 30, self.backButton.y + 10)
-    
-    -- Draw achievement stats
+    Theme.background(self.background, {
+        stops = { { 0.055, 0.04, 0.03, 0.66 }, { 0.055, 0.04, 0.03, 0.88 } },
+    })
+
+    local mx, my = Theme.toDesign(love.mouse.getPosition())
+    Theme.pushDesign()
+
+    Theme.backButton(self.backRect, "Back", Theme.hit(self.backRect, mx, my))
+    Theme.header(Theme.DESIGN_W / 2, "Hall of Deeds", self.title)
+
     local unlocked = 0
-    for _, achievement in ipairs(self.achievements) do
-        if achievement.unlocked then
-            unlocked = unlocked + 1
-        end
+    for _, a in ipairs(self.achievements) do
+        if a.unlocked then unlocked = unlocked + 1 end
     end
-    
-    local statsText = string.format("Unlocked: %d / %d (%.1f%%)", 
-        unlocked, 
-        #self.achievements, 
-        (unlocked / #self.achievements) * 100)
-    
-    love.graphics.setColor(0.8, 0.8, 0.8, 0.8)
-    local statsWidth = fonts.main:getWidth(statsText)
-    love.graphics.print(statsText, 
-        love.graphics.getWidth() / 2 - statsWidth / 2, 
-        love.graphics.getHeight() - 30)
-    
-    -- Draw scroll instructions
-    love.graphics.setColor(0.6, 0.6, 0.6, 0.5)
-    local instructions = "Use mouse wheel to scroll"
-    local instrWidth = fonts.main:getWidth(instructions)
-    love.graphics.print(instructions, 
-        20, 
-        100)
-        
-    -- Draw error notifications
-    Error.draw()
+    local cx = Theme.DESIGN_W / 2
+    if #self.achievements == 0 then
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.print("No achievements are defined yet", cx, 300, Theme.font("italic", 18), "center")
+    else
+        Theme.setColor(Theme.hex("#D6C4A4"))
+        Theme.print(string.format("%d of %d earned", unlocked, #self.achievements),
+            cx, 116, Theme.font("italic", 17), "center")
+    end
+
+    Theme.withMask(function()
+        love.graphics.rectangle("fill", GRID.x - 16, GRID.y - 6, GRID.width + 32, GRID.height + 22)
+    end, function()
+        for i, a in ipairs(self.achievements) do
+            local r = self:cardRect(i)
+            if r.y + r.height > GRID.y - 20 and r.y < GRID.y + GRID.height + 20 then
+                local inView = my >= GRID.y and my <= GRID.y + GRID.height
+                self:drawCard(a, r, inView and Theme.hit(r, mx, my))
+            end
+        end
+    end)
+
+    Theme.setColor(Theme.colors.textMuted)
+    local hint = self.maxScrollY > 0 and "Scroll for more   ·   Esc to go back" or "Esc to go back"
+    Theme.print(hint, cx, 712, Theme.font("italic", 15), "center")
+
+    love.graphics.pop()
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+------------------------------------------------------------------------
+-- Input
+------------------------------------------------------------------------
+
+-- Pops back when pushed; falls back to the main menu when this state was
+-- switched to (nothing underneath to pop to).
+function AchievementState:goBack()
+    playSound('sfx', 'buttonClick')
+    if not pcall(Gamestate.pop) then
+        Gamestate.switch(require('states.menu').new())
+    end
 end
 
 function AchievementState:mousepressed(x, y, button)
-    if button == 1 then
-        if self:isPointInButton(x, y, self.backButton) then
-            playSound('sfx', 'buttonClick')
-            Gamestate.pop()
-        end
+    if button ~= 1 then return end
+    local mx, my = Theme.toDesign(x, y)
+    if Theme.hit(self.backRect, mx, my) then
+        self:goBack()
     end
-end
-
-function AchievementState:mousemoved(x, y, dx, dy)
-    -- Update button hover states
-    self.backButton.hovered = self:isPointInButton(x, y, self.backButton)
 end
 
 function AchievementState:wheelmoved(x, y)
-    -- Scroll achievements
-    self.scrollY = self.scrollY - y * self.scrollSpeed
-    
-    -- Clamp scroll position
-    local achievementHeight = 100
-    local spacing = 20
-    local totalHeight = #self.achievements * (achievementHeight + spacing)
-    local visibleHeight = love.graphics.getHeight() - 180
-    
-    self.scrollY = math.max(0, math.min(self.scrollY, math.max(0, totalHeight - visibleHeight)))
-end
-
-function AchievementState:isPointInButton(x, y, button)
-    return x >= button.x and x <= button.x + button.width and
-           y >= button.y and y <= button.y + button.height
+    self.scrollY = math.max(0, math.min(self.maxScrollY, self.scrollY - y * self.scrollSpeed))
 end
 
 function AchievementState:keypressed(key)
-    if key == "escape" then
-        playSound('sfx', 'buttonClick')
-        Gamestate.pop()
+    if key == "escape" or key == "backspace" then
+        self:goBack()
+    elseif key == "down" then
+        self:wheelmoved(0, -1)
+    elseif key == "up" then
+        self:wheelmoved(0, 1)
     end
 end
 
-return AchievementState 
+return AchievementState

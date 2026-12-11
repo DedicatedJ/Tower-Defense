@@ -1,311 +1,534 @@
+-- How to Play: a parchment "field manual" scroll over the dimmed main menu.
+-- Pushed from the menu (Gamestate.push), so closing pops back to it.
+-- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
+
 local TutorialState = {}
 TutorialState.__index = TutorialState
 
 local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
-local Error = require 'utils.error'
+local Theme = require 'systems.theme'
+local FactionArt = require 'data.faction_art'
+
+-- Paper sheet between two scroll rolls (design pixels)
+local SHEET = { x = 172, y = 100, width = 680, height = 560 }
+local BODY_W = 540
+local ILLO_Y, ILLO_H = 222, 150 -- illustration band
+
+local INK_TITLE = Theme.hex("#5A3A10")
+local INK_BODY = Theme.hex("#3A2A18")
+
+-- Darker faction accents that read on parchment
+local FACTION_INK = {
+    radiant = Theme.hex("#F4D98A"),
+    shadow = Theme.hex("#C2B4FF"),
+    twilight = Theme.hex("#F4B0EC"),
+}
 
 function TutorialState.new()
     local self = setmetatable({}, TutorialState)
-    
+
     self.title = "How to Play"
     self.currentPage = 1
+    -- Content follows the game as it plays today: towers are bought in the
+    -- Armory, waves are called by the player, and towers are not upgraded
+    -- or sold during a battle.
     self.pages = {
         {
             title = "Welcome to Tower Defense",
-            content = "This tutorial will guide you through the basics of playing Tower Defense. Use arrow keys or buttons below to navigate.",
-            image = nil
+            content = "This field manual covers the basics of defending your realm. Use the arrow keys or the buttons below to turn the pages.",
+            illustration = "welcome",
         },
         {
             title = "Select Your Faction",
-            content = "Each faction has unique towers and abilities. Choose the one that fits your playstyle: Radiant, Shadow, or Twilight.",
-            image = nil
+            content = "Each faction raises its own towers. Choose the one that fits your playstyle: Radiant, Shadow or Twilight.",
+            illustration = "factions",
         },
         {
             title = "Choose Your Hero",
-            content = "Heroes provide special abilities and bonuses. Each faction has different heroes with unique skills.",
-            image = nil
+            content = "Every faction has its own heroes. Pick a champion to lead your army; the War Camp shows their portrait and abilities before each battle.",
+            illustration = "heroes",
         },
         {
             title = "Building Towers",
-            content = "Click on tower spots (highlighted in green) to build towers. Different towers have different ranges, damage types, and abilities.",
-            image = nil
-        },
-        {
-            title = "Upgrade Towers",
-            content = "Click on an existing tower to select it, then press the upgrade button to make it stronger. Upgrades cost resources.",
-            image = nil
+            content = "Towers are bought in the Armory panel on the right. Pick one with a click or keys 1-9, then click open ground to raise it. Right-click or Esc cancels placement.",
+            illustration = "towers",
         },
         {
             title = "Enemy Waves",
-            content = "Enemies come in waves. Each wave gets progressively harder. Defeat all enemies to complete a wave.",
-            image = nil
+            content = "Enemies come in waves, and each wave is harder than the last. Press Space or Call Wave when you are ready for the next one. Survive every wave to win.",
+            illustration = "waves",
         },
         {
-            title = "Hero Abilities",
-            content = "Your hero has special abilities that can turn the tide of battle. Use them wisely as they have cooldowns.",
-            image = nil
+            title = "Gold and Lives",
+            content = "Defeat enemies to earn gold, and spend it in the Armory on more towers. Every enemy that reaches the end of the road costs lives; lose them all and the battle is lost.",
+            illustration = "resources",
         },
         {
-            title = "Resources",
-            content = "Defeat enemies to earn resources. Use resources to build and upgrade towers or activate special abilities.",
-            image = nil
+            title = "Between Battles",
+            content = "Towers cannot be upgraded or sold during a battle. Between battles, the War Camp offers Tower Upgrades and a Shop.",
+            illustration = "camp",
+        },
+        {
+            title = "Battle Controls",
+            content = "Esc or P pauses the battle at any time.",
+            illustration = "controls",
         },
         {
             title = "Ready to Play!",
             content = "You're now ready to defend your territory! Good luck and have fun!",
-            image = nil
-        }
+            illustration = "ready",
+        },
     }
-    
-    self.currentStep = 1
-    self.totalSteps = 5
-    self.tutorialText = {}
-    self.buttons = {}
-    self.images = {}
-    self.timer = Timer.new() -- Create timer instance for this state
-    
-    -- Initialize tutorial content
-    self:initTutorial()
-    
+
+    self.previousState = nil
+    self.timer = Timer.new()
+    self:layout()
     return self
 end
 
 function TutorialState:init()
-    -- Load tutorial images
     self:loadImages()
-    
-    -- Create navigation buttons
-    self:createButtons()
 end
 
+-- Optional painted illustrations (sprites/ui/tutorial/tutorial_N.png); when
+-- one exists it replaces the drawn illustration for that page.
 function TutorialState:loadImages()
-    -- Attempt to load tutorial images
     for i, page in ipairs(self.pages) do
-        local success, result = Error.pcall(function()
-            page.image = love.graphics.newImage("sprites/ui/tutorial/tutorial_" .. i .. ".png")
-        end)
-        
-        if not success then
-            page.image = nil
-        end
+        page.image = Theme.image("sprites/ui/tutorial/tutorial_" .. i .. ".png")
     end
 end
 
-function TutorialState:createButtons()
-    local buttonWidth = 120
-    local buttonHeight = 40
-    local buttonY = love.graphics.getHeight() - 60
-    
-    -- Previous button
-    self.prevButton = {
-        text = "Previous",
-        x = love.graphics.getWidth() / 2 - buttonWidth - 20,
-        y = buttonY,
-        width = buttonWidth,
-        height = buttonHeight,
-        hovered = false
-    }
-    
-    -- Next button
-    self.nextButton = {
-        text = "Next",
-        x = love.graphics.getWidth() / 2 + 20,
-        y = buttonY,
-        width = buttonWidth,
-        height = buttonHeight,
-        hovered = false
-    }
-    
-    -- Back to menu button
-    self.backButton = {
-        text = "Back",
-        x = 20,
-        y = 20,
-        width = buttonWidth,
-        height = buttonHeight,
-        hovered = false
-    }
+function TutorialState:layout()
+    local cx = SHEET.x + SHEET.width / 2
+    local by = SHEET.y + 440
+    self.backRect = { x = 40, y = 30, width = 104, height = 44 }
+    self.prevRect = { x = cx - 170, y = by, width = 150, height = 44 }
+    self.nextRect = { x = cx + 20, y = by, width = 150, height = 44 }
+
+    -- Page dots (clickable)
+    self.dots = {}
+    local n = #self.pages
+    local gap = 22
+    local x0 = cx - (n - 1) * gap / 2
+    for i = 1, n do
+        self.dots[i] = { x = x0 + (i - 1) * gap - 9, y = SHEET.y + 404, width = 18, height = 18, cx = x0 + (i - 1) * gap }
+    end
+
+    local font = Theme.font("italic", 19)
+    for _, page in ipairs(self.pages) do
+        page.lines = Theme.wrap(page.content, font, BODY_W)
+    end
 end
 
-function TutorialState:enter()
-    -- Reset to first page
+function TutorialState:enter(previous)
+    self.previousState = previous
     self.currentPage = 1
-    
-    -- Play sound effect
+    self.towers = nil
     playSound('sfx', 'buttonClick')
 end
 
 function TutorialState:update(dt)
-    -- Update timer
     self.timer:update(dt)
-    
-    -- Update error notifications
-    Error.update(dt)
+end
+
+------------------------------------------------------------------------
+-- Helpers
+------------------------------------------------------------------------
+
+-- Current profile's faction id, else radiant (used to pick which towers
+-- and sigil the pictures show).
+local function profileFaction()
+    local ok, profile = pcall(function() return require('systems.save').getCurrentProfile() end)
+    local f = ok and profile and profile.selectedFaction
+    if type(f) == "table" then f = f.id end
+    f = type(f) == "string" and f:lower() or nil
+    if f and FactionArt.factions[f] then return f end
+    return "radiant"
+end
+
+function TutorialState:towerList()
+    if self.towers then return self.towers end
+    self.towers = {}
+    local ok, set = pcall(function()
+        return require('states.game').towersFor(profileFaction())
+    end)
+    if ok and set then
+        for id, data in pairs(set) do
+            table.insert(self.towers, { id = id, data = data })
+        end
+        table.sort(self.towers, function(a, b)
+            if a.data.cost ~= b.data.cost then return a.data.cost < b.data.cost end
+            return a.id < b.id
+        end)
+    end
+    return self.towers
+end
+
+-- Small key cap: rounded outline with a caps label. Returns its width.
+local function drawKey(label, x, cy, align)
+    local font = Theme.font("caps", 13)
+    local w = math.max(34, Theme.trackedWidth(label, font, 1) + 22)
+    if align == "right" then x = x - w end
+    Theme.shadow(x, cy - 15, w, 30, 7, { alpha = 0.18, spread = 4, offsetY = 2 })
+    Theme.fill(x, cy - 15, w, 30, 7, { Theme.hex("#FFF8E6"), Theme.hex("#EADBB6"), Theme.hex("#D2BC8C") })
+    Theme.outline(x, cy - 15, w, 30, 7, { 0.42, 0.31, 0.2, 0.7 }, 1)
+    Theme.setColor(Theme.colors.ink)
+    Theme.printTracked(label, x + w / 2, cy - font:getHeight() / 2 - 1, font, 1, "center")
+    love.graphics.setColor(1, 1, 1, 1)
+    return w
+end
+
+local function drawTowerOrb(t, cx, cy, radius)
+    Theme.orb(cx, cy, radius)
+    local Tower = require("systems.tower")
+    if not Tower.drawIcon(t.id, cx - radius + 2, cy - radius - 2, radius * 2 - 4, radius * 2) then
+        Theme.diamond(cx, cy, radius * 0.3, Theme.colors.goldDeep)
+    end
+end
+
+local function caption(text, cx, y, color)
+    Theme.setColor(color or Theme.colors.inkMuted)
+    Theme.printTracked(text:upper(), cx, y, Theme.font("capsSemi", 11), 1.6, "center")
+end
+
+------------------------------------------------------------------------
+-- Illustrations (cx = page center, top/h = illustration band)
+------------------------------------------------------------------------
+
+local Illustrations = {}
+
+function Illustrations.welcome(self, cx, top, h)
+    local cy = top + h / 2 - 6
+    Theme.divider(cx, cy, 190, Theme.colors.goldDeep)
+    local towers = self:towerList()
+    if towers[1] then
+        drawTowerOrb(towers[1], cx, cy, 46)
+    else
+        Theme.orb(cx, cy, 46)
+    end
+    Theme.coin(cx - 120, cy, 14)
+    Theme.heart(cx + 120, cy + 1, 28)
+end
+
+function Illustrations.factions(self, cx, top, h)
+    local gap = 170
+    for i, id in ipairs(FactionArt.order) do
+        local x = cx + (i - 2) * gap
+        local art = FactionArt.factions[id]
+        Theme.shield(x, top + 58, 72, art.sigil, FACTION_INK[id])
+        caption(art.title, x, top + 112)
+    end
+end
+
+function Illustrations.heroes(self, cx, top, h)
+    local heroes = {
+        { id = "paladin", faction = "radiant" },
+        { id = "necromancer", faction = "shadow" },
+        { id = "balance_mage", faction = "twilight" },
+    }
+    local pw, ph, gap = 86, 112, 176
+    for i, hero in ipairs(heroes) do
+        local x = cx + (i - 2) * gap - pw / 2
+        local y = top + 4
+        local pts = Theme.archPoints(x, y, pw, ph, 10)
+        Theme.shadow(x, y, pw, ph, 12, { alpha = 0.3, spread = 8, offsetY = 5 })
+        Theme.withMask(function() love.graphics.polygon("fill", pts) end, function()
+            love.graphics.setColor(0.2, 0.14, 0.08, 1)
+            love.graphics.rectangle("fill", x, y, pw, ph)
+            local img = Theme.image(FactionArt.portrait(hero.id))
+            if img then
+                Theme.drawCover(img, x, y, pw, ph, 0.5, 0.12)
+            else
+                Theme.shield(x + pw / 2, y + ph / 2, 44, FactionArt.factions[hero.faction].sigil)
+            end
+        end)
+        Theme.setColor(Theme.colors.goldDeep)
+        love.graphics.setLineWidth(1.5)
+        love.graphics.polygon("line", pts)
+        love.graphics.setLineWidth(1)
+        caption(FactionArt.factions[hero.faction].title, x + pw / 2, top + ph + 14)
+    end
+end
+
+function Illustrations.towers(self, cx, top, h)
+    local towers = self:towerList()
+    local n = math.min(#towers, 4)
+    if n == 0 then return end
+    local gap = 130
+    local costFont = Theme.font("medium", 16)
+    for i = 1, n do
+        local t = towers[i]
+        local x = cx + (i - (n + 1) / 2) * gap
+        drawTowerOrb(t, x, top + 44, 36)
+        drawKey(tostring(i), x + 24, top + 14)
+        local name = (t.data.name or t.id):gsub("%s+Tower$", "")
+        caption(name, x, top + 92, Theme.colors.ink)
+        local costText = tostring(t.data.cost or 0)
+        local w = 18 + costFont:getWidth(costText)
+        Theme.coin(x - w / 2 + 7, top + 124, 7)
+        Theme.setColor(Theme.colors.inkMuted)
+        Theme.print(costText, x - w / 2 + 18, top + 124 - costFont:getHeight() / 2 - 1, costFont)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function Illustrations.waves(self, cx, top, h)
+    local cy = top + 52
+    local sizes = { 18, 23, 28, 34 }
+    local sealGap, keyGap = 18, 34
+    local keyW = Theme.trackedWidth("SPACE", Theme.font("caps", 13), 1) + 22
+    local total = (#sizes - 1) * sealGap + keyGap + keyW
+    for _, r in ipairs(sizes) do total = total + r * 2 end
+    local x = cx - total / 2
+    for i, r in ipairs(sizes) do
+        Theme.seal(x + r, cy, r, Theme.roman(i), Theme.font("caps", math.floor(10 + r * 0.25)))
+        x = x + r * 2
+        if i < #sizes then
+            Theme.diamond(x + sealGap / 2, cy, 3, Theme.colors.goldDeep)
+            x = x + sealGap
+        end
+    end
+    -- The "Space" key calls the next wave
+    drawKey("SPACE", x + keyGap, cy)
+    caption("Call the next wave", cx, top + 118)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function Illustrations.resources(self, cx, top, h)
+    local cy = top + 54
+    local numFont = Theme.font("caps", 30)
+    -- Gold
+    Theme.coin(cx - 150, cy, 24)
+    Theme.setColor(Theme.colors.ink)
+    Theme.print("200", cx - 114, cy - numFont:getHeight() / 2 - 2, numFont)
+    caption("Starting gold", cx - 112, top + 110)
+    -- Lives
+    Theme.heart(cx + 66, cy + 2, 44)
+    Theme.setColor(Theme.colors.ink)
+    Theme.print("20", cx + 102, cy - numFont:getHeight() / 2 - 2, numFont)
+    caption("Lives", cx + 100, top + 110)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function Illustrations.camp(self, cx, top, h)
+    -- A miniature of the War Camp actions, framed like a picture
+    local fw, fh = 330, 122
+    local fx, fy = cx - fw / 2, top + 6
+    Theme.glass(fx, fy, fw, fh, 14, { fill = { 30 / 255, 22 / 255, 16 / 255, 0.92 } })
+    Theme.setColor(Theme.colors.gold)
+    Theme.printTracked("WAR CAMP", cx, fy + 12, Theme.font("caps", 10), 2.6, "center")
+    Theme.giltButton({ x = fx + 24, y = fy + 34, width = fw - 48, height = 36 }, "March to Battle", { size = 12 })
+    local half = (fw - 48 - 12) / 2
+    Theme.ghostButton({ x = fx + 24, y = fy + 78, width = half, height = 30 }, "Tower Upgrades", { size = 10 })
+    Theme.ghostButton({ x = fx + 36 + half, y = fy + 78, width = half, height = 30 }, "Shop", { size = 10 })
+end
+
+local CONTROL_ROWS = {
+    { keys = { "SPACE" }, text = "Call the next wave" },
+    { keys = { "1-9" }, text = "Pick a tower from the Armory" },
+    { keys = { "CLICK" }, text = "Build on open ground" },
+    { keys = { "RIGHT-CLICK", "ESC" }, text = "Cancel placement" },
+}
+
+function Illustrations.controls(self, cx, top, h)
+    local font = Theme.font("italic", 19)
+    local keyRight = cx - 12
+    for i, row in ipairs(CONTROL_ROWS) do
+        local cy = top + 10 + (i - 1) * 38
+        local x = keyRight
+        for k = #row.keys, 1, -1 do
+            local w = drawKey(row.keys[k], x, cy, "right")
+            x = x - w
+            if k > 1 then
+                Theme.setColor(Theme.colors.inkMuted)
+                Theme.print("or", x - 6, cy - font:getHeight() / 2 - 1, Theme.font("italic", 15), "right")
+                x = x - 6 - Theme.font("italic", 15):getWidth("or") - 6
+            end
+        end
+        Theme.setColor(INK_BODY)
+        Theme.print(row.text, cx + 12, cy - font:getHeight() / 2 - 1, font)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function Illustrations.ready(self, cx, top, h)
+    local id = profileFaction()
+    local art = FactionArt.factions[id]
+    -- Rule on each side of the shield (the shield is see-through)
+    Theme.setColor(Theme.colors.goldDeep)
+    love.graphics.line(cx - 200, top + 60, cx - 64, top + 60)
+    love.graphics.line(cx + 64, top + 60, cx + 200, top + 60)
+    Theme.diamond(cx - 204, top + 60, 4, Theme.colors.goldDeep)
+    Theme.diamond(cx + 204, top + 60, 4, Theme.colors.goldDeep)
+    Theme.shield(cx, top + 58, 84, art.sigil, FACTION_INK[id])
+    caption(art.title, cx, top + 118)
+end
+
+------------------------------------------------------------------------
+-- Drawing
+------------------------------------------------------------------------
+
+function TutorialState:drawSheet()
+    local s = SHEET
+    local cx = s.x + s.width / 2
+    Theme.shadow(s.x, s.y, s.width, s.height, 4, { alpha = 0.5, spread = 18, offsetY = 12 })
+    Theme.fill(s.x, s.y, s.width, s.height, 4, Theme.stops.parchment, {
+        mode = "radial", center = { 0.5, 0.45 },
+        edgeColor = { 0.47, 0.31, 0.12, 0.35 }, edgeSize = 22,
+    })
+    Theme.fill(s.x, s.y, 24, s.height, 0, { { 0.4, 0.27, 0.1, 0.18 }, { 0.4, 0.27, 0.1, 0 } }, { mode = "horizontal" })
+    Theme.fill(s.x + s.width - 24, s.y, 24, s.height, 0, { { 0.4, 0.27, 0.1, 0 }, { 0.4, 0.27, 0.1, 0.18 } }, { mode = "horizontal" })
+    Theme.scrollRoll(cx, s.y, s.width + 90)
+    Theme.scrollRoll(cx, s.y + s.height, s.width + 90)
 end
 
 function TutorialState:draw()
-    -- Draw background
-    love.graphics.setColor(0.1, 0.1, 0.2, 1)
-    love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
-    
-    -- Draw current page
+    if self.previousState and self.previousState.draw then
+        self.previousState:draw()
+    end
+    local W, H = love.graphics.getDimensions()
+    love.graphics.setColor(0.06, 0.04, 0.03, 0.74)
+    love.graphics.rectangle("fill", 0, 0, W, H)
+
+    local mx, my = Theme.toDesign(love.mouse.getPosition())
+    Theme.pushDesign()
+
+    Theme.backButton(self.backRect, "Menu", Theme.hit(self.backRect, mx, my))
+    self:drawSheet()
+
     local page = self.pages[self.currentPage]
-    
-    -- Draw page title
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.title)
-    local titleWidth = fonts.title:getWidth(page.title)
-    love.graphics.print(page.title, love.graphics.getWidth() / 2 - titleWidth / 2, 50)
-    
-    -- Draw page image
+    local n = #self.pages
+    local cx = SHEET.x + SHEET.width / 2
+    local top = SHEET.y
+
+    -- Eyebrow, title, divider
+    Theme.setColor(Theme.colors.inkMuted)
+    Theme.printTracked(("Field Manual  ·  Page " .. self.currentPage .. " of " .. n):upper(),
+        cx, top + 36, Theme.font("caps", 12), 3, "center")
+    local titleFont = Theme.font("caps", 28)
+    local title = page.title:upper()
+    local tracking = 2
+    if Theme.trackedWidth(title, titleFont, tracking) > SHEET.width - 100 then tracking = 0.5 end
+    Theme.setColor(INK_TITLE)
+    Theme.printTracked(title, cx, top + 54, titleFont, tracking, "center")
+    Theme.divider(cx, top + 106, 120, Theme.colors.goldDeep)
+
+    -- Illustration
     if page.image then
-        love.graphics.setColor(1, 1, 1, 1)
-        local imgWidth = page.image:getWidth()
-        local imgHeight = page.image:getHeight()
-        local scale = math.min(600 / imgWidth, 300 / imgHeight)
-        
-        love.graphics.draw(
-            page.image, 
-            love.graphics.getWidth() / 2 - (imgWidth * scale) / 2,
-            love.graphics.getHeight() / 2 - (imgHeight * scale) / 2,
-            0, scale, scale
-        )
+        local iw = 360
+        Theme.withMask(function()
+            love.graphics.rectangle("fill", cx - iw / 2, ILLO_Y, iw, ILLO_H, 12, 12, 24)
+        end, function()
+            Theme.drawCover(page.image, cx - iw / 2, ILLO_Y, iw, ILLO_H)
+        end)
+        Theme.outline(cx - iw / 2, ILLO_Y, iw, ILLO_H, 12, { 0.48, 0.34, 0.09, 0.6 }, 1)
+    elseif page.illustration and Illustrations[page.illustration] then
+        Illustrations[page.illustration](self, cx, ILLO_Y, ILLO_H)
     end
-    
-    -- Draw page content
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.main)
-    
-    -- Word wrap the content for display
-    local contentWidth = love.graphics.getWidth() - 200
-    local contentY = 400
-    local lineHeight = fonts.main:getHeight() * 1.5
-    
-    -- Simple word wrapping
-    local words = {}
-    for word in page.content:gmatch("%S+") do
-        table.insert(words, word)
+
+    -- Body
+    local bodyFont = Theme.font("italic", 19)
+    local lh = 25
+    local bodyTop = ILLO_Y + ILLO_H + 14
+    if page.illustration == "controls" then bodyTop = ILLO_Y + 4 * 38 + 6 end
+    Theme.setColor(INK_BODY)
+    for i, line in ipairs(page.lines) do
+        Theme.print(line, cx, bodyTop + (i - 1) * lh, bodyFont, "center")
     end
-    
-    local line = ""
-    local lines = {}
-    
-    for _, word in ipairs(words) do
-        local testLine = line .. " " .. word
-        if line == "" then
-            testLine = word
-        end
-        
-        if fonts.main:getWidth(testLine) <= contentWidth then
-            line = testLine
+
+    -- Page dots
+    for i, d in ipairs(self.dots) do
+        local dcy = d.y + d.height / 2
+        if i == self.currentPage then
+            Theme.diamond(d.cx, dcy, 6, Theme.colors.goldDeep)
         else
-            table.insert(lines, line)
-            line = word
+            local hover = Theme.hit(d, mx, my)
+            Theme.diamond(d.cx, dcy, 3.5, { 0.42, 0.31, 0.2, hover and 0.9 or 0.45 })
         end
     end
-    
-    if line ~= "" then
-        table.insert(lines, line)
-    end
-    
-    for i, wrappedLine in ipairs(lines) do
-        local lineWidth = fonts.main:getWidth(wrappedLine)
-        love.graphics.print(
-            wrappedLine,
-            love.graphics.getWidth() / 2 - lineWidth / 2,
-            contentY + (i - 1) * lineHeight
-        )
-    end
-    
-    -- Draw page indicator
-    love.graphics.setColor(0.8, 0.8, 0.8, 0.7)
-    local pageText = self.currentPage .. " / " .. #self.pages
-    local pageTextWidth = fonts.main:getWidth(pageText)
-    love.graphics.print(pageText, love.graphics.getWidth() / 2 - pageTextWidth / 2, love.graphics.getHeight() - 100)
-    
-    -- Draw navigation buttons
-    self:drawButton(self.prevButton, self.currentPage > 1)
-    self:drawButton(self.nextButton, self.currentPage < #self.pages)
-    self:drawButton(self.backButton, true)
-    
-    -- Draw error notifications
-    Error.draw()
+
+    -- Prev / Next (Close on the last page)
+    local first, last = self.currentPage == 1, self.currentPage == n
+    Theme.ghostButton(self.prevRect, "Previous", {
+        onLight = true, size = 14, disabled = first,
+        hover = not first and Theme.hit(self.prevRect, mx, my),
+    })
+    Theme.giltButton(self.nextRect, last and "Close" or "Next", {
+        size = 15, hover = Theme.hit(self.nextRect, mx, my),
+    })
+
+    -- Hint under the scroll
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print("Left / Right turn pages   ·   Esc closes the manual",
+        Theme.DESIGN_W / 2, 712, Theme.font("italic", 15), "center")
+
+    love.graphics.pop()
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
-function TutorialState:drawButton(button, enabled)
-    if not enabled then
-        love.graphics.setColor(0.2, 0.2, 0.2, 0.4)
-    elseif button.hovered then
-        love.graphics.setColor(0.3, 0.3, 0.3, 0.8)
-    else
-        love.graphics.setColor(0.2, 0.2, 0.2, 0.8)
+------------------------------------------------------------------------
+-- Input
+------------------------------------------------------------------------
+
+function TutorialState:goToPage(i)
+    i = math.max(1, math.min(#self.pages, i))
+    if i ~= self.currentPage then
+        self.currentPage = i
+        playSound('sfx', 'buttonClick')
     end
-    
-    love.graphics.rectangle("fill", button.x, button.y, button.width, button.height)
-    
-    love.graphics.setColor(1, 1, 1, enabled and 0.5 or 0.2)
-    love.graphics.rectangle("line", button.x, button.y, button.width, button.height)
-    
-    love.graphics.setColor(1, 1, 1, enabled and 1 or 0.3)
-    local textWidth = fonts.main:getWidth(button.text)
-    local textHeight = fonts.main:getHeight()
-    love.graphics.print(
-        button.text, 
-        button.x + button.width / 2 - textWidth / 2, 
-        button.y + button.height / 2 - textHeight / 2
-    )
+end
+
+function TutorialState:nextPage()
+    if self.currentPage < #self.pages then
+        self:goToPage(self.currentPage + 1)
+    else
+        self:close()
+    end
+end
+
+function TutorialState:prevPage()
+    self:goToPage(self.currentPage - 1)
+end
+
+-- Pushed from the menu: pop back to it. If the state was switched to
+-- instead (nothing underneath), fall back to the main menu.
+function TutorialState:close()
+    playSound('sfx', 'buttonClick')
+    if not pcall(Gamestate.pop) then
+        Gamestate.switch(require('states.menu').new())
+    end
 end
 
 function TutorialState:mousepressed(x, y, button)
-    if button == 1 then
-        -- Previous button
-        if self.currentPage > 1 and self:isPointInButton(x, y, self.prevButton) then
-            self.currentPage = self.currentPage - 1
-            playSound('sfx', 'buttonClick')
-        end
-        
-        -- Next button
-        if self.currentPage < #self.pages and self:isPointInButton(x, y, self.nextButton) then
-            self.currentPage = self.currentPage + 1
-            playSound('sfx', 'buttonClick')
-        end
-        
-        -- Back button
-        if self:isPointInButton(x, y, self.backButton) then
-            playSound('sfx', 'buttonClick')
-            Gamestate.pop()
+    if button ~= 1 then return end
+    local mx, my = Theme.toDesign(x, y)
+    if Theme.hit(self.backRect, mx, my) then
+        self:close()
+    elseif Theme.hit(self.prevRect, mx, my) then
+        self:prevPage()
+    elseif Theme.hit(self.nextRect, mx, my) then
+        self:nextPage()
+    else
+        for i, d in ipairs(self.dots) do
+            if Theme.hit(d, mx, my) then
+                self:goToPage(i)
+                return
+            end
         end
     end
-end
-
-function TutorialState:mousemoved(x, y, dx, dy)
-    -- Update button hover states
-    self.prevButton.hovered = self:isPointInButton(x, y, self.prevButton) and self.currentPage > 1
-    self.nextButton.hovered = self:isPointInButton(x, y, self.nextButton) and self.currentPage < #self.pages
-    self.backButton.hovered = self:isPointInButton(x, y, self.backButton)
-end
-
-function TutorialState:isPointInButton(x, y, button)
-    return x >= button.x and x <= button.x + button.width and
-           y >= button.y and y <= button.y + button.height
 end
 
 function TutorialState:keypressed(key)
     if key == "escape" then
-        playSound('sfx', 'buttonClick')
-        Gamestate.pop()
+        self:close()
     elseif key == "left" or key == "a" then
-        if self.currentPage > 1 then
-            self.currentPage = self.currentPage - 1
-            playSound('sfx', 'buttonClick')
-        end
+        self:prevPage()
     elseif key == "right" or key == "d" then
-        if self.currentPage < #self.pages then
-            self.currentPage = self.currentPage + 1
-            playSound('sfx', 'buttonClick')
-        end
+        if self.currentPage < #self.pages then self:nextPage() end
+    elseif key == "return" or key == "kpenter" then
+        self:nextPage()
     end
 end
 
-return TutorialState 
+return TutorialState

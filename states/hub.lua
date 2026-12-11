@@ -10,6 +10,9 @@ local Timer = require 'libs.hump.timer'
 local Error = require 'utils.error'
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
+local Focus = require 'systems.focus'
+local Sfx = require 'systems.sfx'
+local Save = require 'systems.save'
 
 local LEFT = { x = 64, y = 136, width = 400, height = 540 }
 local RIGHT_X, RIGHT_W = 492, 468
@@ -18,8 +21,9 @@ function HubState.new()
     local self = setmetatable({}, HubState)
     self.selectedFaction = nil
     self.selectedHero = nil
-    self.fadeAlpha = 0
     self.timer = Timer.new()
+    self.focus = Focus.new()
+    self.hoverTick = Sfx.hoverTracker()
     return self
 end
 
@@ -53,6 +57,22 @@ function HubState:layout()
     self.upgradeRect = { x = RIGHT_X, y = 440, width = half, height = 52 }
     self.shopRect = { x = RIGHT_X + half + 16, y = 440, width = half, height = 52 }
     self.armoryRect = { x = RIGHT_X, y = 516, width = RIGHT_W, height = 160 }
+
+    -- Keyboard / pad focus (March to Battle first)
+    self.targets = {
+        { id = "battle", rect = self.battleRect, action = self.goToLevelSelect },
+        { id = "upgrade", rect = self.upgradeRect, action = self.goToTowerUpgrades },
+        { id = "shop", rect = self.shopRect, action = self.goToShop },
+        { id = "back", rect = self.backRect, action = self.goBack, back = true },
+    }
+    local items = {}
+    for _, t in ipairs(self.targets) do
+        local r = t.rect
+        items[#items + 1] = { id = t.id, x = r.x, y = r.y, width = r.width, height = r.height,
+            activate = function() self:activate(t) end }
+    end
+    self.focus:setItems(items)
+    self.focus:setById("battle")
 
     -- Champion text that only changes with the selection
     local hero = self.selectedHero
@@ -162,6 +182,11 @@ function HubState:goToShop()
     end
 end
 
+function HubState:activate(t)
+    Sfx.play(t.back and "back" or "click")
+    t.action(self)
+end
+
 function HubState:goBack()
     local MenuState = require('states.menu')
     Gamestate.switch(MenuState.new())
@@ -169,9 +194,8 @@ end
 
 function HubState:enter()
     self.timer:clear()
-    self.profile = require('systems.save').getCurrentProfile()
-    self.fadeAlpha = 1
-    self.timer:tween(0.5, self, { fadeAlpha = 0 }, 'out-quad')
+    self.profile = Save.getCurrentProfile()
+    self.stars = Save.totalStars()
 end
 
 function HubState:update(dt)
@@ -245,27 +269,36 @@ function HubState:drawChampion()
         y = y + 19
     end
 
-    -- Abilities
+    -- Abilities: heroes do not fight in battle yet, so the hero's
+    -- abilities are shown as Coming soon (hatched, SOON seal, muted, never
+    -- clickable). Remove the treatment once heroes join battles.
     local cx = r.x + r.width / 2
     Theme.divider(cx, r.y + 248, 150, { 0.83, 0.67, 0.31, 0.7 })
     Theme.setColor(Theme.colors.gold)
     Theme.printTracked("ABILITIES", r.x + 24, r.y + 266, Theme.font("capsSemi", 12), 2.4)
-    local abilityFont, cdFont = Theme.font("caps", 14), Theme.font("italic", 14)
-    y = r.y + 294
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print("Heroes do not join battles yet", r.x + r.width - 24, r.y + 263, Theme.font("italic", 15), "right")
+
+    local bx, by, bw, bh = r.x + 16, r.y + 292, r.width - 32, r.height - 292 - 16
+    Theme.hatch(bx, by, bw, bh, 14)
+    Theme.outline(bx, by, bw, bh, 14, { 0.94, 0.82, 0.48, 0.3 }, 1.5)
+    local abilityFont = Theme.font("caps", 14)
+    y = by + 14
     for _, ability in ipairs(self.abilities) do
-        Theme.diamond(r.x + 30, y + 9, 4, Theme.colors.gold)
-        Theme.setColor(Theme.colors.textBright)
-        Theme.printTracked(ability.name:upper(), r.x + 44, y, abilityFont, 0.8)
-        if ability.cooldown then
-            Theme.setColor(Theme.colors.textMuted)
-            Theme.print(ability.cooldown .. "s cooldown", r.x + r.width - 24, y + 1, cdFont, "right")
-        end
-        Theme.setColor(Theme.hex("#D6C4A4"))
+        Theme.diamond(bx + 16, y + 9, 4, { 0.54, 0.48, 0.37, 1 })
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.printTracked(ability.name:upper(), bx + 30, y, abilityFont, 0.8)
+        Theme.setColor(Theme.hex("#D6C4A4"), 0.6)
         for i = 1, math.min(#ability.lines, 2) do
-            Theme.print(ability.lines[i], r.x + 44, y + 20 + (i - 1) * 18, descFont)
+            Theme.print(ability.lines[i], bx + 30, y + 20 + (i - 1) * 18, descFont)
         end
-        y = y + 76
+        y = y + 74
     end
+    if #self.abilities == 0 then
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.print("Abilities arrive in a later update", bx + bw / 2, by + bh / 2 - 10, Theme.font("italic", 16), "center")
+    end
+    Theme.soonSeal(bx + bw - 8, by + 8, 17)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -293,13 +326,19 @@ function HubState:drawFactionCard()
     local stats = {
         { tostring(p.currentLevel or 1), "LEVEL" },
         { tostring(countEntries(p.completedLevels)), "VICTORIES" },
-        { prestige > 0 and Theme.roman(prestige) or "–", "PRESTIGE" },
+        { tostring(self.stars or 0), "STARS" },
+        -- Prestige cannot be earned yet (Coming soon seal instead of a value)
+        { prestige > 0 and Theme.roman(prestige) or nil, "PRESTIGE" },
     }
     local colW = r.width / #stats
     for i, st in ipairs(stats) do
         local cx = r.x + colW * (i - 0.5)
         Theme.setColor(Theme.colors.textBright)
-        Theme.print(st[1], cx, r.y + 124, Theme.font("caps", 22), "center")
+        if st[1] then
+            Theme.print(st[1], cx, r.y + 124, Theme.font("caps", 22), "center")
+        else
+            Theme.soonSeal(cx, r.y + 139, 15)
+        end
         Theme.setColor(Theme.colors.textMuted)
         Theme.printTracked(st[2], cx, r.y + 158, Theme.font("capsSemi", 10), 1.8, "center")
         if i > 1 then
@@ -388,17 +427,13 @@ function HubState:draw()
     Theme.ghostButton(self.shopRect, "Shop", { hover = Theme.hit(self.shopRect, mx, my), size = 14 })
 
     self:drawArmory()
+    self.focus:draw()
 
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print("Enter  march to battle   ·   U  upgrades   ·   S  shop   ·   Esc  main menu",
+    Theme.print("Arrows choose   ·   Enter opens   ·   U  upgrades   ·   S  shop   ·   Esc  main menu",
         Theme.DESIGN_W / 2, 712, Theme.font("italic", 15), "center")
 
     love.graphics.pop()
-
-    if self.fadeAlpha > 0 then
-        love.graphics.setColor(0, 0, 0, self.fadeAlpha)
-        love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
-    end
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -406,33 +441,43 @@ end
 -- Input
 ------------------------------------------------------------------------
 
+function HubState:targetAt(x, y)
+    local mx, my = Theme.toDesign(x, y)
+    for _, t in ipairs(self.targets or {}) do
+        if Theme.hit(t.rect, mx, my) then return t end
+    end
+end
+
+function HubState:mousemoved(x, y)
+    local t = self:targetAt(x, y)
+    self.hoverTick(t and t.id)
+    if t then self.focus:hover(t.id) end
+end
+
 function HubState:mousepressed(x, y, button)
     if button ~= 1 then return end
-    local mx, my = Theme.toDesign(x, y)
-    local targets = {
-        { self.backRect, self.goBack },
-        { self.battleRect, self.goToLevelSelect },
-        { self.upgradeRect, self.goToTowerUpgrades },
-        { self.shopRect, self.goToShop },
-    }
-    for _, t in ipairs(targets) do
-        if Theme.hit(t[1], mx, my) then
-            playSound('sfx', 'buttonClick')
-            t[2](self)
-            return
-        end
+    local t = self:targetAt(x, y)
+    if t then
+        self.focus:hover(t.id)
+        self:activate(t)
     end
 end
 
 function HubState:keypressed(key)
     if key == "escape" then
+        Sfx.play("back")
         self:goBack()
-    elseif key == "return" or key == "kpenter" or key == "space" then
+    elseif key == "space" then
+        Sfx.play("click")
         self:goToLevelSelect()
     elseif key == "u" then
+        Sfx.play("click")
         self:goToTowerUpgrades()
     elseif key == "s" then
+        Sfx.play("click")
         self:goToShop()
+    else
+        self.focus:keypressed(key)
     end
 end
 

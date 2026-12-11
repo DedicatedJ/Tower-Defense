@@ -6,6 +6,10 @@
 -- unlocked flags). Pass a live tracker (Achievement.new() instance) to
 -- AchievementState.new(tracker) to show its unlocked state; without one,
 -- a fresh tracker is made, so every achievement shows as locked.
+--
+-- Nothing unlocks achievements yet (no tracker runs during battles), so the
+-- screen says so with a Coming soon banner, and achievements that need
+-- features that do not exist (SOON_IDS) carry their own SOON seal.
 -- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
 
 local AchievementState = {}
@@ -14,12 +18,20 @@ AchievementState.__index = AchievementState
 local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
 local Theme = require 'systems.theme'
+local Focus = require 'systems.focus'
+local Sfx = require 'systems.sfx'
 
 local GRID = { x = 72, y = 160, width = 880, height = 516 }
 local COLS = 2
 local CARD_H = 112
 local GAP_X, GAP_Y = 24, 18
 local SCROLL_STEP = 48
+
+-- Achievements whose condition needs a feature that is not built yet.
+local SOON_IDS = {
+    hero_legend = "Heroes do not join battles yet",
+    tower_synergy = "Tower synergies are not built yet",
+}
 
 function AchievementState.new(tracker)
     local self = setmetatable({}, AchievementState)
@@ -32,6 +44,11 @@ function AchievementState.new(tracker)
     self.scrollSpeed = SCROLL_STEP
     self.backRect = { x = 40, y = 30, width = 104, height = 44 }
     self.timer = Timer.new() -- Create timer instance for this state
+    self.focus = Focus.new()
+    self.hoverTick = Sfx.hoverTracker()
+    local b = self.backRect
+    self.focus:setItems({ { id = "back", x = b.x, y = b.y, width = b.width, height = b.height,
+        activate = function() self:goBack() end } })
 
     self:loadAchievements()
 
@@ -57,6 +74,8 @@ function AchievementState:loadAchievements()
                 reward = data.reward or 0,
                 iconPath = data.icon,
                 unlocked = entry.unlocked == true,
+                soon = SOON_IDS[id],
+                hidden = data.hidden == true,
                 -- The system has no progress targets yet; a bar is shown
                 -- only when both numbers exist.
                 progress = entry.progress,
@@ -90,7 +109,7 @@ end
 function AchievementState:enter(previous)
     self.previousState = previous
     self.scrollY = 0
-    playSound('sfx', 'buttonClick')
+    Sfx.play("select")
 end
 
 function AchievementState:update(dt)
@@ -146,7 +165,19 @@ local function drawMedallion(a, cx, cy, r)
     love.graphics.setLineWidth(1.5)
     love.graphics.circle("line", cx, cy, r + 0.5, 48)
     love.graphics.setLineWidth(1)
-    if not unlocked then
+    if a.soon then
+        Theme.soonSeal(cx, cy, 22)
+    elseif a.hidden and not unlocked then
+        -- Hidden: a secret, revealed when earned
+        love.graphics.setColor(0.12, 0.09, 0.06, 0.8)
+        love.graphics.circle("fill", cx, cy, r, 48)
+        Theme.setColor(Theme.colors.goldLight)
+        love.graphics.setLineWidth(1.5)
+        love.graphics.circle("line", cx, cy, r * 0.55, 40)
+        love.graphics.setLineWidth(1)
+        local f = Theme.font("caps", 22)
+        Theme.print("?", cx, cy - f:getHeight() / 2, f, "center")
+    elseif not unlocked then
         Theme.padlock(cx, cy - 2, 30, Theme.colors.goldLight)
     end
     love.graphics.setColor(1, 1, 1, 1)
@@ -170,11 +201,16 @@ function AchievementState:drawCard(a, r, hover)
         Theme.outline(r.x, r.y, r.width, r.height, 20, { 0.83, 0.67, 0.31, hover and 0.5 or 0.24 }, 1)
     end
 
+    if a.soon then
+        Theme.hatch(r.x, r.y, r.width, r.height, 20)
+        Theme.outline(r.x, r.y, r.width, r.height, 20, { 0.94, 0.82, 0.48, 0.35 }, 1.5)
+    end
     drawMedallion(a, r.x + 62, r.y + r.height / 2, 38)
 
     local tx = r.x + 120
     local nameFont = Theme.font("caps", 16)
-    local name = a.title:upper()
+    local secret = a.hidden and not a.unlocked
+    local name = secret and "HIDDEN DEED" or a.title:upper()
     Theme.setColor(a.unlocked and Theme.colors.textBright or Theme.colors.textMuted)
     local textTop = r.y + (#a.lines > 1 and 22 or 30)
     Theme.printTracked(name, tx, textTop, nameFont, 1.4)
@@ -184,6 +220,9 @@ function AchievementState:drawCard(a, r, hover)
     if a.unlocked then
         Theme.setColor(Theme.colors.success)
         Theme.printTracked("EARNED", r.x + r.width - 20, textTop + 4, statusFont, 2, "right")
+    elseif a.soon then
+        Theme.setColor(Theme.colors.textMuted, 0.8)
+        Theme.printTracked("COMING SOON", r.x + r.width - 20, textTop + 4, statusFont, 2, "right")
     else
         Theme.setColor(Theme.colors.textMuted, 0.8)
         Theme.printTracked("LOCKED", r.x + r.width - 20, textTop + 4, statusFont, 2, "right")
@@ -191,8 +230,13 @@ function AchievementState:drawCard(a, r, hover)
 
     local descFont = Theme.font("italic", 16)
     Theme.setColor(Theme.hex("#D6C4A4"), a.unlocked and 1 or 0.8)
-    for i = 1, math.min(#a.lines, 2) do
-        Theme.print(a.lines[i], tx, textTop + 26 + (i - 1) * 19, descFont)
+    local lines = secret and { "Keep playing to reveal" } or a.lines
+    for i = 1, math.min(#lines, 2) do
+        Theme.print(lines[i], tx, textTop + 26 + (i - 1) * 19, descFont)
+    end
+    if a.soon and #lines < 2 then
+        Theme.setColor(Theme.colors.textMuted, 0.8)
+        Theme.print(a.soon, tx, textTop + 26 + 19, descFont)
     end
 
     -- Progress bar, only when the data has a target
@@ -227,10 +271,22 @@ function AchievementState:draw()
     if #self.achievements == 0 then
         Theme.setColor(Theme.colors.textMuted)
         Theme.print("No achievements are defined yet", cx, 300, Theme.font("italic", 18), "center")
-    else
+    elseif unlocked > 0 then
         Theme.setColor(Theme.hex("#D6C4A4"))
         Theme.print(string.format("%d of %d earned", unlocked, #self.achievements),
             cx, 116, Theme.font("italic", 17), "center")
+    else
+        -- Nothing unlocks achievements yet: say so (Coming soon banner)
+        local f = Theme.font("italic", 17)
+        local text = "Achievements are not tracked yet: nothing unlocks for now"
+        local w = f:getWidth(text) + 84
+        local bx, by, bh = cx - w / 2, 114, 34
+        Theme.solid(bx, by, w, bh, bh / 2, { 30 / 255, 22 / 255, 16 / 255, 0.75 })
+        Theme.hatch(bx, by, w, bh, bh / 2)
+        Theme.outline(bx, by, w, bh, bh / 2, { 0.94, 0.82, 0.48, 0.35 }, 1.5)
+        Theme.soonSeal(bx + 20, by + bh / 2, 17)
+        Theme.setColor(Theme.colors.text)
+        Theme.print(text, bx + 48, by + (bh - f:getHeight()) / 2 - 1, f)
     end
 
     Theme.withMask(function()
@@ -245,8 +301,10 @@ function AchievementState:draw()
         end
     end)
 
+    self.focus:draw()
+
     Theme.setColor(Theme.colors.textMuted)
-    local hint = self.maxScrollY > 0 and "Scroll for more   ·   Esc to go back" or "Esc to go back"
+    local hint = self.maxScrollY > 0 and "Up / Down or the wheel scroll   ·   Esc to go back" or "Esc to go back"
     Theme.print(hint, cx, 712, Theme.font("italic", 15), "center")
 
     love.graphics.pop()
@@ -260,10 +318,15 @@ end
 -- Pops back when pushed; falls back to the main menu when this state was
 -- switched to (nothing underneath to pop to).
 function AchievementState:goBack()
-    playSound('sfx', 'buttonClick')
+    Sfx.play("back")
     if not pcall(Gamestate.pop) then
         Gamestate.switch(require('states.menu').new())
     end
+end
+
+function AchievementState:mousemoved(x, y)
+    local mx, my = Theme.toDesign(x, y)
+    self.hoverTick(Theme.hit(self.backRect, mx, my) and "back" or nil)
 end
 
 function AchievementState:mousepressed(x, y, button)
@@ -285,6 +348,8 @@ function AchievementState:keypressed(key)
         self:wheelmoved(0, -1)
     elseif key == "up" then
         self:wheelmoved(0, 1)
+    else
+        self.focus:keypressed(key)
     end
 end
 

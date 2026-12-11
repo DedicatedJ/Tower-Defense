@@ -9,6 +9,7 @@ SplashState.__index = SplashState
 local Timer = require 'libs.hump.timer'
 local Gamestate = require 'libs.hump.gamestate'
 local Theme = require 'systems.theme'
+local Sfx = require 'systems.sfx'
 
 -- nextState (optional): a state, or a function returning one, to switch to
 -- when the splash ends. Defaults to a new main menu, as before.
@@ -57,9 +58,6 @@ function SplashState:enter()
         end)
     end)
 
-    if sounds and sounds.sfx and sounds.sfx.buttonClick then
-        playSound('sfx', 'buttonClick')
-    end
 end
 
 function SplashState:finish()
@@ -88,8 +86,9 @@ function SplashState:draw()
     local cx = Theme.DESIGN_W / 2
     local cy = 330
 
-    -- Soft dark band so the title reads over the tower
-    Theme.fill(0, cy - 150, Theme.DESIGN_W, 300, 0,
+    -- Soft dark band so the title reads over the tower (full window width)
+    local b = Theme.designBounds()
+    Theme.fill(b.left, cy - 150, b.right - b.left, 300, 0,
         { { 0.05, 0.04, 0.03, 0 }, { 0.05, 0.04, 0.03, 0.55 }, { 0.05, 0.04, 0.03, 0 } })
 
     love.graphics.push()
@@ -116,12 +115,14 @@ function SplashState:draw()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Any key or click skips straight to the next screen
+-- Any key, pad button or click skips straight to the next screen
 function SplashState:keypressed(key)
+    if not self.done then Sfx.play("click") end
     self:finish()
 end
 
 function SplashState:mousepressed(x, y, button)
+    if not self.done then Sfx.play("click") end
     self:finish()
 end
 

@@ -9,6 +9,8 @@ CreditsState.__index = CreditsState
 local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
 local Theme = require 'systems.theme'
+local Focus = require 'systems.focus'
+local Sfx = require 'systems.sfx'
 
 local CARD = { x = 222, y = 132, width = 580, height = 536 }
 local LIST_PAD = 34      -- list area inset from the card's top/bottom
@@ -62,6 +64,11 @@ function CreditsState.new()
     self.timer = Timer.new()
     self.background = nil
     self.backRect = { x = 40, y = 30, width = 104, height = 44 }
+    self.focus = Focus.new()
+    self.hoverTick = Sfx.hoverTracker()
+    local b = self.backRect
+    self.focus:setItems({ { id = "back", x = b.x, y = b.y, width = b.width, height = b.height,
+        activate = function() self:goBack() end } })
 
     return self
 end
@@ -76,6 +83,7 @@ function CreditsState:enter(previous)
     self.scrollY = 0
     self.autoPause = 2.5 -- hold the top of the list for a moment
     self:createUI()
+    Sfx.play("select")
 end
 
 -- Lays the list out once: each row is { kind, text, sub, y, h }.
@@ -205,8 +213,10 @@ function CreditsState:draw()
         Theme.diamond(trackX, trackTop + t * trackH, 5, Theme.colors.goldDeep)
     end
 
+    self.focus:draw()
+
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print("Scroll to browse   ·   Esc returns to the menu",
+    Theme.print("Up / Down or the wheel scroll   ·   Esc returns to the menu",
         Theme.DESIGN_W / 2, 700, Theme.font("italic", 15), "center")
 
     love.graphics.pop()
@@ -218,7 +228,7 @@ end
 ------------------------------------------------------------------------
 
 function CreditsState:goBack()
-    playSound('sfx', 'buttonClick')
+    Sfx.play("back")
     if not pcall(Gamestate.pop) then
         Gamestate.switch(require('states.menu').new())
     end
@@ -228,6 +238,11 @@ function CreditsState:scrollBy(dy)
     self.scrollY = math.max(0, math.min(self.maxScroll, self.scrollY + dy))
     self.autoPause = AUTO_RESUME
     self.wrapPending = false
+end
+
+function CreditsState:mousemoved(x, y)
+    local mx, my = Theme.toDesign(x, y)
+    self.hoverTick(Theme.hit(self.backRect, mx, my) and "back" or nil)
 end
 
 function CreditsState:mousepressed(x, y, button)
@@ -249,6 +264,8 @@ function CreditsState:keypressed(key)
         self:scrollBy(40)
     elseif key == "up" then
         self:scrollBy(-40)
+    else
+        self.focus:keypressed(key)
     end
 end
 

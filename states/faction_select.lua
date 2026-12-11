@@ -12,9 +12,12 @@ local Factions = require 'data.factions'
 local FactionArt = require 'data.faction_art'
 local Error = require 'utils.error'
 local Theme = require 'systems.theme'
+local Focus = require 'systems.focus'
+local Sfx = require 'systems.sfx'
 
--- Layout is designed at 1024 x 768 and scaled to fit the window.
-local DESIGN_W, DESIGN_H = 1024, 768
+-- Layout is designed at 1024 x 768 and scaled to the window by
+-- Theme.pushDesign / Theme.toDesign (grows on big windows too).
+local DESIGN_W = 1024
 local CARD = { top = 0, width = 280, gap = 28, pad = 18, portraitW = 116, portraitH = 92, nameH = 26 }
 
 function FactionSelectState.new()
@@ -23,6 +26,8 @@ function FactionSelectState.new()
     self.factions = {}
     self.selectedIndex = 1
     self.heroIndex = {}
+    self.focus = Focus.new()
+    self.hoverTick = Sfx.hoverTracker()
     return self
 end
 
@@ -61,6 +66,7 @@ function FactionSelectState:enter()
         end
     end
     self:layout()
+    self.focus:setById("hero:" .. self.selectedIndex .. ":" .. (self.heroIndex[self.selectedIndex] or 1))
 end
 
 function FactionSelectState:update(dt)
@@ -121,18 +127,40 @@ function FactionSelectState:layout()
     local btnFont = Theme.font("caps", 15)
     local btnW = Theme.trackedWidth("MARCH TO WAR", btnFont, 1.8) + 68 + 28
     self.marchRect = { x = (DESIGN_W - btnW) / 2, y = 682, width = btnW, height = 52 }
+
+    -- Keyboard / pad focus: every hero portrait (moving onto one picks it),
+    -- March to War and Back.
+    local items = {}
+    for i, f in ipairs(self.factions) do
+        for h, hr in ipairs(f.heroRects) do
+            items[#items + 1] = { id = "hero:" .. i .. ":" .. h, faction = i, hero = h, radius = 14,
+                x = hr.x, y = hr.y, width = hr.width, height = hr.height,
+                activate = function()
+                    self:pickHero(i, h)
+                    self.focus:setById("march")
+                end }
+        end
+    end
+    local m, b = self.marchRect, self.backRect
+    items[#items + 1] = { id = "march", x = m.x, y = m.y, width = m.width, height = m.height,
+        activate = function() Sfx.play("click"); self:confirm() end }
+    items[#items + 1] = { id = "back", x = b.x, y = b.y, width = b.width, height = b.height,
+        activate = function() Sfx.play("back"); self:goBack() end }
+    self.focus:setItems(items)
 end
 
--- Window <-> design transform
-function FactionSelectState:transform()
-    local w, h = love.graphics.getDimensions()
-    local s = math.min(1, w / DESIGN_W, h / DESIGN_H)
-    return s, (w - DESIGN_W * s) / 2, (h - DESIGN_H * s) / 2
+function FactionSelectState:pickHero(i, h)
+    if self.selectedIndex ~= i or self.heroIndex[i] ~= h then Sfx.play("select") end
+    self.selectedIndex = i
+    self.heroIndex[i] = h
+end
+
+function FactionSelectState:resize()
+    self:layout()
 end
 
 function FactionSelectState:toDesign(x, y)
-    local s, ox, oy = self:transform()
-    return (x - ox) / s, (y - oy) / s
+    return Theme.toDesign(x, y)
 end
 
 ------------------------------------------------------------------------
@@ -261,11 +289,8 @@ function FactionSelectState:draw()
         stops = { { 0.055, 0.04, 0.03, 0.74 }, { 0.055, 0.04, 0.03, 0.86 } },
     })
 
-    local s, ox, oy = self:transform()
     local mx, my = self:toDesign(love.mouse.getPosition())
-    love.graphics.push()
-    love.graphics.translate(ox, oy)
-    love.graphics.scale(s, s)
+    Theme.pushDesign()
 
     -- Back
     Theme.backButton(self.backRect, "Menu", Theme.hit(self.backRect, mx, my))
@@ -311,6 +336,8 @@ function FactionSelectState:draw()
     Theme.diamond(m.x - 24, midY, 6, Theme.colors.gold)
     Theme.diamond(m.x + m.width + 24, midY, 6, Theme.colors.gold)
 
+    self.focus:draw()
+
     love.graphics.pop()
 end
 
@@ -318,53 +345,62 @@ end
 -- Input
 ------------------------------------------------------------------------
 
+function FactionSelectState:mousemoved(x, y)
+    local mx, my = self:toDesign(x, y)
+    local id
+    for _, it in ipairs(self.focus.items) do
+        if Theme.hit(it, mx, my) then id = it.id end
+    end
+    self.hoverTick(id)
+    if id then self.focus:hover(id) end
+end
+
 function FactionSelectState:mousepressed(x, y, button)
     if button ~= 1 then return end
     local mx, my = self:toDesign(x, y)
 
     if Theme.hit(self.backRect, mx, my) then
-        playSound('sfx', 'buttonClick')
+        Sfx.play("back")
         self:goBack()
         return
     end
     if Theme.hit(self.marchRect, mx, my) then
-        playSound('sfx', 'buttonClick')
+        Sfx.play("click")
         self:confirm()
         return
     end
     for i, f in ipairs(self.factions) do
         for h, hr in ipairs(f.heroRects) do
             if Theme.hit(hr, mx, my) then
-                playSound('sfx', 'buttonClick')
-                self.selectedIndex = i
-                self.heroIndex[i] = h
+                self:pickHero(i, h)
                 return
             end
         end
         if Theme.hit(f.rect, mx, my) then
-            if self.selectedIndex ~= i then playSound('sfx', 'buttonClick') end
+            if self.selectedIndex ~= i then Sfx.play("select") end
             self.selectedIndex = i
+            self.focus:setById("hero:" .. i .. ":" .. (self.heroIndex[i] or 1))
             return
         end
     end
 end
 
 function FactionSelectState:keypressed(key)
-    local n = #self.factions
     if key == "escape" then
+        Sfx.play("back")
         self:goBack()
-    elseif key == "left" then
-        self.selectedIndex = (self.selectedIndex - 2) % n + 1
-    elseif key == "right" then
-        self.selectedIndex = self.selectedIndex % n + 1
-    elseif key == "up" or key == "down" or key == "tab" then
-        local f = self.factions[self.selectedIndex]
-        local count = #f.heroes
-        if count > 1 then
-            self.heroIndex[self.selectedIndex] = self.heroIndex[self.selectedIndex] % count + 1
-        end
-    elseif key == "return" or key == "kpenter" or key == "space" then
+        return
+    end
+    if key == "space" then
+        Sfx.play("click")
         self:confirm()
+        return
+    end
+    self.focus:keypressed(key)
+    -- Moving the focus onto a portrait picks that faction and hero
+    local cur = self.focus:current()
+    if cur and cur.faction and key ~= "return" and key ~= "kpenter" then
+        self:pickHero(cur.faction, cur.hero)
     end
 end
 

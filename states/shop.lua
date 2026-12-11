@@ -4,7 +4,8 @@
 --
 -- NOTE: the purse (self.resources) is a placeholder and purchases only live
 -- in this screen instance: nothing is read from or written to the profile,
--- and item effects are never applied (see purchaseItem).
+-- and item effects are never applied (see purchaseItem). Hero gear is shown
+-- as Coming soon (heroes do not fight in battle yet, see SOON_CATEGORIES).
 
 local ShopState = {}
 ShopState.__index = ShopState
@@ -14,10 +15,20 @@ local Timer = require 'libs.hump.timer'
 local Error = require 'utils.error'
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
+local Focus = require 'systems.focus'
+local Sfx = require 'systems.sfx'
 
 local GRID = { x = 56, y = 184, width = 912, height = 404, columns = 3, spacing = 24, itemHeight = 380 }
 local CARD_FILL = { 30 / 255, 22 / 255, 16 / 255, 0.84 }
 local BODY = Theme.hex("#D6C4A4")
+
+-- Categories whose wares cannot do anything yet: shown with the Coming soon
+-- treatment (hatch + SOON seal, no price, never buyable). The value is the
+-- reason shown on each card. Remove an entry when its effects exist.
+local SOON_CATEGORIES = {
+    Heroes = "Arrives when heroes join battles",
+}
+local TAB_LABELS = { Heroes = "Hero Gear" }
 
 function ShopState.new()
     local self = setmetatable({}, ShopState)
@@ -27,11 +38,13 @@ function ShopState.new()
     self.title = "Shop"
     self.items = {}
     self.selectedItem = nil
-    self.categories = {"Heroes", "Towers", "Consumables"}
-    self.selectedCategory = "Heroes"
+    -- Wares that work first; hero gear (Coming soon) last
+    self.categories = {"Towers", "Consumables", "Heroes"}
+    self.selectedCategory = "Towers"
     self.resources = 1000 -- Placeholder for player's resources
-    self.fadeAlpha = 0
     self.notice = nil
+    self.focus = Focus.new()
+    self.hoverTick = Sfx.hoverTracker()
 
     -- Timer for animations
     self.timer = Timer.new()
@@ -273,8 +286,46 @@ function ShopState:buyRect(card)
     return { x = card.x + (card.width - w) / 2, y = card.y + card.height - 70, width = w, height = 44 }
 end
 
+function ShopState:isSoon(item)
+    return item ~= nil and SOON_CATEGORIES[item.category] ~= nil
+end
+
 function ShopState:canBuy(item)
-    return item ~= nil and not item.owned and self.resources >= item.cost
+    return item ~= nil and not self:isSoon(item) and not item.owned and self.resources >= item.cost
+end
+
+-- Focus targets: back, the category tabs, then each ware's Buy button.
+-- Coming soon wares are not focusable (never clickable).
+function ShopState:refreshFocus()
+    if not self.itemGrid then return end
+    local items = {
+        { id = "back", x = self.backRect.x, y = self.backRect.y, width = self.backRect.width,
+          height = self.backRect.height, activate = function() Sfx.play("back"); self:goBack() end },
+    }
+    for _, tab in ipairs(self.tabs) do
+        items[#items + 1] = { id = "tab:" .. tab.category, x = tab.x, y = tab.y, width = tab.width, height = tab.height,
+            activate = function()
+                Sfx.play("click")
+                self:selectCategory(tab.category)
+            end }
+    end
+    for i, item in ipairs(self.itemGrid.items) do
+        local b = self:buyRect(self:cardRect(i))
+        items[#items + 1] = { id = "buy:" .. item.id, item = item, x = b.x, y = b.y, width = b.width, height = b.height,
+            disabled = self:isSoon(item),
+            activate = function() self:tryBuy(item) end }
+    end
+    self.focus:setItems(items)
+end
+
+function ShopState:tryBuy(item)
+    self:selectItem(item)
+    if self:canBuy(item) then
+        Sfx.play("coin")
+        self:purchaseItem()
+    else
+        Sfx.play("error")
+    end
 end
 
 function ShopState:goBack()
@@ -288,6 +339,7 @@ function ShopState:selectCategory(category)
         self.selectedCategory = category
         self:updateItemGrid()
     end
+    self:refreshFocus()
 end
 
 function ShopState:selectItem(item)
@@ -334,11 +386,14 @@ end
 
 function ShopState:enter()
     self.timer:clear()
-    self.fadeAlpha = 1
-    self.timer:tween(0.5, self, {fadeAlpha = 0}, 'out-quad')
 
-    -- Select first category by default
+    -- Select first category by default, focus its first ware
     self:selectCategory(self.categories[1])
+    local first = self.itemGrid.items[1]
+    if first and not self:isSoon(first) then
+        self.focus:setById("buy:" .. first.id)
+        self:selectItem(first)
+    end
 end
 
 function ShopState:update(dt)
@@ -436,7 +491,50 @@ local function drawGlyph(item, cx, cy)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
+-- Coming soon ware (ComingSoon artboard "Relics" card): hatched, no fill,
+-- inset gold line, SOON seal on the corner, greyed icon, reason instead of
+-- a price. Never clickable.
+function ShopState:drawSoonCard(item, r)
+    Theme.solid(r.x, r.y, r.width, r.height, 20, { 30 / 255, 22 / 255, 16 / 255, 0.55 })
+    Theme.hatch(r.x, r.y, r.width, r.height, 20)
+    Theme.outline(r.x, r.y, r.width, r.height, 20, { 0.94, 0.82, 0.48, 0.35 }, 1.5)
+
+    local cx = r.x + r.width / 2
+    local oy = r.y + 74
+    Theme.orb(cx, oy, 44, { alpha = 0.45 })
+    if item.iconImage then
+        local iw, ih = item.iconImage:getDimensions()
+        local s = math.min(60 / iw, 60 / ih)
+        love.graphics.setColor(1, 1, 1, 0.45)
+        love.graphics.draw(item.iconImage, cx, oy, 0, s, s, iw / 2, ih / 2)
+    else
+        drawGlyph(item, cx, oy)
+        love.graphics.setColor(0.12, 0.09, 0.06, 0.45)
+        love.graphics.circle("fill", cx, oy, 44, 48)
+    end
+
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.printTracked((item.name or "?"):upper(), cx, r.y + 140, Theme.font("caps", 17), 1.2, "center")
+    local descFont = Theme.font("italic", 16)
+    Theme.setColor(BODY, 0.6)
+    for i = 1, math.min(#(item.descLines or {}), 3) do
+        Theme.print(item.descLines[i], cx, r.y + 170 + (i - 1) * 20, descFont, "center")
+    end
+
+    Theme.divider(cx, r.y + 248, 90, { 0.83, 0.67, 0.31, 0.3 })
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.printTracked("COMING SOON", cx, r.y + 272, Theme.font("capsSemi", 13), 2.4, "center")
+    local reasonFont = Theme.font("italic", 15)
+    for i, line in ipairs(Theme.wrap(SOON_CATEGORIES[item.category] or "Arrives in a later update", reasonFont, r.width - 48)) do
+        Theme.print(line, cx, r.y + 298 + (i - 1) * 19, reasonFont, "center")
+    end
+
+    Theme.soonSeal(r.x + r.width - 10, r.y + 10, 19)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 function ShopState:drawCard(item, r, hover, buyHover)
+    if self:isSoon(item) then return self:drawSoonCard(item, r) end
     local selected = item == self.selectedItem
     local accent = Theme.factionColors[self:factionId()] or Theme.colors.goldLight
 
@@ -529,9 +627,9 @@ function ShopState:draw()
     for _, tab in ipairs(self.tabs) do
         local active = tab.category == self.selectedCategory
         if active then
-            Theme.giltButton(tab, tab.category, { size = 13 })
+            Theme.giltButton(tab, TAB_LABELS[tab.category] or tab.category, { size = 13 })
         else
-            Theme.ghostButton(tab, tab.category, { hover = Theme.hit(tab, mx, my), size = 13 })
+            Theme.ghostButton(tab, TAB_LABELS[tab.category] or tab.category, { hover = Theme.hit(tab, mx, my), size = 13 })
         end
     end
 
@@ -568,11 +666,17 @@ function ShopState:draw()
         self:drawPurchaseAnimation()
     end
 
+    self.focus:draw()
+
     -- Status line: notice after a purchase, else the selected ware
     local cx = Theme.DESIGN_W / 2
+    local soonReason = SOON_CATEGORIES[self.selectedCategory]
     if self.notice then
         Theme.setColor(Theme.colors.goldPale, math.min(1, self.notice.timer))
         Theme.printTracked(self.notice.text:upper(), cx, 618, Theme.font("caps", 15), 1.6, "center")
+    elseif soonReason then
+        Theme.setColor(BODY)
+        Theme.print("Hero gear is coming soon: heroes do not join battles yet", cx, 616, Theme.font("italic", 17), "center")
     elseif self.selectedItem then
         local item = self.selectedItem
         local state = item.owned and "Owned" or (self:canBuy(item) and "Enter to buy" or "Not enough in your purse")
@@ -584,17 +688,12 @@ function ShopState:draw()
     end
 
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print("Left / Right  category   ·   Enter  buy selected   ·   Esc  camp",
+    Theme.print("Arrows choose   ·   Enter buys or opens a tab   ·   Esc  camp",
         cx, 690, Theme.font("italic", 15), "center")
-    Theme.print("Purchases are not kept after you leave the shop yet",
+    Theme.print("Purchases are not kept after you leave the shop yet, and have no effect in battle",
         cx, 712, Theme.font("italic", 14), "center")
 
     love.graphics.pop()
-
-    if self.fadeAlpha > 0 then
-        love.graphics.setColor(0, 0, 0, self.fadeAlpha)
-        love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
-    end
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -626,19 +725,35 @@ end
 -- Input
 ------------------------------------------------------------------------
 
+-- Focus target under a window point.
+function ShopState:targetAt(x, y)
+    local mx, my = Theme.toDesign(x, y)
+    for _, it in ipairs(self.focus.items) do
+        if not it.disabled and Theme.hit(it, mx, my) then
+            if not it.item or Theme.hit(self.itemGrid, mx, my) then return it end
+        end
+    end
+end
+
+function ShopState:mousemoved(x, y)
+    local it = self:targetAt(x, y)
+    self.hoverTick(it and it.id)
+    if it then self.focus:hover(it.id) end
+end
+
 function ShopState:mousepressed(x, y, button)
     if button ~= 1 then return end
     local mx, my = Theme.toDesign(x, y)
 
     if Theme.hit(self.backRect, mx, my) then
-        playSound('sfx', 'buttonClick')
+        Sfx.play("back")
         self:goBack()
         return
     end
 
     for _, tab in ipairs(self.tabs) do
         if Theme.hit(tab, mx, my) then
-            playSound('sfx', 'buttonClick')
+            Sfx.play("click")
             self:selectCategory(tab.category)
             return
         end
@@ -648,11 +763,13 @@ function ShopState:mousepressed(x, y, button)
     if Theme.hit(grid, mx, my) then
         for i, item in ipairs(grid.items) do
             local r = self:cardRect(i)
-            if Theme.hit(r, mx, my) then
+            if Theme.hit(r, mx, my) and not self:isSoon(item) then
                 self:selectItem(item)
-                if Theme.hit(self:buyRect(r), mx, my) and self:canBuy(item) then
-                    playSound('sfx', 'buttonClick')
-                    self:purchaseItem()
+                self.focus:setById("buy:" .. item.id)
+                if Theme.hit(self:buyRect(r), mx, my) then
+                    self:tryBuy(item)
+                else
+                    Sfx.play("select")
                 end
                 return
             end
@@ -666,34 +783,21 @@ function ShopState:wheelmoved(x, y)
         local mx, my = Theme.toDesign(love.mouse.getPosition())
         if Theme.hit(grid, mx, my) then
             grid.scrollOffset = math.max(0, math.min(grid.maxScroll, grid.scrollOffset - y * 30))
+            self:refreshFocus()
         end
     end
 end
 
 function ShopState:keypressed(key)
     if key == "escape" then
+        Sfx.play("back")
         self:goBack()
-    elseif key == "left" or key == "right" then
-        -- Navigate between categories
-        local currentIndex = 1
-        for i, category in ipairs(self.categories) do
-            if category == self.selectedCategory then
-                currentIndex = i
-                break
-            end
-        end
-
-        if key == "left" and currentIndex > 1 then
-            self:selectCategory(self.categories[currentIndex - 1])
-        elseif key == "right" and currentIndex < #self.categories then
-            self:selectCategory(self.categories[currentIndex + 1])
-        end
-    elseif key == "return" or key == "kpenter" or key == "space" then
-        -- Purchase selected item
-        if self:canBuy(self.selectedItem) then
-            self:purchaseItem()
-        end
+        return
     end
+    self.focus:keypressed(key)
+    -- The ware under the focus ring is the selected one
+    local cur = self.focus:current()
+    if cur and cur.item then self:selectItem(cur.item) end
 end
 
 return ShopState

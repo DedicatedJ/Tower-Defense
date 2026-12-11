@@ -5,7 +5,8 @@
 -- NOTE: the purse (self.resources) is a placeholder, and upgrades only live
 -- in this screen instance (nothing is read from or saved to the profile's
 -- towerUpgrades). The towers the game really uses (GameState.towersFor)
--- define no upgrade tiers, so every tower shows "No upgrades yet".
+-- define no upgrade tiers, so every tower shows its tier track with the
+-- Coming soon treatment (hatch + SOON seals), and the purse is hidden.
 
 local TowerUpgradeState = {}
 TowerUpgradeState.__index = TowerUpgradeState
@@ -15,6 +16,8 @@ local Timer = require 'libs.hump.timer'
 local Error = require 'utils.error'
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
+local Focus = require 'systems.focus'
+local Sfx = require 'systems.sfx'
 
 local LIST = { x = 40, y = 136, width = 300, height = 548 }
 local DETAIL = { x = 364, y = 136, width = 620, height = 548 }
@@ -32,8 +35,9 @@ function TowerUpgradeState.new()
     self.towers = {}
     self.selectedTower = nil
     self.resources = 1000 -- Placeholder for player's resources
-    self.fadeAlpha = 0
     self.notice = nil
+    self.focus = Focus.new()
+    self.hoverTick = Sfx.hoverTracker()
 
     -- Timer for animations
     self.timer = Timer.new()
@@ -341,6 +345,48 @@ end
 function TowerUpgradeState:selectTower(index)
     self.towerList.selectedIndex = index
     self.selectedTower = self.towers[index]
+    self:refreshFocus()
+end
+
+function TowerUpgradeState:anyTiers()
+    for _, t in ipairs(self.towers) do
+        if #t.upgrades > 0 then return true end
+    end
+    return false
+end
+
+-- Focus targets: back, each tower in the list, the next tier's Upgrade
+-- button (only when the selected tower has tiers).
+function TowerUpgradeState:refreshFocus()
+    if not self.towerList then return end
+    local items = {
+        { id = "back", x = self.backRect.x, y = self.backRect.y, width = self.backRect.width,
+          height = self.backRect.height, activate = function() Sfx.play("back"); self:goBack() end },
+    }
+    local list = self.towerList
+    for i = 1, #self.towers do
+        local r = self:entryRect(i)
+        items[#items + 1] = { id = "tower:" .. i, index = i, x = r.x, y = r.y, width = r.width, height = r.height,
+            radius = 16, activate = function() Sfx.play("select"); self:selectTower(i) end }
+    end
+    local t = self.selectedTower
+    if t and t.upgradeLevel < t.maxLevel and t.upgrades[t.upgradeLevel] then
+        local b = self:rowButtonRect(t.upgradeLevel)
+        items[#items + 1] = { id = "upgrade", x = b.x, y = b.y, width = b.width, height = b.height,
+            disabled = not self:canUpgrade(),
+            activate = function() self:tryUpgrade() end }
+    end
+    self.focus:setItems(items)
+end
+
+function TowerUpgradeState:tryUpgrade()
+    if self:canUpgrade() then
+        Sfx.play("build")
+        self:upgradeTower()
+        self:refreshFocus()
+    else
+        Sfx.play("error")
+    end
 end
 
 -- True when the selected tower has a next tier and the purse covers it.
@@ -420,12 +466,13 @@ end
 
 function TowerUpgradeState:enter()
     self.timer:clear()
-    self.fadeAlpha = 1
-    self.timer:tween(0.5, self, {fadeAlpha = 0}, 'out-quad')
 
     -- Select first tower by default
     if #self.towers > 0 then
         self:selectTower(1)
+        self.focus:setById("tower:1")
+    else
+        self:refreshFocus()
     end
 end
 
@@ -629,7 +676,12 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
     Theme.setColor(Theme.colors.gold)
     Theme.printTracked("UPGRADE PATH", d.x + 28, d.y + 286, Theme.font("caps", 13), 2.6)
     local lineEnd = d.x + d.width - 28
-    if #tower.upgrades > 0 and tower.upgradeLevel >= tower.maxLevel then
+    if #tower.upgrades == 0 then
+        local f = Theme.font("italic", 16)
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.print("Coming soon", lineEnd, d.y + 284, f, "right")
+        lineEnd = lineEnd - f:getWidth("Coming soon") - 14
+    elseif tower.upgradeLevel >= tower.maxLevel then
         local f = Theme.font("italic", 16)
         Theme.setColor(Theme.colors.goldPale)
         Theme.print("Highest rank reached", lineEnd, d.y + 284, f, "right")
@@ -639,10 +691,30 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
     love.graphics.line(d.x + 190, d.y + 294, lineEnd, d.y + 294)
 
     if #tower.upgrades == 0 then
+        -- No tower has upgrade tiers yet: the tier track is Coming soon
+        -- (hatched rows, SOON seals, nothing to click).
+        local nameFont, infoFont = Theme.font("caps", 15), Theme.font("italic", 15)
+        local numFont = Theme.font("caps", 13)
+        for i = 1, 2 do
+            local r = self:rowRect(i)
+            local cy = r.y + r.height / 2
+            Theme.hatch(r.x, r.y, r.width, r.height, 16)
+            Theme.outline(r.x, r.y, r.width, r.height, 16, { 0.94, 0.82, 0.48, 0.35 }, 1.5)
+            love.graphics.setColor(0.83, 0.67, 0.31, 0.55)
+            love.graphics.setLineWidth(1.5)
+            love.graphics.circle("line", r.x + 34, cy, 18, 40)
+            love.graphics.setLineWidth(1)
+            Theme.setColor(Theme.colors.textMuted)
+            Theme.print(Theme.roman(i + 1), r.x + 34, cy - numFont:getHeight() / 2, numFont, "center")
+            Theme.printTracked(("Rank " .. Theme.roman(i + 1)):upper(), r.x + 66, r.y + 12, nameFont, 0.8)
+            Theme.setColor(BODY, 0.65)
+            Theme.print("Upgrade tiers arrive in a later update", r.x + 66, r.y + 34, infoFont)
+            Theme.soonSeal(r.x + r.width - 36, cy, 19)
+        end
         local cx = d.x + d.width / 2
-        Theme.setColor(BODY)
-        Theme.print("No upgrade tiers are defined for this tower yet.", cx, d.y + 348, Theme.font("italic", 17), "center")
-        Theme.giltButton({ x = cx - 110, y = d.y + 404, width = 220, height = 46 }, "No upgrades", { disabled = true, size = 14 })
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.print("Towers fight with the stats above until tiers are built.", cx, self:rowRect(3).y + 14,
+            Theme.font("italic", 16), "center")
         love.graphics.setColor(1, 1, 1, 1)
         return
     end
@@ -712,10 +784,12 @@ function TowerUpgradeState:draw()
     Theme.backButton(self.backRect, "Camp", Theme.hit(self.backRect, mx, my))
     local title = FactionArt.title(self.selectedFaction)
     Theme.header(Theme.DESIGN_W / 2, (title and (title .. " · ") or "") .. "Workshop", "Tower Upgrades")
-    drawPurse(self.resources)
+    -- The purse is a placeholder; only show it when there is something to buy
+    if self:anyTiers() then drawPurse(self.resources) end
 
     self:drawTowerList(mx, my)
     self:drawTowerDetails(mx, my)
+    self.focus:draw()
 
     if self.upgradeAnimation and self.upgradeAnimation.active then
         self:drawUpgradeAnimation()
@@ -727,23 +801,16 @@ function TowerUpgradeState:draw()
         Theme.printTracked(self.notice.text:upper(), cx, 700, Theme.font("caps", 15), 1.6, "center")
     else
         Theme.setColor(Theme.colors.textMuted)
-        Theme.print("Up / Down  tower   ·   Enter  upgrade   ·   Esc  camp", cx, 700, Theme.font("italic", 15), "center")
+        local hint = self:anyTiers() and "Arrows choose   ·   Enter selects   ·   U  upgrade   ·   Esc  camp"
+            or "Arrows choose a tower   ·   Esc  camp"
+        Theme.print(hint, cx, 700, Theme.font("italic", 15), "center")
     end
-    local anyTiers = false
-    for _, t in ipairs(self.towers) do
-        if #t.upgrades > 0 then anyTiers = true end
-    end
-    if anyTiers then
+    if self:anyTiers() then
         Theme.setColor(Theme.colors.textMuted)
         Theme.print("Upgrades are not kept after you leave the workshop yet", cx, 722, Theme.font("italic", 14), "center")
     end
 
     love.graphics.pop()
-
-    if self.fadeAlpha > 0 then
-        love.graphics.setColor(0, 0, 0, self.fadeAlpha)
-        love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
-    end
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -775,34 +842,29 @@ end
 -- Input
 ------------------------------------------------------------------------
 
+-- Focus target under a window point (list entries only where visible).
+function TowerUpgradeState:targetAt(x, y)
+    local mx, my = Theme.toDesign(x, y)
+    local list = self.towerList
+    for _, it in ipairs(self.focus.items) do
+        if not it.disabled and Theme.hit(it, mx, my) then
+            if not it.index or my >= list.y + LIST_TOP - 8 then return it end
+        end
+    end
+end
+
+function TowerUpgradeState:mousemoved(x, y)
+    local it = self:targetAt(x, y)
+    self.hoverTick(it and it.id)
+    if it then self.focus:hover(it.id) end
+end
+
 function TowerUpgradeState:mousepressed(x, y, button)
     if button ~= 1 then return end
-    local mx, my = Theme.toDesign(x, y)
-
-    if Theme.hit(self.backRect, mx, my) then
-        playSound('sfx', 'buttonClick')
-        self:goBack()
-        return
-    end
-
-    -- Tower list entries
-    local list = self.towerList
-    if Theme.hit(list, mx, my) and my >= list.y + LIST_TOP - 8 then
-        for i = 1, #list.towers do
-            if Theme.hit(self:entryRect(i), mx, my) then
-                self:selectTower(i)
-                return
-            end
-        end
-    end
-
-    -- Upgrade button on the next tier's row
-    local t = self.selectedTower
-    if t and t.upgrades[t.upgradeLevel] and Theme.hit(self:rowButtonRect(t.upgradeLevel), mx, my) then
-        if self:canUpgrade() then
-            playSound('sfx', 'buttonClick')
-            self:upgradeTower()
-        end
+    local it = self:targetAt(x, y)
+    if it then
+        self.focus:hover(it.id)
+        it.activate()
     end
 end
 
@@ -812,6 +874,7 @@ function TowerUpgradeState:wheelmoved(x, y)
         local mx, my = Theme.toDesign(love.mouse.getPosition())
         if Theme.hit(list, mx, my) then
             list.scrollOffset = math.max(0, math.min(list.maxScroll, list.scrollOffset - y * 30))
+            self:refreshFocus()
         end
     end
 end
@@ -832,21 +895,24 @@ end
 
 function TowerUpgradeState:keypressed(key)
     if key == "escape" then
+        Sfx.play("back")
         self:goBack()
-    elseif key == "up" then
-        if self.towerList.selectedIndex and self.towerList.selectedIndex > 1 then
-            self:selectTower(self.towerList.selectedIndex - 1)
-            self:scrollToSelected()
-        end
-    elseif key == "down" then
-        if self.towerList.selectedIndex and self.towerList.selectedIndex < #self.towers then
-            self:selectTower(self.towerList.selectedIndex + 1)
-            self:scrollToSelected()
-        end
-    elseif key == "return" or key == "kpenter" or key == "space" then
-        if self:canUpgrade() then
-            self:upgradeTower()
-        end
+        return
+    end
+    if key == "u" then
+        self:tryUpgrade()
+        return
+    end
+    local before = self.focus:current()
+    self.focus:keypressed(key)
+    -- Moving the focus onto a tower selects it (the details follow)
+    local cur = self.focus:current()
+    if cur and cur ~= before and cur.index and cur.index ~= self.towerList.selectedIndex then
+        local id = cur.id
+        self:selectTower(cur.index)
+        self:scrollToSelected()
+        self:refreshFocus()
+        self.focus:setById(id)
     end
 end
 

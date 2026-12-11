@@ -9,6 +9,9 @@ local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
+local Focus = require 'systems.focus'
+local Sfx = require 'systems.sfx'
+local Input = require 'systems.input'
 
 -- Paper sheet between two scroll rolls (design pixels)
 local SHEET = { x = 172, y = 100, width = 680, height = 560 }
@@ -51,12 +54,12 @@ function TutorialState.new()
         },
         {
             title = "Building Towers",
-            content = "Towers are bought in the Armory panel on the right. Pick one with a click or keys 1-9, then click open ground to raise it. Right-click or Esc cancels placement.",
+            content = "Towers are bought in the Armory panel on the right. Pick one with a click or keys 1-6, then click open ground to raise it. Right-click or Esc cancels placement.",
             illustration = "towers",
         },
         {
             title = "Enemy Waves",
-            content = "Enemies come in waves, and each wave is harder than the last. Press Space or Call Wave when you are ready for the next one. Survive every wave to win.",
+            content = "Enemies come in waves, and each wave is harder than the last. Press " .. Input.label("callWave") .. " or Call Wave when you are ready for the next one. Survive every wave to win.",
             illustration = "waves",
         },
         {
@@ -71,7 +74,8 @@ function TutorialState.new()
         },
         {
             title = "Battle Controls",
-            content = "Esc or P pauses the battle at any time.",
+            content = Input.label("pause") .. " pauses the battle at any time. " .. Input.label("keyHelp")
+                .. " shows every key, and Settings > Controls changes them.",
             illustration = "controls",
         },
         {
@@ -83,6 +87,8 @@ function TutorialState.new()
 
     self.previousState = nil
     self.timer = Timer.new()
+    self.focus = Focus.new()
+    self.hoverTick = Sfx.hoverTracker()
     self:layout()
     return self
 end
@@ -119,13 +125,29 @@ function TutorialState:layout()
     for _, page in ipairs(self.pages) do
         page.lines = Theme.wrap(page.content, font, BODY_W)
     end
+    self:refreshFocus()
+end
+
+-- Focus: Next (Close on the last page), Previous, Back. Left / Right
+-- always turn pages; Up / Down / Tab move the ring; Enter presses it.
+function TutorialState:refreshFocus()
+    local function item(id, r, fn, disabled)
+        return { id = id, x = r.x, y = r.y, width = r.width, height = r.height, activate = fn, disabled = disabled }
+    end
+    self.focus:setItems({
+        item("next", self.nextRect, function() self:nextPage() end),
+        item("prev", self.prevRect, function() self:prevPage() end, self.currentPage == 1),
+        item("back", self.backRect, function() self:close() end),
+    })
 end
 
 function TutorialState:enter(previous)
     self.previousState = previous
     self.currentPage = 1
     self.towers = nil
-    playSound('sfx', 'buttonClick')
+    self:refreshFocus()
+    self.focus:setById("next")
+    Sfx.play("select")
 end
 
 function TutorialState:update(dt)
@@ -277,7 +299,8 @@ function Illustrations.waves(self, cx, top, h)
     local cy = top + 52
     local sizes = { 18, 23, 28, 34 }
     local sealGap, keyGap = 18, 34
-    local keyW = Theme.trackedWidth("SPACE", Theme.font("caps", 13), 1) + 22
+    local callKey = Input.label("callWave"):upper()
+    local keyW = Theme.trackedWidth(callKey, Theme.font("caps", 13), 1) + 22
     local total = (#sizes - 1) * sealGap + keyGap + keyW
     for _, r in ipairs(sizes) do total = total + r * 2 end
     local x = cx - total / 2
@@ -290,7 +313,7 @@ function Illustrations.waves(self, cx, top, h)
         end
     end
     -- The "Space" key calls the next wave
-    drawKey("SPACE", x + keyGap, cy)
+    drawKey(callKey, x + keyGap, cy)
     caption("Call the next wave", cx, top + 118)
     love.graphics.setColor(1, 1, 1, 1)
 end
@@ -325,8 +348,8 @@ function Illustrations.camp(self, cx, top, h)
 end
 
 local CONTROL_ROWS = {
-    { keys = { "SPACE" }, text = "Call the next wave" },
-    { keys = { "1-9" }, text = "Pick a tower from the Armory" },
+    { keys = { "@callWave" }, text = "Call the next wave" },
+    { keys = { "1-6" }, text = "Pick a tower from the Armory" },
     { keys = { "CLICK" }, text = "Build on open ground" },
     { keys = { "RIGHT-CLICK", "ESC" }, text = "Cancel placement" },
 }
@@ -338,7 +361,9 @@ function Illustrations.controls(self, cx, top, h)
         local cy = top + 10 + (i - 1) * 38
         local x = keyRight
         for k = #row.keys, 1, -1 do
-            local w = drawKey(row.keys[k], x, cy, "right")
+            local label = row.keys[k]
+            if label:sub(1, 1) == "@" then label = Input.label(label:sub(2)):upper() end
+            local w = drawKey(label, x, cy, "right")
             x = x - w
             if k > 1 then
                 Theme.setColor(Theme.colors.inkMuted)
@@ -458,6 +483,8 @@ function TutorialState:draw()
         size = 15, hover = Theme.hit(self.nextRect, mx, my),
     })
 
+    self.focus:draw()
+
     -- Hint under the scroll
     Theme.setColor(Theme.colors.textMuted)
     Theme.print("Left / Right turn pages   ·   Esc closes the manual",
@@ -475,7 +502,8 @@ function TutorialState:goToPage(i)
     i = math.max(1, math.min(#self.pages, i))
     if i ~= self.currentPage then
         self.currentPage = i
-        playSound('sfx', 'buttonClick')
+        Sfx.play("click")
+        self:refreshFocus()
     end
 end
 
@@ -494,10 +522,23 @@ end
 -- Pushed from the menu: pop back to it. If the state was switched to
 -- instead (nothing underneath), fall back to the main menu.
 function TutorialState:close()
-    playSound('sfx', 'buttonClick')
+    Sfx.play("back")
     if not pcall(Gamestate.pop) then
         Gamestate.switch(require('states.menu').new())
     end
+end
+
+function TutorialState:mousemoved(x, y)
+    local mx, my = Theme.toDesign(x, y)
+    local id
+    for _, it in ipairs(self.focus.items) do
+        if not it.disabled and Theme.hit(it, mx, my) then id = it.id end
+    end
+    for i, d in ipairs(self.dots) do
+        if not id and Theme.hit(d, mx, my) and i ~= self.currentPage then id = "dot" .. i end
+    end
+    self.hoverTick(id)
+    if id then self.focus:hover(id) end
 end
 
 function TutorialState:mousepressed(x, y, button)
@@ -526,8 +567,8 @@ function TutorialState:keypressed(key)
         self:prevPage()
     elseif key == "right" or key == "d" then
         if self.currentPage < #self.pages then self:nextPage() end
-    elseif key == "return" or key == "kpenter" then
-        self:nextPage()
+    else
+        self.focus:keypressed(key)
     end
 end
 

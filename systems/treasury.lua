@@ -7,6 +7,7 @@
 --   Treasury.owns(id) / stock(id)    relic owned / supplies held
 --   Treasury.useSupply(id)           takes one supply; true when there was one
 --   Treasury.bonuses()               relic bonuses for battle setup
+--   Treasury.grant(amount)           pays crowns (deeds); false without a profile
 --   Treasury.towerRank(id)           highest rank unlocked for a tower (1-3)
 --   Treasury.unlockRank(id)          unlocks the next rank; ok, message
 --   Treasury.payBattle(record, result)  pays the battle reward; returns
@@ -98,6 +99,15 @@ function Treasury.useSupply(id)
     local p = profile()
     if not p or (p.supplies[id] or 0) <= 0 then return false end
     p.supplies[id] = p.supplies[id] - 1
+    save(p)
+    return true
+end
+
+function Treasury.grant(amount)
+    local p = profile()
+    if not p or (amount or 0) <= 0 then return false end
+    p.crowns = p.crowns + amount
+    p.crownsEarned = (p.crownsEarned or 0) + amount
     save(p)
     return true
 end

@@ -2,14 +2,8 @@
 -- medallion (dimmed with a padlock while locked), name and description.
 -- Opened from the main menu (Achievements link), pushed over the menu.
 --
--- Data comes from systems/achievement.lua (the definitions and their
--- unlocked flags). Pass a live tracker (Achievement.new() instance) to
--- AchievementState.new(tracker) to show its unlocked state; without one,
--- a fresh tracker is made, so every achievement shows as locked.
---
--- Nothing unlocks achievements yet (no tracker runs during battles), so the
--- screen says so with a Coming soon banner, and achievements that need
--- features that do not exist (SOON_IDS) carry their own SOON seal.
+-- Data comes from systems/achievement.lua: definitions, earned flags and
+-- progress counters. Deeds are earned in battle and pay crowns.
 -- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
 
 local AchievementState = {}
@@ -27,17 +21,10 @@ local CARD_H = 112
 local GAP_X, GAP_Y = 24, 18
 local SCROLL_STEP = 48
 
--- Achievements whose condition needs a feature that is not built yet.
-local SOON_IDS = {
-    hero_legend = "Hero levels are not built yet",
-    tower_synergy = "Tower synergies are not built yet",
-}
-
-function AchievementState.new(tracker)
+function AchievementState.new()
     local self = setmetatable({}, AchievementState)
 
     self.title = "Achievements"
-    self.tracker = tracker
     self.achievements = {}
     self.scrollY = 0
     self.maxScrollY = 0
@@ -59,37 +46,28 @@ function AchievementState:init()
     self.background = Theme.image("sprites/ui/backgrounds/menu.jpg")
 end
 
--- Builds the display list from systems/achievement.lua, cheapest reward
--- first (roughly easiest to hardest).
+-- Builds the display list from systems/achievement.lua, easiest first.
 function AchievementState:loadAchievements()
     self.achievements = {}
     local ok, err = pcall(function()
-        local tracker = self.tracker or require('systems.achievement').new()
-        for id, entry in pairs(tracker.achievements or {}) do
-            local data = entry.data or {}
+        local Achievement = require('systems.achievement')
+        for _, d in ipairs(Achievement.list()) do
+            local value, target = Achievement.progress(d.id)
             table.insert(self.achievements, {
-                id = id,
-                title = data.title or id,
-                description = data.description or "",
-                reward = data.reward or 0,
-                iconPath = data.icon,
-                unlocked = entry.unlocked == true,
-                soon = SOON_IDS[id],
-                hidden = data.hidden == true,
-                -- The system has no progress targets yet; a bar is shown
-                -- only when both numbers exist.
-                progress = entry.progress,
-                maxProgress = data.maxProgress or data.target,
+                id = d.id,
+                title = d.title,
+                description = d.description,
+                reward = d.crowns,
+                iconPath = d.icon,
+                unlocked = Achievement.isEarned(d.id),
+                progress = value,
+                maxProgress = target,
             })
         end
     end)
     if not ok then
         print("Achievements: could not read systems/achievement.lua: " .. tostring(err))
     end
-    table.sort(self.achievements, function(a, b)
-        if a.reward ~= b.reward then return a.reward < b.reward end
-        return a.id < b.id
-    end)
 
     local descFont = Theme.font("italic", 16)
     for _, a in ipairs(self.achievements) do
@@ -165,9 +143,7 @@ local function drawMedallion(a, cx, cy, r)
     love.graphics.setLineWidth(1.5)
     love.graphics.circle("line", cx, cy, r + 0.5, 48)
     love.graphics.setLineWidth(1)
-    if a.soon then
-        Theme.soonSeal(cx, cy, 22)
-    elseif a.hidden and not unlocked then
+    if a.hidden and not unlocked then
         -- Hidden: a secret, revealed when earned
         love.graphics.setColor(0.12, 0.09, 0.06, 0.8)
         love.graphics.circle("fill", cx, cy, r, 48)
@@ -201,10 +177,6 @@ function AchievementState:drawCard(a, r, hover)
         Theme.outline(r.x, r.y, r.width, r.height, 20, { 0.83, 0.67, 0.31, hover and 0.5 or 0.24 }, 1)
     end
 
-    if a.soon then
-        Theme.hatch(r.x, r.y, r.width, r.height, 20)
-        Theme.outline(r.x, r.y, r.width, r.height, 20, { 0.94, 0.82, 0.48, 0.35 }, 1.5)
-    end
     drawMedallion(a, r.x + 62, r.y + r.height / 2, 38)
 
     local tx = r.x + 120
@@ -215,28 +187,21 @@ function AchievementState:drawCard(a, r, hover)
     local textTop = r.y + (#a.lines > 1 and 22 or 30)
     Theme.printTracked(name, tx, textTop, nameFont, 1.4)
 
-    -- Status, top right
-    local statusFont = Theme.font("capsSemi", 10)
-    if a.unlocked then
-        Theme.setColor(Theme.colors.success)
-        Theme.printTracked("EARNED", r.x + r.width - 20, textTop + 4, statusFont, 2, "right")
-    elseif a.soon then
-        Theme.setColor(Theme.colors.textMuted, 0.8)
-        Theme.printTracked("COMING SOON", r.x + r.width - 20, textTop + 4, statusFont, 2, "right")
-    else
-        Theme.setColor(Theme.colors.textMuted, 0.8)
-        Theme.printTracked("LOCKED", r.x + r.width - 20, textTop + 4, statusFont, 2, "right")
-    end
+    -- Top right: the crown reward (gold once earned)
+    local rewardFont = Theme.font("caps", 15)
+    local rewardText = tostring(a.reward)
+    local rx = r.x + r.width - 20
+    Theme.setColor(a.unlocked and Theme.colors.goldPale or Theme.colors.textMuted)
+    Theme.print(rewardText, rx, textTop - 1, rewardFont, "right")
+    local cw = rewardFont:getWidth(rewardText)
+    Theme.crown(rx - cw - 12, textTop + rewardFont:getHeight() / 2 - 1, 8)
+
 
     local descFont = Theme.font("italic", 16)
     Theme.setColor(Theme.hex("#D6C4A4"), a.unlocked and 1 or 0.8)
     local lines = secret and { "Keep playing to reveal" } or a.lines
     for i = 1, math.min(#lines, 2) do
         Theme.print(lines[i], tx, textTop + 26 + (i - 1) * 19, descFont)
-    end
-    if a.soon and #lines < 2 then
-        Theme.setColor(Theme.colors.textMuted, 0.8)
-        Theme.print(a.soon, tx, textTop + 26 + 19, descFont)
     end
 
     -- Progress bar, only when the data has a target
@@ -271,22 +236,10 @@ function AchievementState:draw()
     if #self.achievements == 0 then
         Theme.setColor(Theme.colors.textMuted)
         Theme.print("No achievements are defined yet", cx, 300, Theme.font("italic", 18), "center")
-    elseif unlocked > 0 then
-        Theme.setColor(Theme.hex("#D6C4A4"))
-        Theme.print(string.format("%d of %d earned", unlocked, #self.achievements),
-            cx, 116, Theme.font("italic", 17), "center")
     else
-        -- Nothing unlocks achievements yet: say so (Coming soon banner)
-        local f = Theme.font("italic", 17)
-        local text = "Achievements are not tracked yet: nothing unlocks for now"
-        local w = f:getWidth(text) + 84
-        local bx, by, bh = cx - w / 2, 114, 34
-        Theme.solid(bx, by, w, bh, bh / 2, { 30 / 255, 22 / 255, 16 / 255, 0.75 })
-        Theme.hatch(bx, by, w, bh, bh / 2)
-        Theme.outline(bx, by, w, bh, bh / 2, { 0.94, 0.82, 0.48, 0.35 }, 1.5)
-        Theme.soonSeal(bx + 20, by + bh / 2, 17)
-        Theme.setColor(Theme.colors.text)
-        Theme.print(text, bx + 48, by + (bh - f:getHeight()) / 2 - 1, f)
+        Theme.setColor(Theme.hex("#D6C4A4"))
+        Theme.print(string.format("%d of %d earned   ·   deeds are won in battle and pay crowns", unlocked, #self.achievements),
+            cx, 116, Theme.font("italic", 17), "center")
     end
 
     Theme.withMask(function()

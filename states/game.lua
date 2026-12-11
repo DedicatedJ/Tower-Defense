@@ -25,6 +25,7 @@ local Selection = require 'utils.selection'
 local Treasury = require 'systems.treasury'
 local Wares = require 'data.wares'
 local Tiers = require 'data.tower_tiers'
+local Achievement = require 'systems.achievement'
 
 -- Rules the player was told about (UX brief)
 GameState.SPEEDS = { 1, 2, 3 }
@@ -126,6 +127,7 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
     self.waveEnemies = {}
     self.tooltip = nil
     self.errorMessages = {}
+    self.deedToasts = {}          -- deeds earned this battle, shown in turn
 
     -- Battle feedback state
     self.speed = 1
@@ -532,6 +534,7 @@ function GameState:drawHUD()
     self:drawSatchelTip()
     self:drawBanner()
     self:drawErrorMessages()
+    self:drawDeedToast()
 end
 
 function GameState:drawTopBar()
@@ -1376,6 +1379,7 @@ function GameState:castAbility(i)
     if ok then
         Sfx.play("cast")
         if msg then self:showError(msg, "gold") end
+        self:noteDeed("cast")
     else
         Sfx.play("error")
         self:showError(msg or "Not now", "info")
@@ -1840,6 +1844,7 @@ function GameState:tryUpgrade()
     self.fx:spark(cx, cy - 12)
     Sfx.play("build")
     self:showError((t.name or "Tower") .. " raised to rank " .. Theme.roman(tier.rank) .. ": " .. tier.name, "info")
+    self:noteDeed("tower_upgraded")
     return true
 end
 
@@ -1936,6 +1941,7 @@ function GameState:update(dt)
     end
 
     self:updateErrorMessages(dt)
+    self:updateDeedToasts(dt)
     self:updateFeedback(dt)
     if self.showKeys then return end
 
@@ -2102,6 +2108,7 @@ function GameState:enemyKilled(enemy)
     self.stats.bounty = self.stats.bounty + value
     self.stats.waveBounty = self.stats.waveBounty + value
     self.fx:bounty(enemy.x, enemy.y, value)
+    if self.resources >= 1000 and not Achievement.isEarned("resource_king") then self:noteDeed("gold") end
     -- coin chime, throttled so a splash kill does not ring five times
     if self.clock - self.lastCoin > 0.15 then
         self.lastCoin = self.clock
@@ -2148,6 +2155,8 @@ function GameState:waveCleared()
     local reward = self:waveReward(self.wave)
     self.resources = self.resources + reward
     self.stats.waveRewards = (self.stats.waveRewards or 0) + reward
+    self:noteDeed("gold")
+    self:noteDeed("wave_cleared")
     if self.wave >= self.maxWaves then
         self:gameOver(true)
         return
@@ -2831,6 +2840,7 @@ function GameState:placeTower(gridX, gridY, type)
     -- Update grid to mark as occupied
     self.grid[gridY][gridX] = 2
     Sfx.play("build")
+    self:noteDeed("tower_placed")
 
     return true
 end
@@ -2916,10 +2926,17 @@ function GameState:gameOver(victory)
     end)
     if not ok then print("recordLevelResult failed: " .. tostring(result)) end
     self.result = ok and result or nil
+    if victory then self:noteDeed("victory") end
     -- Crowns for the campaign treasury (only when the result was saved)
     if self.result then
         local okPay, pay = pcall(Treasury.payBattle, record, self.result)
         if okPay then self.payout = pay else print("payBattle failed: " .. tostring(pay)) end
+        -- Deeds paid as they were earned; the scroll shows them with the rest
+        local deeds = self.stats.deedCrowns or 0
+        if okPay and deeds > 0 then
+            pay.total = pay.total + deeds
+            pay.lines[#pay.lines + 1] = { deeds, (self.stats.deedCount or 0) == 1 and "a deed" or "deeds" }
+        end
     end
     if not self.result then
         -- No profile loaded: show what the rules say, but nothing was saved
@@ -2945,6 +2962,82 @@ function GameState:isMouseOver(element)
     local mx, my = self:mouseDesign()
     return mx >= element.x and mx <= element.x + element.width and
            my >= element.y and my <= element.y + element.height
+end
+
+-- Reports a battle event to the deeds tracker; new deeds get a toast.
+function GameState:noteDeed(event)
+    local ok, earned = pcall(Achievement.notify, self, event)
+    if not ok then
+        print("Achievement.notify failed: " .. tostring(earned))
+        return
+    end
+    for _, e in ipairs(earned) do
+        self.deedToasts[#self.deedToasts + 1] = { def = e.def, paid = e.paid, age = 0, life = 4 }
+        if e.paid then
+            self.stats.deedCrowns = (self.stats.deedCrowns or 0) + e.def.crowns
+            self.stats.deedCount = (self.stats.deedCount or 0) + 1
+        end
+    end
+end
+
+function GameState:updateDeedToasts(dt)
+    local t = self.deedToasts[1]
+    if not t then return end
+    if t.age == 0 then Sfx.play("bell") end
+    t.age = t.age + dt
+    if t.age >= t.life then table.remove(self.deedToasts, 1) end
+end
+
+-- Top of the deed toast: under the wave banner when one shows
+function GameState:deedToastY()
+    local field = self.ui.field
+    if self.banner then return field.y + (self.banner.kind == "start" and 170 or 140) end
+    return field.y + 14
+end
+
+-- One deed at a time, at the top of the field (notices move below it)
+function GameState:drawDeedToast()
+    local t = self.deedToasts[1]
+    if not t then return end
+    local d = t.def
+    local field = self.ui.field
+    local inT, outT = math.min(1, t.age / 0.3), math.min(1, (t.life - t.age) / 0.5)
+    local a = math.min(inT, outT)
+    local w, h = 380, 66
+    local x = field.x + (field.width - w) / 2
+    local y = self:deedToastY() - (1 - inT) * 12
+    Theme.shadow(x, y, w, h, 18, { alpha = 0.5 * a, spread = 14, offsetY = 6 })
+    Theme.solid(x, y, w, h, 18, { 30 / 255, 22 / 255, 16 / 255, 0.94 * a })
+    Theme.outline(x, y, w, h, 18, { 0.94, 0.82, 0.48, 0.9 * a }, 1.5)
+    -- medallion
+    local cx, cy, r = x + 38, y + h / 2, 24
+    local icon = Theme.image(d.icon)
+    if icon then
+        Theme.withMask(function() love.graphics.circle("fill", cx, cy, r, 40) end, function()
+            local s = (r * 2 + 4) / icon:getWidth()
+            love.graphics.setColor(1, 1, 1, a)
+            love.graphics.draw(icon, cx, cy, 0, s, s, icon:getWidth() / 2, icon:getHeight() / 2)
+        end)
+    else
+        Theme.orb(cx, cy, r, { alpha = a })
+    end
+    Theme.setColor(Theme.colors.gold, a)
+    love.graphics.setLineWidth(1.5)
+    love.graphics.circle("line", cx, cy, r + 0.5, 40)
+    love.graphics.setLineWidth(1)
+    local tx = x + 74
+    Theme.setColor(Theme.colors.gold, a)
+    Theme.printTracked("DEED EARNED", tx, y + 12, Theme.font("capsSemi", 10), 2.2)
+    Theme.setColor(Theme.colors.textBright, a)
+    Theme.printTracked(d.title:upper(), tx, y + 28, Theme.font("caps", 17), 1.2)
+    if t.paid then
+        local f = Theme.font("caps", 16)
+        local text = "+" .. d.crowns
+        Theme.setColor(Theme.colors.goldPale, a)
+        Theme.print(text, x + w - 20, cy - f:getHeight() / 2 - 1, f, "right")
+        Theme.crown(x + w - 36 - f:getWidth(text), cy, 9)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 -- Glass notice at the top of the field. kind: "error" (default), "leak",
@@ -2980,6 +3073,7 @@ function GameState:drawErrorMessages()
     local cx = field.x + field.width / 2
     local y = field.y + 14
     if self.banner then y = field.y + (self.banner.kind == "start" and 170 or 140) end
+    if self.deedToasts[1] then y = self:deedToastY() + 66 + 10 end
 
     for _, msg in ipairs(self.errorMessages) do
         local a = math.min(1, msg.timer)

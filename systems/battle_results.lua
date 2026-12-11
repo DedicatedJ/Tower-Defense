@@ -1,0 +1,331 @@
+-- Victory / defeat scroll at the end of a battle (ResultsV2 artboard).
+-- Drawn by states/game.lua in design space (1024x768, centered).
+-- Shows only what really happened: stars from Save.recordLevelResult,
+-- lives / kills / time, leaks, bounty earned in this battle, and a new
+-- battlefield only when this was a first clear and a next level exists.
+
+local Gamestate = require 'libs.hump.gamestate'
+local Theme = require 'systems.theme'
+local Fx = require 'systems.battle_fx'
+local Focus = require 'systems.focus'
+
+local Results = {}
+
+local SHEET_W = 540
+local CX = 512
+local X0, CW = CX - 230, 460 -- content left edge and width
+
+local function plural(name, n)
+    if n == 1 then return name end
+    return name .. "s"
+end
+
+local function enemyInfo(t)
+    local Enemy = require 'systems.enemy'
+    return Enemy.types and Enemy.types[t] or { name = t }
+end
+
+-- "What broke through": most-leaked foe and the wave it leaked most in.
+local function brokeThrough(game)
+    local st = game.stats
+    if (st.totalLeaks or 0) == 0 then return nil end
+    local top, topN
+    for t, n in pairs(st.leaks) do
+        if not topN or n > topN or (n == topN and t < top) then top, topN = t, n end
+    end
+    local wave, waveN
+    for w, n in pairs(st.leakWaves[top] or {}) do
+        if not waveN or n > waveN or (n == waveN and w > wave) then wave, waveN = w, n end
+    end
+    local info = enemyInfo(top)
+    local name = info.name or top
+    local L = st.totalLeaks
+    local first
+    if L == 1 then
+        first = "One foe broke through: " .. (name:match("^[AEIOU]") and "an " or "a ") .. name .. " in wave " .. wave .. "."
+    elseif topN == L then
+        first = "All " .. L .. " leaks were " .. plural(name, 2) .. ", most in wave " .. wave .. "."
+    else
+        first = topN .. " of " .. L .. " leaks were " .. plural(name, topN) .. ", most in wave " .. wave .. "."
+    end
+    local second
+    if info.health then
+        local fastest = true
+        for _, other in pairs(require('systems.enemy').types or {}) do
+            if (other.speed or 0) > (info.speed or 0) then fastest = false end
+        end
+        local cost = info.damage or 1
+        second = name .. ": " .. info.health .. " health, speed " .. (info.speed or "?") ..
+            (fastest and " (the fastest foe)" or "") .. ", costs " .. cost .. (cost == 1 and " life" or " lives") .. " at the keep."
+    end
+    return { first = first, second = second }
+end
+
+local function toHub(game)
+    return function()
+        local hub = require('states.hub').new()
+        hub:setup(game.selectedFaction, game.selectedHero)
+        Gamestate.switch(hub)
+    end
+end
+
+local function replay(game)
+    return function()
+        local GameState = require('states.game')
+        local g = GameState.new()
+        g:setup(game.selectedFaction, game.selectedHero, game.levelId, game.levelInfo)
+        Gamestate.switch(g)
+    end
+end
+
+local function nextBattlefield(game)
+    return function()
+        local ls = require('states.level_select').new()
+        ls:setup(game.selectedFaction, game.selectedHero)
+        Gamestate.switch(ls)
+    end
+end
+
+-- Build the content and layout once, at game over.
+function Results.prepare(game)
+    local victory = game.victory
+    local result = game.result or { stars = 0, earned = {} }
+    local st = game.stats
+    local d = {}
+    d.victory = victory
+    local eyebrow = game:levelName()
+    if game.levelInfo and game.levelInfo.areaName then eyebrow = eyebrow .. " · " .. game.levelInfo.areaName end
+    d.eyebrow = eyebrow:upper()
+    d.headline = victory and "Victory" or "Defeat"
+    if victory then
+        d.line = (game.lives >= game.maxLives) and "Every wave broke upon your walls. Not one life was lost."
+            or "Every wave broke upon your walls."
+    else
+        d.line = "The keep fell at wave " .. game.wave .. " of " .. game.maxWaves .. "."
+    end
+    d.stars, d.earned, d.newBest, d.unsaved = result.stars or 0, result.earned or {}, result.newBest, result.unsaved
+    local fmt = require('states.game').fmtTime
+    if victory then
+        d.stats = {
+            { math.max(0, game.lives) .. " / " .. game.maxLives, "Lives held" },
+            { tostring(st.kills), "Foes slain" },
+            { fmt(st.time), "Time" },
+        }
+    else
+        d.stats = {
+            { math.max(0, game.wave - 1) .. " / " .. game.maxWaves, "Waves held" },
+            { tostring(st.kills), "Foes slain" },
+            { fmt(st.time), "Time" },
+        }
+    end
+    d.broke = (not victory) and brokeThrough(game) or nil
+    d.spoils = { { kind = "gold", title = "+" .. st.bounty .. " gold", note = "Bounty earned in battle" } }
+    if victory and game.unlockedLevel and game.unlockedLevel.name then
+        d.spoils[#d.spoils + 1] = { kind = "unlock", title = "New battlefield", note = game.unlockedLevel.name .. " unlocked" }
+    end
+
+    -- Vertical layout, relative to the sheet top
+    local y = 34
+    d.eyebrowY = y; y = y + 18
+    d.headY = y; y = y + 60
+    d.lineY = y; y = y + 26
+    if victory then
+        d.starsY = y + 20; y = y + 44
+        d.rulesY = y; y = y + 26
+    end
+    d.statsY = y + 6; y = y + 76
+    if d.broke then
+        local f = Theme.font("body", 16)
+        d.brokeLines = Theme.wrap(d.broke.first, f, CW - 28)
+        d.brokeLines2 = d.broke.second and Theme.wrap(d.broke.second, Theme.font("italic", 15), CW - 28) or {}
+        d.brokeY = y
+        d.brokeH = 34 + #d.brokeLines * 19 + #d.brokeLines2 * 18 + 8
+        y = y + d.brokeH + 12
+    end
+    d.spoilsY = y; y = y + 24
+    local rows = math.ceil(#d.spoils / 2)
+    d.chipsY = y; y = y + rows * 54
+    if d.unsaved then d.unsavedY = y; y = y + 20 end
+    d.buttonsY = y + 6; y = y + 56
+    d.sheetH = y + 32
+    d.top = math.floor(384 - d.sheetH / 2)
+
+    -- Buttons (design coords)
+    local by = d.top + d.buttonsY
+    local buttons
+    if victory then
+        buttons = {
+            { id = "next", label = "Next Battlefield", x = X0, y = by, width = 240, height = 50, action = nextBattlefield(game) },
+            { id = "replay", label = "Replay", x = X0 + 250, y = by, width = 110, height = 50, action = replay(game) },
+            { id = "hub", label = "Hub", x = X0 + 370, y = by, width = 90, height = 50, action = toHub(game) },
+        }
+    else
+        buttons = {
+            { id = "retry", label = "Try Again", x = X0, y = by, width = 340, height = 50, action = replay(game) },
+            { id = "hub", label = "Hub", x = X0 + 350, y = by, width = 110, height = 50, action = toHub(game) },
+        }
+    end
+    for _, b in ipairs(buttons) do b.activate = b.action end
+    d.buttons = buttons
+    game.resultsData = d
+    game.resultFocus = Focus.new()
+    game.resultFocus:setItems(buttons)
+end
+
+function Results.buttons(game)
+    if not game.resultsData then Results.prepare(game) end
+    return game.resultsData.buttons
+end
+
+local function drawCheck(x, y, ok)
+    if ok then
+        Theme.solid(x, y, 14, 14, 7, Theme.hex("#2E6A2A"))
+        Fx.check(x + 7, y + 7, 0.8, { 1, 1, 1, 1 })
+    else
+        love.graphics.setColor(0.42, 0.31, 0.2, 0.7)
+        love.graphics.setLineWidth(1.4)
+        love.graphics.circle("line", x + 7, y + 7, 6.3, 20)
+        love.graphics.setLineWidth(1)
+    end
+end
+
+function Results.draw(game)
+    local d = game.resultsData
+    if not d then Results.prepare(game); d = game.resultsData end
+    local b = Theme.designBounds()
+    love.graphics.setColor(0.06, 0.04, 0.03, 0.72)
+    love.graphics.rectangle("fill", b.left, b.top, b.right - b.left, b.bottom - b.top)
+    if d.victory then
+        Theme.fill(b.left, b.top, b.right - b.left, b.bottom - b.top, 0,
+            { { 1, 0.85, 0.45, 0.22 }, { 1, 0.85, 0.45, 0.05 }, { 0, 0, 0, 0 } },
+            { mode = "radial", center = { 0.5, 0.45 } })
+    end
+
+    local top, sheetH = d.top, d.sheetH
+    local sx = CX - SHEET_W / 2
+    Theme.shadow(sx, top, SHEET_W, sheetH, 4, { alpha = 0.5, spread = 18, offsetY = 12 })
+    Theme.fill(sx, top, SHEET_W, sheetH, 4, Theme.stops.parchment, {
+        mode = "radial", center = { 0.5, 0.45 },
+        edgeColor = { 0.47, 0.31, 0.12, 0.35 }, edgeSize = 22,
+    })
+    Theme.fill(sx, top, 26, sheetH, 0, { { 0.4, 0.27, 0.1, 0.18 }, { 0.4, 0.27, 0.1, 0 } }, { mode = "horizontal" })
+    Theme.fill(sx + SHEET_W - 26, top, 26, sheetH, 0, { { 0.4, 0.27, 0.1, 0 }, { 0.4, 0.27, 0.1, 0.18 } }, { mode = "horizontal" })
+    Theme.scrollRoll(CX, top, 640)
+    Theme.scrollRoll(CX, top + sheetH, 640)
+
+    -- Heading
+    Theme.setColor(Theme.colors.inkMuted)
+    Theme.printTracked(d.eyebrow, CX, top + d.eyebrowY, Theme.font("caps", 12), 3.6, "center")
+    Theme.setColor(d.victory and Theme.hex("#7A5412") or Theme.hex("#8A2219"))
+    Theme.print(d.headline, CX, top + d.headY, Theme.font("display", 46), "center")
+    Theme.setColor(Theme.colors.ink)
+    Theme.print(d.line, CX, top + d.lineY, Theme.font("italic", 17), "center")
+
+    -- Stars and the three rules
+    if d.victory then
+        for i = 1, 3 do
+            Fx.star(CX + (i - 2) * 44, top + d.starsY, 17, i <= d.stars)
+        end
+        if d.newBest then
+            local f = Theme.font("caps", 10)
+            local w = Theme.trackedWidth("NEW BEST", f, 1.5) + 18
+            local x = CX + 80
+            Theme.fill(x, top + d.starsY - 10, w, 20, 10, Theme.stops.wax)
+            Theme.setColor(Theme.colors.wax)
+            Theme.printTracked("NEW BEST", x + w / 2, top + d.starsY - f:getHeight() / 2, f, 1.5, "center")
+        end
+        local rules = require('systems.save').STAR_RULES or {}
+        local f = Theme.font("body", 14)
+        local widths, total = {}, 0
+        for i, r in ipairs(rules) do
+            widths[i] = 18 + f:getWidth(r.text)
+            total = total + widths[i] + (i > 1 and 18 or 0)
+        end
+        local x = CX - total / 2
+        for i, r in ipairs(rules) do
+            local ok = d.earned[r.id] == true
+            drawCheck(x, top + d.rulesY + 2, ok)
+            Theme.setColor(Theme.hex("#4A3420"), ok and 1 or 0.7)
+            Theme.print(r.text, x + 18, top + d.rulesY - 1, f)
+            x = x + widths[i] + 18
+        end
+    end
+
+    -- Stats
+    local sy = top + d.statsY
+    love.graphics.setColor(0.42, 0.31, 0.2, 0.3)
+    love.graphics.line(X0, sy, X0 + CW, sy)
+    love.graphics.line(X0, sy + 64, X0 + CW, sy + 64)
+    local valueFont, labelFont = Theme.font("caps", 21), Theme.font("body", 14)
+    for i, st in ipairs(d.stats) do
+        local colX = X0 + CW * (i - 0.5) / 3
+        Theme.setColor(Theme.colors.ink)
+        Theme.print(st[1], colX, sy + 8, valueFont, "center")
+        Theme.setColor(Theme.colors.inkMuted)
+        Theme.print(st[2], colX, sy + 38, labelFont, "center")
+    end
+
+    -- What broke through (defeat)
+    if d.broke then
+        local y = top + d.brokeY
+        Theme.solid(X0, y, CW, d.brokeH, 14, { 0.54, 0.13, 0.1, 0.08 })
+        Theme.outline(X0, y, CW, d.brokeH, 14, { 0.54, 0.13, 0.1, 0.3 }, 1)
+        Theme.setColor(Theme.hex("#8A2219"))
+        Theme.printTracked("WHAT BROKE THROUGH", X0 + 14, y + 12, Theme.font("caps", 12), 2.4)
+        Theme.setColor(Theme.colors.ink)
+        local ly = y + 32
+        for _, l in ipairs(d.brokeLines) do
+            Theme.print(l, X0 + 14, ly, Theme.font("body", 16)); ly = ly + 19
+        end
+        Theme.setColor(Theme.hex("#4A3420"))
+        for _, l in ipairs(d.brokeLines2) do
+            Theme.print(l, X0 + 14, ly, Theme.font("italic", 15)); ly = ly + 18
+        end
+    end
+
+    -- Spoils
+    Theme.setColor(Theme.colors.inkMuted)
+    Theme.printTracked("SPOILS", X0, top + d.spoilsY, Theme.font("caps", 12), 2.4)
+    local chipW = (CW - 8) / 2
+    for i, c in ipairs(d.spoils) do
+        local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+        local x, y = X0 + col * (chipW + 8), top + d.chipsY + row * 54
+        if c.kind == "unlock" then
+            Theme.solid(x, y, chipW, 46, 14, { 0.94, 0.82, 0.48, 0.25 })
+            Theme.outline(x, y, chipW, 46, 14, Theme.hex("#B08532"), 1.5)
+            -- mountain glyph
+            Theme.setColor(Theme.hex("#7A5618"))
+            love.graphics.setLineWidth(2)
+            love.graphics.setLineJoin("bevel")
+            love.graphics.polygon("line", x + 12, y + 33, x + 19, y + 16, x + 24, y + 26, x + 28, y + 20, x + 35, y + 33)
+            love.graphics.circle("line", x + 30, y + 13, 2.2, 10)
+            love.graphics.setLineJoin("miter")
+            love.graphics.setLineWidth(1)
+        else
+            Theme.solid(x, y, chipW, 46, 14, { 0.54, 0.42, 0.2, 0.12 })
+            Theme.coin(x + 24, y + 23, 12)
+        end
+        Theme.setColor(Theme.colors.ink)
+        Theme.print(c.title, x + 46, y + 5, Theme.font("caps", 15))
+        Theme.setColor(Theme.colors.inkMuted)
+        Theme.print(c.note, x + 46, y + 24, Theme.font("body", 13))
+    end
+    if d.unsaved then
+        Theme.setColor(Theme.colors.inkMuted)
+        Theme.print("No campaign is loaded, so this result was not saved.", CX, top + d.unsavedY, Theme.font("italic", 14), "center")
+    end
+
+    -- Buttons
+    for i, btn in ipairs(d.buttons) do
+        local hover = game:isMouseOver(btn)
+        if i == 1 then
+            Theme.giltButton(btn, btn.label, { hover = hover, size = 15 })
+        else
+            Theme.ghostButton(btn, btn.label, { hover = hover, size = 13, onLight = true })
+        end
+    end
+    if game.resultFocus then game.resultFocus:draw() end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+return Results

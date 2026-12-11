@@ -1,8 +1,10 @@
 local GameState = {}
 GameState.__index = GameState
 
--- The map plate is drawn at this offset from the window's top-left corner,
--- below the top bar and left of the Armory panel (see initUI for the layout).
+-- At 1024x768 the map plate sits at this offset (design pixels) from the
+-- top-left corner, below the top bar and left of the Armory panel. On other
+-- window sizes the map is scaled to fit the field between the HUD panels
+-- (see refreshLayout); always convert with screenToWorld / pixelToGrid.
 GameState.MAP_OFFSET_X = 8
 GameState.MAP_OFFSET_Y = 56
 
@@ -11,10 +13,23 @@ local Timer = require 'libs.hump.timer'
 local Error = require 'utils.error'
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
+local Prefs = require 'systems.prefs'
+local Input = require 'systems.input'
+local Sfx = require 'systems.sfx'
+local Fx = require 'systems.battle_fx'
+
+-- Rules the player was told about (UX brief)
+GameState.SPEEDS = { 1, 2, 3 }
+GameState.AUTO_CALL_DELAY = 12     -- seconds after a cleared wave
+GameState.EARLY_CALL_BONUS = 20    -- gold for calling before the auto timer
+GameState.SELL_RATE = 0.7          -- refund share (same as systems/ui.lua)
+GameState.HOLD_TO_SELL = 0.6       -- seconds
+
+local SIM_STEP = 1 / 60
 
 function GameState.new()
     local self = setmetatable({}, GameState)
-    
+
     -- Game properties
     self.map = nil
     self.heroes = {}
@@ -33,16 +48,16 @@ function GameState.new()
     -- GameState:gameOver() method and make every call to it crash.
     self.isGameOver = false
     self.victory = false
-    
+
     -- UI properties
     self.buttons = {}
     self.tooltip = nil
     self.waveTimer = 0
     self.waveDelay = 30
-    
+
     -- Timer for game events
     self.timer = Timer.new()
-    
+
     return self
 end
 
@@ -55,13 +70,17 @@ function GameState:init()
     end
 end
 
-function GameState:setup(selectedFaction, selectedHero)
+-- levelId: id from level select (results are saved under it, "training"
+-- when nil). levelInfo: optional { name, areaName, index }.
+function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
     self.isSetUp = true
     self.map = nil
     self.grid = nil
     self.tileSize = 32
     self.selectedFaction = selectedFaction or "human"
     self.selectedHero = selectedHero
+    self.levelId = levelId
+    self.levelInfo = type(levelInfo) == "table" and levelInfo or nil
     self.resources = 200
     self.lives = 20
     self.maxLives = 20
@@ -72,11 +91,13 @@ function GameState:setup(selectedFaction, selectedHero)
     -- Not `gameOver`: an instance field with that name would shadow the
     -- GameState:gameOver() method and make every call to it crash.
     self.isGameOver = false
+    self.victory = false
     self.towers = {}
     self.enemies = {}
     self.projectiles = {}
     self.effects = {} -- Add effects array
-    self.selectedTower = nil
+    self.selectedTower = nil      -- tower TYPE being placed (Armory)
+    self.selectedPlaced = nil     -- built tower selected on the map
     self.towerPreview = nil
     self.towerData = {}
     self.enemySpawnTimer = 0
@@ -84,7 +105,27 @@ function GameState:setup(selectedFaction, selectedHero)
     self.waveEnemies = {}
     self.tooltip = nil
     self.errorMessages = {}
-    
+
+    -- Battle feedback state
+    self.speed = 1
+    self.autoCallTimer = nil
+    self.banner = nil
+    self.livesFlash = 0
+    self.livesFloats = {}
+    self.vignette = 0
+    self.keepBurst = nil
+    self.hold = nil
+    self.showKeys = false
+    self.clock = 0
+    self.lastCoin = -1
+    self.fx = Fx.new()
+    self.stats = {
+        kills = 0, bounty = 0, time = 0, soldTower = false, earlyBonus = 0,
+        leaks = {}, leakWaves = {}, totalLeaks = 0,
+        waveBounty = 0, waveLivesLost = 0,
+    }
+    self.result = nil
+
     -- Set default fonts if global fonts are not available
     if not gFonts then
         self.fonts = {
@@ -96,19 +137,19 @@ function GameState:setup(selectedFaction, selectedHero)
     else
         self.fonts = gFonts
     end
-    
+
     -- Load map
     self:loadMap("level1")
-    
+
     -- Load tower data
     self:loadTowerData()
-    
+
     -- Initialize UI
     self:initUI()
-    
+
     -- Initialize enemy system
     require("systems.enemy").init()
-    
+
     -- Initialize tower system
     require("systems.tower").init()
 end
@@ -117,14 +158,14 @@ function GameState:initMap()
     local success, result = Error.pcall(function()
         local Map = require('systems.map')
         self.map = Map.new('map1')
-        
+
         -- Add fallback rendering if map fails to load properly
         if not self.map or not self.map.map then
             -- Create a default grid-based map
             self:createDefaultMap()
         end
     end)
-    
+
     if not success then
         Error.handle(Error.TYPES.SYSTEM, "MAP_LOAD_FAILED", tostring(result))
         -- Create a default map as fallback
@@ -160,7 +201,7 @@ function GameState:createDefaultMap()
             x = 224, y = 192, width = 512, height = 64
         }
     }
-    
+
     -- Add methods to default map
     self.map = {
         draw = function()
@@ -170,17 +211,17 @@ function GameState:createDefaultMap()
             -- Nothing to update in default map
         end,
         worldToGrid = function(_, x, y)
-            return math.floor(x / self.defaultMapData.gridSize) + 1, 
+            return math.floor(x / self.defaultMapData.gridSize) + 1,
                    math.floor(y / self.defaultMapData.gridSize) + 1
         end,
         gridToWorld = function(_, gridX, gridY)
-            return (gridX - 0.5) * self.defaultMapData.gridSize, 
+            return (gridX - 0.5) * self.defaultMapData.gridSize,
                    (gridY - 0.5) * self.defaultMapData.gridSize
         end,
         canPlaceTower = function(_, gridX, gridY)
             local worldX = (gridX - 0.5) * self.defaultMapData.gridSize
             local worldY = (gridY - 0.5) * self.defaultMapData.gridSize
-            
+
             -- Check if position is on a tower spot
             for _, spot in ipairs(self.defaultMapData.towerSpots) do
                 if worldX >= spot.x and worldX < spot.x + spot.width and
@@ -188,14 +229,14 @@ function GameState:createDefaultMap()
                     return true
                 end
             end
-            
+
             -- Check if not on path
             local path = self.defaultMapData.pathArea
             if worldX >= path.x and worldX < path.x + path.width and
                worldY >= path.y and worldY < path.y + path.height then
                 return false
             end
-            
+
             return false
         end,
         getSpawnPoint = function(_, type)
@@ -226,28 +267,28 @@ end
 function GameState:drawDefaultMap()
     -- Draw background
     love.graphics.setColor(0.1, 0.1, 0.2, 1)
-    love.graphics.rectangle("fill", 0, 0, 
-        self.defaultMapData.width * self.defaultMapData.gridSize, 
+    love.graphics.rectangle("fill", 0, 0,
+        self.defaultMapData.width * self.defaultMapData.gridSize,
         self.defaultMapData.height * self.defaultMapData.gridSize)
-    
+
     -- Draw grass border
     love.graphics.setColor(0.2, 0.5, 0.2, 1)
-    love.graphics.rectangle("fill", 
-        32, 32, 
-        (self.defaultMapData.width - 2) * self.defaultMapData.gridSize, 
+    love.graphics.rectangle("fill",
+        32, 32,
+        (self.defaultMapData.width - 2) * self.defaultMapData.gridSize,
         (self.defaultMapData.height - 2) * self.defaultMapData.gridSize)
-    
+
     -- Draw path
     love.graphics.setColor(0.6, 0.5, 0.3, 1)
     local path = self.defaultMapData.pathArea
     love.graphics.rectangle("fill", path.x, path.y, path.width, path.height)
-    
+
     -- Draw tower spots
     love.graphics.setColor(0.3, 0.3, 0.6, 1)
     for _, spot in ipairs(self.defaultMapData.towerSpots) do
         love.graphics.rectangle("fill", spot.x, spot.y, spot.width, spot.height)
     end
-    
+
     -- Reset color
     love.graphics.setColor(1, 1, 1, 1)
 end
@@ -258,35 +299,119 @@ function GameState:initHero(selectedHero)
         self.currentHero = Hero.create(selectedHero, self.selectedFaction)
         table.insert(self.heroes, self.currentHero)
     end)
-    
+
     if not success then
         Error.show("Failed to create hero: " .. tostring(result))
     end
 end
 
--- HUD layout, in window pixels (the game is laid out for 1024x768):
---   top bar      8..776 x 8..48     gold, lives, wave progress, pause
---   map plate    8..776 x 56..632   (MAP_OFFSET_X/Y, 24x18 tiles of 32)
---   info strip   8..560 x 640..760  parchment card for the hovered tower
---   hero plate   568..776 x 640..760
---   Armory       784..1016 x 8..760 tower list and the Call Wave button
+------------------------------------------------------------------------
+-- Layout
+--
+-- HUD panels live in design space (1024x768 scaled by Theme.designTransform)
+-- and are anchored to the visible window edges (Theme.designBounds), so on
+-- a wide window they hug the edges and the field between them grows.
+--   top bar   left edge .. Armory, 40 tall: gold, lives, wave, speed, pause
+--   field     below the top bar, above the bottom strip: the map plate is
+--             scaled to fit it, centered; the painted grass is mirrored out
+--             to fill the rest
+--   info card bottom-left, 440 x 120: hovered/selected tower
+--   hero plate right of the info card, 320 x 120
+--   Armory    right edge, full height: towers, next wave, Call Wave
+-- At 1024x768 this is exactly the old layout (map at 8, 56, scale 1).
+------------------------------------------------------------------------
+
 function GameState:initUI()
+    self.layoutKey = nil
+    self:refreshLayout()
+    self.ui.draw = function() self:drawHUD() end
+end
+
+function GameState:refreshLayout(force)
+    local W, H = love.graphics.getDimensions()
+    local s, ox, oy = Theme.designTransform()
+    local key = W .. "x" .. H .. "@" .. s
+    if not force and self.layoutKey == key and self.ui then return end
+    self.layoutKey = key
+
+    local b = Theme.designBounds()
+    local L, T = b.left + 8, b.top + 8
+    local R, B = b.right - 8, b.bottom - 8
     local mapW = #self.grid[1] * self.tileSize
     local mapH = #self.grid * self.tileSize
-    local left = GameState.MAP_OFFSET_X
-    local panelX = left + mapW + 8
 
+    local panelX = R - 232
+    local barW = panelX - 8 - L
+    local stripY = B - 120
+    local field = { x = L, y = T + 48, width = barW, height = stripY - 8 - (T + 48) }
+
+    local drawFn = self.ui and self.ui.draw
     self.ui = {
-        map = { x = left, y = GameState.MAP_OFFSET_Y, width = mapW, height = mapH },
-        topBar = { x = left, y = 8, width = mapW, height = 40 },
-        pause = { x = left + mapW - 40, y = 12, width = 32, height = 32 },
-        towerPanel = { x = panelX, y = 8, width = 232, height = 752 },
-        info = { x = left, y = 640, width = 552, height = 120 },
-        hero = { x = left + 560, y = 640, width = mapW - 560, height = 120 },
-        startWave = { x = panelX + 12, y = 696, width = 208, height = 52 },
+        field = field,
+        topBar = { x = L, y = T, width = barW, height = 40 },
+        pause = { x = L + barW - 38, y = T + 4, width = 32, height = 32 },
+        towerPanel = { x = panelX, y = T, width = 232, height = B - T },
+        info = { x = L, y = stripY, width = 440, height = 120 },
+        hero = { x = L + 448, y = stripY, width = math.min(320, barW - 448), height = 120 },
         results = {},
+        draw = drawFn,
     }
-    self.ui.draw = function() self:drawHUD() end
+    local bar = self.ui.topBar
+    local sw = 3 * 34 + 6
+    self.ui.speed = { x = self.ui.pause.x - 10 - sw, y = T + 5, width = sw, height = 30 }
+
+    local panel = self.ui.towerPanel
+    local bottom = panel.y + panel.height
+    self.ui.autoCall = { x = panel.x + 14, y = bottom - 40, width = panel.width - 28, height = 28 }
+    self.ui.startWave = { x = panel.x + 12, y = self.ui.autoCall.y - 8 - 52, width = panel.width - 24, height = 52 }
+    self.ui.preview = { x = panel.x + 12, y = self.ui.startWave.y - 118, width = panel.width - 24, height = 108 }
+
+    -- Selected tower buttons inside the info card
+    local info = self.ui.info
+    self.ui.upgradeBtn = { x = info.x + info.width - 168, y = info.y + 16, width = 152, height = 40 }
+    self.ui.sellBtn = { x = info.x + info.width - 168, y = info.y + 64, width = 152, height = 40 }
+
+    -- Map transform: field rect in design -> screen, map fit inside it
+    local fsx, fsy = ox + field.x * s, oy + field.y * s
+    local fsw, fsh = field.width * s, field.height * s
+    local ms = math.min(fsw / mapW, fsh / mapH)
+    self.view = {
+        s = s, ox = ox, oy = oy,
+        fieldX = fsx, fieldY = fsy, fieldW = fsw, fieldH = fsh,
+        mapScale = ms,
+        mapX = fsx + (fsw - mapW * ms) / 2,
+        mapY = fsy + (fsh - mapH * ms) / 2,
+        mapW = mapW, mapH = mapH,
+    }
+    -- Old field name kept for callers: the map plate in design space
+    self.ui.map = {
+        x = (self.view.mapX - ox) / s, y = (self.view.mapY - oy) / s,
+        width = mapW * ms / s, height = mapH * ms / s,
+    }
+end
+
+function GameState:resize()
+    self:refreshLayout(true)
+end
+
+-- Screen pixels <-> map (world) pixels
+function GameState:screenToWorld(x, y)
+    local v = self.view
+    return (x - v.mapX) / v.mapScale, (y - v.mapY) / v.mapScale
+end
+
+function GameState:worldToScreen(x, y)
+    local v = self.view
+    return v.mapX + x * v.mapScale, v.mapY + y * v.mapScale
+end
+
+function GameState:worldToDesign(x, y)
+    local sx, sy = self:worldToScreen(x, y)
+    return (sx - self.view.ox) / self.view.s, (sy - self.view.oy) / self.view.s
+end
+
+function GameState:mouseDesign()
+    return Theme.toDesign(love.mouse.getPosition())
 end
 
 -- "Archer Tower" -> "Archer": the Armory already says these are towers.
@@ -300,11 +425,43 @@ local function heroName(hero)
     return "Champion"
 end
 
+local function prettyId(id)
+    return (tostring(id):gsub("_", " "):gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
+end
+
+local function article(name)
+    return name:match("^[AEIOUaeiou]") and "An" or "A"
+end
+
+local function plural(name, n)
+    if n == 1 then return name end
+    return name .. "s"
+end
+
+local function fmtTime(t)
+    t = math.floor(t or 0)
+    return string.format("%d:%02d", math.floor(t / 60), t % 60)
+end
+GameState.fmtTime = fmtTime
+
+-- Shown on the results eyebrow and in the field notes
+function GameState:levelName()
+    if self.levelInfo and self.levelInfo.name then return self.levelInfo.name end
+    if self.levelId then return prettyId(self.levelId) end
+    return "Training Field"
+end
+
+------------------------------------------------------------------------
+-- HUD
+------------------------------------------------------------------------
+
 function GameState:drawHUD()
     self:drawTopBar()
     self:drawArmory()
     self:drawInfoCard()
     self:drawHeroPlate()
+    self:drawBanner()
+    self:drawErrorMessages()
 end
 
 function GameState:drawTopBar()
@@ -322,14 +479,25 @@ function GameState:drawTopBar()
     Theme.setColor(Theme.colors.goldPale)
     Theme.print(tostring(self.resources), bar.x + 42, numY, num)
 
-    -- Lives
+    -- Lives (flashes red with "-N" when a foe reaches the keep)
     local lx = bar.x + 132
+    if self.livesFlash > 0 then
+        local a = math.min(1, self.livesFlash / 0.4)
+        Theme.solid(bar.x + 118, bar.y + 5, 124, bar.height - 10, (bar.height - 10) / 2, { 0.86, 0.24, 0.16, 0.45 * a })
+        Theme.outline(bar.x + 118, bar.y + 5, 124, bar.height - 10, (bar.height - 10) / 2, { 1, 0.62, 0.56, a }, 1.5)
+    end
     Theme.heart(lx, cy, 18)
     Theme.setColor(self.lives <= 5 and Theme.colors.danger or Theme.colors.textBright)
     local livesText = tostring(math.max(0, self.lives))
     Theme.print(livesText, lx + 16, numY, num)
     Theme.setColor(Theme.colors.textMuted)
     Theme.print("of " .. self.maxLives, lx + 22 + num:getWidth(livesText), cy - small:getHeight() / 2, small)
+    for _, f in ipairs(self.livesFloats) do
+        local t = f.age / f.life
+        local rise = Theme.reduceMotion() and 0 or 18 * t
+        Fx.outlined("-" .. f.value, lx + 6, bar.y + bar.height + 2 + rise, Theme.font("caps", 20),
+            Theme.colors.danger, 1 - t * t, "center")
+    end
 
     -- Separators
     love.graphics.setColor(0.94, 0.82, 0.48, 0.25)
@@ -337,21 +505,25 @@ function GameState:drawTopBar()
     love.graphics.line(bar.x + 250, bar.y + 10, bar.x + 250, bar.y + bar.height - 10)
 
     -- Wave and progress
-    local wx = bar.x + 272
+    local wx = bar.x + 266
     Theme.setColor(Theme.colors.gold)
     Theme.printTracked("WAVE", wx, cy - label:getHeight() / 2, label, 1.6)
     local waveText = math.max(self.wave, 0) .. " / " .. self.maxWaves
     Theme.setColor(Theme.colors.textBright)
-    Theme.print(waveText, wx + 52, numY, num)
+    Theme.print(waveText, wx + 50, numY, num)
 
-    local remaining = #self.enemies + #self.waveEnemies
+    local remaining = #self.waveEnemies
+    for _, e in ipairs(self.enemies) do if not e.dead then remaining = remaining + 1 end end
     local progress = 0
     if self.waveInProgress and self.waveTotal > 0 then
         progress = 1 - remaining / self.waveTotal
     elseif self.wave > 0 then
         progress = 1
     end
-    local px, pw, ph = wx + 130, 170, 8
+    local speed = self.ui.speed
+    local px, ph = wx + 116, 8
+    local statusW = 118
+    local pw = math.max(70, math.min(240, speed.x - 12 - statusW - px))
     Theme.solid(px, cy - ph / 2, pw, ph, ph / 2, { 0, 0, 0, 0.45 })
     if progress > 0 then
         Theme.fill(px, cy - ph / 2, math.max(ph, pw * progress), ph, ph / 2, Theme.stops.gilt)
@@ -367,7 +539,9 @@ function GameState:drawTopBar()
     else
         status = "Wave cleared"
     end
-    Theme.print(status, px + pw + 14, cy - small:getHeight() / 2, small)
+    Theme.print(status, px + pw + 10, cy - small:getHeight() / 2, small)
+
+    self:drawSpeedControl()
 
     -- Pause
     local p = self.ui.pause
@@ -380,6 +554,88 @@ function GameState:drawTopBar()
     love.graphics.rectangle("fill", pcx - 5, pcy - 6, 3.5, 12, 1, 1)
     love.graphics.rectangle("fill", pcx + 1.5, pcy - 6, 3.5, 12, 1, 1)
     love.graphics.setColor(1, 1, 1, 1)
+end
+
+function GameState:speedButtons()
+    local g = self.ui.speed
+    local out = {}
+    for i, sp in ipairs(GameState.SPEEDS) do
+        out[i] = { x = g.x + 3 + (i - 1) * 34, y = g.y + 1, width = 34, height = 28, speed = sp }
+    end
+    return out
+end
+
+function GameState:drawSpeedControl()
+    local g = self.ui.speed
+    Theme.solid(g.x, g.y, g.width, g.height, g.height / 2, { 0, 0, 0, 0.28 })
+    Theme.outline(g.x, g.y, g.width, g.height, g.height / 2, { 0.94, 0.82, 0.48, 0.3 }, 1)
+    local font = Theme.font("caps", 13)
+    for _, b in ipairs(self:speedButtons()) do
+        local active = self.speed == b.speed
+        local hover = self:isMouseOver(b)
+        if active then
+            Theme.fill(b.x + 1, b.y + 1, b.width - 2, b.height - 2, (b.height - 2) / 2, Theme.stops.gilt)
+            Theme.outline(b.x + 1, b.y + 1, b.width - 2, b.height - 2, (b.height - 2) / 2, Theme.colors.goldEdge, 1)
+            Theme.setColor(Theme.colors.inkButton)
+        else
+            if hover then Theme.solid(b.x + 1, b.y + 1, b.width - 2, b.height - 2, (b.height - 2) / 2, { 0.94, 0.82, 0.48, 0.14 }) end
+            Theme.setColor(hover and Theme.colors.goldPale or Theme.colors.textMuted)
+        end
+        Theme.print(b.speed .. "×", b.x + b.width / 2, b.y + (b.height - font:getHeight()) / 2, font, "center")
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Next wave composition from the wave generator (real counts).
+function GameState:waveGroups(n)
+    local list = self:generateWaveEnemies(n)
+    local groups, idx = {}, {}
+    for _, t in ipairs(list) do
+        if not idx[t] then
+            idx[t] = #groups + 1
+            groups[idx[t]] = { type = t, count = 0 }
+        end
+        groups[idx[t]].count = groups[idx[t]].count + 1
+    end
+    return groups, #list
+end
+
+local function enemyName(t)
+    local Enemy = require 'systems.enemy'
+    return (Enemy.types and Enemy.types[t] and Enemy.types[t].name) or prettyId(t)
+end
+
+-- The dragon is the boss-class foe: the wave generator puts it at the end
+-- of waves 8 and later, and it has by far the most health.
+function GameState.isBossType(t)
+    return t == "dragon"
+end
+
+local function joinList(parts)
+    if #parts == 0 then return "" end
+    if #parts == 1 then return parts[1] end
+    return table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts]
+end
+
+function GameState:compositionText(groups)
+    local parts = {}
+    for _, g in ipairs(groups) do
+        parts[#parts + 1] = g.count .. " " .. plural(enemyName(g.type), g.count)
+    end
+    return joinList(parts)
+end
+
+-- Which map edge the road enters from, read from the enemies' real path.
+function GameState:spawnDirection()
+    local path = require("systems.enemy").findPath(self.startX, self.startY, self.endX, self.endY)
+    if not path or #path < 2 then return nil end
+    local dx, dy = path[2].x - path[1].x, path[2].y - path[1].y
+    local gw, gh = #self.grid[1], #self.grid
+    if dx > 0 and path[1].x == 1 then return "west" end
+    if dx < 0 and path[1].x == gw then return "east" end
+    if dy > 0 and path[1].y == 1 then return "north" end
+    if dy < 0 and path[1].y == gh then return "south" end
+    return nil
 end
 
 function GameState:drawArmory()
@@ -396,7 +652,6 @@ function GameState:drawArmory()
     local Tower = require("systems.tower")
     local nameFont = Theme.font("caps", 13)
     local costFont = Theme.font("medium", 16)
-    local keyFont = Theme.font("capsSemi", 11)
     self.hoverTowerId = nil
 
     for i, b in ipairs(self:getTowerButtons()) do
@@ -429,52 +684,157 @@ function GameState:drawArmory()
         Theme.setColor(affordable and Theme.colors.goldPale or Theme.colors.danger)
         Theme.print(tostring(tower.cost), tx + 18, b.y + 41 - costFont:getHeight() / 2 - 1, costFont)
 
-        if i <= 9 then
-            Theme.setColor(Theme.colors.textMuted, 0.7)
-            Theme.print(tostring(i), b.x + b.width - 14, b.y + 10, keyFont, "right")
+        if i <= 6 then
+            Theme.keycap(Input.label("tower" .. i), b.x + b.width - 10, b.y + 10, { align = "right" })
         end
     end
 
-    -- Wave call
-    local btn = self.ui.startWave
-    local canCall = not self.waveInProgress and self.wave < self.maxWaves
-    Theme.setColor(Theme.colors.textMuted)
-    local note
-    if canCall then
-        note = "Next: wave " .. (self.wave + 1) .. " of " .. self.maxWaves
-    elseif self.waveInProgress then
-        note = "The horde is upon you"
-    else
-        note = "Every wave has been called"
-    end
-    Theme.print(note, cx, btn.y - 30, Theme.font("italic", 15), "center")
+    -- Footer: next wave, Call Wave, auto-call
+    local pv = self.ui.preview
+    love.graphics.setColor(0.94, 0.82, 0.48, 0.25)
+    love.graphics.line(panel.x + 14, pv.y - 6, panel.x + panel.width - 14, pv.y - 6)
+    self:drawNextWave(pv)
+    self:drawCallButton()
+    self:drawAutoCall()
+    love.graphics.setColor(1, 1, 1, 1)
+end
 
-    if canCall then
+function GameState:drawNextWave(pv)
+    local cx = pv.x + pv.width / 2
+    local capFont = Theme.font("caps", 11)
+    local nextWave = self.wave + 1
+    if self.waveInProgress then nextWave = self.wave + 1 end
+    if nextWave > self.maxWaves then
+        Theme.setColor(Theme.colors.goldPale)
+        Theme.printTracked("FINAL WAVE", cx, pv.y + 6, capFont, 2.2, "center")
+        Theme.setColor(Theme.colors.textMuted)
+        local lines = Theme.wrap("No more waves after this one. Hold the keep.", Theme.font("italic", 15), pv.width - 10)
+        for i, l in ipairs(lines) do
+            Theme.print(l, cx, pv.y + 34 + (i - 1) * 18, Theme.font("italic", 15), "center")
+        end
+        return
+    end
+    Theme.setColor(Theme.colors.goldPale)
+    Theme.printTracked("NEXT · WAVE " .. nextWave, cx, pv.y + 2, capFont, 2.2, "center")
+
+    local groups = self:waveGroups(nextWave)
+    local n = #groups
+    local spacing = math.min(48, (pv.width - 4) / math.max(1, n))
+    local countFont = Theme.font("caps", 11)
+    for i, g in ipairs(groups) do
+        local ox = cx + (i - (n + 1) / 2) * spacing
+        local boss = GameState.isBossType(g.type)
+        Fx.enemyOrb(g.type, ox, pv.y + 34, 14, boss)
+        Theme.setColor(boss and Theme.hex("#FFB4A6") or Theme.colors.textBright)
+        Theme.print("×" .. g.count, ox, pv.y + 52, countFont, "center")
+    end
+    local names = {}
+    for _, g in ipairs(groups) do
+        names[#names + 1] = plural(enemyName(g.type), g.count) .. (GameState.isBossType(g.type) and " (boss)" or "")
+    end
+    local font = Theme.font("italic", 14)
+    local lines = Theme.wrap(joinList(names), font, pv.width - 6)
+    Theme.setColor(Theme.colors.textMuted)
+    for i = 1, math.min(2, #lines) do
+        Theme.print(lines[i], cx, pv.y + 68 + (i - 1) * 17, font, "center")
+    end
+end
+
+function GameState:canCallWave()
+    return not self.waveInProgress and self.wave < self.maxWaves and not self.isGameOver
+end
+
+function GameState:drawCallButton()
+    local btn = self.ui.startWave
+    if self:canCallWave() then
+        local sub
+        if self.autoCallTimer then
+            sub = "Early: +" .. GameState.EARLY_CALL_BONUS .. " gold · auto in " .. fmtTime(math.ceil(self.autoCallTimer))
+        elseif self.wave == 0 then
+            sub = "The horde waits on you"
+        elseif not Prefs.get("autoCallWaves") then
+            sub = "Auto-call is off"
+        end
+        if self.autoCallTimer and not Theme.reduceMotion() then
+            -- ready glow
+            local pulse = 0.5 + 0.5 * math.sin(self.clock * 3)
+            Theme.outline(btn.x - 6, btn.y - 6, btn.width + 12, btn.height + 12, btn.height / 2 + 6,
+                { 0.94, 0.82, 0.48, 0.25 + 0.25 * pulse }, 3)
+        end
         Theme.giltButton(btn, "Call Wave " .. (self.wave + 1), {
-            hover = self:isMouseOver(btn), size = 15 })
+            hover = self:isMouseOver(btn), size = 14, sub = sub })
+        Theme.keycap(Input.label("callWave"), btn.x + btn.width - 6, btn.y - 8, { align = "right" })
     else
         Theme.ghostButton(btn, self.waveInProgress and "Wave in progress" or "All waves called",
             { size = 13, disabled = true })
     end
+end
+
+function GameState:drawAutoCall()
+    local r = self.ui.autoCall
+    local on = Prefs.get("autoCallWaves") == true
+    local hover = self:isMouseOver(r)
+    local font = Theme.font("body", 15)
+    local text = "Auto-call next wave"
+    local tw = font:getWidth(text)
+    local total = 18 + 8 + tw
+    local bx = r.x + (r.width - total) / 2
+    local by = r.y + (r.height - 18) / 2
+    if on then
+        Theme.fill(bx, by, 18, 18, 4, Theme.stops.gilt)
+        Theme.outline(bx, by, 18, 18, 4, Theme.colors.goldEdge, 1)
+        Fx.check(bx + 9, by + 9, 1, Theme.colors.inkButton)
+    else
+        Theme.solid(bx, by, 18, 18, 4, { 0, 0, 0, 0.3 })
+        Theme.outline(bx, by, 18, 18, 4, { 0.94, 0.82, 0.48, hover and 0.9 or 0.6 }, 1.5)
+    end
+    Theme.setColor(hover and Theme.colors.goldPale or Theme.hex("#E9DCC0"))
+    Theme.print(text, bx + 26, r.y + (r.height - font:getHeight()) / 2 - 1, font)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
+-- Parchment card: tower type info (hover / placing), the selected tower
+-- with Upgrade and Sell, or field notes.
 function GameState:drawInfoCard()
     local card = self.ui.info
     Theme.parchment(card.x, card.y, card.width, card.height, 16, { shadow = false })
+
+    if self.selectedPlaced and not self.hoverTowerId then
+        self:drawSelectedCard(card)
+        return
+    end
 
     local id = self.hoverTowerId or self.selectedTower
     local tower = id and self.towerData[id]
     if not tower then
         local cx = card.x + card.width / 2
         Theme.setColor(Theme.colors.inkMuted)
-        Theme.printTracked("FIELD NOTES", cx, card.y + 20, Theme.font("caps", 12), 2, "center")
+        Theme.printTracked("FIELD NOTES · " .. self:levelName():upper(), cx, card.y + 18, Theme.font("caps", 11), 2, "center")
         Theme.setColor(Theme.colors.ink)
-        Theme.print("Choose a tower from the Armory, then click open ground to raise it.",
-            cx, card.y + 44, Theme.font("italic", 17), "center")
-        Theme.setColor(Theme.colors.inkMuted)
-        Theme.print("Space calls the next wave  ·  1-9 pick a tower  ·  Esc pauses",
-            cx, card.y + 76, Theme.font("body", 14), "center")
+        local f = Theme.font("italic", 17)
+        local lines = Theme.wrap("Choose a tower from the Armory, then click open ground to raise it. Click a tower to select it.", f, card.width - 40)
+        for i = 1, math.min(2, #lines) do
+            Theme.print(lines[i], cx, card.y + 38 + (i - 1) * 20, f, "center")
+        end
+        -- key hints with keycaps
+        local hints = {
+            { Input.label("callWave"), "call wave" },
+            { Input.label("speed"), "speed" },
+            { Input.label("keyHelp"), "all keys" },
+        }
+        local hf = Theme.font("body", 14)
+        local total = 0
+        for _, h in ipairs(hints) do
+            total = total + math.max(18, Theme.font("caps", 10):getWidth(h[1]) + 10) + 6 + hf:getWidth(h[2]) + 18
+        end
+        local x = cx - (total - 18) / 2
+        local y = card.y + 88
+        for _, h in ipairs(hints) do
+            local w = Theme.keycap(h[1], x, y, { light = true })
+            Theme.setColor(Theme.colors.inkMuted)
+            Theme.print(h[2], x + w + 6, y + 9 - hf:getHeight() / 2 - 1, hf)
+            x = x + w + 6 + hf:getWidth(h[2]) + 18
+        end
         love.graphics.setColor(1, 1, 1, 1)
         return
     end
@@ -485,27 +845,25 @@ function GameState:drawInfoCard()
     require("systems.tower").drawIcon(id, ocx - 28, ocy - 34, 56, 64)
 
     -- Name and description
-    local tx, textW = card.x + 98, 270
+    local tx, textW = card.x + 98, 160
     Theme.setColor(Theme.colors.ink)
-    Theme.printTracked(tower.name:upper(), tx, card.y + 16, Theme.font("caps", 17), 1.5)
+    Theme.printTracked(shortTowerName(tower.name):upper(), tx, card.y + 16, Theme.font("caps", 16), 1.5)
     local descFont = Theme.font("italic", 15)
     Theme.setColor(Theme.colors.inkMuted)
     local lines = Theme.wrap(tower.description or "", descFont, textW)
     for i = 1, math.min(#lines, 2) do
         Theme.print(lines[i], tx, card.y + 42 + (i - 1) * 18, descFont)
     end
-    if self.selectedTower == id then
-        Theme.setColor(Theme.colors.goldDeep)
-        Theme.print("Click to build  ·  right-click to cancel", tx, card.y + 88,
-            Theme.font("medium", 14))
-    elseif tower.cost > self.resources then
+    if tower.cost > self.resources then
         love.graphics.setColor(0.6, 0.18, 0.12, 1)
-        Theme.print("Need " .. (tower.cost - self.resources) .. " more gold", tx, card.y + 88,
-            Theme.font("medium", 14))
+        Theme.print("Need " .. (tower.cost - self.resources) .. " more gold", tx, card.y + 86, Theme.font("medium", 14))
+    elseif self.selectedTower == id then
+        Theme.setColor(Theme.colors.goldDeep)
+        Theme.print("Click to build · right-click cancels", tx, card.y + 86, Theme.font("medium", 14))
     end
 
     -- Stats
-    local sx, sw = card.x + card.width - 172, 154
+    local sx, sw = card.x + card.width - 162, 146
     love.graphics.setColor(0.54, 0.42, 0.2, 0.4)
     love.graphics.line(sx - 14, card.y + 18, sx - 14, card.y + card.height - 18)
     local stats = {
@@ -513,6 +871,9 @@ function GameState:drawInfoCard()
         { "RANGE", tostring(tower.range or "-") },
         { "SPEED", tower.attackSpeed and (tower.attackSpeed .. "s") or "-" },
     }
+    local special = tower.special or {}
+    if special.slowAmount then stats[3] = { "SLOWS", math.floor(special.slowAmount * 100) .. "%" } end
+    if special.aoeRadius then stats[3] = { "SPLASH", tostring(special.aoeRadius) } end
     local labelFont, valueFont = Theme.font("capsSemi", 11), Theme.font("medium", 17)
     for i, st in ipairs(stats) do
         local y = card.y + 20 + (i - 1) * 28
@@ -524,11 +885,109 @@ function GameState:drawInfoCard()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
+function GameState:sellValue(tower)
+    return math.floor((tower.cost or 0) * GameState.SELL_RATE)
+end
+
+-- Towers have no upgrade tiers in systems/tower.lua (no `upgrades` lists).
+function GameState:upgradeAvailable(tower)
+    return type(tower.upgrades) == "table" and #tower.upgrades > 0
+end
+
+function GameState:drawSelectedCard(card)
+    local t = self.selectedPlaced
+    local ocx, ocy = card.x + 46, card.y + card.height / 2
+    Theme.orb(ocx, ocy, 30, { ring = Theme.colors.goldDeep, glow = true })
+    require("systems.tower").drawIcon(t.id, ocx - 26, ocy - 32, 52, 60)
+
+    local tx = card.x + 88
+    Theme.setColor(Theme.colors.ink)
+    Theme.printTracked(shortTowerName(t.name or "Tower"):upper(), tx, card.y + 16, Theme.font("caps", 16), 1.4)
+    Theme.setColor(Theme.colors.inkMuted)
+    Theme.print("Rank " .. Theme.roman(t.level or 1), tx, card.y + 36, Theme.font("italic", 15))
+
+    -- stat chips
+    local chips = {
+        { tostring(t.damage or "-"), "Damage" },
+        { tostring(t.range or "-"), "Range" },
+        { tostring(t.kills or 0), "Slain" },
+    }
+    local cw, gap = 54, 5
+    for i, c in ipairs(chips) do
+        local x = tx + (i - 1) * (cw + gap)
+        local y = card.y + 60
+        Theme.solid(x, y, cw, 44, 10, { 0.54, 0.42, 0.2, 0.14 })
+        Theme.setColor(Theme.colors.ink)
+        Theme.print(c[1], x + cw / 2, y + 4, Theme.font("caps", 16), "center")
+        Theme.setColor(Theme.colors.inkMuted)
+        Theme.print(c[2], x + cw / 2, y + 24, Theme.font("body", 13), "center")
+    end
+
+    -- Upgrade: disabled with the honest reason
+    local up = self.ui.upgradeBtn
+    if self:upgradeAvailable(t) then
+        Theme.giltButton(up, "Upgrade", { hover = self:isMouseOver(up), size = 12 })
+    else
+        Theme.ghostButton(up, "", { onLight = true, disabled = true })
+        Theme.setColor(Theme.colors.ink, 0.55)
+        local f = Theme.font("caps", 11)
+        Theme.printTracked("UPGRADE", up.x + up.width / 2, up.y + 6, f, 1.2, "center")
+        Theme.print("No upgrade tiers yet", up.x + up.width / 2, up.y + 20, Theme.font("italic", 13), "center")
+    end
+    Theme.keycap(Input.label("upgrade"), up.x + up.width + 2, up.y - 6, { light = true, align = "right", size = 9, height = 15, minWidth = 15 })
+
+    -- Sell, with hold-to-sell progress
+    local sb = self.ui.sellBtn
+    local hover = self:isMouseOver(sb)
+    local value = self:sellValue(t)
+    local holding = self.hold ~= nil
+    if hover or holding then Theme.solid(sb.x, sb.y, sb.width, sb.height, sb.height / 2, { 0.54, 0.42, 0.2, 0.14 }) end
+    if holding then
+        local p = math.min(1, self.hold.t / GameState.HOLD_TO_SELL)
+        Theme.withMask(function()
+            love.graphics.rectangle("fill", sb.x, sb.y, sb.width * p, sb.height)
+        end, function()
+            Theme.fill(sb.x, sb.y, sb.width, sb.height, sb.height / 2, Theme.stops.gilt)
+        end)
+    end
+    Theme.outline(sb.x, sb.y, sb.width, sb.height, sb.height / 2, { 0.42, 0.31, 0.2, 0.75 }, 1.5)
+    local f = Theme.font("caps", 12)
+    Theme.setColor(Theme.colors.ink)
+    local label = holding and "HOLD TO SELL" or ("SELL · " .. value)
+    Theme.printTracked(label, sb.x + sb.width / 2, sb.y + (sb.height - f:getHeight()) / 2, f, 1.2, "center")
+    Theme.keycap(Input.label("sell"), sb.x + sb.width + 2, sb.y - 6, { light = true, align = "right", size = 9, height = 15, minWidth = 15 })
+    if Prefs.get("holdToSell") and not holding then
+        Theme.setColor(Theme.colors.inkMuted)
+        Theme.print("hold", sb.x + 18, sb.y + sb.height / 2 - 8, Theme.font("italic", 13))
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Hero abilities for the plate, from the hero's data (names only).
+function GameState:heroAbilities()
+    local hero = self.selectedHero
+    if type(hero) ~= "table" then
+        local ok, Factions = pcall(require, 'data.factions')
+        local f = ok and Factions[self:factionKey()]
+        for _, h in ipairs(f and f.heroes or {}) do
+            if h.id == hero then hero = h end
+        end
+    end
+    local out = {}
+    if type(hero) == "table" and type(hero.abilities) == "table" then
+        for i = 1, math.min(3, #hero.abilities) do
+            out[i] = hero.abilities[i].name or ("Ability " .. i)
+        end
+    end
+    return out
+end
+
 function GameState:drawHeroPlate()
     local plate = self.ui.hero
+    if plate.width < 160 then return end
     Theme.glass(plate.x, plate.y, plate.width, plate.height, 16, { shadow = false })
 
-    local px, py, pw, ph = plate.x + 12, plate.y + 12, 72, plate.height - 24
+    local px, py, pw, ph = plate.x + 12, plate.y + 12, 64, plate.height - 24
     local path = FactionArt.portrait(self.selectedHero)
     local img = path and Theme.image(path)
     if img then
@@ -543,19 +1002,43 @@ function GameState:drawHeroPlate()
     end
     Theme.outline(px, py, pw, ph, 12, { 0.94, 0.82, 0.48, 0.7 }, 1)
 
-    local tx, tw = px + pw + 12, plate.x + plate.width - (px + pw + 12) - 10
+    local tx = px + pw + 12
     local accent = Theme.factionColors[self:factionKey()] or Theme.colors.gold
     Theme.setColor(accent)
-    Theme.printTracked("CHAMPION", tx, py + 4, Theme.font("capsSemi", 10), 1.6)
-    local nameFont = Theme.font("caps", 15)
-    local lines = Theme.wrap(heroName(self.selectedHero), nameFont, tw)
+    Theme.printTracked("CHAMPION", tx, py + 2, Theme.font("capsSemi", 10), 1.6)
     Theme.setColor(Theme.colors.textBright)
-    for i = 1, math.min(#lines, 2) do
-        Theme.print(lines[i], tx, py + 22 + (i - 1) * 19, nameFont)
+    Theme.print(heroName(self.selectedHero), tx, py + 13, Theme.font("caps", 14))
+
+    -- Abilities: Coming soon treatment (heroes do not fight in battle yet)
+    local abilities = self:heroAbilities()
+    local n = math.max(1, #abilities)
+    local areaW = plate.x + plate.width - 10 - tx
+    local step = math.min(64, areaW / 3)
+    self.abilityRects = {}
+    for i = 1, math.min(3, n) do
+        local cx = tx + 16 + (i - 1) * step
+        local cy = py + 52
+        love.graphics.setColor(0.12, 0.08, 0.04, 0.35)
+        love.graphics.circle("fill", cx, cy + 2, 15, 32)
+        Theme.circle(cx, cy, 14, { Theme.hex("#BDB5A4"), Theme.hex("#9A9282"), Theme.hex("#77705F") }, { alpha = 0.6 })
+        love.graphics.setColor(0.54, 0.48, 0.37, 1)
+        love.graphics.setLineWidth(2)
+        love.graphics.circle("line", cx, cy, 15, 32)
+        Theme.dashedCircle(cx, cy, 7, 3, 3, 1.8)
+        Theme.soonSeal(cx + 13, cy - 11, 9)
+        Theme.keycap(Input.label("ability" .. i), cx + 18, cy + 2, { size = 9, height = 15, minWidth = 15 })
+        self.abilityRects[i] = { x = cx - 15, y = cy - 15, width = 30, height = 30, name = abilities[i] }
     end
     Theme.setColor(Theme.colors.textMuted)
-    local title = FactionArt.title(self.selectedFaction) or ""
-    Theme.print(title, tx, py + ph - 20, Theme.font("italic", 14))
+    local note = "Arrives in a later update"
+    local hovered
+    for _, r in ipairs(self.abilityRects) do
+        if self:isMouseOver(r) and r.name then hovered = r.name end
+    end
+    if hovered then note = hovered .. ": arrives in a later update" end
+    local f = Theme.font("italic", 13)
+    local lines = Theme.wrap(note, f, plate.x + plate.width - 12 - tx)
+    Theme.print(lines[1] or note, tx, py + ph - 16, f)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -640,16 +1123,19 @@ function GameState:pointInRect(px, py, r)
            py >= r.y and py <= r.y + r.height
 end
 
+-- Armory pick. Unaffordable towers can still be picked so the map shows
+-- how much is missing ("Need N more").
 function GameState:selectTowerType(id)
     local tower = self.towerData[id]
     if not tower then return end
 
+    self.selectedPlaced = nil
+    self.hold = nil
     if self.selectedTower == id then
         self.selectedTower = nil
         self.towerPreview = nil
-    elseif tower.cost > self.resources then
-        self:showError("Not enough resources!")
     else
+        Sfx.play("select")
         self.selectedTower = id
         self.towerPreview = {
             type = id,
@@ -663,11 +1149,18 @@ function GameState:selectTowerType(id)
     end
 end
 
+------------------------------------------------------------------------
+-- Input
+------------------------------------------------------------------------
+
 function GameState:mousepressed(x, y, button)
+    self:refreshLayout()
+    local dx, dy = Theme.toDesign(x, y)
+
     if self.isGameOver then
         if button == 1 then
             for _, b in ipairs(self:getResultButtons()) do
-                if self:pointInRect(x, y, b) then
+                if self:pointInRect(dx, dy, b) then
                     b.action()
                     return
                 end
@@ -676,128 +1169,310 @@ function GameState:mousepressed(x, y, button)
         return
     end
 
-    -- Right click cancels placement
+    if self.showKeys then
+        self.showKeys = false
+        return
+    end
+
+    -- Right click cancels placement / selection
     if button == 2 then
         self.selectedTower = nil
         self.towerPreview = nil
+        self.selectedPlaced = nil
+        self.hold = nil
         return
     end
 
     if button ~= 1 then return end
 
-    if self:pointInRect(x, y, self.ui.pause) then
+    if self:pointInRect(dx, dy, self.ui.pause) then
+        playSound('sfx', 'buttonClick')
         self:pauseGame()
         return
     end
 
+    for _, b in ipairs(self:speedButtons()) do
+        if self:pointInRect(dx, dy, b) then
+            self:setSpeed(b.speed)
+            return
+        end
+    end
+
     -- Start wave button
-    if self:pointInRect(x, y, self.ui.startWave) then
-        self:callWave()
+    if self:pointInRect(dx, dy, self.ui.startWave) then
+        if self:canCallWave() then self:callWave() end
+        return
+    end
+
+    if self:pointInRect(dx, dy, self.ui.autoCall) then
+        self:toggleAutoCall()
         return
     end
 
     -- Tower panel buttons
     for _, b in ipairs(self:getTowerButtons()) do
-        if self:pointInRect(x, y, b) then
+        if self:pointInRect(dx, dy, b) then
             self:selectTowerType(b.id)
             return
         end
     end
 
-    -- Only clicks on the map place towers
-    if not self:pointInRect(x, y, self.ui.map) then return end
-
-    -- Place the selected tower on the map
-    if self.selectedTower then
-        local gridX, gridY = self:pixelToGrid(x, y)
-        if self:placeTower(gridX, gridY, self.selectedTower) then
-            -- Keep the tower selected for repeat placement while affordable
-            local data = self.towerData[self.selectedTower]
-            if data.cost > self.resources then
-                self.selectedTower = nil
-                self.towerPreview = nil
-            end
-        else
-            self:showError("Can't build there")
+    -- Selected tower card buttons
+    if self.selectedPlaced then
+        if self:pointInRect(dx, dy, self.ui.sellBtn) then
+            self:beginSell("mouse")
+            return
+        end
+        if self:pointInRect(dx, dy, self.ui.upgradeBtn) then
+            self:tryUpgrade()
+            return
         end
     end
-end
 
-function GameState:keypressed(key)
-    if self.isGameOver then
-        local buttons = self:getResultButtons()
-        if key == "return" or key == "kpenter" or key == "space" then
-            buttons[1].action()
-        elseif key == "escape" then
-            buttons[2].action()
+    -- Hero ability orbs are not clickable (coming soon)
+    if self:pointInRect(dx, dy, self.ui.info) or self:pointInRect(dx, dy, self.ui.hero)
+        or self:pointInRect(dx, dy, self.ui.topBar) or self:pointInRect(dx, dy, self.ui.towerPanel) then
+        return
+    end
+
+    -- Only clicks in the field reach the map
+    if not self:pointInRect(dx, dy, self.ui.field) then return end
+    local gridX, gridY = self:pixelToGrid(x, y)
+
+    if self.selectedTower then
+        local kind, reason = self:placementState(gridX, gridY, self.selectedTower)
+        if kind == "valid" then
+            self:placeTower(gridX, gridY, self.selectedTower)
+        else
+            Sfx.play("error")
+            self:showError(reason)
         end
         return
     end
 
-    if key == "escape" or key == "p" then
-        if key == "escape" and self.selectedTower then
+    -- Select a built tower
+    local hit = self:towerAt(gridX, gridY)
+    if hit then
+        Sfx.play("select")
+        self.selectedPlaced = (self.selectedPlaced ~= hit) and hit or nil
+        self.hold = nil
+    else
+        self.selectedPlaced = nil
+        self.hold = nil
+    end
+end
+
+function GameState:mousereleased(x, y, button)
+    if button == 1 and self.hold and self.hold.source == "mouse" then
+        self.hold = nil
+    end
+end
+
+function GameState:keyreleased(key)
+    if self.hold and self.hold.source == "key" and Input.is(key, "sell") then
+        self.hold = nil
+    end
+end
+
+function GameState:resultsKeypressed(key)
+    if not self.resultFocus then return end
+    if self.resultFocus:keypressed(key) then return end
+    if key == "escape" or Input.is(key, "pause") then
+        local buttons = self:getResultButtons()
+        for _, b in ipairs(buttons) do
+            if b.id == "hub" then b.action(); return end
+        end
+    elseif key == "space" then
+        self:getResultButtons()[1].action()
+    end
+end
+
+function GameState:keypressed(key)
+    self:refreshLayout()
+    if self.isGameOver then
+        self:resultsKeypressed(key)
+        return
+    end
+
+    if self.showKeys then
+        if Input.is(key, "keyHelp") or Input.is(key, "pause") or key == "escape" or key == "return" then
+            self.showKeys = false
+        end
+        return
+    end
+
+    if Input.is(key, "keyHelp") then
+        self.showKeys = true
+        Sfx.play("select")
+        return
+    end
+
+    local pauseKey = Input.is(key, "pause") or (key == "p" and not Input.actionFor("p"))
+    if pauseKey then
+        -- Esc cancels first (hold, selection, placement), then pauses
+        if self.hold then
+            self.hold = nil
+        elseif self.selectedPlaced then
+            self.selectedPlaced = nil
+        elseif self.selectedTower then
             self.selectedTower = nil
             self.towerPreview = nil
         else
             self:pauseGame()
         end
-    elseif key == "space" then
-        self:callWave()
+        return
+    end
+
+    if Input.is(key, "callWave") then
+        if self:canCallWave() then self:callWave() else Sfx.play("error") end
+    elseif Input.is(key, "speed") then
+        self:cycleSpeed()
+    elseif Input.is(key, "sell") then
+        if self.selectedPlaced then
+            self:beginSell("key")
+        else
+            Sfx.play("error")
+            self:showError("Select a tower to sell first", "info")
+        end
+    elseif Input.is(key, "upgrade") then
+        self:tryUpgrade()
+    elseif Input.is(key, "nextTower") then
+        self:cycleTowers()
+    elseif Input.is(key, "ability1") or Input.is(key, "ability2") or Input.is(key, "ability3") then
+        Sfx.play("error")
+        self:showError("Hero abilities arrive in a later update", "info")
     else
-        local n = tonumber(key)
-        local buttons = self:getTowerButtons()
-        if n and buttons[n] then
-            self:selectTowerType(buttons[n].id)
+        for i = 1, 6 do
+            if Input.is(key, "tower" .. i) then
+                local buttons = self:getTowerButtons()
+                if buttons[i] then
+                    self:selectTowerType(buttons[i].id)
+                else
+                    Sfx.play("error")
+                end
+                return
+            end
         end
     end
 end
 
-function GameState:callWave()
-    if not self.waveInProgress and self.wave < self.maxWaves then
-        self:startNextWave()
+function GameState:setSpeed(sp)
+    if self.speed ~= sp then Sfx.play("click") end
+    self.speed = sp
+end
+
+function GameState:cycleSpeed()
+    local idx = 1
+    for i, sp in ipairs(GameState.SPEEDS) do if sp == self.speed then idx = i end end
+    self:setSpeed(GameState.SPEEDS[idx % #GameState.SPEEDS + 1])
+end
+
+function GameState:toggleAutoCall()
+    local on = not Prefs.get("autoCallWaves")
+    Prefs.set("autoCallWaves", on)
+    Prefs.save()
+    Sfx.play("click")
+    if not on then
+        self.autoCallTimer = nil
+    elseif self:canCallWave() and self.wave > 0 then
+        self.autoCallTimer = GameState.AUTO_CALL_DELAY
     end
+end
+
+function GameState:cycleTowers()
+    if #self.towers == 0 then
+        Sfx.play("error")
+        self:showError("No towers on the map yet", "info")
+        return
+    end
+    local idx = 0
+    for i, t in ipairs(self.towers) do if t == self.selectedPlaced then idx = i end end
+    self.selectedTower = nil
+    self.towerPreview = nil
+    self.hold = nil
+    self.selectedPlaced = self.towers[idx % #self.towers + 1]
+    Sfx.play("select")
+end
+
+function GameState:tryUpgrade()
+    if not self.selectedPlaced then
+        Sfx.play("error")
+        self:showError("Select a tower to upgrade first", "info")
+        return
+    end
+    if not self:upgradeAvailable(self.selectedPlaced) then
+        Sfx.play("error")
+        self:showError("Towers have no upgrade tiers yet", "info")
+    end
+end
+
+function GameState:beginSell(source)
+    if not self.selectedPlaced then return end
+    if Prefs.get("holdToSell") then
+        self.hold = { t = 0, source = source }
+    else
+        self:sellSelected()
+    end
+end
+
+function GameState:sellSelected()
+    local t = self.selectedPlaced
+    if not t then return false end
+    local value = self:sellValue(t)
+    for i, other in ipairs(self.towers) do
+        if other == t then table.remove(self.towers, i); break end
+    end
+    if self.grid[t.gridY] and self.grid[t.gridY][t.gridX] == 2 then
+        self.grid[t.gridY][t.gridX] = 1
+    end
+    self.resources = self.resources + value
+    self.stats.soldTower = true
+    self.selectedPlaced = nil
+    self.hold = nil
+    local cx, cy = t:getCenter()
+    self.fx:bounty(cx, cy, value)
+    Sfx.play("sell")
+    return true, value
+end
+
+function GameState:callWave()
+    if not self:canCallWave() then return false end
+    local early = self.autoCallTimer ~= nil
+    self.autoCallTimer = nil
+    if early then
+        self.resources = self.resources + GameState.EARLY_CALL_BONUS
+        self.stats.earlyBonus = self.stats.earlyBonus + GameState.EARLY_CALL_BONUS
+        Sfx.play("coin")
+    end
+    self:startNextWave()
+    if early then
+        self:showError("+" .. GameState.EARLY_CALL_BONUS .. " gold for calling the wave early", "gold")
+    end
+    return true, early
 end
 
 function GameState:pauseGame()
     Gamestate.push(require('states.pause').new(self))
 end
 
--- Buttons on the victory/defeat scroll: [1] primary, [2] main menu.
-function GameState:getResultButtons()
-    local cx, y = love.graphics.getWidth() / 2, self:resultsTop() + 318
-    local primary = { x = cx - 225, y = y, width = 220, height = 52 }
-    local menu = { x = cx + 15, y = y + 2, width = 190, height = 48 }
-    if self.victory then
-        primary.label = "Return to Hub"
-        primary.action = function()
-            local hub = require('states.hub').new()
-            hub:setup(self.selectedFaction, self.selectedHero)
-            Gamestate.switch(hub)
-        end
-    else
-        primary.label = "Try Again"
-        primary.action = function()
-            local game = GameState.new()
-            game:setup(self.selectedFaction, self.selectedHero)
-            Gamestate.switch(game)
-        end
-    end
-    menu.label = "Main Menu"
-    menu.action = function()
-        Gamestate.switch(require('states.menu').new())
-    end
-    return { primary, menu }
+-- main.lua calls this when the window loses focus (Prefs pauseOnFocusLoss).
+function GameState:focusLost()
+    if self.isGameOver then return end
+    if Gamestate.current() ~= self then return end
+    self.hold = nil
+    Gamestate.push(require('states.pause').new(self, { reason = "focus" }))
 end
 
-function GameState:resultsTop()
-    return math.floor(love.graphics.getHeight() / 2 - 206)
+-- Buttons on the victory/defeat scroll; [1] is the primary action.
+function GameState:getResultButtons()
+    return require('systems.battle_results').buttons(self)
 end
 
 function GameState:enter(previous, faction, hero)
     if faction and hero then
         self:setup(faction, hero)
     end
-    
+
     -- Initialize auto-save
     local success, result = Error.pcall(function()
         local Save = require('systems.save')
@@ -805,94 +1480,56 @@ function GameState:enter(previous, faction, hero)
             Save.autoSave()
         end
     end)
-    
+
     if not success then
         Error.show("Auto-save initialization failed: " .. tostring(result))
     end
 end
 
+------------------------------------------------------------------------
+-- Update
+------------------------------------------------------------------------
+
 function GameState:update(dt)
-    if self.isGameOver then return end
-    
-    -- Update error messages
+    self:refreshLayout()
+    self.clock = self.clock + dt
+    if self.isGameOver then
+        self.resultsAge = (self.resultsAge or 0) + dt
+        return
+    end
+
     self:updateErrorMessages(dt)
-    
-    -- Update towers
-    -- Towers get the whole game state (towers, enemies, projectiles, effects)
-    for _, tower in ipairs(self.towers) do
-        tower:update(dt, self)
-    end
-    
-    -- Update enemies
-    for i = #self.enemies, 1, -1 do
-        local enemy = self.enemies[i]
-        enemy:update(dt)
-        
-        -- Check if enemy reached the end
-        if enemy.state == "attacking" then
-            self.lives = math.max(0, self.lives - enemy.damage)
-            table.remove(self.enemies, i)
-            
-            -- Check game over condition
-            if self.lives <= 0 then
-                self:gameOver(false)
-                return
-            end
-        elseif enemy.removed then
-            -- Enemy was killed, add resources
-            self.resources = self.resources + enemy.value
-            table.remove(self.enemies, i)
-        end
-    end
-    
-    -- Update projectiles
-    for i = #self.projectiles, 1, -1 do
-        local projectile = self.projectiles[i]
-        projectile:update(dt, self)
+    self:updateFeedback(dt)
+    if self.showKeys then return end
 
-        if projectile.destroyed then
-            table.remove(self.projectiles, i)
-        end
-    end
-
-    -- Update effects
-    for i = #self.effects, 1, -1 do
-        local effect = self.effects[i]
-        local finished = effect:update(dt)
-
-        if finished or effect.done then
-            table.remove(self.effects, i)
-        end
-    end
-    
-    -- Handle wave logic
-    if self.waveInProgress then
-        -- Spawn enemies
-        if #self.waveEnemies > 0 then
-            self.enemySpawnTimer = self.enemySpawnTimer + dt
-            
-            if self.enemySpawnTimer >= self.enemySpawnDelay then
-                self:spawnEnemy()
-                self.enemySpawnTimer = 0
-            end
-        end
-        
-        -- Check if wave is complete
-        if #self.waveEnemies == 0 and #self.enemies == 0 then
-            self.waveInProgress = false
-            
-            -- Check if all waves complete
-            if self.wave >= self.maxWaves then
-                self:gameOver(true)
+    -- Hold to sell (real time, not game speed)
+    if self.hold then
+        if self.hold.source == "mouse" and not self:isMouseOver(self.ui.sellBtn) then
+            self.hold = nil
+        else
+            self.hold.t = self.hold.t + dt
+            if self.hold.t >= GameState.HOLD_TO_SELL then
+                self:sellSelected()
             end
         end
     end
-    
+
+    self.stats.time = self.stats.time + dt
+
+    -- Game speed multiplies simulated time, stepped in small slices so fast
+    -- projectiles still hit at 3x.
+    local simDt = dt * self.speed
+    local steps = math.max(1, math.ceil(simDt / SIM_STEP - 1e-6))
+    local h = simDt / steps
+    for _ = 1, steps do
+        self:simulate(h)
+        if self.isGameOver then return end
+    end
+    self.simTime = (self.simTime or 0) + simDt
+
     -- Update tower preview
     if self.towerPreview then
-        local mouseX, mouseY = love.mouse.getPosition()
-        local gridX, gridY = self:pixelToGrid(mouseX, mouseY)
-        
+        local gridX, gridY = self:pixelToGrid(love.mouse.getPosition())
         self.towerPreview.gridX = gridX
         self.towerPreview.gridY = gridY
         self.towerPreview.x = (gridX - 1) * self.tileSize
@@ -901,32 +1538,218 @@ function GameState:update(dt)
     end
 end
 
+-- Banners, notices, flashes: real time
+function GameState:updateFeedback(dt)
+    self.fx:update(dt)
+    if self.banner then
+        self.banner.age = self.banner.age + dt
+        if self.banner.age >= self.banner.life then self.banner = nil end
+    end
+    self.livesFlash = math.max(0, self.livesFlash - dt)
+    self.vignette = math.max(0, self.vignette - dt)
+    for i = #self.livesFloats, 1, -1 do
+        local f = self.livesFloats[i]
+        f.age = f.age + dt
+        if f.age >= f.life then table.remove(self.livesFloats, i) end
+    end
+    if self.keepBurst then
+        self.keepBurst = self.keepBurst + dt
+        if self.keepBurst > 0.7 then self.keepBurst = nil end
+    end
+end
+
+function GameState:simulate(dt)
+    -- Towers get the whole game state (towers, enemies, projectiles, effects)
+    for _, tower in ipairs(self.towers) do
+        tower:update(dt, self)
+    end
+
+    -- Enemies
+    for i = #self.enemies, 1, -1 do
+        local enemy = self.enemies[i]
+        enemy:update(dt)
+
+        if enemy.state == "attacking" then
+            table.remove(self.enemies, i)
+            self:enemyLeaked(enemy)
+            if self.lives <= 0 then
+                self:gameOver(false)
+                return
+            end
+        else
+            if enemy.dead and not enemy._counted then
+                self:enemyKilled(enemy)
+            end
+            if enemy.removed then
+                table.remove(self.enemies, i)
+            end
+        end
+    end
+
+    -- Projectiles (wrapped once so kills are credited to towers and hits
+    -- make a spark; the tower system owns the projectile logic)
+    for i = #self.projectiles, 1, -1 do
+        local projectile = self.projectiles[i]
+        if not projectile._battle then self:wrapProjectile(projectile) end
+        projectile:update(dt, self)
+        Fx.trackTrail(projectile)
+        if projectile.destroyed then
+            table.remove(self.projectiles, i)
+        end
+    end
+
+    -- Effects
+    for i = #self.effects, 1, -1 do
+        local effect = self.effects[i]
+        Fx.styleSplash(effect)
+        local finished = effect:update(dt)
+        if finished or effect.done then
+            table.remove(self.effects, i)
+        end
+    end
+
+    -- Waves
+    if self.waveInProgress then
+        if #self.waveEnemies > 0 then
+            self.enemySpawnTimer = self.enemySpawnTimer + dt
+            if self.enemySpawnTimer >= self.enemySpawnDelay then
+                self:spawnEnemy()
+                self.enemySpawnTimer = 0
+            end
+        end
+        if #self.waveEnemies == 0 and #self.enemies == 0 then
+            self:waveCleared()
+        end
+    elseif self.autoCallTimer then
+        if not Prefs.get("autoCallWaves") then
+            self.autoCallTimer = nil
+        else
+            self.autoCallTimer = self.autoCallTimer - dt
+            if self.autoCallTimer <= 0 then
+                self.autoCallTimer = nil
+                self.autoCalled = (self.autoCalled or 0) + 1
+                self:startNextWave()
+            end
+        end
+    end
+end
+
+function GameState:wrapProjectile(p)
+    p._battle = true
+    local game = self
+    local orig = p.damageEnemy
+    if type(orig) ~= "function" then return end
+    p.damageEnemy = function(proj, enemy, gs, ...)
+        local wasDead = enemy.dead
+        orig(proj, enemy, gs, ...)
+        if not wasDead then
+            game.fx:spark(enemy.x, enemy.y - 6)
+            if enemy.dead and proj.source then
+                proj.source.kills = (proj.source.kills or 0) + 1
+            end
+        end
+    end
+end
+
+function GameState:enemyKilled(enemy)
+    enemy._counted = true
+    local value = enemy.value or 0
+    self.resources = self.resources + value
+    self.stats.kills = self.stats.kills + 1
+    self.stats.bounty = self.stats.bounty + value
+    self.stats.waveBounty = self.stats.waveBounty + value
+    self.fx:bounty(enemy.x, enemy.y, value)
+    -- coin chime, throttled so a splash kill does not ring five times
+    if self.clock - self.lastCoin > 0.15 then
+        self.lastCoin = self.clock
+        Sfx.play("coin")
+    end
+end
+
+function GameState:enemyLeaked(enemy)
+    local lost = math.min(self.lives, enemy.damage or 1)
+    self.lives = math.max(0, self.lives - (enemy.damage or 1))
+    local st = self.stats
+    st.totalLeaks = st.totalLeaks + 1
+    st.leaks[enemy.type] = (st.leaks[enemy.type] or 0) + 1
+    st.leakWaves[enemy.type] = st.leakWaves[enemy.type] or {}
+    st.leakWaves[enemy.type][self.wave] = (st.leakWaves[enemy.type][self.wave] or 0) + 1
+    st.waveLivesLost = st.waveLivesLost + (enemy.damage or 1)
+
+    self.livesFlash = 1.0
+    self.vignette = Theme.reduceMotion() and 0.5 or 0.9
+    self.keepBurst = 0
+    table.insert(self.livesFloats, { value = lost, age = 0, life = 1.1 })
+    Sfx.play("bell")
+
+    -- One notice that counts repeats of the same foe
+    local name = enemyName(enemy.type)
+    local last = self.leakNotice
+    if last and last.type == enemy.type and last.timer > 0 then
+        last.count = last.count + 1
+        last.message = last.count .. " " .. plural(name, last.count) .. " reached the keep"
+        last.timer = 3
+    else
+        local n = self:showError(article(name) .. " " .. name .. " reached the keep", "leak")
+        n.type, n.count = enemy.type, 1
+        self.leakNotice = n
+    end
+end
+
+function GameState:waveCleared()
+    self.waveInProgress = false
+    if self.wave >= self.maxWaves then
+        self:gameOver(true)
+        return
+    end
+    local lost = self.stats.waveLivesLost
+    self.banner = {
+        kind = "cleared", wave = self.wave, age = 0, life = Theme.reduceMotion() and 2.2 or 3.0,
+        bounty = self.stats.waveBounty,
+        line = "+" .. self.stats.waveBounty .. " bounty · " ..
+            (lost == 0 and "no lives lost" or (lost .. (lost == 1 and " life" or " lives") .. " lost")),
+    }
+    if Prefs.get("autoCallWaves") then
+        self.autoCallTimer = GameState.AUTO_CALL_DELAY
+    end
+end
+
 function GameState:startNextWave()
     if self.waveInProgress then return end
-    
+
     self.wave = self.wave + 1
     self.waveInProgress = true
-    
+    self.autoCallTimer = nil
+
     -- Generate wave enemies
     self.waveEnemies = self:generateWaveEnemies(self.wave)
     self.waveTotal = #self.waveEnemies
     self.enemySpawnTimer = 0
+    self.stats.waveBounty = 0
+    self.stats.waveLivesLost = 0
+
+    local groups, total = self:waveGroups(self.wave)
+    local dir = self:spawnDirection()
+    local line = self:compositionText(groups) .. (total == 1 and " marches" or " march")
+    line = line .. (dir and (" from the " .. dir) or " on the keep")
+    self.banner = { kind = "start", wave = self.wave, age = 0, life = Theme.reduceMotion() and 2.2 or 3.2, line = line }
+    Sfx.play("horn")
 end
 
 function GameState:generateWaveEnemies(waveNumber)
     local waveEnemies = {}
     local baseCount = 5 + math.floor(waveNumber * 1.5)
     local types = {"zombie", "skeleton", "orc"}
-    
+
     -- Add special enemies for later waves
     if waveNumber >= 5 then
         table.insert(types, "necromancer")
     end
-    
+
     if waveNumber >= 8 then
         table.insert(types, "dragon")
     end
-    
+
     -- Add enemies to wave
     for i = 1, baseCount do
         -- Distribute enemy types based on wave number
@@ -937,146 +1760,156 @@ function GameState:generateWaveEnemies(waveNumber)
         else
             typeIndex = math.min(math.ceil(i / 3), #types)
         end
-        
+
         table.insert(waveEnemies, types[typeIndex])
     end
-    
+
     return waveEnemies
 end
 
 function GameState:spawnEnemy()
     if #self.waveEnemies == 0 then return end
-    
+
     -- Get enemy type from queue
     local enemyType = table.remove(self.waveEnemies, 1)
-    
+
     -- Find path from start to end
     local path = require("systems.enemy").findPath(self.startX, self.startY, self.endX, self.endY)
-    
+
     -- Create enemy
     local enemy = require("systems.enemy").create(enemyType, path, self.tileSize)
-    
+
     -- Add enemy to game
     if enemy then
+        enemy.isBoss = GameState.isBossType(enemyType)
+        -- Floating damage numbers: watch the real damage taken
+        local game = self
+        local takeDamage = enemy.takeDamage
+        enemy.takeDamage = function(e, amount)
+            local before = e.health
+            takeDamage(e, amount)
+            if e.health < before then
+                game.fx:damage(e, math.min(before, before - e.health))
+            end
+        end
         table.insert(self.enemies, enemy)
     end
 end
 
+------------------------------------------------------------------------
+-- Draw
+------------------------------------------------------------------------
+
 function GameState:draw()
+    self:refreshLayout()
     local W, H = love.graphics.getDimensions()
-    local map = self.ui.map
+    local v = self.view
 
     -- Warm dark frame behind everything
     Theme.fill(0, 0, W, H, 0, { Theme.hex("#3A2B1E"), Theme.hex("#251A12"), Theme.hex("#140D08") },
         { mode = "radial", center = { 0.4, 0.45 } })
 
-    -- Map plate, clipped to a rounded frame
-    Theme.shadow(map.x, map.y, map.width, map.height, 14, { alpha = 0.5, spread = 10, offsetY = 4 })
-    Theme.withMask(function()
-        love.graphics.rectangle("fill", map.x, map.y, map.width, map.height, 14, 14, 32)
-    end, function()
-        love.graphics.push()
-        love.graphics.translate(map.x, map.y)
-        self:drawMapPlate()
-        love.graphics.pop()
-    end)
-    Theme.outline(map.x, map.y, map.width, map.height, 14, { 0.94, 0.82, 0.48, 0.55 }, 1)
-    Theme.outline(map.x, map.y, map.width, map.height, 14, { 0, 0, 0, 0.25 }, 1, 1)
+    self:drawField()
 
-    -- Everything on the map is drawn in map coordinates. Figures are not
-    -- clipped, so flyers on the top row can rise over the frame.
+    -- Map (world) layer. Figures are not clipped, so flyers on the top row
+    -- can rise over the frame.
     love.graphics.push()
-    love.graphics.translate(GameState.MAP_OFFSET_X, GameState.MAP_OFFSET_Y)
-
-    -- Draw towers and enemies together, back to front by where they touch
-    -- the ground, so a tall tower covers whatever stands behind it and
-    -- anything in front of it covers the tower.
-    local drawables = {}
-    for _, tower in ipairs(self.towers) do
-        local _, baseY = tower:getCenter()
-        drawables[#drawables + 1] = { y = baseY, obj = tower }
-    end
-    for _, enemy in ipairs(self.enemies) do
-        drawables[#drawables + 1] = { y = enemy.y + (enemy.height or 32) / 4, obj = enemy }
-    end
-    table.sort(drawables, function(a, b) return a.y < b.y end)
-    for _, d in ipairs(drawables) do
-        d.obj:draw()
-    end
-
-    -- Range of the tower under the mouse
-    if not self.towerPreview then
-        local gx, gy = self:pixelToGrid(love.mouse.getPosition())
-        for _, tower in ipairs(self.towers) do
-            if tower.gridX == gx and tower.gridY == gy then
-                tower:drawRange()
-                break
-            end
-        end
-    end
-
-    -- Draw projectiles
-    for _, projectile in ipairs(self.projectiles) do
-        projectile:draw()
-    end
-    
-    -- Draw effects
-    for _, effect in ipairs(self.effects) do
-        effect:draw()
-    end
-    
-    -- Draw tower preview
-    if self.towerPreview then
-        local p = self.towerPreview
-        local ts = self.tileSize
-        local pcx, pcy = p.x + ts / 2, p.y + ts / 2
-        local tint = p.canPlace and { 0.56, 0.88, 0.48 } or { 1, 0.45, 0.38 }
-
-        -- Range
-        love.graphics.setColor(1, 0.92, 0.7, 0.08)
-        love.graphics.circle("fill", pcx, pcy, p.range, 64)
-        love.graphics.setColor(0.94, 0.82, 0.48, 0.75)
-        love.graphics.setLineWidth(1.5)
-        love.graphics.circle("line", pcx, pcy, p.range, 64)
-
-        -- Footprint
-        love.graphics.setColor(tint[1], tint[2], tint[3], 0.28)
-        love.graphics.rectangle("fill", p.x + 2, p.y + 2, ts - 4, ts - 4, 6, 6)
-        love.graphics.setColor(tint[1], tint[2], tint[3], 0.9)
-        love.graphics.rectangle("line", p.x + 2, p.y + 2, ts - 4, ts - 4, 6, 6)
-        love.graphics.setLineWidth(1)
-
-        -- Ghost of the painted tower where it would stand
-        local Tower = require("systems.tower")
-        local img = Tower.images and Tower.images[p.type]
-        if img then
-            Tower.drawPainted(img, pcx, pcy, Tower.DRAW_WIDTH, 0.6, false)
-        end
-        love.graphics.setColor(1, 1, 1, 1)
-    end
-
+    love.graphics.translate(v.mapX, v.mapY)
+    love.graphics.scale(v.mapScale, v.mapScale)
+    Theme.setFontScale(v.mapScale)
+    self:drawWorld()
     love.graphics.pop()
 
-    -- HUD
-    self.ui.draw()
-    self:drawErrorMessages()
+    -- Bounty coins fly to the purse (screen space)
+    local s = v.s
+    local purseX, purseY = v.ox + (self.ui.topBar.x + 26) * s, v.oy + (self.ui.topBar.y + 20) * s
+    self.fx:drawBounties(function(x, y) return self:worldToScreen(x, y) end, purseX, purseY, math.max(0.75, s))
 
+    -- Life lost: red edge vignette
+    if self.vignette > 0 then
+        local a = math.min(1, self.vignette / 0.5)
+        Theme.fill(0, 0, W, H, 0, { { 0.75, 0.12, 0.08, 0 }, { 0.75, 0.12, 0.08, 0 }, { 0.75, 0.12, 0.08, 0.6 * a } },
+            { mode = "radial", center = { 0.5, 0.5 } })
+    end
+
+    -- HUD
+    Theme.pushDesign()
+    self.ui.draw()
+    if self.showKeys then self:drawKeyHelp() end
     if self.isGameOver then
         self:drawResults()
     end
+    love.graphics.pop()
+end
+
+-- Field plate: painted ground, mirrored out past its edges on wide
+-- windows, clipped to a rounded frame. Screen space.
+function GameState:drawField()
+    local v = self.view
+    local s = v.s
+    local fx, fy, fw, fh = v.fieldX, v.fieldY, v.fieldW, v.fieldH
+    local r = 14 * s
+    local mw, mh = v.mapW * v.mapScale, v.mapH * v.mapScale
+
+    Theme.shadow(fx, fy, fw, fh, r, { alpha = 0.5, spread = 10 * s, offsetY = 4 * s })
+    Theme.withMask(function()
+        love.graphics.rectangle("fill", fx, fy, fw, fh, r, r, 32)
+    end, function()
+        if self.mapImage then
+            local img = self.mapImage
+            local kx, ky = mw / img:getWidth(), mh / img:getHeight()
+            -- Mirror tiles around the map so grass (and the road leaving the
+            -- edge) continue seamlessly
+            for iy = -1, 1 do
+                for ix = -1, 1 do
+                    local x0 = v.mapX + ix * mw
+                    local y0 = v.mapY + iy * mh
+                    if x0 < fx + fw and x0 + mw > fx and y0 < fy + fh and y0 + mh > fy then
+                        local sx = (ix == 0) and kx or -kx
+                        local sy = (iy == 0) and ky or -ky
+                        local dx = (ix == 0) and x0 or (ix < 0 and v.mapX or v.mapX + 2 * mw)
+                        local dy = (iy == 0) and y0 or (iy < 0 and v.mapY or v.mapY + 2 * mh)
+                        love.graphics.setColor(1, 1, 1, 1)
+                        love.graphics.draw(img, dx, dy, 0, sx, sy)
+                    end
+                end
+            end
+            -- Soft shade outside the playable map, feathered toward it
+            if mw < fw - 1 or mh < fh - 1 then
+                local steps, band = 10, 28 * s
+                love.graphics.setColor(0.08, 0.06, 0.03, 0.05)
+                for i = 0, steps do
+                    local grow = band * (1 - i / steps)
+                    local lx, rx = v.mapX - grow, v.mapX + mw + grow
+                    local ty, by = v.mapY - grow, v.mapY + mh + grow
+                    love.graphics.rectangle("fill", fx, fy, math.max(0, lx - fx), fh)
+                    love.graphics.rectangle("fill", rx, fy, math.max(0, fx + fw - rx), fh)
+                    love.graphics.rectangle("fill", fx, fy, fw, math.max(0, ty - fy))
+                    love.graphics.rectangle("fill", fx, by, fw, math.max(0, fy + fh - by))
+                end
+            end
+        else
+            love.graphics.setColor(0.42, 0.62, 0.32)
+            love.graphics.rectangle("fill", fx, fy, fw, fh)
+        end
+
+        love.graphics.push()
+        love.graphics.translate(v.mapX, v.mapY)
+        love.graphics.scale(v.mapScale, v.mapScale)
+        self:drawMapPlate(self.mapImage ~= nil)
+        love.graphics.pop()
+    end)
+    Theme.outline(fx, fy, fw, fh, r, { 0.94, 0.82, 0.48, 0.55 }, 1)
+    Theme.outline(fx, fy, fw, fh, r, { 0, 0, 0, 0.25 }, 1, 1)
 end
 
 -- Ground plate (or the flat fallback map), in map coordinates.
-function GameState:drawMapPlate()
+function GameState:drawMapPlate(imageDrawn)
     if not self.grid then return end
     local ts = self.tileSize
     local mapW, mapH = #self.grid[1] * ts, #self.grid * ts
 
-    if self.mapImage then
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(self.mapImage, 0, 0, 0,
-            mapW / self.mapImage:getWidth(), mapH / self.mapImage:getHeight())
-    else
+    if not imageDrawn then
         love.graphics.setColor(0.42, 0.62, 0.32)
         love.graphics.rectangle("fill", 0, 0, mapW, mapH)
         love.graphics.setColor(0.86, 0.75, 0.52)
@@ -1089,9 +1922,9 @@ function GameState:drawMapPlate()
         end
     end
 
-    -- Build grid only while placing a tower, so it never sits over the art
-    if self.towerPreview then
-        love.graphics.setColor(1, 0.95, 0.8, 0.14)
+    -- Build grid while placing, or always with Settings > Show build grid
+    if self.towerPreview or Prefs.get("showBuildGrid") then
+        love.graphics.setColor(1, 0.95, 0.8, self.towerPreview and 0.16 or 0.1)
         for y = 1, #self.grid do
             for x = 1, #self.grid[1] do
                 if self.grid[y][x] == 1 then
@@ -1103,71 +1936,286 @@ function GameState:drawMapPlate()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Victory / defeat scroll over the dimmed field.
-function GameState:drawResults()
-    local W, H = love.graphics.getDimensions()
-    love.graphics.setColor(0.06, 0.04, 0.03, 0.72)
-    love.graphics.rectangle("fill", 0, 0, W, H)
-    if self.victory then
-        Theme.fill(0, 0, W, H, 0, { { 1, 0.85, 0.45, 0.22 }, { 1, 0.85, 0.45, 0.05 }, { 0, 0, 0, 0 } },
-            { mode = "radial", center = { 0.5, 0.45 } })
+function GameState:towerAt(gx, gy)
+    for _, tower in ipairs(self.towers) do
+        if tower.gridX == gx and tower.gridY == gy then return tower end
+    end
+end
+
+local function drawRangeRing(cx, cy, r, strong)
+    love.graphics.setColor(1, 0.925, 0.67, strong and 0.14 or 0.08)
+    love.graphics.circle("fill", cx, cy, r, 64)
+    love.graphics.setColor(1, 0.94, 0.76, strong and 0.95 or 0.7)
+    Theme.dashedCircle(cx, cy, r, 1.5, 6, 2)
+end
+
+function GameState:drawWorld()
+    local ts = self.tileSize
+    -- Spawn and keep markers
+    local sx, sy = (self.startX - 0.5) * ts, (self.startY - 0.5) * ts
+    local kx, ky = (self.endX - 0.5) * ts, (self.endY - 0.5) * ts
+    Fx.spawnMarker(sx, sy, self.clock)
+    Fx.tag("SPAWN", sx + 30, sy + 26, Theme.hex("#E8CCFA"))
+    Fx.keepMarker(kx, ky)
+    Fx.tag("KEEP", kx, ky + 18, Theme.colors.goldPale)
+    if self.keepBurst then Fx.keepBurst(kx, ky, self.keepBurst / 0.7) end
+
+    -- Selected tower: range and a ring at its base
+    local sel = self.selectedPlaced
+    if sel then
+        local cx, cy = sel:getCenter()
+        drawRangeRing(cx, cy, sel.range or 0, true)
     end
 
-    local cx = W / 2
-    local top = self:resultsTop()
-    local sheetW, sheetH = 500, 412
-    local sx = cx - sheetW / 2
-
-    -- Paper sheet between the two rolls
-    Theme.shadow(sx, top, sheetW, sheetH, 4, { alpha = 0.5, spread = 18, offsetY = 12 })
-    Theme.fill(sx, top, sheetW, sheetH, 4, Theme.stops.parchment, {
-        mode = "radial", center = { 0.5, 0.45 },
-        edgeColor = { 0.47, 0.31, 0.12, 0.35 }, edgeSize = 22,
-    })
-    -- Faint side shading where the paper curls toward the rolls
-    Theme.fill(sx, top, 26, sheetH, 0, { { 0.4, 0.27, 0.1, 0.18 }, { 0.4, 0.27, 0.1, 0 } }, { mode = "horizontal" })
-    Theme.fill(sx + sheetW - 26, top, 26, sheetH, 0, { { 0.4, 0.27, 0.1, 0 }, { 0.4, 0.27, 0.1, 0.18 } }, { mode = "horizontal" })
-
-    Theme.scrollRoll(cx, top, 600)
-    Theme.scrollRoll(cx, top + sheetH, 600)
-
-    -- Heading
-    local ink = self.victory and Theme.hex("#7A5412") or Theme.hex("#7A1E16")
-    Theme.setColor(Theme.colors.inkMuted)
-    Theme.printTracked(self.victory and "THE KEEP STANDS" or "THE KEEP HAS FALLEN",
-        cx, top + 40, Theme.font("caps", 13), 3, "center")
-    Theme.setColor(ink)
-    Theme.print(self.victory and "Victory" or "Defeat", cx, top + 58, Theme.font("display", 54), "center")
-    Theme.divider(cx, top + 140, 150, Theme.colors.goldDeep)
-    Theme.setColor(Theme.colors.inkMuted)
-    Theme.print(self.victory and "Every wave broke upon your walls." or "The horde broke through. Regroup and return.",
-        cx, top + 154, Theme.font("italic", 19), "center")
-
-    -- Stats
-    local held = self.victory and self.wave or math.max(0, self.wave - 1)
-    local stats = {
-        { held .. " / " .. self.maxWaves, "WAVES HELD" },
-        { tostring(math.max(0, self.lives)), "LIVES LEFT" },
-        { tostring(#self.towers), "TOWERS BUILT" },
-    }
-    local valueFont, labelFont = Theme.font("caps", 26), Theme.font("capsSemi", 11)
-    for i, st in ipairs(stats) do
-        local colX = cx + (i - 2) * 150
-        Theme.setColor(Theme.colors.ink)
-        Theme.print(st[1], colX, top + 206, valueFont, "center")
-        Theme.setColor(Theme.colors.inkMuted)
-        Theme.printTracked(st[2], colX, top + 244, labelFont, 1.6, "center")
-        if i > 1 then
-            love.graphics.setColor(0.54, 0.42, 0.2, 0.45)
-            love.graphics.line(colX - 75, top + 208, colX - 75, top + 258)
+    -- Towers and enemies, back to front by where they touch the ground
+    local drawables = {}
+    for _, tower in ipairs(self.towers) do
+        local _, baseY = tower:getCenter()
+        drawables[#drawables + 1] = { y = baseY, obj = tower, tower = true }
+    end
+    for _, enemy in ipairs(self.enemies) do
+        drawables[#drawables + 1] = { y = enemy.y + (enemy.height or 32) / 4, obj = enemy }
+    end
+    table.sort(drawables, function(a, b) return a.y < b.y end)
+    for _, d in ipairs(drawables) do
+        if d.tower then
+            if d.obj == sel then
+                local cx, cy = d.obj:getCenter()
+                love.graphics.setColor(0.94, 0.82, 0.48, 0.4)
+                love.graphics.setLineWidth(4)
+                love.graphics.ellipse("line", cx, cy + 2, 22, 11, 32)
+                Theme.setColor(Theme.colors.goldLight)
+                love.graphics.setLineWidth(2)
+                love.graphics.ellipse("line", cx, cy + 2, 19, 9.5, 32)
+                love.graphics.setLineWidth(1)
+            end
+            d.obj:draw()
+        else
+            Fx.drawEnemy(d.obj)
         end
     end
 
-    -- Buttons
-    local buttons = self:getResultButtons()
-    Theme.giltButton(buttons[1], buttons[1].label, { hover = self:isMouseOver(buttons[1]), size = 15 })
-    Theme.ghostButton(buttons[2], buttons[2].label, { hover = self:isMouseOver(buttons[2]), size = 14, onLight = true })
+    -- Range of the tower under the mouse
+    local mx, my = love.mouse.getPosition()
+    local mdx, mdy = Theme.toDesign(mx, my)
+    local inField = self:pointInRect(mdx, mdy, self.ui.field)
+    if not self.towerPreview and inField and not self.isGameOver then
+        local gx, gy = self:pixelToGrid(mx, my)
+        local t = self:towerAt(gx, gy)
+        if t and t ~= sel then
+            local cx, cy = t:getCenter()
+            drawRangeRing(cx, cy, t.range or 0, false)
+        end
+    end
+
+    -- Projectiles with trails
+    for _, projectile in ipairs(self.projectiles) do
+        Fx.drawTrail(projectile)
+        projectile:draw()
+    end
+
+    -- Effects (splash rings at their true radius)
+    for _, effect in ipairs(self.effects) do
+        effect:draw()
+    end
+    self.fx:drawWorld()
+
+    -- Wave start: point at the spawn
+    if self.banner and self.banner.kind == "start" then
+        local a = self:bannerAlpha()
+        local f = Theme.font("italic", 15)
+        local text = "They come from here"
+        local w = f:getWidth(text) + 40
+        -- below the spawn tag, clear of the wave ribbon
+        local bx, by = math.max(4, sx - 10), sy + 104
+        love.graphics.setColor(0.157, 0.118, 0.086, 0.82 * a)
+        love.graphics.rectangle("fill", bx, by, w, 26, 13, 13)
+        love.graphics.setColor(0.94, 0.82, 0.48, 0.38 * a)
+        love.graphics.rectangle("line", bx + 0.5, by + 0.5, w - 1, 25, 12.5, 12.5)
+        love.graphics.setColor(0.91, 0.8, 0.98, a)
+        love.graphics.setLineWidth(2)
+        love.graphics.line(bx + 16, by + 20, bx + 16, by + 7)
+        love.graphics.line(bx + 11, by + 12, bx + 16, by + 7, bx + 21, by + 12)
+        love.graphics.setLineWidth(1)
+        Theme.setColor(Theme.colors.text, a)
+        Theme.print(text, bx + 30, by + 13 - f:getHeight() / 2 - 1, f)
+    end
+
+    -- Placement preview
+    if self.towerPreview and inField and not self.isGameOver then
+        self:drawPlacement()
+    end
     love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Why a cell can or cannot take this tower: "valid" | "blocked" | "poor"
+function GameState:placementState(gx, gy, type)
+    local data = self.towerData[type]
+    if gx < 1 or gy < 1 or gx > #self.grid[1] or gy > #self.grid then
+        return "blocked", "Out of bounds"
+    end
+    local cell = self.grid[gy][gx]
+    if cell == 0 then return "blocked", "Not on the road" end
+    if cell == 2 then return "blocked", "Spot taken" end
+    if cell ~= 1 then return "blocked", "Can't build here" end
+    if data and data.cost > self.resources then
+        return "poor", "Need " .. (data.cost - self.resources) .. " more"
+    end
+    return "valid", "Can build · " .. (data and data.cost or 0)
+end
+
+function GameState:drawPlacement()
+    local p = self.towerPreview
+    local ts = self.tileSize
+    local kind, label = self:placementState(p.gridX, p.gridY, p.type)
+    local cx, cy = (p.gridX - 0.5) * ts, (p.gridY - 0.5) * ts
+    if kind == "valid" then
+        drawRangeRing(cx, cy, p.range, false)
+    end
+    Fx.placement(kind, cx, cy, nil)
+    if kind ~= "blocked" then
+        local Tower = require("systems.tower")
+        local img = Tower.images and Tower.images[p.type]
+        if img then
+            Tower.drawPainted(img, cx, cy, Tower.DRAW_WIDTH, kind == "valid" and 0.65 or 0.4, false)
+        end
+    end
+    -- badge and label redrawn above the ghost so they stay readable
+    Fx.placement(kind, cx, cy, label)
+end
+
+-- Banner fade: in 0.25 s, out over the last 0.5 s
+function GameState:bannerAlpha()
+    local b = self.banner
+    if not b then return 0 end
+    local fadeIn = Theme.reduceMotion() and 0.12 or 0.25
+    local a = math.min(1, b.age / fadeIn)
+    local left = b.life - b.age
+    if left < 0.5 then a = math.min(a, left / 0.5) end
+    return math.max(0, a)
+end
+
+function GameState:drawBanner()
+    local b = self.banner
+    if not b then return end
+    local field = self.ui.field
+    local cx = field.x + field.width / 2
+    local a = self:bannerAlpha()
+    local slide = Theme.reduceMotion() and 0 or (1 - math.min(1, b.age / 0.25)) * -16
+    local y = field.y + 30 + slide
+
+    if b.kind == "start" then
+        -- red ribbon with gold edge and tails (440 x 96 box)
+        local x0 = cx - 220
+        love.graphics.push()
+        love.graphics.translate(x0, y)
+        love.graphics.setColor(0, 0, 0, 0.3 * a)
+        love.graphics.rectangle("fill", 40, 26, 360, 56, 4, 4)
+        love.graphics.setColor(0.29, 0.08, 0.09, a)
+        love.graphics.polygon("fill", 0, 30, 46, 30, 46, 82, 0, 82, 16, 56)
+        love.graphics.polygon("fill", 440, 30, 394, 30, 394, 82, 440, 82, 424, 56)
+        love.graphics.pop()
+        Theme.fill(x0 + 40, y + 18, 360, 56, 0, { Theme.hex("#7A2A30"), Theme.hex("#4A1418") }, { alpha = a })
+        love.graphics.setColor(0.83, 0.67, 0.31, a)
+        love.graphics.setLineWidth(3)
+        love.graphics.rectangle("line", x0 + 40, y + 18, 360, 56)
+        love.graphics.setLineWidth(1)
+        love.graphics.setColor(0.94, 0.82, 0.48, 0.5 * a)
+        for xx = x0 + 50, x0 + 386, 8 do
+            love.graphics.line(xx, y + 26, xx + 4, y + 26)
+            love.graphics.line(xx, y + 66, xx + 4, y + 66)
+        end
+        local font = Theme.font("display", 30)
+        love.graphics.setColor(0, 0, 0, 0.4 * a)
+        Theme.printTracked("WAVE " .. Theme.roman(b.wave), cx, y + 46 - font:getHeight() / 2 + 2, font, 3, "center")
+        Theme.setColor(Theme.colors.textBright, a)
+        Theme.printTracked("WAVE " .. Theme.roman(b.wave), cx, y + 46 - font:getHeight() / 2, font, 3, "center")
+
+        local lf = Theme.font("italic", 17)
+        local lines = Theme.wrap(b.line, lf, math.min(field.width - 60, 560))
+        local lw = 0
+        for _, l in ipairs(lines) do lw = math.max(lw, lf:getWidth(l)) end
+        local gh = #lines * 20 + 14
+        local gy = y + 86
+        Theme.solid(cx - lw / 2 - 18, gy, lw + 36, gh, 18, { 0.157, 0.118, 0.086, 0.8 * a })
+        Theme.outline(cx - lw / 2 - 18, gy, lw + 36, gh, 18, { 0.94, 0.82, 0.48, 0.38 * a }, 1)
+        Theme.setColor(Theme.hex("#F6EBD2"), a)
+        for i, l in ipairs(lines) do
+            Theme.print(l, cx, gy + 6 + (i - 1) * 20, lf, "center")
+        end
+    else
+        local w, h = 300, 96
+        local x = cx - w / 2
+        love.graphics.setColor(0.94, 0.82, 0.48, 0.16 * a)
+        love.graphics.rectangle("fill", x - 10, y - 10, w + 20, h + 20, 40, 40)
+        Theme.solid(x, y, w, h, 30, { 0.157, 0.118, 0.086, 0.82 * a })
+        Theme.outline(x, y, w, h, 30, { 0.94, 0.82, 0.48, 0.6 * a }, 1)
+        Theme.setColor(Theme.colors.goldPale, a)
+        Theme.printTracked("WAVE " .. Theme.roman(b.wave), cx, y + 12, Theme.font("caps", 12), 3.6, "center")
+        Theme.setColor(Theme.hex("#FBE7A6"), a)
+        Theme.print("Cleared", cx, y + 26, Theme.font("display", 32), "center")
+        Theme.setColor(Theme.hex("#E9DCC0"), a)
+        Theme.print(b.line, cx, y + 70, Theme.font("italic", 16), "center")
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- F1: key reference (Accessibility artboard panel). The battle holds
+-- still while it is open.
+function GameState:keyHelpRows()
+    local towerKeys = {}
+    local sequential = true
+    for i = 1, 6 do
+        towerKeys[i] = Input.label("tower" .. i)
+        if towerKeys[i] ~= tostring(i) then sequential = false end
+    end
+    local towerLabel = sequential and "1-6" or table.concat(towerKeys, " ")
+    return {
+        { towerLabel, "Pick tower from Armory", "D-pad" },
+        { Input.label("ability1") .. " " .. Input.label("ability2") .. " " .. Input.label("ability3"),
+            "Hero abilities (later update)", "LB" },
+        { Input.label("upgrade"), "Upgrade selected tower", Input.padLabel("upgrade") },
+        { Input.label("sell"), Prefs.get("holdToSell") and "Sell selected tower (hold)" or "Sell selected tower", Input.padLabel("sell") },
+        { Input.label("speed"), "Cycle speed 1×, 2×, 3×", Input.padLabel("speed") },
+        { Input.label("callWave"), "Call next wave early", Input.padLabel("callWave") },
+        { Input.label("nextTower"), "Next tower on the map", Input.padLabel("nextTower") },
+        { Input.label("pause"), "Cancel, then pause", Input.padLabel("pause") },
+        { Input.label("keyHelp"), "Show or hide this card", Input.padLabel("keyHelp") },
+    }
+end
+
+function GameState:drawKeyHelp()
+    local b = Theme.designBounds()
+    love.graphics.setColor(0.055, 0.04, 0.024, 0.55)
+    love.graphics.rectangle("fill", b.left, b.top, b.right - b.left, b.bottom - b.top)
+    local rows = self:keyHelpRows()
+    local w, rowH = 420, 30
+    local h = 86 + #rows * rowH + 44
+    local x, y = 512 - w / 2, 384 - h / 2
+    Theme.glass(x, y, w, h, 22, { fill = { 30 / 255, 22 / 255, 16 / 255, 0.92 } })
+    Theme.setColor(Theme.colors.gold)
+    Theme.printTracked("KEY REFERENCE", 512, y + 22, Theme.font("caps", 12), 3, "center")
+    Theme.setColor(Theme.hex("#FBE7A6"))
+    Theme.print("Battle keys", 512, y + 40, Theme.font("caps", 22), "center")
+    local body = Theme.font("body", 16)
+    local small = Theme.font("italic", 13)
+    for i, r in ipairs(rows) do
+        local ry = y + 86 + (i - 1) * rowH
+        Theme.keycap(r[1], x + 110, ry, { align = "right", size = 11, height = 22, minWidth = 26 })
+        Theme.setColor(Theme.hex("#E9DCC0"))
+        Theme.print(r[2], x + 124, ry + 11 - body:getHeight() / 2 - 1, body)
+        Theme.setColor(Theme.colors.textMuted, 0.8)
+        Theme.print(r[3] or "", x + w - 24, ry + 11 - small:getHeight() / 2 - 1, small, "right")
+    end
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print("Rebind keys in Settings > Controls. The battle waits while this card is open.",
+        512, y + h - 34, Theme.font("italic", 14), "center")
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Victory / defeat scroll (systems/battle_results.lua)
+function GameState:drawResults()
+    require('systems.battle_results').draw(self)
 end
 
 function GameState:placeTower(gridX, gridY, type)
@@ -1175,33 +2223,36 @@ function GameState:placeTower(gridX, gridY, type)
     if not self:canPlaceTower(gridX, gridY) then
         return false
     end
-    
+
     -- Get tower data
     local towerData = self.towerData[type]
     if not towerData then
         self:showError("Invalid tower type: " .. tostring(type))
         return false
     end
-    
+
     -- Check if we have enough resources
     if self.resources < towerData.cost then
-        self:showError("Not enough resources!")
+        Sfx.play("error")
+        self:showError("Need " .. (towerData.cost - self.resources) .. " more gold")
         return false
     end
-    
+
     -- Deduct resources
     self.resources = self.resources - towerData.cost
-    
+
     -- Create tower
     local Tower = require("systems.tower")
     local tower = Tower.create(type, gridX, gridY, self.tileSize)
-    
+    tower.kills = 0
+
     -- Add tower to the game
     table.insert(self.towers, tower)
-    
+
     -- Update grid to mark as occupied
     self.grid[gridY][gridX] = 2
-    
+    Sfx.play("build")
+
     return true
 end
 
@@ -1210,15 +2261,17 @@ function GameState:canPlaceTower(gridX, gridY)
     if gridX < 1 or gridY < 1 or gridX > #self.grid[1] or gridY > #self.grid then
         return false
     end
-    
+
     -- Check if the grid cell is a tower placement cell and not occupied
     return self.grid[gridY][gridX] == 1
 end
 
--- Screen pixel to grid cell; the map is drawn at (MAP_OFFSET_X, MAP_OFFSET_Y)
+-- Screen pixel to grid cell, through the map transform (refreshLayout)
 function GameState:pixelToGrid(pixelX, pixelY)
-    local gridX = math.floor((pixelX - GameState.MAP_OFFSET_X) / self.tileSize) + 1
-    local gridY = math.floor((pixelY - GameState.MAP_OFFSET_Y) / self.tileSize) + 1
+    self:refreshLayout()
+    local wx, wy = self:screenToWorld(pixelX, pixelY)
+    local gridX = math.floor(wx / self.tileSize) + 1
+    local gridY = math.floor(wy / self.tileSize) + 1
     return gridX, gridY
 end
 
@@ -1226,7 +2279,7 @@ function GameState:loadMap(mapName)
     -- For now, create a sample map
     local gridWidth = 24
     local gridHeight = 18
-    
+
     -- Initialize grid with all cells set to 1 (tower placement)
     self.grid = {}
     for y = 1, gridHeight do
@@ -1235,7 +2288,7 @@ function GameState:loadMap(mapName)
             self.grid[y][x] = 1 -- Default to tower placement
         end
     end
-    
+
     -- Define the path (0 = path, 1 = tower placement, 2 = occupied)
     local path = {
         {1, 1}, {2, 1}, {3, 1}, {4, 1}, {5, 1}, {6, 1}, {7, 1}, {8, 1},
@@ -1248,12 +2301,12 @@ function GameState:loadMap(mapName)
         {4, 13}, {4, 14}, {4, 15}, {4, 16}, {4, 17},
         {5, 17}, {6, 17}, {7, 17}, {8, 17}, {9, 17}, {10, 17}, {11, 17}, {12, 17}, {13, 17}, {14, 17}, {15, 17}, {16, 17}, {17, 17}, {18, 17}
     }
-    
+
     -- Mark path cells in the grid
     for _, point in ipairs(path) do
         self.grid[point[2]][point[1]] = 0 -- Path
     end
-    
+
     -- Set start and end points
     self.startX, self.startY = 1, 1
     self.endX, self.endY = 18, 17
@@ -1277,25 +2330,36 @@ function GameState:loadMap(mapName)
     end
 end
 
+-- Next battlefield after this one for the same faction, or nil. Reads the
+-- level list level select builds (no other source of level order exists).
+function GameState:nextLevel()
+    if not self.levelId then return nil end
+    local ok, levels = pcall(function()
+        local ls = require('states.level_select').new()
+        ls:setup(self.selectedFaction, self.selectedHero)
+        return ls.levels
+    end)
+    if not ok or type(levels) ~= "table" then return nil end
+    for i, level in ipairs(levels) do
+        if tostring(level.id) == tostring(self.levelId) then
+            return levels[i + 1]
+        end
+    end
+    return nil
+end
+
 function GameState:gameOver(victory)
+    if self.isGameOver then return end
     self.isGameOver = true
     self.victory = victory
-    
-    -- Play sound effect
-    if victory then
-        -- Play victory sound
-        -- self.sounds.victory:play()
-    else
-        -- Play defeat sound
-        -- self.sounds.defeat:play()
-    end
-    
-    -- Unlock achievements
-    if victory then
-        -- Unlock achievement for completing the game
-        -- Achievement.unlock("complete_game")
-    end
-    
+    self.hold = nil
+    self.showKeys = false
+    self.banner = nil
+    self.autoCallTimer = nil
+    self.resultsAge = 0
+
+    Sfx.play(victory and "fanfare" or "dirge")
+
     -- Save game state
     require("systems.save").saveGameState({
         victory = victory,
@@ -1307,33 +2371,72 @@ function GameState:gameOver(victory)
         faction = factionId(self.selectedFaction),
         hero = type(self.selectedHero) == "table" and self.selectedHero.id or self.selectedHero
     })
-    
-    -- Show game over dialog
-    local text = victory and "Victory! You have successfully defended your base!" or
-                  "Game Over! Your base has been destroyed!"
-    
-    -- TODO: Replace with proper dialog
-    print(text)
+
+    -- Level result (stars) for level select and the results scroll
+    local record = {
+        victory = victory == true,
+        lives = math.max(0, self.lives),
+        maxLives = self.maxLives,
+        time = math.floor(self.stats.time),
+        kills = self.stats.kills,
+        bounty = self.stats.bounty,
+        soldTower = self.stats.soldTower,
+        wave = self.wave,
+        totalWaves = self.maxWaves,
+    }
+    self.record = record
+    local ok, result = pcall(function()
+        return require('systems.save').recordLevelResult(self.levelId or "training", record)
+    end)
+    if not ok then print("recordLevelResult failed: " .. tostring(result)) end
+    self.result = ok and result or nil
+    if not self.result then
+        -- No profile loaded: show what the rules say, but nothing was saved
+        local earned = {
+            victory = record.victory,
+            lives = record.victory and record.lives >= 15,
+            nosell = record.victory and not record.soldTower,
+        }
+        self.result = {
+            stars = (earned.victory and 1 or 0) + (earned.lives and 1 or 0) + (earned.nosell and 1 or 0),
+            earned = earned, unsaved = true,
+        }
+    end
+    if victory and self.result.firstClear then
+        self.unlockedLevel = self:nextLevel()
+    end
+    require('systems.battle_results').prepare(self)
+    print(victory and "Victory! You have successfully defended your base!" or
+        "Game Over! Your base has been destroyed!")
 end
 
 function GameState:isMouseOver(element)
-    local mx, my = love.mouse.getPosition()
+    local mx, my = self:mouseDesign()
     return mx >= element.x and mx <= element.x + element.width and
            my >= element.y and my <= element.y + element.height
 end
 
-function GameState:showError(message)
-    table.insert(self.errorMessages, {
+-- Glass notice at the top of the field. kind: "error" (default), "leak",
+-- "info", "gold".
+function GameState:showError(message, kind)
+    for _, m in ipairs(self.errorMessages) do
+        if m.message == message then m.timer = 3; return m end
+    end
+    if #self.errorMessages >= 3 then table.remove(self.errorMessages, 1) end
+    local entry = {
         message = message,
+        kind = kind or "error",
         timer = 3 -- Show for 3 seconds
-    })
+    }
+    table.insert(self.errorMessages, entry)
+    return entry
 end
 
 function GameState:updateErrorMessages(dt)
     for i = #self.errorMessages, 1, -1 do
         local error = self.errorMessages[i]
         error.timer = error.timer - dt
-        
+
         if error.timer <= 0 then
             table.remove(self.errorMessages, i)
         end
@@ -1342,16 +2445,33 @@ end
 
 function GameState:drawErrorMessages()
     local font = Theme.font("medium", 16)
-    local cx = self.ui.map.x + self.ui.map.width / 2
-    local y = self.ui.map.y + 14
+    local field = self.ui.field
+    local cx = field.x + field.width / 2
+    local y = field.y + 14
+    if self.banner then y = field.y + (self.banner.kind == "start" and 170 or 140) end
 
     for _, msg in ipairs(self.errorMessages) do
         local a = math.min(1, msg.timer)
-        local w = font:getWidth(msg.message) + 44
+        local w = font:getWidth(msg.message) + 44 + 20
+        local edge, ink = { 1, 0.62, 0.56 }, Theme.colors.danger
+        if msg.kind == "info" then edge, ink = { 0.94, 0.82, 0.48 }, Theme.colors.text end
+        if msg.kind == "gold" then edge, ink = { 0.94, 0.82, 0.48 }, Theme.colors.goldPale end
         Theme.solid(cx - w / 2, y, w, 34, 17, { 0.16, 0.1, 0.07, 0.88 * a })
-        Theme.outline(cx - w / 2, y, w, 34, 17, { 1, 0.62, 0.56, 0.55 * a }, 1)
-        Theme.setColor(Theme.colors.danger, a)
-        Theme.print(msg.message, cx, y + 17 - font:getHeight() / 2 - 1, font, "center")
+        Theme.outline(cx - w / 2, y, w, 34, 17, { edge[1], edge[2], edge[3], (msg.kind == "leak" and 0.8 or 0.55) * a }, 1)
+        -- icon: circled "!" for problems, coin for gold
+        local ix, iy = cx - w / 2 + 22, y + 17
+        if msg.kind == "gold" then
+            Theme.coin(ix, iy, 7)
+        else
+            Theme.setColor(ink, a)
+            love.graphics.setLineWidth(1.8)
+            love.graphics.circle("line", ix, iy, 7, 20)
+            love.graphics.line(ix, iy - 3.5, ix, iy + 1)
+            love.graphics.circle("fill", ix, iy + 3.8, 1.1, 8)
+            love.graphics.setLineWidth(1)
+        end
+        Theme.setColor(ink, a)
+        Theme.print(msg.message, cx + 10, y + 17 - font:getHeight() / 2 - 1, font, "center")
         y = y + 42
     end
 

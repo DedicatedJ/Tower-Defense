@@ -27,6 +27,13 @@ Rebuild after editing `art/assets.lua` (run from the repo root):
    scale match.
 3. **Enemies.** Each remaining sheet attaches the approved `enemy_zombie` sheet as image 1.
 4. **Screens, thumbnails, icons, sound.** Sections 4 to 7, any order.
+5. **Map plates for the other levels (optional).** Section 8. Until a level has one, the game builds its plate
+   from the approved `map_level1` (`systems/plate.lua`), so this only raises the finish. Process each with
+   `mapfix` against its own blockout and save as `sprites/maps/<level id>.png` (for example
+   `sprites/maps/necropolis.png`); the game picks it up with no code change.
+
+Level roads live in `data/levels.lua`. After changing one, rebuild (command above) so its blockout and prompt
+match.
 
 ## Saving files
 

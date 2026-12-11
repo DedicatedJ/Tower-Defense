@@ -17,6 +17,8 @@ local Prefs = require 'systems.prefs'
 local Input = require 'systems.input'
 local Sfx = require 'systems.sfx'
 local Fx = require 'systems.battle_fx'
+local Levels = require 'data.levels'
+local Plate = require 'systems.plate'
 
 -- Rules the player was told about (UX brief)
 GameState.SPEEDS = { 1, 2, 3 }
@@ -79,14 +81,24 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
     self.tileSize = 32
     self.selectedFaction = selectedFaction or "human"
     self.selectedHero = selectedHero
-    self.levelId = levelId
-    self.levelInfo = type(levelInfo) == "table" and levelInfo or nil
-    self.resources = 200
-    self.lives = 20
-    self.maxLives = 20
+    -- Level data (data/levels.lua); an unknown or missing id plays the
+    -- first battlefield of the faction's territory.
+    local level = Levels.get(levelId)
+    if not level then
+        local list = Levels.list(selectedFaction)
+        level = list and list[1] or Levels.get("sunlit_meadows")
+    end
+    self.level = level
+    self.levelId = level.id
+    self.levelInfo = type(levelInfo) == "table" and levelInfo or
+        { name = level.name, areaName = FactionArt.title(selectedFaction), index = level.index }
+    self.resources = level.startGold
+    self.lives = level.lives
+    self.maxLives = level.lives
+    self.hpScale = level.hpScale or 1
     self.wave = 0
     self.waveTotal = 0
-    self.maxWaves = 10
+    self.maxWaves = level.waves
     self.waveInProgress = false
     -- Not `gameOver`: an instance field with that name would shadow the
     -- GameState:gameOver() method and make every call to it crash.
@@ -139,7 +151,7 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo)
     end
 
     -- Load map
-    self:loadMap("level1")
+    self:loadMap(self.level)
 
     -- Load tower data
     self:loadTowerData()
@@ -447,6 +459,7 @@ GameState.fmtTime = fmtTime
 -- Shown on the results eyebrow and in the field notes
 function GameState:levelName()
     if self.levelInfo and self.levelInfo.name then return self.levelInfo.name end
+    if self.level then return self.level.name end
     if self.levelId then return prettyId(self.levelId) end
     return "Training Field"
 end
@@ -1789,6 +1802,11 @@ function GameState:spawnEnemy()
     -- Add enemy to game
     if enemy then
         enemy.isBoss = GameState.isBossType(enemyType)
+        -- Level toughness (data/levels.lua hpScale)
+        if self.hpScale and self.hpScale ~= 1 then
+            enemy.health = math.floor(enemy.health * self.hpScale + 0.5)
+            enemy.maxHealth = enemy.health
+        end
         -- Floating damage numbers: watch the real damage taken
         local game = self
         local takeDamage = enemy.takeDamage
@@ -1926,8 +1944,12 @@ end
 function GameState:grassColor()
     if self.grassRGB then return self.grassRGB end
     local c = { 0.37, 0.39, 0.13 }
+    if self.mapImage and not self.mapPainted then
+        self.grassRGB = Plate.grassColor(self.mapImage) or c
+        return self.grassRGB
+    end
     local ok = pcall(function()
-        local data = love.image.newImageData("sprites/maps/level1.png")
+        local data = love.image.newImageData("sprites/maps/" .. tostring(self.level and self.level.plate or "level1") .. ".png")
         local w, h = data:getDimensions()
         local r, g, b, n = 0, 0, 0, 0
         for y = 0, h - 1, 8 do
@@ -2336,77 +2358,32 @@ function GameState:pixelToGrid(pixelX, pixelY)
     return gridX, gridY
 end
 
-function GameState:loadMap(mapName)
-    -- For now, create a sample map
-    local gridWidth = 24
-    local gridHeight = 18
+-- Grid, road ends, pathfinder and ground plate for a level (data/levels.lua).
+-- Grid cells: 0 = road, 1 = open ground, 2 = tower.
+function GameState:loadMap(level)
+    if type(level) ~= "table" then level = Levels.get(level) or Levels.get("sunlit_meadows") end
+    self.grid = Levels.grid(level)
+    local cells = Levels.cells(level)
+    self.startX, self.startY = cells[1][1], cells[1][2]
+    self.endX, self.endY = cells[#cells][1], cells[#cells][2]
+    self.spawnDir = nil
+    self.grassRGB = nil
 
-    -- Initialize grid with all cells set to 1 (tower placement)
-    self.grid = {}
-    for y = 1, gridHeight do
-        self.grid[y] = {}
-        for x = 1, gridWidth do
-            self.grid[y][x] = 1 -- Default to tower placement
-        end
-    end
-
-    -- Define the path (0 = path, 1 = tower placement, 2 = occupied)
-    local path = {
-        {1, 1}, {2, 1}, {3, 1}, {4, 1}, {5, 1}, {6, 1}, {7, 1}, {8, 1},
-        {8, 2}, {8, 3}, {8, 4}, {8, 5}, {8, 6}, {8, 7}, {8, 8},
-        {9, 8}, {10, 8}, {11, 8}, {12, 8}, {13, 8}, {14, 8},
-        {14, 7}, {14, 6}, {14, 5}, {14, 4}, {14, 3},
-        {15, 3}, {16, 3}, {17, 3}, {18, 3},
-        {18, 4}, {18, 5}, {18, 6}, {18, 7}, {18, 8}, {18, 9}, {18, 10}, {18, 11}, {18, 12},
-        {17, 12}, {16, 12}, {15, 12}, {14, 12}, {13, 12}, {12, 12}, {11, 12}, {10, 12}, {9, 12}, {8, 12}, {7, 12}, {6, 12}, {5, 12}, {4, 12},
-        {4, 13}, {4, 14}, {4, 15}, {4, 16}, {4, 17},
-        {5, 17}, {6, 17}, {7, 17}, {8, 17}, {9, 17}, {10, 17}, {11, 17}, {12, 17}, {13, 17}, {14, 17}, {15, 17}, {16, 17}, {17, 17}, {18, 17}
-    }
-
-    -- Mark path cells in the grid
-    for _, point in ipairs(path) do
-        self.grid[point[2]][point[1]] = 0 -- Path
-    end
-
-    -- Set start and end points
-    self.startX, self.startY = 1, 1
-    self.endX, self.endY = 18, 17
-
-    -- Set up enemy pathfinder
     require("systems.enemy").setPathfinder(self.grid, 0)
 
-    -- Painted ground plate (art/README.md). The path above stays the source
-    -- of truth; the plate is cut and warped to match it (tools/artcut mapfix).
-    self.mapImage = nil
-    local platePath = "sprites/maps/" .. tostring(mapName) .. ".png"
-    if love.filesystem.getInfo(platePath) then
-        local ok, img = pcall(love.graphics.newImage, platePath, { mipmaps = true })
-        if ok then
-            img:setFilter("linear", "linear")
-            img:setMipmapFilter("linear")
-            self.mapImage = img
-        else
-            print("WARNING: could not load map plate " .. platePath)
-        end
-    end
+    -- Painted plate when the level has one (art/README.md), otherwise one
+    -- generated from the Sunlit Meadows painting (systems/plate.lua). The
+    -- grid above stays the source of truth either way.
+    local img, painted = Plate.get(level.id)
+    self.mapImage = img
+    self.mapPainted = painted
+    if not img then print("WARNING: no ground plate for " .. level.id .. " (flat fallback)") end
 end
 
 -- Next battlefield after this one for the same faction, or nil. Reads the
 -- level list level select builds (no other source of level order exists).
 function GameState:nextLevel()
-    if not self.levelId then return nil end
-    local ok, levels = pcall(function()
-        local ls = require('states.level_select').new()
-        ls:setup(self.selectedFaction, self.selectedHero)
-        return ls.levels
-    end)
-    if not ok or type(levels) ~= "table" then return nil end
-    for i, level in ipairs(levels) do
-        if tostring(level.id) == tostring(self.levelId) then
-            return levels[i + 1]
-        end
-    end
-    return nil
+    return self.levelId and Levels.nextAfter(self.levelId) or nil
 end
 
 function GameState:gameOver(victory)

@@ -19,6 +19,8 @@ local Save = require 'systems.save'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
 local FactionArt = require 'data.faction_art'
+local Levels = require 'data.levels'
+local Plate = require 'systems.plate'
 
 -- Design-space layout
 local GRID = { x = 28, y = 86, width = 568, height = 658, gap = 14 }
@@ -29,10 +31,8 @@ local CARD_TEXT_H = 54
 local MAP_FOCUS = { { 0.2, 0.45 }, { 0.5, 0.28 }, { 0.8, 0.2 }, { 0.3, 0.7 }, { 0.65, 0.6 }, { 0.85, 0.75 } }
 local DIFFICULTY_WORDS = { "Gentle", "Hardened", "Deadly" }
 
--- Every battle starts with GameState:setup's values today (no per-level
--- tuning exists yet), so the panel shows those.
-local BATTLE = { waves = 10, gold = 200, lives = 20 }
--- Foes come from GameState:generateWaveEnemies, the same on every field.
+-- Waves, gold, lives and foe health come from data/levels.lua. The foe
+-- mix comes from GameState:generateWaveEnemies, the same on every field.
 local FOES = {
     { name = "Zombies", color = { Theme.hex("#B8C79A"), Theme.hex("#5E6E3A") } },
     { name = "Skeletons", color = { Theme.hex("#FFFDF2"), Theme.hex("#BDB59C") } },
@@ -89,54 +89,17 @@ end
 -- Data
 ------------------------------------------------------------------------
 
--- Fresh list of the territory's levels for a faction id
--- ({ id, name, description, difficulty, image, index }).
+-- Fresh list of the territory's levels for a faction id (copies of
+-- data/levels.lua entries, so the screen can annotate them).
 local function presetsFor(factionId)
-    factionId = string.lower(tostring(factionId or "default"))
-    local mapPresets
-
-    -- Match faction ID (allow for more flexible matching)
-    if factionId == "radiant" or factionId:find("radiant") or factionId:find("light") then
-        mapPresets = {
-            { id = "sunlit_meadows", name = "Sunlit Meadows", description = "Open fields with multiple paths",
-              difficulty = 1, image = "assets/levels/sunlit_meadows_thumb.png" },
-            { id = "crystal_spires", name = "Crystal Spires", description = "Elevated platforms with bridges",
-              difficulty = 2, image = "assets/levels/crystal_spires_thumb.png" },
-            { id = "celestial_citadel", name = "Celestial Citadel", description = "Circular, central defensive point",
-              difficulty = 3, image = "assets/levels/celestial_citadel_thumb.png" },
-        }
-    elseif factionId == "shadow" or factionId:find("shadow") or factionId:find("dark") then
-        mapPresets = {
-            { id = "haunted_forest", name = "Haunted Forest", description = "Winding paths with dense trees",
-              difficulty = 1, image = "assets/levels/haunted_forest_thumb.png" },
-            { id = "obsidian_caves", name = "Obsidian Caves", description = "Narrow tunnels with limited tower spots",
-              difficulty = 2, image = "assets/levels/obsidian_caves_thumb.png" },
-            { id = "necropolis", name = "Necropolis", description = "Maze-like with teleportation portals",
-              difficulty = 3, image = "assets/levels/necropolis_thumb.png" },
-        }
-    elseif factionId == "twilight" or factionId:find("twilight") or factionId:find("balance") then
-        mapPresets = {
-            { id = "misty_borderlands", name = "Misty Borderlands", description = "Shifting fog reveals/hides paths",
-              difficulty = 1, image = "assets/levels/misty_borderlands_thumb.png" },
-            { id = "ethereal_ruins", name = "Ethereal Ruins", description = "Destructible environments change pathing",
-              difficulty = 2, image = "assets/levels/ethereal_ruins_thumb.png" },
-            { id = "nexus_of_balance", name = "Nexus of Balance", description = "Dynamic, alternates light/dark zones",
-              difficulty = 3, image = "assets/levels/nexus_of_balance_thumb.png" },
-        }
-    else
-        -- Default maps for any other faction or fallback
-        mapPresets = {
-            { id = "training_grounds", name = "Training Grounds", description = "Basic level for learning the game",
-              difficulty = 1, image = "assets/levels/training_grounds_thumb.png" },
-            { id = "wilderness", name = "Wilderness", description = "Standard map with varied terrain",
-              difficulty = 2, image = "assets/levels/wilderness_thumb.png" },
-            { id = "ancient_ruins", name = "Ancient Ruins", description = "Advanced map with complex paths",
-              difficulty = 3, image = "assets/levels/ancient_ruins_thumb.png" },
-        }
+    local list = {}
+    for i, level in ipairs(Levels.list(factionId)) do
+        local copy = {}
+        for k, v in pairs(level) do copy[k] = v end
+        copy.index = i
+        list[i] = copy
     end
-
-    for i, level in ipairs(mapPresets) do level.index = i end
-    return mapPresets
+    return list
 end
 
 -- Level list without building the screen (the main menu reads it).
@@ -167,11 +130,13 @@ function LevelSelectState:loadLevels()
 
     local mapPresets = presetsFor(self.selectedFaction.id)
 
-    -- Thumbnails: the level's own picture if one ships, else nil (cards
-    -- then show a corner of the campaign map)
+    -- Thumbnails: the level's ground plate in small (systems/plate.lua), so
+    -- the card shows the real road; a painted thumbnail only when no plate
+    -- can be made; else a corner of the campaign map
     for i, level in ipairs(mapPresets) do
         level.index = i
-        level.thumbnail = Theme.image(level.image)
+        level.thumbnail = Plate.thumbnail(level.id)
+            or Theme.image(level.image)
             or Theme.image("sprites/levels/" .. level.id .. ".jpg")
             or Theme.image("sprites/levels/" .. level.id .. ".png")
         table.insert(self.levels, level)
@@ -222,7 +187,7 @@ function LevelSelectState:cardSubline(level)
         if r and r.lives then return "Cleared · " .. r.lives .. " lives best" end
         return "Cleared"
     end
-    return "Not yet won · " .. BATTLE.waves .. " waves"
+    return "Not yet won · " .. (level.waves or 10) .. " waves"
 end
 
 ------------------------------------------------------------------------
@@ -582,9 +547,14 @@ function LevelSelectState:drawPanel(mx, my)
     end
     y = y + 10
 
-    -- Waves / start gold / lives
-    local tiles = { { BATTLE.waves, "Waves" }, { BATTLE.gold, "Start gold" }, { BATTLE.lives, "Lives" } }
-    local tw = (w - 12) / 3
+    -- Waves / start gold / lives / foe health
+    local tiles = {
+        { level.waves or 10, "Waves" },
+        { level.startGold or 200, "Start gold" },
+        { level.lives or 20, "Lives" },
+        { math.floor((level.hpScale or 1) * 100 + 0.5) .. "%", "Foe health" },
+    }
+    local tw = (w - 6 * (#tiles - 1)) / #tiles
     for i, t in ipairs(tiles) do
         local tx = x + (i - 1) * (tw + 6)
         Theme.solid(tx, y, tw, 48, 10, { 0.54, 0.42, 0.2, 0.13 })

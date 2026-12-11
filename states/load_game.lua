@@ -306,7 +306,7 @@ function LoadGameState:drawFilledCard(slot, selected, hover)
 
     -- Name, then faction · hero · level
     local tx = r.x + 88
-    local nameFont = Theme.font("caps", 18)
+    local nameFont = Theme.capsFontFor(slot.name, 18)
     Theme.setColor(Theme.colors.textBright)
     Theme.printTracked(slot.name:upper(), tx, r.y + 14, nameFont, 1.4, "left")
 

@@ -150,6 +150,33 @@ A.map = {
         "animals, no smoke, no flags.",
 }
 
+-- Map plates for the other levels (section 8 of prompts.md). Filled in
+-- per level by tools/artkit from data/levels.lua: where the road enters,
+-- its turn count, where the gate stands, and the mood of the level's grade.
+A.mapLevelTemplate = "Scene: Repaint image 1 as a finished painted map for a tower defense game, seen from " ..
+    "directly above, in the same painting style, road and grass as image 2. Image 1 is a gray layout: the dark " ..
+    "gray band is the road and the light gray is grass. Keep the road exactly where the dark band is: the same " ..
+    "path, the same width, the same square corners, in the same places across the whole image. Do not add, " ..
+    "move, straighten, widen or smooth any part of it.\n\n" ..
+    "Road: packed brown earth with stone edging inside the dark band. It enters at the left edge %s and has " ..
+    "exactly %d right-angle turns. Its far end is in the %s part of the image, %s, where a small ruined stone " ..
+    "gate stands across the road, copied from image 2.\n\n" ..
+    "Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks " ..
+    "and short tufts only, %s. No trees, no buildings, no towers, no units, no animals, no smoke, no flags."
+
+-- Keyed by the level's grade in data/levels.lua
+A.mapMoods = {
+    meadow   = "lush green with wildflowers, warm afternoon light",
+    highland = "cool green upland grass, clear bright light",
+    golden   = "sunlit golden-green grass, warm late light",
+    gloom    = "dark moss under a dim overcast sky, cold shadows",
+    ember    = "dry russet grass and ash-dark earth, smoky dim light",
+    grave    = "grey dead grass and pale stones, cold flat light",
+    mist     = "grey-green grass under low mist, soft diffuse light",
+    dusk     = "violet-tinged grass at dusk, soft cool light",
+    nexus    = "grass in mixed gold and violet light, half warm and half cool",
+}
+
 ------------------------------------------------------------------------
 -- Screen backdrops (UI is drawn over the middle, so keep it calm).
 ------------------------------------------------------------------------

@@ -562,3 +562,145 @@ a heavy crossbow thunk and a bolt whoosh
 ```text
 a hollow mortar thump followed by a short fizzing fuse
 ```
+
+## 8. Map plates for the other levels (optional)
+
+Every level already has a plate built in code from the Sunlit Meadows painting (`systems/plate.lua`).
+A painted plate replaces it. Run `map_level1` first: these attach its approved final as image 2 so the
+look matches. Process each with `tools/artcut mapfix <map> art/guides/<blockout> sprites/maps/<level id>.png 1536 1152`.
+
+### map_crystal_spires
+
+- Save as: `art/incoming/map_crystal_spires_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6; if it moves the road again, try Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Draft: quality low, 1K. Final: quality high, 2K (4K if offered).
+- Attach: image 1 = `art/guides/map_crystal_spires_blockout.png`, image 2 = the approved `map_level1` final
+
+```text
+Scene: Repaint image 1 as a finished painted map for a tower defense game, seen from directly above, in the same painting style, road and grass as image 2. Image 1 is a gray layout: the dark gray band is the road and the light gray is grass. Keep the road exactly where the dark band is: the same path, the same width, the same square corners, in the same places across the whole image. Do not add, move, straighten, widen or smooth any part of it.
+
+Road: packed brown earth with stone edging inside the dark band. It enters at the left edge near the top and has exactly 6 right-angle turns. Its far end is in the lower part of the image, right of center, where a small ruined stone gate stands across the road, copied from image 2.
+
+Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks and short tufts only, cool green upland grass, clear bright light. No trees, no buildings, no towers, no units, no animals, no smoke, no flags.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### map_celestial_citadel
+
+- Save as: `art/incoming/map_celestial_citadel_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6; if it moves the road again, try Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Draft: quality low, 1K. Final: quality high, 2K (4K if offered).
+- Attach: image 1 = `art/guides/map_celestial_citadel_blockout.png`, image 2 = the approved `map_level1` final
+
+```text
+Scene: Repaint image 1 as a finished painted map for a tower defense game, seen from directly above, in the same painting style, road and grass as image 2. Image 1 is a gray layout: the dark gray band is the road and the light gray is grass. Keep the road exactly where the dark band is: the same path, the same width, the same square corners, in the same places across the whole image. Do not add, move, straighten, widen or smooth any part of it.
+
+Road: packed brown earth with stone edging inside the dark band. It enters at the left edge near the top and has exactly 8 right-angle turns. Its far end is in the middle part of the image, near the center, where a small ruined stone gate stands across the road, copied from image 2.
+
+Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks and short tufts only, sunlit golden-green grass, warm late light. No trees, no buildings, no towers, no units, no animals, no smoke, no flags.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### map_haunted_forest
+
+- Save as: `art/incoming/map_haunted_forest_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6; if it moves the road again, try Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Draft: quality low, 1K. Final: quality high, 2K (4K if offered).
+- Attach: image 1 = `art/guides/map_haunted_forest_blockout.png`, image 2 = the approved `map_level1` final
+
+```text
+Scene: Repaint image 1 as a finished painted map for a tower defense game, seen from directly above, in the same painting style, road and grass as image 2. Image 1 is a gray layout: the dark gray band is the road and the light gray is grass. Keep the road exactly where the dark band is: the same path, the same width, the same square corners, in the same places across the whole image. Do not add, move, straighten, widen or smooth any part of it.
+
+Road: packed brown earth with stone edging inside the dark band. It enters at the left edge at mid height and has exactly 8 right-angle turns. Its far end is in the middle part of the image, right of center, where a small ruined stone gate stands across the road, copied from image 2.
+
+Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks and short tufts only, dark moss under a dim overcast sky, cold shadows. No trees, no buildings, no towers, no units, no animals, no smoke, no flags.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### map_obsidian_caves
+
+- Save as: `art/incoming/map_obsidian_caves_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6; if it moves the road again, try Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Draft: quality low, 1K. Final: quality high, 2K (4K if offered).
+- Attach: image 1 = `art/guides/map_obsidian_caves_blockout.png`, image 2 = the approved `map_level1` final
+
+```text
+Scene: Repaint image 1 as a finished painted map for a tower defense game, seen from directly above, in the same painting style, road and grass as image 2. Image 1 is a gray layout: the dark gray band is the road and the light gray is grass. Keep the road exactly where the dark band is: the same path, the same width, the same square corners, in the same places across the whole image. Do not add, move, straighten, widen or smooth any part of it.
+
+Road: packed brown earth with stone edging inside the dark band. It enters at the left edge near the top and has exactly 8 right-angle turns. Its far end is in the lower part of the image, right of center, where a small ruined stone gate stands across the road, copied from image 2.
+
+Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks and short tufts only, dry russet grass and ash-dark earth, smoky dim light. No trees, no buildings, no towers, no units, no animals, no smoke, no flags.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### map_necropolis
+
+- Save as: `art/incoming/map_necropolis_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6; if it moves the road again, try Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Draft: quality low, 1K. Final: quality high, 2K (4K if offered).
+- Attach: image 1 = `art/guides/map_necropolis_blockout.png`, image 2 = the approved `map_level1` final
+
+```text
+Scene: Repaint image 1 as a finished painted map for a tower defense game, seen from directly above, in the same painting style, road and grass as image 2. Image 1 is a gray layout: the dark gray band is the road and the light gray is grass. Keep the road exactly where the dark band is: the same path, the same width, the same square corners, in the same places across the whole image. Do not add, move, straighten, widen or smooth any part of it.
+
+Road: packed brown earth with stone edging inside the dark band. It enters at the left edge near the bottom and has exactly 4 right-angle turns. Its far end is in the lower part of the image, right of center, where a small ruined stone gate stands across the road, copied from image 2.
+
+Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks and short tufts only, grey dead grass and pale stones, cold flat light. No trees, no buildings, no towers, no units, no animals, no smoke, no flags.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### map_misty_borderlands
+
+- Save as: `art/incoming/map_misty_borderlands_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6; if it moves the road again, try Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Draft: quality low, 1K. Final: quality high, 2K (4K if offered).
+- Attach: image 1 = `art/guides/map_misty_borderlands_blockout.png`, image 2 = the approved `map_level1` final
+
+```text
+Scene: Repaint image 1 as a finished painted map for a tower defense game, seen from directly above, in the same painting style, road and grass as image 2. Image 1 is a gray layout: the dark gray band is the road and the light gray is grass. Keep the road exactly where the dark band is: the same path, the same width, the same square corners, in the same places across the whole image. Do not add, move, straighten, widen or smooth any part of it.
+
+Road: packed brown earth with stone edging inside the dark band. It enters at the left edge near the top and has exactly 6 right-angle turns. Its far end is in the middle part of the image, right of center, where a small ruined stone gate stands across the road, copied from image 2.
+
+Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks and short tufts only, grey-green grass under low mist, soft diffuse light. No trees, no buildings, no towers, no units, no animals, no smoke, no flags.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### map_ethereal_ruins
+
+- Save as: `art/incoming/map_ethereal_ruins_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6; if it moves the road again, try Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Draft: quality low, 1K. Final: quality high, 2K (4K if offered).
+- Attach: image 1 = `art/guides/map_ethereal_ruins_blockout.png`, image 2 = the approved `map_level1` final
+
+```text
+Scene: Repaint image 1 as a finished painted map for a tower defense game, seen from directly above, in the same painting style, road and grass as image 2. Image 1 is a gray layout: the dark gray band is the road and the light gray is grass. Keep the road exactly where the dark band is: the same path, the same width, the same square corners, in the same places across the whole image. Do not add, move, straighten, widen or smooth any part of it.
+
+Road: packed brown earth with stone edging inside the dark band. It enters at the left edge near the top and has exactly 8 right-angle turns. Its far end is in the middle part of the image, right of center, where a small ruined stone gate stands across the road, copied from image 2.
+
+Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks and short tufts only, violet-tinged grass at dusk, soft cool light. No trees, no buildings, no towers, no units, no animals, no smoke, no flags.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### map_nexus_of_balance
+
+- Save as: `art/incoming/map_nexus_of_balance_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6; if it moves the road again, try Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Draft: quality low, 1K. Final: quality high, 2K (4K if offered).
+- Attach: image 1 = `art/guides/map_nexus_of_balance_blockout.png`, image 2 = the approved `map_level1` final
+
+```text
+Scene: Repaint image 1 as a finished painted map for a tower defense game, seen from directly above, in the same painting style, road and grass as image 2. Image 1 is a gray layout: the dark gray band is the road and the light gray is grass. Keep the road exactly where the dark band is: the same path, the same width, the same square corners, in the same places across the whole image. Do not add, move, straighten, widen or smooth any part of it.
+
+Road: packed brown earth with stone edging inside the dark band. It enters at the left edge at mid height and has exactly 6 right-angle turns. Its far end is in the middle part of the image, right of center, where a small ruined stone gate stands across the road, copied from image 2.
+
+Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks and short tufts only, grass in mixed gold and violet light, half warm and half cool. No trees, no buildings, no towers, no units, no animals, no smoke, no flags.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```

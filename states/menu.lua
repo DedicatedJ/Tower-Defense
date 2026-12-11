@@ -96,30 +96,12 @@ local function continueSubtitle(profile)
     return table.concat(parts, " · ")
 end
 
--- The faction's battlefields, read once per faction from level select.
--- Uses LevelSelectState.levelsFor(factionId) when that exists, else the
--- screen's own loadLevels on a bare instance. false = could not read.
-local levelCache = {}
+-- The faction's battlefields (data/levels.lua).
 local function factionLevels(faction)
     local id = faction and faction.id
     if not id then return nil end
-    if levelCache[id] == nil then
-        local list = false
-        local ok, LS = pcall(require, 'states.level_select')
-        if ok and type(LS) == "table" then
-            local ok2, result = pcall(function()
-                if type(LS.levelsFor) == "function" then return LS.levelsFor(id) end
-                local s = LS.new()
-                s.selectedFaction = faction
-                s.levels = {}
-                s:loadLevels()
-                return s.levels
-            end)
-            if ok2 and type(result) == "table" and #result > 0 then list = result end
-        end
-        levelCache[id] = list
-    end
-    return levelCache[id] or nil
+    local list = require('data.levels').list(id)
+    return (list and #list > 0) and list or nil
 end
 
 function MenuState:campaignInfo()
@@ -485,6 +467,7 @@ function MenuState:drawCampaign()
     local titleFont = Theme.font("caps", wide and 23 or 20)
     local subFont = Theme.font("italic", wide and 17 or 15)
     local owner = info.player and (info.player:upper() .. "'S CAMPAIGN") or "YOUR CAMPAIGN"
+    eyebrowFont = Theme.capsFontFor(owner, 11)
     local ty = py - (eyebrowFont:getHeight() + titleFont:getHeight() + subFont:getHeight() - 6) / 2
     Theme.setColor(INK_MUTED)
     Theme.printTracked(fitText(owner, eyebrowFont, tw - 30), tx, ty, eyebrowFont, 2.4)
@@ -508,11 +491,13 @@ function MenuState:drawCampaign()
     local thW, thH = wide and 120 or 86, bh - 20
     local thX, thY = bx + 10, by + 10
     local level = info.next
+    -- ground plate in small (built once, outside the mask)
+    local thumb = level and (level.thumbnail or require('systems.plate').thumbnail(level.id))
     Theme.withMask(function()
         love.graphics.rectangle("fill", thX, thY, thW, thH, 10, 10, 16)
     end, function()
-        if level and level.thumbnail then
-            Theme.drawCover(level.thumbnail, thX, thY, thW, thH)
+        if thumb then
+            Theme.drawCover(thumb, thX, thY, thW, thH)
         else
             local map = Theme.image("sprites/ui/backgrounds/faction_select.jpg")
             local focus = ({ { 0.2, 0.3 }, { 0.75, 0.35 }, { 0.5, 0.75 } })[info.nextIndex or 1] or { 0.5, 0.5 }

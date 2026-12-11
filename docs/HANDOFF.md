@@ -48,8 +48,8 @@ unreachable: hero_select (superseded by faction_select)
 | # | Issue | Where | What to do | Size |
 |---|---|---|---|---|
 | 2.1 | **Fixed.** `Save.recordLevelResult(levelId, result)` stores stars, best lives/time/kills, wins, attempts, `completedLevels`, `currentLevel`. Hub, menu, level select and load game read it. | | | |
-| 2.2 | Every level plays the same map. `GameState:setup(faction, hero, levelId)` ignores `levelId`; `loadMap` builds one hardcoded 24x18 path with one plate (`sprites/maps/level1.png`). `systems/map.lua` MAP_PRESETS has entries for all 9 faction levels but nothing reads it; `initMap` is dead; `systems/level.lua` uses an undefined `sti` and points at `maps/<area>/<map>.lua` files that do not exist. | `states/game.lua` setup/loadMap; `systems/map.lua`; `systems/level.lua` | One level source of truth (id -> grid, path, start/end, plate image). Make `loadMap(levelId)` use it. Needs map plates per level (art). | M-L |
-| 2.3 | **Fixed.** Unlocks come from `Save.isLevelCompleted`. Left over: the level list still lives in `LevelSelectState.levelsFor(factionId)`; the menu and results screen read it through that screen. | `states/level_select.lua` | Move levels into `data/levels.lua` (also needed for 2.2). | S |
+| 2.2 | **Fixed.** `data/levels.lua` is the one level source: road waypoints, waves, start gold, foe toughness (`hpScale`), color grade, per level (12 levels, 3 per territory). `GameState:setup` and `loadMap(level)` read it; the pathfinder route matches the road cell for cell. Levels without a painted plate get one built at load by `systems/plate.lua` from the Sunlit Meadows painting (about 30 ms). Left over: `systems/map.lua` MAP_PRESETS and `systems/level.lua` are superseded (see 8.1); no level has obstacles or features beyond its road (fog, portals, destructibles from the old descriptions were dropped from the copy). | `data/levels.lua`, `systems/plate.lua` | Optional: painted plates per level (art pipeline section 8); obstacles as a new grid value if wanted. | - |
+| 2.3 | **Fixed.** Unlocks come from `Save.isLevelCompleted`; the level list is `data/levels.lua` (`Levels.list(faction)`, `Levels.nextAfter(id)`). | | | |
 | 2.4 | Prestige can never be earned. `Prestige.prestige` has no callers; `calculatePrestigePoints` reads fields no profile has (`waveNumber`, `hero.level`) and would crash; the reset uses lives 3 / gold 100 instead of the battle's 20 / 200. | `systems/prestige.lua` | Define the trigger (for example all levels cleared), store `prestigeLevel` on the profile, apply the bonuses (`Prestige.getBonus`) in battle setup. | M |
 | 2.5 | Achievements are never unlocked. `Achievement.new()` is never called and `update`/`checkAchievements` never run. The only caller is dead hero code calling a nonexistent `Achievement.unlock` (the method is `:unlockAchievement`). Conditions read the global `gameState.towers/resources/currentWave/lives`, but battles keep their own `self.*`; `faction_master` reads `gameState.saveData.completedFactions` (nil, would crash); `perfect_wave` needs fields never set. Save/load use an undefined global `json` (should be `require 'utils.json'`) and `io.open`. Rewards go to the global table, not battle gold. No progress/target data, so the screen's progress bars never show. | `systems/achievement.lua`; `states/game.lua` gameOver (commented out) | Create one tracker, feed it battle data from game.lua, persist unlocks in the profile via love.filesystem, and pass it to `AchievementState.new(tracker)` in `MenuState:openAchievements` (today it passes nothing, so the screen builds a fresh, all-locked tracker). | M |
 
@@ -114,10 +114,10 @@ unreachable: hero_select (superseded by faction_select)
 
 **Referenced but missing**
 
-- Level thumbnails: 10 of 12 (level_select falls back to crops of the campaign map, which looks fine).
+- Level thumbnails: none needed; level select and the menu draw each level's plate in small, so cards show the real road. The thumbnail prompts in `art/prompts.md` section 5 are now optional.
 - Faction tower sprites (`holy_guardian`, `light_bringer`, `soul_harvester`, `void_walker`, `balance_keeper`, `harmony_weaver`) and faction hero sprites in `data/factions.lua`.
 - `sprites/heroes/`, `sprites/abilities/` (hero.lua), tower icons in `systems/ui.lua`.
-- Map plates for every level except `sprites/maps/level1.png`.
+- Painted map plates for every level except `sprites/maps/level1.png` (optional: generated plates are used until then; prompts and blockouts are in `art/prompts.md` section 8 and `art/guides/`).
 - Shop item icons `assets/items/*.png` (the shop draws glyphs instead and will use the files automatically if added).
 - Tutorial images `sprites/ui/tutorial/tutorial_N.png` (optional overrides; pages draw their own illustrations).
 - Audio files listed in 5.4.
@@ -150,6 +150,8 @@ The UX pass built the mockups from the design canvas ("Tower Defense screen rede
 | `states/confirm.lua` | The one confirm dialog. Safe choice is focused and taken by Esc; facts list what is lost or kept. | `Gamestate.push(Confirm.new({eyebrow, title, body, facts = {{text, kind = "loss" / "keep" / "info"}}, safe, risky, onConfirm}))` |
 | `states/onboarding.lua` | New campaign: name, optional field manual, then faction. | Reached from load_game on an empty or overwritten slot. |
 | `systems/battle_fx.lua` | Health bars, status badges, merged damage numbers, sparks, bounty coins, placement shapes, spawn/keep markers. | Called from `GameState:draw`. |
+| `data/levels.lua` | Every level: road waypoints, waves, start gold, foe health, grade, plate. `Levels.validate` checks the road rules (west edge start, east-facing keep, no touching lanes). | `Levels.get(id)`, `Levels.list(faction)`, `Levels.nextAfter(id)`, `Levels.cells(level)`, `Levels.grid(level)` |
+| `systems/plate.lua` | Ground plates: painted file if present, else built from the Sunlit Meadows painting (grass patches, road pieces matched by connections and aligned, gate, grade shader). Also thumbnails. | `Plate.get(id)`, `Plate.thumbnail(id)` |
 | `systems/battle_results.lua` | Results scroll: stars with reasons, stats, real spoils only, Next Battlefield / Replay / Hub with focus. | `Results.prepare(game)` at game over. |
 | `systems/theme.lua` additions | `designBounds()` (window edges in design units, for wide layouts), `uiScale()`, `focusRing`, `keycap` / `keycapWidth`, `soonSeal`, `hatch`, `dashedCircle`, `cv(name)` (color-vision safe colors), `reduceMotion()`. Fonts are rasterized at the current scale, so text stays sharp at 1080p. | |
 | `main.lua` | Crossfade between screens (short with Reduce motion), frame cap, F11, focus-loss mute and pause, gamepad buttons translated to keys, `love.resize` dispatch. | |
@@ -189,7 +191,7 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 |---|---|---|---|---|
 | 10.4.1 | Gamepad can navigate menus but cannot play a battle: no stick cursor for placement; armory slots, upgrade and abilities 2-3 have no button (shown as "Not mapped"). | `systems/input.lua` `padToKey`; `states/game.lua` | Add a stick-driven build cursor and a radial or D-pad armory; map triggers (axes) for abilities. | M |
 | 10.4.2 | No text size option (Interface scale only grows everything up to the window). | `systems/theme.lua` `Theme.font` | Add a text-size multiplier in Prefs applied in `Theme.font`; recheck wrapping on every screen. | M |
-| 10.4.3 | Level data is read by building a `LevelSelectState` (main menu campaign card, next-level lookup at battle end). | `states/menu.lua` (~100), `states/game.lua` (~2399) | Use `data/levels.lua` once it exists (2.2, 2.3). | S |
+| 10.4.3 | **Fixed.** Menu, level select and battle read `data/levels.lua`. | | | |
 | 10.4.4 | The tutorial is a 9-page manual, not a guided first battle; its back pill says "Menu" even when opened from onboarding. | `states/tutorial.lua` | Optional guided battle using Prefs `showTutorial`; label the pill from the caller. | M |
 | 10.4.5 | Hero names disagree: screens show "Paladin" while the portrait is Sir Galahad. | `data/factions.lua`, `data/faction_art.lua` | Part of 4.2. | S |
 | 10.4.6 | Faction armories have 2 towers, so keys 3-6 do nothing in battle. | `states/game.lua` `FACTION_TOWER_SETS` | Part of 4.3. | - |

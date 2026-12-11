@@ -871,6 +871,14 @@ local function keycapFont(label, size)
     return Theme.font("caps", size or 10)
 end
 
+-- Font for player-entered text set in caps: Cinzel's old-style digits read
+-- as letters ("Player1" -> "PLAYERI"), so text with digits gets EB Garamond
+-- Medium a size up.
+function Theme.capsFontFor(text, size)
+    if tostring(text):find("%d") then return Theme.font("medium", size + 2) end
+    return Theme.font("caps", size)
+end
+
 -- Width Theme.keycap will draw for this label (for centering rows).
 function Theme.keycapWidth(label, opts)
     opts = opts or {}

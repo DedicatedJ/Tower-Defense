@@ -653,7 +653,7 @@ function LevelSelectState:drawPanel(mx, my)
     local parts = { { "ARROWS", "choose" }, { "ENTER", "marches" }, { "ESC", "camp" } }
     local total = 0
     for _, part in ipairs(parts) do
-        part.kw = math.max(18, Theme.font("caps", 10):getWidth(part[1]) + 10)
+        part.kw = Theme.keycapWidth(part[1])
         total = total + part.kw + 5 + hf:getWidth(part[2]) + 14
     end
     local hx = x + (w - (total - 14)) / 2

@@ -370,7 +370,7 @@ function OnboardingState:drawHints()
     local f = Theme.font("italic", 15)
     local total = 0
     for _, p in ipairs(parts) do
-        p.kw = math.max(18, Theme.font("caps", 10):getWidth(p[1]) + 10)
+        p.kw = Theme.keycapWidth(p[1])
         total = total + p.kw + 6 + f:getWidth(p[2]) + 18
     end
     local x = (Theme.DESIGN_W - (total - 18)) / 2

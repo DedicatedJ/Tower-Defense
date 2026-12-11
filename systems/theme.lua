@@ -864,13 +864,23 @@ function Theme.reduceMotion()
 end
 
 -- Small key cap ("Q", "Space") for hotkey hints. Returns its width.
+-- Cinzel has old-style digits ("1" reads as "I"), so keycap labels with
+-- numbers use EB Garamond Medium a size up.
+local function keycapFont(label, size)
+    if label:find("%d") then return Theme.font("medium", (size or 10) + 2) end
+    return Theme.font("caps", size or 10)
+end
+
+-- Width Theme.keycap will draw for this label (for centering rows).
+function Theme.keycapWidth(label, opts)
+    opts = opts or {}
+    return math.max(opts.minWidth or 18, keycapFont(label, opts.size):getWidth(label) + 10)
+end
+
 function Theme.keycap(label, x, y, opts)
     opts = opts or {}
-    -- Cinzel has old-style digits ("1" reads as "I"), so labels with
-    -- numbers use EB Garamond Medium a size up.
-    local hasDigit = label:find("%d") ~= nil
-    local font = hasDigit and Theme.font("medium", (opts.size or 10) + 2) or Theme.font("caps", opts.size or 10)
-    local w = math.max(opts.minWidth or 18, font:getWidth(label) + 10)
+    local font = keycapFont(label, opts.size)
+    local w = Theme.keycapWidth(label, opts)
     local h = opts.height or 18
     if opts.align == "center" then x = x - w / 2 elseif opts.align == "right" then x = x - w end
     if opts.light then

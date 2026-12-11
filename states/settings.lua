@@ -186,7 +186,7 @@ local function rowDefs(tab, self)
               options = { { value = "keyboard", label = "When navigating" }, { value = "always", label = "Always" } } },
             { id = "gameplayHeading", kind = "heading", label = "Gameplay", h = 34 },
             { id = "autoCallWaves", kind = "toggle", label = "Auto-call next wave", note = "Next wave starts 12 s after a wave is cleared" },
-            { id = "showTutorial", kind = "toggle", label = "Show tutorial", note = "Tips during your first battle" },
+            { id = "showTutorial", kind = "toggle", label = "Show tutorial", note = "Build tips in the battle field notes" },
         }, 52
     end
     return {}, 56

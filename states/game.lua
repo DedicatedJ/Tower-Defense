@@ -811,10 +811,14 @@ function GameState:drawInfoCard()
         Theme.setColor(Theme.colors.inkMuted)
         Theme.printTracked("FIELD NOTES · " .. self:levelName():upper(), cx, card.y + 18, Theme.font("caps", 11), 2, "center")
         Theme.setColor(Theme.colors.ink)
-        local f = Theme.font("italic", 17)
-        local lines = Theme.wrap("Choose a tower from the Armory, then click open ground to raise it. Click a tower to select it.", f, card.width - 40)
-        for i = 1, math.min(2, #lines) do
-            Theme.print(lines[i], cx, card.y + 38 + (i - 1) * 20, f, "center")
+        -- Settings > Gameplay > Show tutorial turns the build tip off.
+        local showTip = Prefs.get("showTutorial") ~= false
+        if showTip then
+            local f = Theme.font("italic", 17)
+            local lines = Theme.wrap("Choose a tower from the Armory, then click open ground to raise it. Click a tower to select it.", f, card.width - 40)
+            for i = 1, math.min(2, #lines) do
+                Theme.print(lines[i], cx, card.y + 38 + (i - 1) * 20, f, "center")
+            end
         end
         -- key hints with keycaps
         local hints = {
@@ -825,10 +829,10 @@ function GameState:drawInfoCard()
         local hf = Theme.font("body", 14)
         local total = 0
         for _, h in ipairs(hints) do
-            total = total + math.max(18, Theme.font("caps", 10):getWidth(h[1]) + 10) + 6 + hf:getWidth(h[2]) + 18
+            total = total + Theme.keycapWidth(h[1]) + 6 + hf:getWidth(h[2]) + 18
         end
         local x = cx - (total - 18) / 2
-        local y = card.y + 88
+        local y = showTip and card.y + 88 or card.y + 60
         for _, h in ipairs(hints) do
             local w = Theme.keycap(h[1], x, y, { light = true })
             Theme.setColor(Theme.colors.inkMuted)

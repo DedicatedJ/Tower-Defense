@@ -828,15 +828,27 @@ end
 -- Keyboard focus ring: 3 px blue, 3 px outside the rect. Blue stands out
 -- on gold, parchment, glass and grass alike.
 Theme.FOCUS = { 0.435, 0.706, 1, 1 }
+-- rect.arch (number): the item is an arched portrait (Theme.archPoints with
+-- that bottom radius), so the ring follows the arch instead of a rectangle.
 function Theme.focusRing(rect, radius)
     local x, y, w, h = rect.x - 4.5, rect.y - 4.5, rect.width + 9, rect.height + 9
-    local r = (radius or math.min(rect.height, rect.width) / 2) + 4.5
+    local function stroke()
+        if rect.arch then
+            -- same arch center, radius + 4.5: an exact offset of the shape
+            love.graphics.setLineJoin("bevel")
+            love.graphics.polygon("line", Theme.archPoints(x, y, w, h, rect.arch + 4.5))
+            love.graphics.setLineJoin("miter")
+        else
+            local r = (radius or math.min(rect.height, rect.width) / 2) + 4.5
+            love.graphics.rectangle("line", x, y, w, h, r, r)
+        end
+    end
     love.graphics.setColor(0.05, 0.1, 0.2, 0.55)
     love.graphics.setLineWidth(5)
-    love.graphics.rectangle("line", x, y, w, h, r, r)
+    stroke()
     Theme.setColor(Theme.FOCUS)
     love.graphics.setLineWidth(3)
-    love.graphics.rectangle("line", x, y, w, h, r, r)
+    stroke()
     love.graphics.setLineWidth(1)
     love.graphics.setColor(1, 1, 1, 1)
 end

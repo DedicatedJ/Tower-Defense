@@ -18,6 +18,8 @@ local Sfx = require 'systems.sfx'
 -- Layout is designed at 1024 x 768 and scaled to the window by
 -- Theme.pushDesign / Theme.toDesign (grows on big windows too).
 local DESIGN_W = 1024
+-- Bottom corner radius of the arched hero portraits (drawing and focus ring)
+local PORTRAIT_ARCH = 12
 local CARD = { top = 0, width = 280, gap = 28, pad = 18, portraitW = 116, portraitH = 92, nameH = 26 }
 
 function FactionSelectState.new()
@@ -155,7 +157,7 @@ function FactionSelectState:layout()
     local items = {}
     for i, f in ipairs(self.factions) do
         for h, hr in ipairs(f.heroRects) do
-            items[#items + 1] = { id = "hero:" .. i .. ":" .. h, faction = i, hero = h, radius = 14,
+            items[#items + 1] = { id = "hero:" .. i .. ":" .. h, faction = i, hero = h, arch = PORTRAIT_ARCH,
                 x = hr.x, y = hr.y, width = hr.width, height = hr.height,
                 activate = function()
                     self:pickHero(i, h)
@@ -195,7 +197,7 @@ function FactionSelectState:drawHero(f, h, rect, cardSelected, hover)
     local hero = f.heroes[h]
     local accent = Theme.factionColors[f.id] or Theme.colors.goldLight
     local on = cardSelected and self.heroIndex[self.selectedIndex] == h
-    local pts = archPoints(rect.x, rect.y, rect.width, rect.height, 12)
+    local pts = archPoints(rect.x, rect.y, rect.width, rect.height, PORTRAIT_ARCH)
 
     if on then
         love.graphics.setColor(accent[1], accent[2], accent[3], 0.35)

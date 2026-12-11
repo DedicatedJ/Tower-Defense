@@ -587,21 +587,24 @@ function GameState:factionKey()
     return factionId(self.selectedFaction)
 end
 
-function GameState:loadTowerData()
+-- Tower definitions (id -> data) a faction builds with. Also used by the hub.
+function GameState.towersFor(faction)
     local Tower = require("systems.tower")
-    local id = factionId(self.selectedFaction)
-
-    -- Initialize tower system if needed
     if not Tower.initialized then
         Tower.init()
     end
 
+    local id = factionId(faction)
     local set = FACTION_TOWER_SETS[id]
     if not set then
         print("No tower set for faction '" .. id .. "', using HUMAN towers")
         set = "HUMAN"
     end
-    self.towerData = Tower[set]
+    return Tower[set]
+end
+
+function GameState:loadTowerData()
+    self.towerData = GameState.towersFor(self.selectedFaction)
 end
 
 -- Tower panel buttons in a fixed order (pairs() order is unspecified),

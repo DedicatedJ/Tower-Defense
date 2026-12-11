@@ -47,7 +47,6 @@ end
 
 function MenuState:update(dt)
     self.timer:update(dt)
-    Error.update(dt)
 end
 
 ------------------------------------------------------------------------
@@ -327,8 +326,6 @@ function MenuState:draw()
     love.graphics.pop()
 
     self:drawPrestige()
-
-    Error.draw()
 end
 
 ------------------------------------------------------------------------

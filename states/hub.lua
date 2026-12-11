@@ -1,23 +1,25 @@
+-- War camp hub between battles: champion card on the left; faction,
+-- campaign progress, actions and the faction's Armory on the right.
+-- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
+
 local HubState = {}
 HubState.__index = HubState
 
 local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
 local Error = require 'utils.error'
+local Theme = require 'systems.theme'
+local FactionArt = require 'data.faction_art'
+
+local LEFT = { x = 64, y = 136, width = 400, height = 540 }
+local RIGHT_X, RIGHT_W = 492, 468
 
 function HubState.new()
     local self = setmetatable({}, HubState)
-    
-    -- UI properties
-    self.buttons = {}
-    self.background = nil
     self.selectedFaction = nil
     self.selectedHero = nil
-    self.title = "Game Hub"
-    
-    -- Timer for animations
+    self.fadeAlpha = 0
     self.timer = Timer.new()
-    
     return self
 end
 
@@ -36,111 +38,78 @@ function HubState:setup(faction, hero)
     local Selection = require("utils.selection")
     self.selectedFaction = Selection.resolveFaction(faction)
     self.selectedHero = Selection.resolveHero(self.selectedFaction, hero)
-    
-    -- Load background image
-    local success, result = pcall(function()
-        self.background = love.graphics.newImage("assets/backgrounds/hub_background.png")
-    end)
-    
-    if not success then
-        -- Try loading a fallback background
-        success, result = pcall(function()
-            self.background = love.graphics.newImage("sprites/ui/backgrounds/faction_select.jpg")
-        end)
-        
-        if not success then
-            -- No need to throw an error, we'll use a fallback color background
-            self.background = nil
-            print("Using fallback color background for hub screen")
-        end
-    end
-    
-    -- Create UI
-    self:createUI()
-    
-    -- Play background music
-    -- playSound('music', 'hub')
+
+    self.background = Theme.image("assets/backgrounds/hub_background.png")
+        or Theme.image("sprites/ui/backgrounds/faction_select.jpg")
+
+    self:layout()
 end
 
-function HubState:createUI()
-    local screenWidth = love.graphics.getWidth()
-    local screenHeight = love.graphics.getHeight()
-    
-    -- Main menu buttons
-    local buttonWidth = 200
-    local buttonHeight = 60
-    local buttonSpacing = 20
-    local startY = screenHeight / 2 - 100
-    
-    -- Level selection button
-    table.insert(self.buttons, {
-        text = "Level Selection",
-        x = screenWidth / 2 - buttonWidth / 2,
-        y = startY,
-        width = buttonWidth,
-        height = buttonHeight,
-        hovered = false,
-        action = function() self:goToLevelSelect() end
-    })
-    
-    -- Tower upgrade button
-    table.insert(self.buttons, {
-        text = "Tower Upgrades",
-        x = screenWidth / 2 - buttonWidth / 2,
-        y = startY + buttonHeight + buttonSpacing,
-        width = buttonWidth,
-        height = buttonHeight,
-        hovered = false,
-        action = function() self:goToTowerUpgrades() end
-    })
-    
-    -- Shop button
-    table.insert(self.buttons, {
-        text = "Shop",
-        x = screenWidth / 2 - buttonWidth / 2,
-        y = startY + (buttonHeight + buttonSpacing) * 2,
-        width = buttonWidth,
-        height = buttonHeight,
-        hovered = false,
-        action = function() self:goToShop() end
-    })
-    
-    -- Back button
-    table.insert(self.buttons, {
-        text = "Back to Menu",
-        x = screenWidth / 2 - buttonWidth / 2,
-        y = startY + (buttonHeight + buttonSpacing) * 3,
-        width = buttonWidth,
-        height = buttonHeight,
-        hovered = false,
-        action = function() self:goBack() end
-    })
-    
-    -- Hero info display
-    self.heroInfoDisplay = {
-        x = 20,
-        y = 20,
-        width = 300,
-        height = 200
-    }
-    
-    -- Faction info display
-    self.factionInfoDisplay = {
-        x = screenWidth - 320,
-        y = 20,
-        width = 300,
-        height = 200
-    }
+function HubState:layout()
+    self.backRect = { x = 40, y = 30, width = 104, height = 44 }
+    self.factionRect = { x = RIGHT_X, y = 136, width = RIGHT_W, height = 196 }
+    self.battleRect = { x = RIGHT_X, y = 356, width = RIGHT_W, height = 66 }
+    local half = (RIGHT_W - 16) / 2
+    self.upgradeRect = { x = RIGHT_X, y = 440, width = half, height = 52 }
+    self.shopRect = { x = RIGHT_X + half + 16, y = 440, width = half, height = 52 }
+    self.armoryRect = { x = RIGHT_X, y = 516, width = RIGHT_W, height = 160 }
+
+    -- Champion text that only changes with the selection
+    local hero = self.selectedHero
+    self.heroLines = {}
+    self.abilities = {}
+    if hero then
+        self.heroLines = Theme.wrap(hero.description or "", Theme.font("italic", 15), 186)
+        local descFont = Theme.font("italic", 15)
+        for _, ability in ipairs(hero.abilities or {}) do
+            table.insert(self.abilities, {
+                name = ability.name or "?",
+                cooldown = ability.cooldown,
+                lines = Theme.wrap(ability.description or "", descFont, 332),
+            })
+        end
+    end
+    local art = self:factionArt()
+    self.blurbLines = Theme.wrap(art and art.blurb or (self.selectedFaction and self.selectedFaction.description or ""),
+        Theme.font("italic", 15), 360)
+
+    -- Towers this faction builds in battle, cheapest first
+    self.towers = {}
+    local ok, set = pcall(function()
+        return require('states.game').towersFor(self.selectedFaction)
+    end)
+    if ok and set then
+        for id, data in pairs(set) do
+            table.insert(self.towers, { id = id, data = data })
+        end
+        table.sort(self.towers, function(a, b)
+            if a.data.cost ~= b.data.cost then return a.data.cost < b.data.cost end
+            return a.id < b.id
+        end)
+    end
 end
+
+function HubState:factionId()
+    local f = self.selectedFaction
+    return f and f.id and f.id:lower() or nil
+end
+
+function HubState:factionArt()
+    local id = self:factionId()
+    return id and FactionArt.factions[id] or nil
+end
+
+------------------------------------------------------------------------
+-- Navigation (unchanged behavior)
+------------------------------------------------------------------------
 
 function HubState:goToLevelSelect()
     local LevelSelectState = require('states.level_select')
     if LevelSelectState then
         local levelSelect = LevelSelectState.new()
-        
+
         -- Ensure faction data is valid before passing it
         if not self.selectedFaction then
-            -- Create a default faction if none exists
             self.selectedFaction = {
                 id = "default",
                 name = "Default Faction",
@@ -148,7 +117,6 @@ function HubState:goToLevelSelect()
             }
             Error.handle(Error.TYPES.GAME, "DEFAULT_FACTION", "Using default faction")
         elseif not self.selectedFaction.id then
-            -- Set ID based on name if available
             if self.selectedFaction.name then
                 self.selectedFaction.id = string.lower(self.selectedFaction.name)
             else
@@ -156,8 +124,7 @@ function HubState:goToLevelSelect()
             end
             Error.handle(Error.TYPES.GAME, "INCOMPLETE_FACTION", "Faction data incomplete, using name as ID")
         end
-        
-        -- Do the same check for hero data
+
         if not self.selectedHero then
             self.selectedHero = {
                 id = "default_hero",
@@ -165,12 +132,10 @@ function HubState:goToLevelSelect()
                 description = "A basic hero"
             }
         end
-        
-        -- Now pass the validated data
+
         levelSelect:setup(self.selectedFaction, self.selectedHero)
         Gamestate.switch(levelSelect)
     else
-        -- Fallback if level select state doesn't exist yet
         Error.handle(Error.TYPES.GAME, "MISSING_FEATURE", "Level Select")
     end
 end
@@ -182,7 +147,6 @@ function HubState:goToTowerUpgrades()
         towerUpgrade:setup(self.selectedFaction, self.selectedHero)
         Gamestate.switch(towerUpgrade)
     else
-        -- Fallback if tower upgrade state doesn't exist yet
         Error.handle(Error.TYPES.GAME, "MISSING_FEATURE", "Tower Upgrades")
     end
 end
@@ -194,7 +158,6 @@ function HubState:goToShop()
         shop:setup(self.selectedFaction, self.selectedHero)
         Gamestate.switch(shop)
     else
-        -- Fallback if shop state doesn't exist yet
         Error.handle(Error.TYPES.GAME, "MISSING_FEATURE", "Shop")
     end
 end
@@ -205,200 +168,272 @@ function HubState:goBack()
 end
 
 function HubState:enter()
-    -- Animation or transition effect when entering this state
     self.timer:clear()
-    
-    -- Fade in effect
+    self.profile = require('systems.save').getCurrentProfile()
     self.fadeAlpha = 1
-    self.timer:tween(0.5, self, {fadeAlpha = 0}, 'out-quad')
+    self.timer:tween(0.5, self, { fadeAlpha = 0 }, 'out-quad')
 end
 
 function HubState:update(dt)
-    -- Update timer for animations
     self.timer:update(dt)
-    
-    -- Update error notifications
-    Error.update(dt)
+end
+
+------------------------------------------------------------------------
+-- Drawing
+------------------------------------------------------------------------
+
+local function countEntries(t)
+    local n = 0
+    if type(t) == "table" then
+        for _ in pairs(t) do n = n + 1 end
+    end
+    return n
+end
+
+function HubState:drawChampion()
+    local r = LEFT
+    local hero = self.selectedHero
+    local accent = Theme.factionColors[self:factionId()] or Theme.colors.goldLight
+    Theme.glass(r.x, r.y, r.width, r.height, 20, { fill = { 30 / 255, 22 / 255, 16 / 255, 0.82 } })
+
+    -- Portrait
+    local px, py, pw, ph = r.x + 24, r.y + 24, 150, 200
+    local pts = Theme.archPoints(px, py, pw, ph, 14)
+    love.graphics.setColor(accent[1], accent[2], accent[3], 0.25)
+    love.graphics.setLineWidth(8)
+    love.graphics.polygon("line", pts)
+    love.graphics.setLineWidth(1)
+    Theme.withMask(function() love.graphics.polygon("fill", pts) end, function()
+        love.graphics.setColor(0, 0, 0, 0.4)
+        love.graphics.rectangle("fill", px, py, pw, ph)
+        local img = Theme.image(FactionArt.portrait(hero))
+        if img then
+            Theme.drawCover(img, px, py, pw, ph, 0.5, 0.12)
+        else
+            local art = self:factionArt()
+            Theme.shield(px + pw / 2, py + ph / 2 + 10, 64, art and art.sigil or "radiant", accent)
+        end
+    end)
+    Theme.setColor(accent)
+    love.graphics.setLineWidth(1.5)
+    love.graphics.polygon("line", pts)
+    love.graphics.setLineWidth(1)
+
+    -- Name and description
+    local tx = px + pw + 20
+    Theme.setColor(accent)
+    Theme.printTracked("CHAMPION", tx, py + 10, Theme.font("caps", 11), 2.4)
+    if not hero then
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.print("No champion chosen", tx, py + 32, Theme.font("italic", 17))
+        return
+    end
+    local nameFont = Theme.font("caps", 22)
+    local y = py + 30
+    for _, line in ipairs(Theme.wrap(hero.name or "Champion", nameFont, 186)) do
+        Theme.setColor(Theme.colors.textBright)
+        Theme.print(line, tx, y, nameFont)
+        y = y + 28
+    end
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print(FactionArt.title(self.selectedFaction) or "", tx, y, Theme.font("italic", 16))
+    y = y + 30
+    local descFont = Theme.font("italic", 15)
+    Theme.setColor(Theme.hex("#D6C4A4"))
+    for i = 1, math.min(#self.heroLines, 6) do
+        Theme.print(self.heroLines[i], tx, y, descFont)
+        y = y + 19
+    end
+
+    -- Abilities
+    local cx = r.x + r.width / 2
+    Theme.divider(cx, r.y + 248, 150, { 0.83, 0.67, 0.31, 0.7 })
+    Theme.setColor(Theme.colors.gold)
+    Theme.printTracked("ABILITIES", r.x + 24, r.y + 266, Theme.font("capsSemi", 12), 2.4)
+    local abilityFont, cdFont = Theme.font("caps", 14), Theme.font("italic", 14)
+    y = r.y + 294
+    for _, ability in ipairs(self.abilities) do
+        Theme.diamond(r.x + 30, y + 9, 4, Theme.colors.gold)
+        Theme.setColor(Theme.colors.textBright)
+        Theme.printTracked(ability.name:upper(), r.x + 44, y, abilityFont, 0.8)
+        if ability.cooldown then
+            Theme.setColor(Theme.colors.textMuted)
+            Theme.print(ability.cooldown .. "s cooldown", r.x + r.width - 24, y + 1, cdFont, "right")
+        end
+        Theme.setColor(Theme.hex("#D6C4A4"))
+        for i = 1, math.min(#ability.lines, 2) do
+            Theme.print(ability.lines[i], r.x + 44, y + 20 + (i - 1) * 18, descFont)
+        end
+        y = y + 76
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function HubState:drawFactionCard()
+    local r = self.factionRect
+    local id = self:factionId()
+    local art = self:factionArt()
+    local accent = Theme.factionColors[id] or Theme.colors.goldLight
+    Theme.glass(r.x, r.y, r.width, r.height, 20, { fill = { 30 / 255, 22 / 255, 16 / 255, 0.82 } })
+
+    Theme.shield(r.x + 46, r.y + 52, 50, art and art.sigil or "radiant", accent)
+    Theme.setColor(accent)
+    Theme.printTracked((FactionArt.title(self.selectedFaction) or "No faction"):upper(),
+        r.x + 86, r.y + 22, Theme.font("caps", 20), 1.4)
+    Theme.setColor(Theme.hex("#D6C4A4"))
+    for i = 1, math.min(#self.blurbLines, 2) do
+        Theme.print(self.blurbLines[i], r.x + 86, r.y + 52 + (i - 1) * 19, Theme.font("italic", 15))
+    end
+
+    love.graphics.setColor(0.94, 0.82, 0.48, 0.22)
+    love.graphics.line(r.x + 20, r.y + 112, r.x + r.width - 20, r.y + 112)
+
+    local p = self.profile or {}
+    local prestige = p.prestigeLevel or 0
+    local stats = {
+        { tostring(p.currentLevel or 1), "LEVEL" },
+        { tostring(countEntries(p.completedLevels)), "VICTORIES" },
+        { prestige > 0 and Theme.roman(prestige) or "–", "PRESTIGE" },
+    }
+    local colW = r.width / #stats
+    for i, st in ipairs(stats) do
+        local cx = r.x + colW * (i - 0.5)
+        Theme.setColor(Theme.colors.textBright)
+        Theme.print(st[1], cx, r.y + 124, Theme.font("caps", 22), "center")
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.printTracked(st[2], cx, r.y + 158, Theme.font("capsSemi", 10), 1.8, "center")
+        if i > 1 then
+            love.graphics.setColor(0.94, 0.82, 0.48, 0.18)
+            love.graphics.line(r.x + colW * (i - 1), r.y + 126, r.x + colW * (i - 1), r.y + 172)
+        end
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+function HubState:drawArmory()
+    local r = self.armoryRect
+    Theme.glass(r.x, r.y, r.width, r.height, 20, { fill = { 30 / 255, 22 / 255, 16 / 255, 0.82 } })
+    Theme.setColor(Theme.colors.gold)
+    Theme.printTracked("ARMORY", r.x + 20, r.y + 16, Theme.font("caps", 13), 2.6)
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print("Towers you can raise in battle", r.x + r.width - 20, r.y + 14, Theme.font("italic", 15), "right")
+
+    local Tower = require("systems.tower")
+    local n = #self.towers
+    if n == 0 then return end
+    local colW = math.min(150, (r.width - 40) / n)
+    local startX = r.x + (r.width - colW * n) / 2
+    local nameFont, costFont = Theme.font("capsSemi", 12), Theme.font("medium", 15)
+    for i, t in ipairs(self.towers) do
+        local cx = startX + colW * (i - 0.5)
+        local cy = r.y + 74
+        Theme.orb(cx, cy, 26)
+        if not Tower.drawIcon(t.id, cx - 24, cy - 28, 48, 52) then
+            Theme.diamond(cx, cy, 8, Theme.colors.goldDeep)
+        end
+        local name = (t.data.name or t.id):gsub("%s+Tower$", "")
+        Theme.setColor(Theme.colors.textBright)
+        Theme.printTracked(name:upper(), cx, r.y + 108, nameFont, 1, "center")
+        local costText = tostring(t.data.cost or 0)
+        local w = 16 + costFont:getWidth(costText)
+        Theme.coin(cx - w / 2 + 6, r.y + 138, 6)
+        Theme.setColor(Theme.colors.goldPale)
+        Theme.print(costText, cx - w / 2 + 16, r.y + 138 - costFont:getHeight() / 2 - 1, costFont)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+local function drawSwords(cx, cy, color)
+    Theme.setColor(color)
+    love.graphics.setLineWidth(2)
+    love.graphics.line(cx - 7, cy - 7, cx + 6, cy + 6)
+    love.graphics.line(cx + 7, cy - 7, cx - 6, cy + 6)
+    love.graphics.line(cx + 2, cy + 7, cx + 7, cy + 2)
+    love.graphics.line(cx - 2, cy + 7, cx - 7, cy + 2)
+    love.graphics.line(cx + 6, cy + 6, cx + 9, cy + 9)
+    love.graphics.line(cx - 6, cy + 6, cx - 9, cy + 9)
+    love.graphics.setLineWidth(1)
 end
 
 function HubState:draw()
-    -- Check if fonts are defined, use fallbacks if not
-    if not fonts.subTitle then
-        fonts.subTitle = fonts.main or love.graphics.newFont(18)
-    end
-    if not fonts.small then
-        fonts.small = fonts.main or love.graphics.newFont(12)
-    end
-    
-    -- Draw background
-    love.graphics.setColor(1, 1, 1, 1)
-    if self.background then
-        love.graphics.draw(self.background, 0, 0, 0, 
-            love.graphics.getWidth() / self.background:getWidth(),
-            love.graphics.getHeight() / self.background:getHeight())
-    else
-        -- Fallback background
-        love.graphics.setColor(0.1, 0.1, 0.2, 1)
-        love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
-    end
-    
-    -- Draw title
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.title)
-    local titleWidth = fonts.title:getWidth(self.title)
-    love.graphics.print(self.title, love.graphics.getWidth() / 2 - titleWidth / 2, 50)
-    
-    -- Draw faction and hero info
-    self:drawFactionInfo()
-    self:drawHeroInfo()
-    
-    -- Draw buttons
-    for _, button in ipairs(self.buttons) do
-        -- Button background
-        if button.hovered then
-            love.graphics.setColor(0.4, 0.4, 0.6, 0.9)
-        else
-            love.graphics.setColor(0.2, 0.2, 0.4, 0.8)
-        end
-        
-        love.graphics.rectangle("fill", button.x, button.y, button.width, button.height, 10, 10)
-        
-        -- Button border
-        love.graphics.setColor(0.6, 0.6, 0.8, 0.8)
-        love.graphics.rectangle("line", button.x, button.y, button.width, button.height, 10, 10)
-        
-        -- Button text
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.setFont(fonts.main)
-        local textWidth = fonts.main:getWidth(button.text)
-        local textHeight = fonts.main:getHeight()
-        love.graphics.print(
-            button.text, 
-            button.x + button.width / 2 - textWidth / 2,
-            button.y + button.height / 2 - textHeight / 2
-        )
-    end
-    
-    -- Draw fade overlay
+    Theme.background(self.background, {
+        stops = { { 0.055, 0.04, 0.03, 0.62 }, { 0.055, 0.04, 0.03, 0.84 } },
+    })
+
+    local mx, my = Theme.toDesign(love.mouse.getPosition())
+    Theme.pushDesign()
+
+    Theme.backButton(self.backRect, "Menu", Theme.hit(self.backRect, mx, my))
+    local title = FactionArt.title(self.selectedFaction)
+    Theme.header(Theme.DESIGN_W / 2, (title and (title .. " · ") or "") .. "War Camp", "Muster Your Forces")
+
+    self:drawChampion()
+    self:drawFactionCard()
+
+    -- Actions
+    local b = self.battleRect
+    Theme.giltButton(b, "", { hover = Theme.hit(b, mx, my) })
+    local font, subFont = Theme.font("caps", 17), Theme.font("italic", 14)
+    local label = "MARCH TO BATTLE"
+    local textW = Theme.trackedWidth(label, font, 2)
+    local gx = b.x + (b.width - (textW + 30)) / 2
+    local ty = b.y + (b.height - (font:getHeight() + subFont:getHeight() - 4)) / 2
+    drawSwords(gx + 9, ty + font:getHeight() / 2, Theme.colors.inkButton)
+    Theme.setColor(Theme.colors.inkButton)
+    Theme.printTracked(label, gx + 30, ty, font, 2)
+    love.graphics.setColor(0.29, 0.2, 0.06, 1)
+    Theme.print("Choose a battlefield", b.x + b.width / 2, ty + font:getHeight() - 4, subFont, "center")
+
+    Theme.ghostButton(self.upgradeRect, "Tower Upgrades", { hover = Theme.hit(self.upgradeRect, mx, my), size = 14 })
+    Theme.ghostButton(self.shopRect, "Shop", { hover = Theme.hit(self.shopRect, mx, my), size = 14 })
+
+    self:drawArmory()
+
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print("Enter  march to battle   ·   U  upgrades   ·   S  shop   ·   Esc  main menu",
+        Theme.DESIGN_W / 2, 712, Theme.font("italic", 15), "center")
+
+    love.graphics.pop()
+
     if self.fadeAlpha > 0 then
         love.graphics.setColor(0, 0, 0, self.fadeAlpha)
         love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
     end
-    
-    -- Draw error notifications
-    Error.draw()
-end
-
-function HubState:drawFactionInfo()
-    if not self.selectedFaction then return end
-    
-    local info = self.factionInfoDisplay
-    
-    -- Background
-    love.graphics.setColor(0.1, 0.1, 0.2, 0.8)
-    love.graphics.rectangle("fill", info.x, info.y, info.width, info.height, 10, 10)
-    
-    -- Border
-    love.graphics.setColor(0.4, 0.4, 0.6, 0.8)
-    love.graphics.rectangle("line", info.x, info.y, info.width, info.height, 10, 10)
-    
-    -- Faction info
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.subTitle)
-    love.graphics.print("Faction", info.x + 10, info.y + 10)
-    
-    love.graphics.setFont(fonts.main)
-    love.graphics.print(self.selectedFaction.name, info.x + 10, info.y + 50)
-    
-    -- Description
-    local description = self.selectedFaction.description or ""
-    local wrappedText = self:wrapText(description, info.width - 20)
-    love.graphics.print(wrappedText, info.x + 10, info.y + 80)
 end
 
-function HubState:drawHeroInfo()
-    if not self.selectedHero then return end
-    
-    local info = self.heroInfoDisplay
-    
-    -- Background
-    love.graphics.setColor(0.1, 0.1, 0.2, 0.8)
-    love.graphics.rectangle("fill", info.x, info.y, info.width, info.height, 10, 10)
-    
-    -- Border
-    love.graphics.setColor(0.4, 0.4, 0.6, 0.8)
-    love.graphics.rectangle("line", info.x, info.y, info.width, info.height, 10, 10)
-    
-    -- Hero info
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.subTitle)
-    love.graphics.print("Hero", info.x + 10, info.y + 10)
-    
-    love.graphics.setFont(fonts.main)
-    love.graphics.print(self.selectedHero.name, info.x + 10, info.y + 50)
-    
-    -- Description
-    local description = self.selectedHero.description or ""
-    local wrappedText = self:wrapText(description, info.width - 20)
-    love.graphics.print(wrappedText, info.x + 10, info.y + 80)
-end
-
-function HubState:wrapText(text, width)
-    if not text then return "" end
-    
-    local wrappedText = ""
-    local spaceWidth = fonts.main:getWidth(" ")
-    local line = ""
-    local lineWidth = 0
-    
-    for word in text:gmatch("%S+") do
-        local wordWidth = fonts.main:getWidth(word)
-        
-        if lineWidth + wordWidth + spaceWidth <= width or lineWidth == 0 then
-            if lineWidth > 0 then
-                line = line .. " "
-                lineWidth = lineWidth + spaceWidth
-            end
-            line = line .. word
-            lineWidth = lineWidth + wordWidth
-        else
-            wrappedText = wrappedText .. line .. "\n"
-            line = word
-            lineWidth = wordWidth
-        end
-    end
-    
-    wrappedText = wrappedText .. line
-    return wrappedText
-end
+------------------------------------------------------------------------
+-- Input
+------------------------------------------------------------------------
 
 function HubState:mousepressed(x, y, button)
-    if button == 1 then
-        for _, btn in ipairs(self.buttons) do
-            if self:isPointInButton(x, y, btn) then
-                if btn.action then btn.action() end
-                return
-            end
+    if button ~= 1 then return end
+    local mx, my = Theme.toDesign(x, y)
+    local targets = {
+        { self.backRect, self.goBack },
+        { self.battleRect, self.goToLevelSelect },
+        { self.upgradeRect, self.goToTowerUpgrades },
+        { self.shopRect, self.goToShop },
+    }
+    for _, t in ipairs(targets) do
+        if Theme.hit(t[1], mx, my) then
+            playSound('sfx', 'buttonClick')
+            t[2](self)
+            return
         end
     end
-end
-
-function HubState:mousemoved(x, y, dx, dy)
-    -- Update button hover states
-    for _, btn in ipairs(self.buttons) do
-        btn.hovered = self:isPointInButton(x, y, btn)
-    end
-end
-
-function HubState:isPointInButton(x, y, button)
-    return x >= button.x and x <= button.x + button.width and 
-           y >= button.y and y <= button.y + button.height
 end
 
 function HubState:keypressed(key)
     if key == "escape" then
         self:goBack()
+    elseif key == "return" or key == "kpenter" or key == "space" then
+        self:goToLevelSelect()
+    elseif key == "u" then
+        self:goToTowerUpgrades()
+    elseif key == "s" then
+        self:goToShop()
     end
 end
 
-return HubState 
+return HubState

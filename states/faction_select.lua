@@ -65,7 +65,6 @@ end
 
 function FactionSelectState:update(dt)
     self.timer:update(dt)
-    Error.update(dt)
 end
 
 ------------------------------------------------------------------------
@@ -140,28 +139,7 @@ end
 -- Drawing
 ------------------------------------------------------------------------
 
--- Arch-topped portrait frame as a polygon (semicircle top, rounded bottom).
-local function archPoints(x, y, w, h, rBottom)
-    local pts = {}
-    local r = w / 2
-    local cx, cy = x + r, y + r
-    for i = 0, 24 do
-        local a = math.pi + i * math.pi / 24
-        pts[#pts + 1] = cx + math.cos(a) * r
-        pts[#pts + 1] = cy + math.sin(a) * r
-    end
-    for i = 0, 6 do -- bottom-right corner
-        local a = i * (math.pi / 2) / 6
-        pts[#pts + 1] = x + w - rBottom + math.cos(a) * rBottom
-        pts[#pts + 1] = y + h - rBottom + math.sin(a) * rBottom
-    end
-    for i = 0, 6 do -- bottom-left corner
-        local a = math.pi / 2 + i * (math.pi / 2) / 6
-        pts[#pts + 1] = x + rBottom + math.cos(a) * rBottom
-        pts[#pts + 1] = y + h - rBottom + math.sin(a) * rBottom
-    end
-    return pts
-end
+local archPoints = Theme.archPoints
 
 function FactionSelectState:drawHero(f, h, rect, cardSelected, hover)
     local hero = f.heroes[h]
@@ -290,22 +268,11 @@ function FactionSelectState:draw()
     love.graphics.scale(s, s)
 
     -- Back
-    local back = self.backRect
-    local backHover = Theme.hit(back, mx, my)
-    Theme.ghostButton(back, "", { hover = backHover })
-    local backFont = Theme.font("capsSemi", 12)
-    Theme.setColor(backHover and Theme.colors.goldPale or Theme.colors.text)
-    love.graphics.setLineWidth(2.2)
-    love.graphics.line(back.x + 26, back.y + 16, back.x + 20, back.y + 22, back.x + 26, back.y + 28)
-    love.graphics.setLineWidth(1)
-    Theme.printTracked("MENU", back.x + 36, back.y + (back.height - backFont:getHeight()) / 2, backFont, 1, "left")
+    Theme.backButton(self.backRect, "Menu", Theme.hit(self.backRect, mx, my))
 
     -- Header
     local cx = DESIGN_W / 2
-    Theme.setColor(Theme.colors.gold)
-    Theme.printTracked("NEW CAMPAIGN", cx, 32, Theme.font("caps", 11), 3.3, "center")
-    Theme.printShadowed("Choose Your Allegiance", cx, 48, Theme.font("display", 30), Theme.colors.textBright, "center")
-    Theme.divider(cx, 100, 100)
+    Theme.header(cx, "New Campaign", "Choose Your Allegiance")
 
     -- Cards
     for i, f in ipairs(self.factions) do
@@ -345,7 +312,6 @@ function FactionSelectState:draw()
     Theme.diamond(m.x + m.width + 24, midY, 6, Theme.colors.gold)
 
     love.graphics.pop()
-    Error.draw()
 end
 
 ------------------------------------------------------------------------

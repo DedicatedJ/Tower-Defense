@@ -544,9 +544,10 @@ end
 
 -- Draw an image cropped to fill a box (CSS object-fit: cover).
 -- fx, fy (0..1) pick which part stays in view; default center.
-function Theme.drawCover(img, x, y, w, h, fx, fy, alpha)
+-- zoom > 1 shows a smaller part of the image (focus fx, fy).
+function Theme.drawCover(img, x, y, w, h, fx, fy, alpha, zoom)
     local iw, ih = img:getDimensions()
-    local scale = math.max(w / iw, h / ih)
+    local scale = math.max(w / iw, h / ih) * (zoom or 1)
     local sw, sh = w / scale, h / scale
     local sx = ((iw - sw) * (fx or 0.5))
     local sy = ((ih - sh) * (fy or 0.5))
@@ -580,6 +581,7 @@ end
 -- Cached image loader; returns nil if the file is missing or broken.
 local imageCache = {}
 function Theme.image(path)
+    if not path then return nil end
     if imageCache[path] == nil then
         local img = false
         if path and love.filesystem.getInfo(path) then
@@ -659,6 +661,92 @@ end
 -- Point in rect helper shared by the screens.
 function Theme.hit(rect, x, y)
     return rect and x >= rect.x and x <= rect.x + rect.width and y >= rect.y and y <= rect.y + rect.height
+end
+
+
+------------------------------------------------------------------------
+-- Screen layout shared by the menu-style screens
+------------------------------------------------------------------------
+
+-- Screens are laid out at 1024 x 768 and scaled down (never up) to fit,
+-- centered in the window. Returns scale, offsetX, offsetY.
+Theme.DESIGN_W, Theme.DESIGN_H = 1024, 768
+
+function Theme.designTransform()
+    local w, h = love.graphics.getDimensions()
+    local s = math.min(1, w / Theme.DESIGN_W, h / Theme.DESIGN_H)
+    return s, (w - Theme.DESIGN_W * s) / 2, (h - Theme.DESIGN_H * s) / 2
+end
+
+function Theme.toDesign(x, y)
+    local s, ox, oy = Theme.designTransform()
+    return (x - ox) / s, (y - oy) / s
+end
+
+-- push() + transform into design space; pair with love.graphics.pop().
+function Theme.pushDesign()
+    local s, ox, oy = Theme.designTransform()
+    love.graphics.push()
+    love.graphics.translate(ox, oy)
+    love.graphics.scale(s, s)
+end
+
+-- Arch-topped portrait frame as a polygon (semicircle top, rounded bottom).
+function Theme.archPoints(x, y, w, h, rBottom)
+    local pts = {}
+    local r = w / 2
+    local cx, cy = x + r, y + r
+    for i = 0, 24 do
+        local a = math.pi + i * math.pi / 24
+        pts[#pts + 1] = cx + math.cos(a) * r
+        pts[#pts + 1] = cy + math.sin(a) * r
+    end
+    for i = 0, 6 do -- bottom-right corner
+        local a = i * (math.pi / 2) / 6
+        pts[#pts + 1] = x + w - rBottom + math.cos(a) * rBottom
+        pts[#pts + 1] = y + h - rBottom + math.sin(a) * rBottom
+    end
+    for i = 0, 6 do -- bottom-left corner
+        local a = math.pi / 2 + i * (math.pi / 2) / 6
+        pts[#pts + 1] = x + rBottom + math.cos(a) * rBottom
+        pts[#pts + 1] = y + h - rBottom + math.sin(a) * rBottom
+    end
+    return pts
+end
+
+-- "< LABEL" pill used for going back a screen.
+function Theme.backButton(rect, label, hover)
+    Theme.ghostButton(rect, "", { hover = hover })
+    local font = Theme.font("capsSemi", 12)
+    Theme.setColor(hover and Theme.colors.goldPale or Theme.colors.text)
+    love.graphics.setLineWidth(2.2)
+    love.graphics.line(rect.x + 26, rect.y + 16, rect.x + 20, rect.y + 22, rect.x + 26, rect.y + 28)
+    love.graphics.setLineWidth(1)
+    Theme.printTracked(label:upper(), rect.x + 36, rect.y + (rect.height - font:getHeight()) / 2, font, 1, "left")
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Screen header: gold eyebrow, display title, divider. cx = center x.
+function Theme.header(cx, eyebrow, title)
+    Theme.setColor(Theme.colors.gold)
+    Theme.printTracked(eyebrow:upper(), cx, 32, Theme.font("caps", 11), 3.3, "center")
+    Theme.printShadowed(title, cx, 48, Theme.font("display", 30), Theme.colors.textBright, "center")
+    Theme.divider(cx, 100, 100)
+end
+
+-- Small padlock icon centered on cx, cy.
+function Theme.padlock(cx, cy, size, color)
+    local s = size / 24
+    Theme.setColor(color or Theme.colors.goldLight)
+    love.graphics.setLineWidth(2.4 * s)
+    love.graphics.arc("line", "open", cx, cy - 3 * s, 6 * s, math.pi, 2 * math.pi, 16)
+    love.graphics.line(cx - 6 * s, cy - 3 * s, cx - 6 * s, cy + 1 * s)
+    love.graphics.line(cx + 6 * s, cy - 3 * s, cx + 6 * s, cy + 1 * s)
+    love.graphics.setLineWidth(1)
+    love.graphics.rectangle("fill", cx - 9 * s, cy + 1 * s, 18 * s, 13 * s, 3 * s, 3 * s)
+    love.graphics.setColor(0.2, 0.13, 0.06, 1)
+    love.graphics.circle("fill", cx, cy + 6.5 * s, 2 * s, 12)
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 return Theme

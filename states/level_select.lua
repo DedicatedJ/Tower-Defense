@@ -1,25 +1,30 @@
+-- Battlefield select: one card per level of the faction's territory, then
+-- "Begin Battle". Laid out at 1024 x 768 (Theme.designTransform scales it).
+
 local LevelSelectState = {}
 LevelSelectState.__index = LevelSelectState
 
 local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
 local Error = require 'utils.error'
+local Theme = require 'systems.theme'
+local FactionArt = require 'data.faction_art'
+
+local CARD = { width = 272, gap = 28, top = 148, height = 408, thumbH = 168 }
+-- Where each card's picture looks on the campaign map when the level has
+-- no thumbnail of its own (fx, fy focus)
+local MAP_FOCUS = { { 0.2, 0.45 }, { 0.5, 0.28 }, { 0.8, 0.2 } }
+local DIFFICULTY_WORDS = { "Gentle", "Hardened", "Deadly" }
 
 function LevelSelectState.new()
     local self = setmetatable({}, LevelSelectState)
-    
-    -- UI properties
-    self.buttons = {}
-    self.background = nil
     self.selectedFaction = nil
     self.selectedHero = nil
-    self.title = "Level Selection"
     self.levels = {}
+    self.levelCards = {}
     self.selectedLevel = nil
-    
-    -- Timer for animations
+    self.fadeAlpha = 0
     self.timer = Timer.new()
-    
     return self
 end
 
@@ -38,33 +43,21 @@ function LevelSelectState:setup(faction, hero)
     local Selection = require("utils.selection")
     self.selectedFaction = Selection.resolveFaction(faction)
     self.selectedHero = Selection.resolveHero(self.selectedFaction, hero)
-    
-    -- Load background image
-    local success, result = pcall(function()
-        self.background = love.graphics.newImage("assets/backgrounds/level_select.png")
-    end)
-    
-    if not success then
-        -- Try loading a fallback background
-        success, result = pcall(function()
-            self.background = love.graphics.newImage("sprites/ui/backgrounds/faction_select.jpg")
-        end)
-        
-        if not success then
-            -- No need to throw an error, we'll use a fallback color background
-            self.background = nil
-            print("Using fallback color background for level select screen")
+
+    self.background = Theme.image("assets/backgrounds/level_select.png")
+        or Theme.image("sprites/ui/backgrounds/faction_select.jpg")
+
+    self.levels = {}
+    self:loadLevels()
+    self:createUI()
+
+    -- Start with the first playable battlefield chosen
+    for _, level in ipairs(self.levels) do
+        if level.unlocked then
+            self.selectedLevel = level
+            break
         end
     end
-    
-    -- Load available levels
-    self:loadLevels()
-    
-    -- Create UI
-    self:createUI()
-    
-    -- Play background music
-    -- playSound('music', 'level_select')
 end
 
 function LevelSelectState:loadLevels()
@@ -255,54 +248,30 @@ function LevelSelectState:loadLevels()
 end
 
 function LevelSelectState:createUI()
-    local screenWidth = love.graphics.getWidth()
-    local screenHeight = love.graphics.getHeight()
-    
-    -- Back button
-    table.insert(self.buttons, {
-        text = "Back",
-        x = 20,
-        y = screenHeight - 80,
-        width = 120,
-        height = 40,
-        hovered = false,
-        action = function() self:goBack() end
-    })
-    
-    -- Start button (will be enabled when a level is selected)
-    table.insert(self.buttons, {
-        text = "Start Level",
-        x = screenWidth - 180,
-        y = screenHeight - 80,
-        width = 160,
-        height = 40,
-        hovered = false,
-        enabled = false,
-        action = function()
-            if self.selectedLevel and self.selectedLevel.unlocked then
-                self:startLevel()
-            end
-        end
-    })
-    
-    -- Level cards
+    self.backRect = { x = 40, y = 30, width = 104, height = 44 }
+    self.beginRect = { x = Theme.DESIGN_W / 2 - 150, y = 636, width = 300, height = 52 }
+
     self.levelCards = {}
-    local cardWidth = 220
-    local cardHeight = 300
-    local spacing = 40
-    local totalWidth = (#self.levels * cardWidth) + ((#self.levels - 1) * spacing)
-    local startX = (screenWidth - totalWidth) / 2
-    
+    local n = #self.levels
+    local totalW = n * CARD.width + math.max(0, n - 1) * CARD.gap
+    local startX = (Theme.DESIGN_W - totalW) / 2
+    local descFont = Theme.font("italic", 15)
     for i, level in ipairs(self.levels) do
         table.insert(self.levelCards, {
             level = level,
-            x = startX + (i-1) * (cardWidth + spacing),
-            y = screenHeight / 2 - cardHeight / 2,
-            width = cardWidth,
-            height = cardHeight,
-            hovered = false
+            index = i,
+            x = startX + (i - 1) * (CARD.width + CARD.gap),
+            y = CARD.top,
+            width = CARD.width,
+            height = CARD.height,
+            yOffset = 0,
+            descLines = Theme.wrap(level.description or "", descFont, CARD.width - 40),
         })
     end
+end
+
+function LevelSelectState:cardRect(card)
+    return { x = card.x, y = card.y + (card.yOffset or 0), width = card.width, height = card.height }
 end
 
 function LevelSelectState:goBack()
@@ -312,9 +281,8 @@ function LevelSelectState:goBack()
 end
 
 function LevelSelectState:startLevel()
-    if not self.selectedLevel then return end
-    
-    -- Create and switch to game state with the selected level
+    if not self.selectedLevel or not self.selectedLevel.unlocked then return end
+
     local gameState = require('states.game').new()
     gameState:setup(self.selectedFaction, self.selectedHero, self.selectedLevel.id)
     Gamestate.switch(gameState)
@@ -322,281 +290,243 @@ end
 
 function LevelSelectState:selectLevel(level)
     self.selectedLevel = level
-    
-    -- Enable start button if level is unlocked
-    for _, button in ipairs(self.buttons) do
-        if button.text == "Start Level" then
-            button.enabled = level.unlocked
-        end
-    end
 end
 
 function LevelSelectState:enter()
-    -- Animation or transition effect when entering this state
     self.timer:clear()
-    
-    -- Fade in effect
     self.fadeAlpha = 1
-    self.timer:tween(0.5, self, {fadeAlpha = 0}, 'out-quad')
-    
-    -- Animate level cards
+    self.timer:tween(0.5, self, { fadeAlpha = 0 }, 'out-quad')
     for i, card in ipairs(self.levelCards) do
-        card.yOffset = -100
-        self.timer:tween(0.4 + i * 0.1, card, {yOffset = 0}, 'out-back')
+        card.yOffset = 40
+        self.timer:tween(0.35 + i * 0.08, card, { yOffset = 0 }, 'out-quad')
     end
 end
 
 function LevelSelectState:update(dt)
-    -- Update timer for animations
     self.timer:update(dt)
-    
-    -- Update error notifications
-    Error.update(dt)
+end
+
+------------------------------------------------------------------------
+-- Drawing
+------------------------------------------------------------------------
+
+function LevelSelectState:drawCard(card, hover)
+    local r = self:cardRect(card)
+    local level = card.level
+    local selected = level == self.selectedLevel
+    local accent = Theme.factionColors[self:factionId()] or Theme.colors.goldLight
+
+    if selected then
+        Theme.shadow(r.x, r.y, r.width, r.height, 20, { alpha = 0.5, spread = 18, offsetY = 12 })
+        love.graphics.setColor(accent[1], accent[2], accent[3], 0.14)
+        love.graphics.setLineWidth(5)
+        love.graphics.rectangle("line", r.x - 2.5, r.y - 2.5, r.width + 5, r.height + 5, 22, 22, 32)
+        love.graphics.setLineWidth(1)
+    else
+        Theme.shadow(r.x, r.y, r.width, r.height, 20, { alpha = 0.35, spread = 14, offsetY = 10 })
+    end
+    Theme.solid(r.x, r.y, r.width, r.height, 20, { 30 / 255, 22 / 255, 16 / 255, 0.86 })
+    if selected then
+        Theme.outline(r.x, r.y, r.width, r.height, 20, accent, 1.5)
+    else
+        Theme.outline(r.x, r.y, r.width, r.height, 20, { 0.83, 0.67, 0.31, hover and 0.6 or 0.28 }, 1)
+    end
+
+    -- Picture: the level's own thumbnail, else a different corner of the
+    -- campaign map for each card
+    local tx, ty, tw, th = r.x + 12, r.y + 12, r.width - 24, CARD.thumbH
+    Theme.withMask(function()
+        love.graphics.rectangle("fill", tx, ty, tw, th, 14, 14, 24)
+    end, function()
+        if level.thumbnail then
+            Theme.drawCover(level.thumbnail, tx, ty, tw, th)
+        elseif self.background then
+            local focus = MAP_FOCUS[card.index] or { 0.5, 0.5 }
+            Theme.drawCover(self.background, tx, ty, tw, th, focus[1], focus[2], 1, 2.4)
+        else
+            Theme.fill(tx, ty, tw, th, 0, Theme.stops.parchment)
+        end
+        Theme.fill(tx, ty + th * 0.45, tw, th * 0.55, 0, { { 0.08, 0.05, 0.03, 0 }, { 0.08, 0.05, 0.03, 0.55 } })
+        if not level.unlocked then
+            love.graphics.setColor(0.05, 0.03, 0.02, 0.6)
+            love.graphics.rectangle("fill", tx, ty, tw, th)
+        end
+    end)
+    Theme.outline(tx, ty, tw, th, 14, { 0.94, 0.82, 0.48, 0.45 }, 1)
+    if not level.unlocked then
+        Theme.padlock(tx + tw / 2, ty + th / 2 - 8, 36)
+    end
+
+    local cx = r.x + r.width / 2
+    Theme.seal(cx, ty + th, 20, Theme.roman(card.index), Theme.font("caps", 15))
+
+    -- Name and description
+    Theme.setColor(level.unlocked and Theme.colors.textBright or Theme.colors.textMuted)
+    Theme.printTracked((level.name or "?"):upper(), cx, r.y + 210, Theme.font("caps", 18), 1.2, "center")
+    local descFont = Theme.font("italic", 15)
+    Theme.setColor(Theme.hex("#D6C4A4"))
+    for i = 1, math.min(#card.descLines, 3) do
+        Theme.print(card.descLines[i], cx, r.y + 240 + (i - 1) * 19, descFont, "center")
+    end
+
+    -- Difficulty
+    local d = level.difficulty or 1
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.printTracked("DIFFICULTY", cx, r.y + 306, Theme.font("capsSemi", 10), 2, "center")
+    for i = 1, 3 do
+        local dx = cx + (i - 2) * 22
+        if i <= d then
+            Theme.diamond(dx, r.y + 332, 7, Theme.colors.gold)
+        else
+            love.graphics.setLineWidth(1.2)
+            Theme.diamond(dx, r.y + 332, 7, { 0.83, 0.67, 0.31, 0.5 }, "line")
+            love.graphics.setLineWidth(1)
+        end
+    end
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print(DIFFICULTY_WORDS[d] or "", cx, r.y + 346, Theme.font("italic", 15), "center")
+
+    -- Status line
+    local statusFont = Theme.font("capsSemi", 11)
+    if not level.unlocked then
+        Theme.setColor(Theme.colors.textMuted)
+        Theme.print("Win the previous battle to unlock", cx, r.y + 374, Theme.font("italic", 15), "center")
+    elseif selected then
+        Theme.setColor(accent)
+        Theme.printTracked("CHOSEN", cx, r.y + 376, statusFont, 2.4, "center")
+    end
+
+    if not selected and not hover then
+        Theme.solid(r.x, r.y, r.width, r.height, 20, { 0.05, 0.03, 0.02, 0.18 })
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+local function drawSwords(cx, cy, color)
+    Theme.setColor(color)
+    love.graphics.setLineWidth(2)
+    love.graphics.line(cx - 7, cy - 7, cx + 6, cy + 6)
+    love.graphics.line(cx + 7, cy - 7, cx - 6, cy + 6)
+    love.graphics.line(cx + 2, cy + 7, cx + 7, cy + 2)
+    love.graphics.line(cx - 2, cy + 7, cx - 7, cy + 2)
+    love.graphics.line(cx + 6, cy + 6, cx + 9, cy + 9)
+    love.graphics.line(cx - 6, cy + 6, cx - 9, cy + 9)
+    love.graphics.setLineWidth(1)
+end
+
+function LevelSelectState:factionId()
+    local f = self.selectedFaction
+    return f and f.id and f.id:lower() or nil
+end
+
+function LevelSelectState:canBegin()
+    return self.selectedLevel ~= nil and self.selectedLevel.unlocked
 end
 
 function LevelSelectState:draw()
-    -- Check if fonts are defined, use fallbacks if not
-    if not fonts.subTitle then
-        fonts.subTitle = fonts.main or love.graphics.newFont(18)
-    end
-    if not fonts.small then
-        fonts.small = fonts.main or love.graphics.newFont(12)
-    end
-    
-    -- Draw background
-    love.graphics.setColor(1, 1, 1, 1)
-    if self.background then
-        love.graphics.draw(self.background, 0, 0, 0, 
-            love.graphics.getWidth() / self.background:getWidth(),
-            love.graphics.getHeight() / self.background:getHeight())
-    else
-        -- Fallback background
-        love.graphics.setColor(0.1, 0.1, 0.2, 1)
-        love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
-    end
-    
-    -- Draw title
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.title)
-    local titleWidth = fonts.title:getWidth(self.title)
-    love.graphics.print(self.title, love.graphics.getWidth() / 2 - titleWidth / 2, 50)
-    
-    -- Draw faction name
-    if self.selectedFaction then
-        love.graphics.setFont(fonts.subTitle)
-        local factionText = self.selectedFaction.name .. " Territories"
-        local factionWidth = fonts.subTitle:getWidth(factionText)
-        love.graphics.print(factionText, love.graphics.getWidth() / 2 - factionWidth / 2, 120)
-    end
-    
-    -- Draw level cards
+    Theme.background(self.background, {
+        stops = { { 0.055, 0.04, 0.03, 0.66 }, { 0.055, 0.04, 0.03, 0.86 } },
+    })
+
+    local mx, my = Theme.toDesign(love.mouse.getPosition())
+    Theme.pushDesign()
+
+    Theme.backButton(self.backRect, "Camp", Theme.hit(self.backRect, mx, my))
+    local title = FactionArt.title(self.selectedFaction)
+    Theme.header(Theme.DESIGN_W / 2, (title and (title .. " · ") or "") .. "Territories", "Choose Your Battlefield")
+
     for _, card in ipairs(self.levelCards) do
-        self:drawLevelCard(card)
+        self:drawCard(card, Theme.hit(self:cardRect(card), mx, my))
     end
-    
-    -- Draw buttons
-    for _, button in ipairs(self.buttons) do
-        -- Button background
-        if button.enabled == false then
-            love.graphics.setColor(0.2, 0.2, 0.2, 0.5)  -- Disabled button
-        elseif button.hovered then
-            love.graphics.setColor(0.4, 0.4, 0.6, 0.9)  -- Hovered button
-        else
-            love.graphics.setColor(0.2, 0.2, 0.4, 0.8)  -- Normal button
-        end
-        
-        love.graphics.rectangle("fill", button.x, button.y, button.width, button.height, 10, 10)
-        
-        -- Button border
-        if button.enabled == false then
-            love.graphics.setColor(0.3, 0.3, 0.3, 0.5)
-        else
-            love.graphics.setColor(0.6, 0.6, 0.8, 0.8)
-        end
-        love.graphics.rectangle("line", button.x, button.y, button.width, button.height, 10, 10)
-        
-        -- Button text
-        if button.enabled == false then
-            love.graphics.setColor(0.6, 0.6, 0.6, 0.5)
-        else
-            love.graphics.setColor(1, 1, 1, 1)
-        end
-        love.graphics.setFont(fonts.main)
-        local textWidth = fonts.main:getWidth(button.text)
-        local textHeight = fonts.main:getHeight()
-        love.graphics.print(
-            button.text, 
-            button.x + button.width / 2 - textWidth / 2,
-            button.y + button.height / 2 - textHeight / 2
-        )
+
+    -- Selected battlefield line
+    local cx = Theme.DESIGN_W / 2
+    local level = self.selectedLevel
+    if level then
+        local lead = "Battlefield: "
+        local name = (level.name or "?") .. "  ·  " .. (DIFFICULTY_WORDS[level.difficulty or 1] or "")
+        local leadFont, nameFont = Theme.font("italic", 16), Theme.font("capsSemi", 15)
+        local w = leadFont:getWidth(lead) + nameFont:getWidth(name)
+        Theme.setColor(Theme.hex("#D6C4A4"))
+        Theme.print(lead, cx - w / 2, 594, leadFont)
+        Theme.setColor(Theme.colors.textBright)
+        Theme.print(name, cx - w / 2 + leadFont:getWidth(lead), 596, nameFont)
+    else
+        Theme.setColor(Theme.hex("#D6C4A4"))
+        Theme.print("Choose a battlefield", cx, 594, Theme.font("italic", 16), "center")
     end
-    
-    -- Draw fade overlay
+
+    -- Begin Battle, with ornament lines on both sides
+    local m = self.beginRect
+    local enabled = self:canBegin()
+    Theme.giltButton(m, "", { hover = enabled and Theme.hit(m, mx, my), disabled = not enabled })
+    local font = Theme.font("caps", 15)
+    local label = "BEGIN BATTLE"
+    local textW = Theme.trackedWidth(label, font, 1.8)
+    local groupX = m.x + (m.width - (textW + 28)) / 2
+    drawSwords(groupX + 9, m.y + m.height / 2, { 0.16, 0.1, 0.03, enabled and 1 or 0.5 })
+    Theme.setColor(Theme.colors.inkButton, enabled and 1 or 0.5)
+    Theme.printTracked(label, groupX + 28, m.y + (m.height - font:getHeight()) / 2, font, 1.8, "left")
+    local midY = m.y + m.height / 2
+    Theme.setColor(Theme.colors.gold)
+    love.graphics.line(m.x - 128, midY, m.x - 32, midY)
+    love.graphics.line(m.x + m.width + 32, midY, m.x + m.width + 128, midY)
+    Theme.diamond(m.x - 24, midY, 6, Theme.colors.gold)
+    Theme.diamond(m.x + m.width + 24, midY, 6, Theme.colors.gold)
+
+    love.graphics.pop()
+
     if self.fadeAlpha > 0 then
         love.graphics.setColor(0, 0, 0, self.fadeAlpha)
         love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight())
     end
-    
-    -- Draw error notifications
-    Error.draw()
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
-function LevelSelectState:drawLevelCard(card)
-    local yOffset = card.yOffset or 0
-    local x, y = card.x, card.y + yOffset
-    local level = card.level
-    
-    -- Card background
-    if level == self.selectedLevel then
-        love.graphics.setColor(0.3, 0.3, 0.5, 0.9)  -- Selected card
-    elseif card.hovered then
-        love.graphics.setColor(0.25, 0.25, 0.4, 0.8)  -- Hovered card
-    else
-        love.graphics.setColor(0.15, 0.15, 0.3, 0.8)  -- Normal card
-    end
-    
-    love.graphics.rectangle("fill", x, y, card.width, card.height, 10, 10)
-    
-    -- Card border
-    if level == self.selectedLevel then
-        love.graphics.setColor(0.8, 0.8, 1, 0.9)
-    else
-        love.graphics.setColor(0.4, 0.4, 0.6, 0.6)
-    end
-    love.graphics.rectangle("line", x, y, card.width, card.height, 10, 10)
-    
-    -- Level thumbnail
-    if level.thumbnail then
-        love.graphics.setColor(1, 1, 1, 1)
-        local scale = card.width / level.thumbnail:getWidth()
-        local thumbHeight = level.thumbnail:getHeight() * scale
-        love.graphics.draw(level.thumbnail, x, y, 0, scale, scale)
-    else
-        -- Placeholder for missing thumbnail
-        love.graphics.setColor(0.2, 0.2, 0.3, 0.8)
-        love.graphics.rectangle("fill", x, y, card.width, card.width * 0.6)
-    end
-    
-    -- Level name
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setFont(fonts.subTitle)
-    local nameY = y + card.width * 0.6 + 10
-    love.graphics.printf(level.name, x + 10, nameY, card.width - 20, "center")
-    
-    -- Level description
-    love.graphics.setFont(fonts.small)
-    local descY = nameY + fonts.subTitle:getHeight() + 5
-    love.graphics.printf(level.description, x + 10, descY, card.width - 20, "center")
-    
-    -- Difficulty stars
-    local starSize = 15
-    local totalStarWidth = level.difficulty * starSize + (level.difficulty - 1) * 5
-    local starX = x + card.width / 2 - totalStarWidth / 2
-    local starY = y + card.height - 30
-    
-    love.graphics.setColor(1, 0.8, 0, 1)
-    for i = 1, level.difficulty do
-        love.graphics.rectangle("fill", starX + (i-1) * (starSize + 5), starY, starSize, starSize)
-    end
-    
-    -- Locked indicator
-    if not level.unlocked then
-        -- Semi-transparent overlay
-        love.graphics.setColor(0, 0, 0, 0.7)
-        love.graphics.rectangle("fill", x, y, card.width, card.height, 10, 10)
-        
-        -- Lock icon
-        love.graphics.setColor(1, 1, 1, 0.8)
-        love.graphics.setFont(fonts.title)
-        love.graphics.printf("🔒", x, y + card.height / 2 - fonts.title:getHeight() / 2, card.width, "center")
-        
-        -- Locked text
-        love.graphics.setFont(fonts.main)
-        love.graphics.printf("Complete previous level to unlock", x + 20, y + card.height / 2 + 40, card.width - 40, "center")
-    end
-end
+------------------------------------------------------------------------
+-- Input
+------------------------------------------------------------------------
 
 function LevelSelectState:mousepressed(x, y, button)
-    if button == 1 then
-        -- Check level cards
-        for _, card in ipairs(self.levelCards) do
-            if self:isPointInRect(x, y, card.x, card.y + (card.yOffset or 0), card.width, card.height) then
-                self:selectLevel(card.level)
-                return
-            end
-        end
-        
-        -- Check UI buttons
-        for _, btn in ipairs(self.buttons) do
-            if self:isPointInRect(x, y, btn.x, btn.y, btn.width, btn.height) then
-                if btn.action and (btn.enabled ~= false) then
-                    btn.action()
-                end
-                return
-            end
-        end
-    end
-end
+    if button ~= 1 then return end
+    local mx, my = Theme.toDesign(x, y)
 
-function LevelSelectState:mousemoved(x, y, dx, dy)
-    -- Update level card hover states
+    if Theme.hit(self.backRect, mx, my) then
+        playSound('sfx', 'buttonClick')
+        self:goBack()
+        return
+    end
+    if Theme.hit(self.beginRect, mx, my) then
+        if self:canBegin() then
+            playSound('sfx', 'buttonClick')
+            self:startLevel()
+        end
+        return
+    end
     for _, card in ipairs(self.levelCards) do
-        card.hovered = self:isPointInRect(x, y, card.x, card.y + (card.yOffset or 0), card.width, card.height)
+        if Theme.hit(self:cardRect(card), mx, my) then
+            self:selectLevel(card.level)
+            return
+        end
     end
-    
-    -- Update button hover states
-    for _, btn in ipairs(self.buttons) do
-        btn.hovered = self:isPointInRect(x, y, btn.x, btn.y, btn.width, btn.height)
-    end
-end
-
-function LevelSelectState:isPointInRect(x, y, rx, ry, rw, rh)
-    return x >= rx and x <= rx + rw and y >= ry and y <= ry + rh
 end
 
 function LevelSelectState:keypressed(key)
     if key == "escape" then
         self:goBack()
-    elseif key == "left" then
-        -- Navigate left in level selection
-        if self.selectedLevel then
-            local currentIndex = nil
-            for i, level in ipairs(self.levels) do
-                if level == self.selectedLevel then
-                    currentIndex = i
-                    break
-                end
-            end
-            
-            if currentIndex and currentIndex > 1 then
-                self:selectLevel(self.levels[currentIndex - 1])
-            end
-        elseif #self.levels > 0 then
-            self:selectLevel(self.levels[1])
+    elseif key == "left" or key == "right" then
+        local current = 0
+        for i, level in ipairs(self.levels) do
+            if level == self.selectedLevel then current = i end
         end
-    elseif key == "right" then
-        -- Navigate right in level selection
-        if self.selectedLevel then
-            local currentIndex = nil
-            for i, level in ipairs(self.levels) do
-                if level == self.selectedLevel then
-                    currentIndex = i
-                    break
-                end
-            end
-            
-            if currentIndex and currentIndex < #self.levels then
-                self:selectLevel(self.levels[currentIndex + 1])
-            end
-        elseif #self.levels > 0 then
-            self:selectLevel(self.levels[1])
+        local step = key == "left" and -1 or 1
+        local nextIndex = math.max(1, math.min(#self.levels, (current == 0 and 1 or current + step)))
+        if self.levels[nextIndex] then
+            self:selectLevel(self.levels[nextIndex])
         end
-    elseif key == "return" or key == "space" then
-        -- Start selected level if unlocked
-        if self.selectedLevel and self.selectedLevel.unlocked then
-            self:startLevel()
-        end
+    elseif key == "return" or key == "kpenter" or key == "space" then
+        self:startLevel()
     end
 end
 
-return LevelSelectState 
+return LevelSelectState

@@ -10,7 +10,8 @@
 --   3. gate: the painted keep gate at the end of the road
 --   4. grade: the level's color grade (data/levels.lua GRADES)
 -- Generation is seeded by the level, so a level always looks the same.
--- A painted plate for a level replaces the generated one with no code change.
+-- A painted plate for a level replaces the generated one with no code change
+-- (sprites/maps/<plate or id>.png or .jpg).
 
 local Levels = require 'data.levels'
 
@@ -337,8 +338,16 @@ local function build(level, scale)
 end
 
 local function paintedPath(level)
-    local p = "sprites/maps/" .. tostring(level.plate or level.id) .. ".png"
-    if love.filesystem.getInfo(p) then return p end
+    local base = "sprites/maps/" .. tostring(level.plate or level.id)
+    for _, ext in ipairs({ ".png", ".jpg" }) do
+        if love.filesystem.getInfo(base .. ext) then return base .. ext end
+    end
+end
+
+-- File of a level's painted plate (png or jpg), or nil.
+function Plate.paintedPath(levelId)
+    local level = Levels.get(levelId)
+    return level and paintedPath(level) or nil
 end
 
 -- Full-size plate for a level id: a painted Image, a generated Canvas, or

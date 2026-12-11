@@ -30,7 +30,10 @@ Rebuild after editing `art/assets.lua` (run from the repo root):
 5. **Map plates for the other levels (optional).** Section 8. Until a level has one, the game builds its plate
    from the approved `map_level1` (`systems/plate.lua`), so this only raises the finish. Process each with
    `mapfix` against its own blockout and save as `sprites/maps/<level id>.png` (for example
-   `sprites/maps/necropolis.png`); the game picks it up with no code change.
+   `sprites/maps/necropolis.png`); the game picks it up with no code change. A painting whose road does not
+   match its blockout can still be used: refit the level's road to the painting in `data/levels.lua` and mark
+   it `painted = true` (see the comment at the top of that file and the Higgsfield section of `art/manifest.md`).
+   Opaque plates can ship as `.jpg` (quality 92 is about 400 KB against 2.5 MB as PNG).
 
 Level roads live in `data/levels.lua`. After changing one, rebuild (command above) so its blockout and prompt
 match.

@@ -26,3 +26,30 @@ One row per file received in `art/incoming/`. Status: accepted, rejected, or sup
 | `thumb_wilderness_v1.png` | thumb_wilderness | Higgsfield share DwY9R3oygd8, generated 2026-11-20; 2336x1744 RGB (4:3) | none | accepted | Hills, stream, bridge, ruins, road. Painted mid-battle with monsters not in the game (ogre, fire hounds, purple wyvern); reads as flavor at card size. Center-cropped to 5:3, 440x264. Runtime: `assets/levels/wilderness_thumb.png`. |
 | `bg_shop_v1.png` | bg_shop | Higgsfield share lwLHxKjWMCY, generated 2026-11-20; 2336x1744 RGB (4:3) | none | accepted | Armory with potion shelves, bolt rack, shields; calm dark center behind the shop panels. Runtime: `assets/backgrounds/shop.png` 1280x960. |
 | `tower_magic_v1.png` | tower_magic | Higgsfield share TZqpjsFninI, generated 2026-11-20; 2048x2048 RGBA | appears to be the archer (same plinth) | accepted | Violet glow around the crystal below alpha 200, removed. Front corner of the base touches the bottom edge, same as the archer, not visible in game. Runtime: `sprites/towers/magic.png` 96x156. |
+
+### Higgsfield project "Tower Deffense" (pulled 2026-12-11)
+
+Source: Higgsfield project `b0f5552e-6279-4be8-8923-1064fedac42a`, all generated 2026-11-22 with Seedream 5 Pro at
+2720x1536 (16:9, opaque). Local copies in `art/incoming/higgsfield/`, named `<nn>_<time>_<job id>.png`; the job id
+fetches the original again. The roads were painted from older blockouts, so instead of forcing them onto the old
+roads, each accepted level's road in `data/levels.lua` was refitted to its painting (marked `painted = true`).
+Processing: squashed to 4:3 (x by 0.75, reads fine on top-down ground), road found by color, each straight run
+stretched onto its cell centers (at most 0.6 cell), saved as JPEG q92 at 1536x1152.
+
+| File | Asset id | Reference | Status | Notes |
+|---|---|---|---|---|
+| `02_064410_3b3c3cf8` | map_haunted_forest | haunted_forest blockout | accepted, warped | Dark forest floor, one dirt trail, no props. Road refit: in and out by the west edge, 81 cells. Runtime: `sprites/maps/haunted_forest.jpg`. |
+| `10_053107_f3b3711f` | map_obsidian_caves | obsidian_caves blockout | accepted, warped | Grey cave floor, thin earth track, six framed rock pits (marked `blocked`). 48 cells. Runtime: `sprites/maps/obsidian_caves.jpg`. |
+| `12_052207_b83cb701` | map_necropolis | none (experiments folder) | accepted, warped | Purple paved road from portal to portal around a chasm (chasm `blocked`); a dead-end side road is kept as a `spur`. Runtime: `sprites/maps/necropolis.jpg`. |
+| `03_062945_722b5088` | map_misty_borderlands | misty_borderlands blockout | accepted, warped | Sunken trench across a sandy clearing, fog at the edges. 51 cells. Runtime: `sprites/maps/misty_borderlands.jpg`. |
+| `14_051134_802836e2` | map_ethereal_ruins | ethereal_ruins blockout | accepted, warped | Flagstone road among ruins with a T junction: second entrance out of the ruins (`branches`). Rubble and walls `blocked`. Runtime: `sprites/maps/ethereal_ruins.jpg`. |
+| `21_040718_9a0c1745` | map_crystal_spires | crystal_spires blockout | accepted, warped | Meadow with a pale flagstone road, two pits (`blocked`), two west entrances joining. Few crystals painted; reads as highland meadow. Runtime: `sprites/maps/crystal_spires.jpg`. |
+| `11_052228_c88f47f2` | map_nexus_of_balance | nexus_of_balance blockout | accepted, warped | Purple shadow side, gold radiant side, white road. Entrances west and north meet mid field. Road runs measured by hand (the light ground fools the color test). Runtime: `sprites/maps/nexus_of_balance.jpg`. |
+| `13_051215_e5dca95a` | map_ancient_ruins | none (experiments folder) | accepted, warped | Cracked stone road, ruin props, rock outcrops (`blocked`). Same T layout as ethereal_ruins, different look. Runtime: `sprites/maps/ancient_ruins.jpg`. |
+| `05_062017_7e825908` | map_necropolis | necropolis blockout | rejected | Two separate roads joined only by a pair of portals. The game has no teleport, so enemies cannot walk it. Keep if portals get added. |
+| `15_044909_bf6c030a` | map (none) | none | rejected | Curving forest trail, not on any grid. |
+| `17_043724_9e1999a1`, `18_043657_fbed23ac`, `20_040849_045da809` | map (spiral) | celestial_citadel blockout (20) | rejected | Angled camera (walls seen from the side) and spiral roads that dead-end in the middle; towers would not sit on the ground. 20 is the closest to usable for celestial_citadel if the camera is redone top-down. |
+| `00_070915_475b761a`, `06_061123_6c141252`, `08_053937_fb0e7268`, `09_053152_b94c1a32`, `16_044849_9b16ec74`, `19_041351_a0ac372b` | battle scenes | various | rejected | Towers, angels and monsters painted into the ground. In play they would look like units that do nothing. Good as key art or store screenshots, not as maps. |
+| `01_064711_c0bf07b9` | portrait (archangel) | zombie sheet (wrong reference) | not used | Strong painting, but no playable archangel hero exists (`archangel_michael` in systems/faction.lua is not in data/factions.lua). Ready for a hero portrait slot once one exists. |
+| `04_062829_57f3c8f8` | tower (holy) | none | not used | Gold domed shrine tower on black, not transparent. No holy tower type in the game yet. Needs background removal before use. |
+| `07_060522_ce976e30` | walk sheet (angel archer) | none | not used | 3x4 on black, not transparent; figures drift in size and facing between frames. No angel enemy or unit in the game. Rerun on transparent at 3:4 if one is added. |

@@ -172,7 +172,7 @@ end
 local function mapBlockouts()
     local cell = 80
     for _, level in ipairs(LEVELS.all()) do
-      if level.faction ~= "default" then
+      if level.faction ~= "default" and not level.painted then
         local canvas = love.graphics.newCanvas(LEVELS.GRID_W * cell, LEVELS.GRID_H * cell)
         love.graphics.setCanvas(canvas)
         love.graphics.clear(GRAY.ground)
@@ -334,8 +334,16 @@ local function buildPrompts(root)
     w("A painted plate replaces it. Run `map_level1` first: these attach its approved final as image 2 so the")
     w("look matches. Process each with `tools/artcut mapfix <map> art/guides/<blockout> sprites/maps/<level id>.png 1536 1152`.")
     w("")
+    local done = {}
     for _, level in ipairs(LEVELS.all()) do
-        if level.id ~= "sunlit_meadows" and level.faction ~= "default" then
+        if level.painted then done[#done + 1] = "`" .. level.id .. "`" end
+    end
+    if #done > 0 then
+        w("Already painted (the level's road was fitted to the painting, so no blockout): " .. table.concat(done, ", ") .. ".")
+        w("")
+    end
+    for _, level in ipairs(LEVELS.all()) do
+        if level.id ~= "sunlit_meadows" and level.faction ~= "default" and not level.painted then
             entry("map_" .. level.id, "map",
                 "image 1 = `art/guides/" .. blockoutName(level) .. "`, image 2 = the approved `map_level1` final",
                 styled(mapLevelPrompt(A, level)))

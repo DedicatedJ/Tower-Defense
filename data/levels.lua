@@ -15,9 +15,21 @@
 -- same thing everywhere (Save.STAR_RULES). Difficulty comes from the road
 -- length, wave count, starting gold and foe toughness (hpScale).
 --
--- Plates: sprites/maps/<plate>.png when it exists (painted, see
+-- Plates: sprites/maps/<plate>.png or .jpg when it exists (painted, see
 -- art/README.md); otherwise systems/plate.lua builds one from the
 -- sunlit_meadows painting, graded with the level's `grade`.
+--
+-- Painted levels (`painted = true`) follow their painting instead of the
+-- rules above: the road may start or end anywhere (a portal, a ruin), and
+-- the level may add
+--   branches = { {waypoints}, ... }  more entrances: each starts where
+--       enemies appear and ends on a cell of the main road; waves take
+--       turns between the main road and each branch,
+--   spurs    = { {waypoints}, ... }  painted road nobody walks (dead ends);
+--       no building on it,
+--   blocked  = { {x0, y0, x1, y1}, ... }  cell rectangles (inclusive) with
+--       rocks, pits or ruins painted on them; no building there.
+-- Levels.validate checks those against the main road.
 
 local Levels = {}
 
@@ -50,10 +62,12 @@ local LIST = {
     },
     {
         id = "crystal_spires", faction = "radiant", name = "Crystal Spires",
-        description = "Three long folds of road. Towers between the folds reach two lanes at once.",
+        description = "Two roads enter from the west, join at a crossing and run on to the keep.",
         difficulty = 2, waves = 12, startGold = 220, hpScale = 1.15,
-        grade = "highland", seed = 23,
-        road = { {1,4}, {6,4}, {6,14}, {11,14}, {11,4}, {16,4}, {16,14}, {21,14} },
+        painted = true, plate = "crystal_spires", grade = "highland", seed = 23,
+        road = { {1,15}, {5,15}, {5,9}, {13,9}, {13,16}, {20,16}, {20,10}, {24,10} },
+        branches = { { {1,3}, {9,3}, {9,9} } },
+        blocked = { {19,2,23,6}, {15,12,18,14} },
     },
     {
         id = "celestial_citadel", faction = "radiant", name = "Celestial Citadel",
@@ -66,47 +80,54 @@ local LIST = {
     -- Shadow Covenant -------------------------------------------------
     {
         id = "haunted_forest", faction = "shadow", name = "Haunted Forest",
-        description = "A winding trail under a dim sky, doubling back on itself twice.",
+        description = "A trail that doubles back across the forest floor three times, in and out by the west edge.",
         difficulty = 1, waves = 10, startGold = 200, hpScale = 1.0,
-        grade = "gloom", seed = 41,
-        road = { {1,9}, {5,9}, {5,3}, {10,3}, {10,15}, {15,15}, {15,6}, {19,6}, {19,11}, {22,11} },
+        painted = true, plate = "haunted_forest", grade = "gloom", seed = 41,
+        road = { {1,3}, {20,3}, {20,7}, {5,7}, {5,11}, {20,11}, {20,15}, {1,15} },
     },
     {
         id = "obsidian_caves", faction = "shadow", name = "Obsidian Caves",
-        description = "Five tight switchbacks with only two rows of ground between them. Gold is scarce.",
+        description = "A narrow track between rock pits, with little open floor to build on. Gold is scarce.",
         difficulty = 2, waves = 12, startGold = 160, hpScale = 1.2,
-        grade = "ember", seed = 53,
-        road = { {1,3}, {20,3}, {20,6}, {3,6}, {3,9}, {20,9}, {20,12}, {3,12}, {3,15}, {21,15} },
+        painted = true, plate = "obsidian_caves", grade = "ember", seed = 53,
+        road = { {1,9}, {6,9}, {6,3}, {12,3}, {12,15}, {18,15}, {18,9}, {24,9} },
+        blocked = { {1,1,4,6}, {8,6,10,12}, {14,1,24,6}, {14,9,16,12}, {1,12,9,18}, {20,12,24,18} },
     },
     {
         id = "necropolis", faction = "shadow", name = "Necropolis",
-        description = "A short road to the keep. Every wave arrives fast, and the dead are tougher here.",
+        description = "Portal to portal around a chasm. A short road, and the dead are tougher here.",
         difficulty = 3, waves = 15, startGold = 260, hpScale = 1.4,
-        grade = "grave", seed = 67,
-        road = { {1,15}, {8,15}, {8,4}, {16,4}, {16,13}, {22,13} },
+        painted = true, plate = "necropolis", grade = "grave", seed = 67,
+        road = { {3,4}, {9,4}, {9,9}, {14,9}, {14,14}, {20,14}, {20,6}, {23,6} },
+        spurs = { { {9,9}, {6,9}, {6,14}, {3,14} } },
+        blocked = { {15,1,18,8} },
     },
 
     -- Twilight Balance ------------------------------------------------
     {
         id = "misty_borderlands", faction = "twilight", name = "Misty Borderlands",
-        description = "A long road across grey fields, folding back before it turns for the keep.",
+        description = "A sunken track through the fog that climbs north, drops south, then turns east for the keep.",
         difficulty = 1, waves = 10, startGold = 200, hpScale = 1.0,
-        grade = "mist", seed = 71,
-        road = { {1,3}, {12,3}, {12,9}, {4,9}, {4,15}, {19,15}, {19,8}, {22,8} },
+        painted = true, plate = "misty_borderlands", grade = "mist", seed = 71,
+        road = { {1,9}, {6,9}, {6,3}, {12,3}, {12,15}, {17,15}, {17,6}, {24,6} },
     },
     {
         id = "ethereal_ruins", faction = "twilight", name = "Ethereal Ruins",
-        description = "The road steps down the field like a stair, then climbs to the keep.",
+        description = "Two roads, one out of the ruins and one from the west, join and climb east to the keep.",
         difficulty = 2, waves = 12, startGold = 220, hpScale = 1.2,
-        grade = "dusk", seed = 83,
-        road = { {1,3}, {5,3}, {5,7}, {9,7}, {9,11}, {13,11}, {13,15}, {17,15}, {17,7}, {22,7} },
+        painted = true, plate = "ethereal_ruins", grade = "dusk", seed = 83,
+        road = { {1,15}, {7,15}, {7,9}, {14,9}, {14,14}, {18,14}, {18,5}, {24,5} },
+        branches = { { {3,3}, {9,3}, {9,9} } },
+        blocked = { {15,2,17,8}, {1,1,2,10}, {23,11,24,18}, {20,1,22,2} },
     },
     {
         id = "nexus_of_balance", faction = "twilight", name = "Nexus of Balance",
-        description = "Two deep folds meet in the middle of the field. Short road, strong foes.",
+        description = "Roads from the shadow side and the radiant side meet in the middle, then run east together.",
         difficulty = 3, waves = 15, startGold = 250, hpScale = 1.4,
-        grade = "nexus", seed = 97,
-        road = { {1,9}, {6,9}, {6,2}, {12,2}, {12,16}, {18,16}, {18,9}, {22,9} },
+        painted = true, plate = "nexus_of_balance", grade = "nexus", seed = 97,
+        road = { {1,3}, {9,3}, {9,9}, {6,9}, {6,15}, {13,15}, {13,11}, {16,11}, {16,16}, {24,16} },
+        branches = { { {15,1}, {15,4}, {19,4}, {19,8}, {13,8}, {13,11} } },
+        blocked = { {10,11,12,13}, {17,12,19,14} },
     },
 
     -- Fallback territory (a faction id the game does not know) --------
@@ -126,10 +147,12 @@ local LIST = {
     },
     {
         id = "ancient_ruins", faction = "default", name = "Ancient Ruins",
-        description = "The road rings the field and curls into a keep inside the ring.",
+        description = "Two old roads meet among the ruins and run east together to the keep.",
         difficulty = 3, waves = 14, startGold = 240, hpScale = 1.3,
-        grade = "dusk", seed = 127,
-        road = { {1,16}, {21,16}, {21,3}, {4,3}, {4,12}, {16,12}, {16,7}, {19,7} },
+        painted = true, plate = "ancient_ruins", grade = "dusk", seed = 127,
+        road = { {1,15}, {6,15}, {6,9}, {14,9}, {14,14}, {20,14}, {20,5}, {24,5} },
+        branches = { { {1,3}, {9,3}, {9,9} } },
+        blocked = { {16,1,18,8}, {1,5,3,14}, {21,17,24,18}, {1,17,7,18} },
     },
 }
 
@@ -177,11 +200,9 @@ function Levels.nextAfter(id)
     return BY_FACTION[level.faction][level.index + 1]
 end
 
--- Road cells in order: { {x, y}, ... } (cached on the level).
-function Levels.cells(level)
-    if level.cells then return level.cells end
+-- Waypoints to cells in order: { {x, y}, ... }.
+local function expand(road)
     local cells = {}
-    local road = level.road
     for i = 1, #road - 1 do
         local x0, y0, x1, y1 = road[i][1], road[i][2], road[i + 1][1], road[i + 1][2]
         local dx = (x1 > x0) and 1 or (x1 < x0 and -1 or 0)
@@ -193,23 +214,116 @@ function Levels.cells(level)
             cells[#cells + 1] = { x, y }
         until x == x1 and y == y1
     end
-    level.cells = cells
     return cells
 end
 
--- Grid for a level: 0 = road, 1 = open ground.
+-- Main road cells in order, spawn to keep (cached on the level).
+function Levels.cells(level)
+    if not level.cells then level.cells = expand(level.road) end
+    return level.cells
+end
+
+-- Cells of each branch (entrance first) and each spur, cached.
+function Levels.branchCells(level)
+    if not level.branchList then
+        level.branchList = {}
+        for i, b in ipairs(level.branches or {}) do level.branchList[i] = expand(b) end
+    end
+    return level.branchList
+end
+local function spurCells(level)
+    if not level.spurList then
+        level.spurList = {}
+        for i, b in ipairs(level.spurs or {}) do level.spurList[i] = expand(b) end
+    end
+    return level.spurList
+end
+
+-- Where enemies appear: the main road's first cell, then each branch's.
+function Levels.spawns(level)
+    local list = { Levels.cells(level)[1] }
+    for _, b in ipairs(Levels.branchCells(level)) do list[#list + 1] = b[1] end
+    return list
+end
+
+-- Grid for a level: 0 = road (main, branches, spurs), 1 = open ground,
+-- 3 = painted obstacle (no building).
 function Levels.grid(level)
     local grid = {}
     for y = 1, Levels.GRID_H do
         grid[y] = {}
         for x = 1, Levels.GRID_W do grid[y][x] = 1 end
     end
+    for _, r in ipairs(level.blocked or {}) do
+        for y = r[2], r[4] do
+            for x = r[1], r[3] do
+                if grid[y] and grid[y][x] then grid[y][x] = 3 end
+            end
+        end
+    end
     for _, c in ipairs(Levels.cells(level)) do grid[c[2]][c[1]] = 0 end
+    for _, list in ipairs({ Levels.branchCells(level), spurCells(level) }) do
+        for _, cells in ipairs(list) do
+            for _, c in ipairs(cells) do grid[c[2]][c[1]] = 0 end
+        end
+    end
     return grid
+end
+
+local function straightRuns(road, what)
+    if type(road) ~= "table" or #road < 2 then return false, what .. " needs two waypoints" end
+    for i = 1, #road - 1 do
+        local a, b = road[i], road[i + 1]
+        if (a[1] ~= b[1]) == (a[2] ~= b[2]) then
+            return false, ("%s waypoints %d and %d are not on one row or column"):format(what, i, i + 1)
+        end
+    end
+    for _, c in ipairs(expand(road)) do
+        if c[1] < 1 or c[2] < 1 or c[1] > Levels.GRID_W or c[2] > Levels.GRID_H then
+            return false, ("%s cell %d,%d is off the grid"):format(what, c[1], c[2])
+        end
+    end
+    return true
+end
+
+-- Painted levels: straight runs on the grid, no self crossing, every
+-- branch and spur ends (branch) or starts (spur) on the main road, and no
+-- obstacle rectangle covers a road cell.
+local function validatePainted(level)
+    local ok, err = straightRuns(level.road, "road")
+    if not ok then return false, err end
+    local onMain = {}
+    for _, c in ipairs(Levels.cells(level)) do
+        local key = c[1] .. "," .. c[2]
+        if onMain[key] then return false, "road crosses itself at " .. key end
+        onMain[key] = true
+    end
+    for i, b in ipairs(level.branches or {}) do
+        ok, err = straightRuns(b, "branch " .. i)
+        if not ok then return false, err end
+        local last = b[#b]
+        if not onMain[last[1] .. "," .. last[2]] then return false, "branch " .. i .. " must end on the main road" end
+    end
+    for i, b in ipairs(level.spurs or {}) do
+        ok, err = straightRuns(b, "spur " .. i)
+        if not ok then return false, err end
+        if not onMain[b[1][1] .. "," .. b[1][2]] then return false, "spur " .. i .. " must start on the main road" end
+    end
+    local grid = Levels.grid(level)
+    for _, r in ipairs(level.blocked or {}) do
+        for y = r[2], r[4] do
+            for x = r[1], r[3] do
+                if not (grid[y] and grid[y][x]) then return false, "blocked cell off the grid" end
+                if grid[y][x] == 0 then return false, ("blocked rectangle covers road at %d,%d"):format(x, y) end
+            end
+        end
+    end
+    return true
 end
 
 -- Returns true, or false and the first problem found.
 function Levels.validate(level)
+    if level.painted then return validatePainted(level) end
     local road = level.road
     if type(road) ~= "table" or #road < 2 then return false, "road needs two waypoints" end
     for i = 1, #road - 1 do

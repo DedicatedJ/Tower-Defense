@@ -638,9 +638,11 @@ function GameState:compositionText(groups)
     return joinList(parts)
 end
 
--- Which map edge the road enters from, read from the enemies' real path.
-function GameState:spawnDirection()
-    local path = require("systems.enemy").findPath(self.startX, self.startY, self.endX, self.endY)
+-- Which map edge the road enters from, read from the enemies' real path
+-- (the main entrance, or the given spawn {x, y}).
+function GameState:spawnDirection(spawn)
+    local sx, sy = spawn and spawn.x or self.startX, spawn and spawn.y or self.startY
+    local path = require("systems.enemy").findPath(sx, sy, self.endX, self.endY)
     if not path or #path < 2 then return nil end
     local dx, dy = path[2].x - path[1].x, path[2].y - path[1].y
     local gw, gh = #self.grid[1], #self.grid
@@ -1749,9 +1751,13 @@ function GameState:startNextWave()
     self.stats.waveLivesLost = 0
 
     local groups, total = self:waveGroups(self.wave)
-    local dir = self:spawnDirection()
+    local dirs, seen = {}, {}
+    for _, sp in ipairs(self.spawns or {}) do
+        local d = self:spawnDirection(sp)
+        if d and not seen[d] then seen[d] = true; dirs[#dirs + 1] = d end
+    end
     local line = self:compositionText(groups) .. (total == 1 and " marches" or " march")
-    line = line .. (dir and (" from the " .. dir) or " on the keep")
+    line = line .. (#dirs > 0 and (" from the " .. joinList(dirs)) or " on the keep")
     self.banner = { kind = "start", wave = self.wave, age = 0, life = Theme.reduceMotion() and 2.2 or 3.2, line = line }
     Sfx.play("horn")
 end
@@ -1793,8 +1799,13 @@ function GameState:spawnEnemy()
     -- Get enemy type from queue
     local enemyType = table.remove(self.waveEnemies, 1)
 
-    -- Find path from start to end
-    local path = require("systems.enemy").findPath(self.startX, self.startY, self.endX, self.endY)
+    -- Path from the next entrance in turn to the keep
+    local sx, sy = self.startX, self.startY
+    if self.spawns and #self.spawns > 1 then
+        self.spawnTurn = (self.spawnTurn or 0) % #self.spawns + 1
+        sx, sy = self.spawns[self.spawnTurn].x, self.spawns[self.spawnTurn].y
+    end
+    local path = require("systems.enemy").findPath(sx, sy, self.endX, self.endY)
 
     -- Create enemy
     local enemy = require("systems.enemy").create(enemyType, path, self.tileSize)
@@ -1949,7 +1960,8 @@ function GameState:grassColor()
         return self.grassRGB
     end
     local ok = pcall(function()
-        local data = love.image.newImageData("sprites/maps/" .. tostring(self.level and self.level.plate or "level1") .. ".png")
+        local file = self.level and Plate.paintedPath(self.level.id) or "sprites/maps/level1.png"
+        local data = love.image.newImageData(file)
         local w, h = data:getDimensions()
         local r, g, b, n = 0, 0, 0, 0
         for y = 0, h - 1, 8 do
@@ -1966,24 +1978,42 @@ function GameState:grassColor()
     return c
 end
 
--- Road continuing past the map edge at the spawn (screen space).
+-- Road continuing past the map edges (screen space): every road cell on an
+-- edge (entrances, exits, painted dead ends) gets its edge strip of the
+-- plate stretched out to the field edge.
 function GameState:drawRoadExtension(img, kx, ky)
     local v = self.view
-    local dir = self.spawnDir
-    if dir == nil then
-        dir = self:spawnDirection() or false
-        self.spawnDir = dir
-    end
-    if dir ~= "west" then return end
     local ts = self.tileSize
-    local rowTop = (self.startY - 1) * ts
-    local y0, y1 = math.max(0, rowTop - 6), rowTop + ts + 6
+    local gw, gh = #self.grid[1], #self.grid
     local iw, ih = img:getDimensions()
-    local q = love.graphics.newQuad(0, y0 / v.mapH * ih, 2, (y1 - y0) / v.mapH * ih, iw, ih)
-    local width = v.mapX - v.fieldX
-    if width <= 0 then return end
+    local mw, mh = v.mapW * v.mapScale, v.mapH * v.mapScale
+    local left, right = v.mapX - v.fieldX, (v.fieldX + v.fieldW) - (v.mapX + mw)
+    local top, bottom = v.mapY - v.fieldY, (v.fieldY + v.fieldH) - (v.mapY + mh)
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.draw(img, q, v.fieldX, v.mapY + y0 * v.mapScale, 0, width / 2, ky)
+    -- West and east edges: rows with road in the first or last column
+    for y = 1, gh do
+        local a0, a1 = math.max(0, (y - 1) * ts - 6), math.min(v.mapH, y * ts + 6)
+        local qy, qh = a0 / v.mapH * ih, (a1 - a0) / v.mapH * ih
+        local sy = v.mapY + a0 * v.mapScale
+        if left > 0 and self.grid[y][1] == 0 then
+            love.graphics.draw(img, love.graphics.newQuad(0, qy, 2, qh, iw, ih), v.fieldX, sy, 0, left / 2, ky)
+        end
+        if right > 0 and self.grid[y][gw] == 0 then
+            love.graphics.draw(img, love.graphics.newQuad(iw - 2, qy, 2, qh, iw, ih), v.mapX + mw, sy, 0, right / 2, ky)
+        end
+    end
+    -- North and south edges: columns with road in the first or last row
+    for x = 1, gw do
+        local a0, a1 = math.max(0, (x - 1) * ts - 6), math.min(v.mapW, x * ts + 6)
+        local qx, qw = a0 / v.mapW * iw, (a1 - a0) / v.mapW * iw
+        local sx = v.mapX + a0 * v.mapScale
+        if top > 0 and self.grid[1][x] == 0 then
+            love.graphics.draw(img, love.graphics.newQuad(qx, 0, qw, 2, iw, ih), sx, v.fieldY, 0, kx, top / 2)
+        end
+        if bottom > 0 and self.grid[gh][x] == 0 then
+            love.graphics.draw(img, love.graphics.newQuad(qx, ih - 2, qw, 2, iw, ih), sx, v.mapY + mh, 0, kx, bottom / 2)
+        end
+    end
 end
 
 -- Ground plate (or the flat fallback map), in map coordinates.
@@ -2034,11 +2064,13 @@ end
 
 function GameState:drawWorld()
     local ts = self.tileSize
-    -- Spawn and keep markers
-    local sx, sy = (self.startX - 0.5) * ts, (self.startY - 0.5) * ts
+    -- Spawn (every entrance) and keep markers
     local kx, ky = (self.endX - 0.5) * ts, (self.endY - 0.5) * ts
-    Fx.spawnMarker(sx, sy, self.clock)
-    Fx.tag("SPAWN", sx + 30, sy + 26, Theme.hex("#E8CCFA"))
+    for _, sp in ipairs(self.spawns or { { x = self.startX, y = self.startY } }) do
+        local sx, sy = (sp.x - 0.5) * ts, (sp.y - 0.5) * ts
+        Fx.spawnMarker(sx, sy, self.clock)
+        Fx.tag("SPAWN", sx + 30, sy + 26, Theme.hex("#E8CCFA"))
+    end
     Fx.keepMarker(kx, ky)
     Fx.tag("KEEP", kx, ky + 18, Theme.colors.goldPale)
     if self.keepBurst then Fx.keepBurst(kx, ky, self.keepBurst / 0.7) end
@@ -2103,25 +2135,36 @@ function GameState:drawWorld()
     end
     self.fx:drawWorld()
 
-    -- Wave start: point at the spawn
+    -- Wave start: point at every entrance
     if self.banner and self.banner.kind == "start" then
         local a = self:bannerAlpha()
         local f = Theme.font("italic", 15)
         local text = "They come from here"
         local w = f:getWidth(text) + 40
-        -- below the spawn tag, clear of the wave ribbon
-        local bx, by = math.max(4, sx - 10), sy + 104
-        love.graphics.setColor(0.157, 0.118, 0.086, 0.82 * a)
-        love.graphics.rectangle("fill", bx, by, w, 26, 13, 13)
-        love.graphics.setColor(0.94, 0.82, 0.48, 0.38 * a)
-        love.graphics.rectangle("line", bx + 0.5, by + 0.5, w - 1, 25, 12.5, 12.5)
-        love.graphics.setColor(0.91, 0.8, 0.98, a)
-        love.graphics.setLineWidth(2)
-        love.graphics.line(bx + 16, by + 20, bx + 16, by + 7)
-        love.graphics.line(bx + 11, by + 12, bx + 16, by + 7, bx + 21, by + 12)
-        love.graphics.setLineWidth(1)
-        Theme.setColor(Theme.colors.text, a)
-        Theme.print(text, bx + 30, by + 13 - f:getHeight() / 2 - 1, f)
+        local mapW, mapH = #self.grid[1] * ts, #self.grid * ts
+        for _, sp in ipairs(self.spawns or { { x = self.startX, y = self.startY } }) do
+            local sx, sy = (sp.x - 0.5) * ts, (sp.y - 0.5) * ts
+            -- below the spawn tag, clear of the wave ribbon; above it when
+            -- the spawn is near the bottom edge
+            local below = sy + 104 + 26 <= mapH
+            local bx = math.min(math.max(4, sx - 10), mapW - w - 4)
+            local by = below and sy + 104 or sy - 62
+            love.graphics.setColor(0.157, 0.118, 0.086, 0.82 * a)
+            love.graphics.rectangle("fill", bx, by, w, 26, 13, 13)
+            love.graphics.setColor(0.94, 0.82, 0.48, 0.38 * a)
+            love.graphics.rectangle("line", bx + 0.5, by + 0.5, w - 1, 25, 12.5, 12.5)
+            love.graphics.setColor(0.91, 0.8, 0.98, a)
+            love.graphics.setLineWidth(2)
+            love.graphics.line(bx + 16, by + 20, bx + 16, by + 7)
+            if below then
+                love.graphics.line(bx + 11, by + 12, bx + 16, by + 7, bx + 21, by + 12)
+            else
+                love.graphics.line(bx + 11, by + 15, bx + 16, by + 20, bx + 21, by + 15)
+            end
+            love.graphics.setLineWidth(1)
+            Theme.setColor(Theme.colors.text, a)
+            Theme.print(text, bx + 30, by + 13 - f:getHeight() / 2 - 1, f)
+        end
     end
 
     -- Placement preview
@@ -2366,7 +2409,10 @@ function GameState:loadMap(level)
     local cells = Levels.cells(level)
     self.startX, self.startY = cells[1][1], cells[1][2]
     self.endX, self.endY = cells[#cells][1], cells[#cells][2]
-    self.spawnDir = nil
+    -- Every entrance (painted maps can have more than one); waves take turns
+    self.spawns = {}
+    for _, c in ipairs(Levels.spawns(level)) do self.spawns[#self.spawns + 1] = { x = c[1], y = c[2] } end
+    self.spawnTurn = 0
     self.grassRGB = nil
 
     require("systems.enemy").setPathfinder(self.grid, 0)

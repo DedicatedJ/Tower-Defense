@@ -29,9 +29,9 @@ local Theme = require 'systems.theme'
 -- themselves.
 ------------------------------------------------------------------------
 local transition = nil -- { canvas, t, dur }
+local started = false -- HUMP's current() errors until the first switch
 do
     local rawSwitch = Gamestate.switch
-    local started = false -- HUMP's current() errors until the first switch
     Gamestate.switch = function(to, ...)
         local from = started and Gamestate.current() or nil
         started = true
@@ -222,13 +222,30 @@ function love.draw()
     end
 end
 
+-- Write prefs to disk, ignoring edits still pending in an open Settings
+-- screen (it keeps the last applied values in state.snapshot).
+local function savePersistedPrefs()
+    local st = started and Gamestate.current()
+    if st and st.snapshot and st.apply then
+        local pending = Prefs.snapshot()
+        Prefs.restore(st.snapshot)
+        Prefs.save()
+        Prefs.restore(pending)
+    else
+        Prefs.save()
+    end
+end
+
 function love.keypressed(key)
     Input.noteKey()
     -- Handle global key presses
     if key == "f11" then
-        Prefs.set("windowMode", Prefs.get("windowMode") == "windowed" and "fullscreen" or "windowed")
+        local mode = Prefs.get("windowMode") == "windowed" and "fullscreen" or "windowed"
+        Prefs.set("windowMode", mode)
         Prefs.applyWindow()
-        Prefs.save()
+        local st = Gamestate.current()
+        if st and st.snapshot then st.snapshot.windowMode = mode end
+        savePersistedPrefs()
         return
     end
     
@@ -277,11 +294,17 @@ function love.textinput(text)
 end
 
 function love.quit()
-    -- Save settings before quitting
-    Prefs.save()
+    savePersistedPrefs()
 end
 
 function love.resize(w, h)
+    -- Remember a window the player dragged to a new size, so the next
+    -- applyWindow does not snap it back.
+    if Prefs.get("windowMode") == "windowed" and not love.window.getFullscreen() then
+        Prefs.set("resolution", { w, h })
+        local st = started and Gamestate.current()
+        if st and st.snapshot then st.snapshot.resolution = { w, h } end
+    end
     if Gamestate.current() and Gamestate.current().resize then
         Gamestate.current():resize(w, h)
     end

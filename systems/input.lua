@@ -20,19 +20,19 @@ Input.actions = {
     { id = "pause",     name = "Pause",                 key = "escape", pad = "Start" },
     { id = "callWave",  name = "Call next wave",        key = "space",  pad = "Y" },
     { id = "speed",     name = "Game speed",            key = "f",      pad = "RB" },
-    { id = "ability1",  name = "Hero ability 1",        key = "q",      pad = "LB + X" },
-    { id = "ability2",  name = "Hero ability 2",        key = "w",      pad = "LB + Y" },
-    { id = "ability3",  name = "Hero ability 3",        key = "e",      pad = "LB + B" },
-    { id = "upgrade",   name = "Upgrade tower",         key = "u",      pad = "A, hold" },
-    { id = "sell",      name = "Sell tower",            key = "s",      pad = "X, hold" },
+    { id = "ability1",  name = "Hero ability 1",        key = "q",      pad = "LB" },
+    { id = "ability2",  name = "Hero ability 2",        key = "w",      pad = "Not mapped" },
+    { id = "ability3",  name = "Hero ability 3",        key = "e",      pad = "Not mapped" },
+    { id = "upgrade",   name = "Upgrade tower",         key = "u",      pad = "Not mapped" },
+    { id = "sell",      name = "Sell tower",            key = "s",      pad = "X" },
     { id = "nextTower", name = "Next tower on the map", key = "tab",    pad = "RS" },
     { id = "keyHelp",   name = "Key reference",         key = "f1",     pad = "Back" },
-    { id = "tower1",    name = "Armory slot 1",         key = "1",      pad = "D-pad" },
-    { id = "tower2",    name = "Armory slot 2",         key = "2",      pad = "D-pad" },
-    { id = "tower3",    name = "Armory slot 3",         key = "3",      pad = "D-pad" },
-    { id = "tower4",    name = "Armory slot 4",         key = "4",      pad = "D-pad" },
-    { id = "tower5",    name = "Armory slot 5",         key = "5",      pad = "D-pad" },
-    { id = "tower6",    name = "Armory slot 6",         key = "6",      pad = "D-pad" },
+    { id = "tower1",    name = "Armory slot 1",         key = "1",      pad = "Not mapped" },
+    { id = "tower2",    name = "Armory slot 2",         key = "2",      pad = "Not mapped" },
+    { id = "tower3",    name = "Armory slot 3",         key = "3",      pad = "Not mapped" },
+    { id = "tower4",    name = "Armory slot 4",         key = "4",      pad = "Not mapped" },
+    { id = "tower5",    name = "Armory slot 5",         key = "5",      pad = "Not mapped" },
+    { id = "tower6",    name = "Armory slot 6",         key = "6",      pad = "Not mapped" },
 }
 
 local byId = {}
@@ -126,6 +126,7 @@ Input.padToKey = {
     start = "@pause", back = "@keyHelp",
     dpup = "up", dpdown = "down", dpleft = "left", dpright = "right",
     leftshoulder = "@ability1", rightshoulder = "@speed",
+    rightstick = "@nextTower",
 }
 
 function Input.keyForPad(button)

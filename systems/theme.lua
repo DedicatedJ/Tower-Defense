@@ -866,7 +866,10 @@ end
 -- Small key cap ("Q", "Space") for hotkey hints. Returns its width.
 function Theme.keycap(label, x, y, opts)
     opts = opts or {}
-    local font = Theme.font("caps", opts.size or 10)
+    -- Cinzel has old-style digits ("1" reads as "I"), so labels with
+    -- numbers use EB Garamond Medium a size up.
+    local hasDigit = label:find("%d") ~= nil
+    local font = hasDigit and Theme.font("medium", (opts.size or 10) + 2) or Theme.font("caps", opts.size or 10)
     local w = math.max(opts.minWidth or 18, font:getWidth(label) + 10)
     local h = opts.height or 18
     if opts.align == "center" then x = x - w / 2 elseif opts.align == "right" then x = x - w end

@@ -710,7 +710,8 @@ function GameState:drawTopBar()
     end
     local speed = self.ui.speed
     local px, ph = wx + 116, 8
-    local statusW = 118
+    -- room for the widest status line, so the bar does not jump between them
+    local statusW = math.max(118, small:getWidth("Awaiting the horde") + 6)
     local pw = math.max(70, math.min(240, speed.x - 12 - statusW - px))
     Theme.solid(px, cy - ph / 2, pw, ph, ph / 2, { 0, 0, 0, 0.45 })
     if progress > 0 then
@@ -727,7 +728,7 @@ function GameState:drawTopBar()
     else
         status = "Wave cleared"
     end
-    Theme.print(status, px + pw + 10, cy - small:getHeight() / 2, small)
+    Theme.print(Theme.ellipsize(status, small, speed.x - 8 - (px + pw + 10)), px + pw + 10, cy - small:getHeight() / 2, small)
 
     self:drawSpeedControl()
 
@@ -974,7 +975,7 @@ function GameState:drawSatchelTip()
     Theme.print(h.stock > 0 and (h.stock .. " in your satchel") or "None left: the Quartermaster sells them",
         x + 14, y + 30, Theme.font("italic", 13))
     Theme.setColor(Theme.hex("#D6C4A4"))
-    for k, line in ipairs(lines) do Theme.print(line, x + 14, y + 48 + (k - 1) * 18, f) end
+    for k, line in ipairs(lines) do Theme.print(line, x + 14, y + 48 + (k - 1) * Theme.pitch(18, 14), f) end
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -1029,7 +1030,7 @@ function GameState:drawNextWave(pv)
         Theme.setColor(Theme.colors.textMuted)
         local lines = Theme.wrap("No more waves after this one. Hold the keep.", Theme.font("italic", 15), pv.width - 10)
         for i, l in ipairs(lines) do
-            Theme.print(l, cx, pv.y + 34 + (i - 1) * 18, Theme.font("italic", 15), "center")
+            Theme.print(l, cx, pv.y + 34 + (i - 1) * Theme.pitch(18, 15), Theme.font("italic", 15), "center")
         end
         return
     end
@@ -1055,7 +1056,7 @@ function GameState:drawNextWave(pv)
     local lines = Theme.wrap(joinList(names), font, pv.width - 6)
     Theme.setColor(Theme.colors.textMuted)
     for i = 1, math.min(2, #lines) do
-        Theme.print(lines[i], cx, pv.y + 68 + (i - 1) * 17, font, "center")
+        Theme.print(lines[i], cx, pv.y + 68 + (i - 1) * Theme.pitch(17, 14), font, "center")
     end
 end
 
@@ -1132,6 +1133,7 @@ function GameState:drawInfoCard()
         Theme.setColor(Theme.colors.ink)
         -- Settings > Gameplay > Show tutorial turns the build tip off.
         local showTip = Prefs.get("showTutorial") ~= false
+        local tipBottom
         if showTip then
             local f = Theme.font("italic", 17)
             local tip = "Choose a tower from the Armory, then click open ground to raise it. Click a tower to select it."
@@ -1139,9 +1141,8 @@ function GameState:drawInfoCard()
                 tip = "LB and RB choose a tower; the left stick aims and A raises it. A on a tower selects it."
             end
             local lines = Theme.wrap(tip, f, card.width - 40)
-            for i = 1, math.min(2, #lines) do
-                Theme.print(lines[i], cx, card.y + 38 + (i - 1) * 20, f, "center")
-            end
+            tipBottom = card.y + 38 + Theme.printLines(lines, cx, card.y + 38, f,
+                { size = 17, pitch = 20, align = "center", maxLines = 2, room = card.height - 66, width = card.width - 40 })
         end
         -- key hints with keycaps
         local hints = {
@@ -1156,7 +1157,8 @@ function GameState:drawInfoCard()
                 { "Back", "all buttons" },
             }
         end
-        Theme.keyHints(hints, cx, (showTip and card.y + 88 or card.y + 60) - 1,
+        local hintY = showTip and math.min(math.max(card.y + 88, (tipBottom or 0) + 1), card.y + card.height - 26) or card.y + 60
+        Theme.keyHints(hints, cx, hintY - 1,
             { font = Theme.font("body", 14), color = Theme.colors.inkMuted, light = true })
         return
     end
@@ -1173,20 +1175,27 @@ function GameState:drawInfoCard()
     local descFont = Theme.font("italic", 15)
     Theme.setColor(Theme.colors.inkMuted)
     local lines = Theme.wrap(tower.description or "", descFont, textW)
-    for i = 1, math.min(#lines, 2) do
-        Theme.print(lines[i], tx, card.y + 42 + (i - 1) * 18, descFont)
-    end
+    -- the hint lines sit on the card bottom; the description takes what is left
+    local bottom = card.y + card.height - 4
+    local hintF, subF = Theme.font("medium", 14), Theme.font("body", 13)
+    local hintTop = bottom
     if tower.cost > self.resources then
+        hintTop = math.min(card.y + 86, bottom - hintF:getHeight())
         love.graphics.setColor(0.6, 0.18, 0.12, 1)
-        Theme.print("Need " .. (tower.cost - self.resources) .. " more gold", tx, card.y + 86, Theme.font("medium", 14))
+        Theme.print(Theme.ellipsize("Need " .. (tower.cost - self.resources) .. " more gold", hintF, textW + 4), tx, hintTop, hintF)
     elseif self.selectedTower == id then
+        local subY = math.min(card.y + 98, bottom - subF:getHeight())
+        hintTop = math.min(card.y + 80, subY - Theme.pitch(18, 14))
         Theme.setColor(Theme.colors.goldDeep)
         -- two short lines: the stat column starts right after textW
         local pad = Input.lastDevice == "gamepad"
-        Theme.print(pad and "Aim, then A builds" or Input.touch and "Tap the map to aim" or "Click to build", tx, card.y + 80, Theme.font("medium", 14))
+        Theme.print(pad and "Aim, then A builds" or Input.touch and "Tap the map to aim" or "Click to build", tx, hintTop, hintF)
         Theme.setColor(Theme.colors.inkMuted)
-        Theme.print(pad and "B cancels" or Input.touch and "Tap again to build" or "Right-click cancels", tx, card.y + 98, Theme.font("body", 13))
+        Theme.print(pad and "B cancels" or Input.touch and "Tap again to build" or "Right-click cancels", tx, subY, subF)
     end
+    Theme.setColor(Theme.colors.inkMuted)
+    Theme.printLines(lines, tx, card.y + 42, descFont,
+        { size = 15, pitch = 18, maxLines = 2, room = hintTop - card.y - 42, width = textW })
 
     -- Stats
     local sx, sw = card.x + card.width - 162, 146
@@ -1526,7 +1535,7 @@ function GameState:drawAbilityTip(ab, i, rect)
     Theme.print(status:sub(1, 1):upper() .. status:sub(2) .. " · " .. cdText .. "s cooldown", x + 14, y + 30, Theme.font("italic", 13))
     Theme.setColor(Theme.hex("#D6C4A4"))
     for k, line in ipairs(lines) do
-        Theme.print(line, x + 14, y + 48 + (k - 1) * 18, descFont)
+        Theme.print(line, x + 14, y + 48 + (k - 1) * Theme.pitch(18, 14), descFont)
     end
 end
 
@@ -3151,7 +3160,7 @@ function GameState:drawBanner()
         Theme.outline(cx - lw / 2 - 18, gy, lw + 36, gh, 18, { 0.94, 0.82, 0.48, 0.38 * a }, 1)
         Theme.setColor(Theme.hex("#F6EBD2"), a)
         for i, l in ipairs(lines) do
-            Theme.print(l, cx, gy + 6 + (i - 1) * 20, lf, "center")
+            Theme.print(l, cx, gy + 6 + (i - 1) * Theme.pitch(20, 17), lf, "center")
         end
     else
         local w, h = 300, 96

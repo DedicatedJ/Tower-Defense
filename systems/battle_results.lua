@@ -156,10 +156,10 @@ function Results.prepare(game)
     local y = 34
     d.eyebrowY = y; y = y + 18
     d.headY = y; y = y + 60
-    d.lineY = y; y = y + 26
+    d.lineY = y; y = y + Theme.pitch(26, 17)
     if victory then
         d.starsY = y + 20; y = y + 44
-        d.rulesY = y; y = y + 26
+        d.rulesY = y; y = y + Theme.pitch(26, 15)
     end
     d.statsY = y + 6; y = y + 76
     if d.broke then
@@ -167,7 +167,7 @@ function Results.prepare(game)
         d.brokeLines = Theme.wrap(d.broke.first, f, CW - 28)
         d.brokeLines2 = d.broke.second and Theme.wrap(d.broke.second, Theme.font("italic", 15), CW - 28) or {}
         d.brokeY = y
-        d.brokeH = 34 + #d.brokeLines * 19 + #d.brokeLines2 * 18 + 8
+        d.brokeH = 34 + #d.brokeLines * Theme.pitch(19, 16) + #d.brokeLines2 * Theme.pitch(18, 15) + 8
         y = y + d.brokeH + 12
     end
     if #d.spoils > 0 then
@@ -175,7 +175,7 @@ function Results.prepare(game)
         local rows = math.ceil(#d.spoils / 2)
         d.chipsY = y; y = y + rows * 54
     end
-    if d.unsaved then d.unsavedY = y; y = y + 20 end
+    if d.unsaved then d.unsavedY = y; y = y + Theme.pitch(20, 14) end
     d.buttonsY = y + 6; y = y + 56
     d.sheetH = y + 32
     d.top = math.floor(384 - d.sheetH / 2)
@@ -305,11 +305,11 @@ function Results.draw(game)
         Theme.setColor(Theme.colors.ink)
         local ly = y + 32
         for _, l in ipairs(d.brokeLines) do
-            Theme.print(l, X0 + 14, ly, Theme.font("body", 16)); ly = ly + 19
+            Theme.print(l, X0 + 14, ly, Theme.font("body", 16)); ly = ly + Theme.pitch(19, 16)
         end
         Theme.setColor(Theme.hex("#4A3420"))
         for _, l in ipairs(d.brokeLines2) do
-            Theme.print(l, X0 + 14, ly, Theme.font("italic", 15)); ly = ly + 18
+            Theme.print(l, X0 + 14, ly, Theme.font("italic", 15)); ly = ly + Theme.pitch(18, 15)
         end
     end
 

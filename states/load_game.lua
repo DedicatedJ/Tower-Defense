@@ -289,17 +289,15 @@ function LoadGameState:drawFilledCard(slot, selected, hover)
         Theme.setColor(Theme.colors.gold, 0.8)
         x = x + Theme.print("  ·  ", x, lineY, Theme.font("body", 16), "left")
     end
-    Theme.setColor(BODY)
-    Theme.print(slot.detail, x, lineY, Theme.font("italic", 16), "left")
-
     -- Stars and saved date on the right
     local rx = r.x + r.width - 28
     if slot.date then
+        local dateFont = Theme.font("medium", 16)
         Theme.setColor(Theme.colors.textMuted, 0.8)
         Theme.printTracked("LAST SAVED", rx, r.y + 20, Theme.font("caps", 10), 2, "right")
         Theme.setColor(Theme.colors.text)
-        Theme.print(slot.date, rx, r.y + 38, Theme.font("medium", 16), "right")
-        rx = rx - 118
+        Theme.print(slot.date, rx, r.y + 38, dateFont, "right")
+        rx = rx - math.max(118, dateFont:getWidth(slot.date) + 24)
     end
     if slot.cleared and slot.cleared > 0 then
         Theme.setColor(Theme.colors.textMuted, 0.8)
@@ -309,7 +307,13 @@ function LoadGameState:drawFilledCard(slot, selected, hover)
         Theme.setColor(Theme.colors.text)
         Theme.print(num, rx, r.y + 37, numFont, "right")
         Theme.star(rx - numFont:getWidth(num) - 13, r.y + 47, 8, Theme.hex("#D9B158"), true)
+        rx = rx - numFont:getWidth(num) - 22
     end
+
+    -- Hero and progress, cut short of the columns on the right
+    local detailFont = Theme.font("italic", 16)
+    Theme.setColor(BODY)
+    Theme.print(Theme.ellipsize(slot.detail, detailFont, rx - 14 - x), x, lineY, detailFont, "left")
 end
 
 function LoadGameState:drawEmptyCard(slot, selected, hover)

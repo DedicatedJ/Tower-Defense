@@ -310,10 +310,8 @@ function HubState:drawChampion()
     y = y + 30
     local descFont = Theme.font("italic", 15)
     Theme.setColor(Theme.hex("#D6C4A4"))
-    for i = 1, math.min(#self.heroLines, 6) do
-        Theme.print(self.heroLines[i], tx, y, descFont)
-        y = y + 19
-    end
+    Theme.printLines(self.heroLines, tx, y, descFont,
+        { size = 15, pitch = 19, maxLines = 6, room = r.y + 238 - y, width = 186 })
 
     -- Abilities, cast in battle with their keys
     local cx = r.x + r.width / 2
@@ -338,9 +336,8 @@ function HubState:drawChampion()
             Theme.print(ability.cooldown .. "s cooldown", bx + bw - 14, y, Theme.font("italic", 14), "right")
         end
         Theme.setColor(Theme.hex("#D6C4A4"))
-        for k = 1, math.min(#ability.lines, 2) do
-            Theme.print(ability.lines[k], bx + 38, y + 20 + (k - 1) * 18, descFont)
-        end
+        Theme.printLines(ability.lines, bx + 38, y + 20, descFont,
+            { size = 15, pitch = 18, maxLines = 2, room = math.min(52, by + bh - 10 - (y + 20)), width = 318 })
         y = y + 74
     end
     love.graphics.setColor(1, 1, 1, 1)
@@ -359,7 +356,7 @@ function HubState:drawFactionCard()
         r.x + 86, r.y + 22, Theme.font("caps", 20), 1.4)
     Theme.setColor(Theme.hex("#D6C4A4"))
     for i = 1, math.min(#self.blurbLines, 2) do
-        Theme.print(self.blurbLines[i], r.x + 86, r.y + 52 + (i - 1) * 19, Theme.font("italic", 15))
+        Theme.print(self.blurbLines[i], r.x + 86, r.y + 52 + (i - 1) * Theme.pitch(19, 15), Theme.font("italic", 15))
     end
 
     love.graphics.setColor(0.94, 0.82, 0.48, 0.22)

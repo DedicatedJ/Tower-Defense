@@ -421,7 +421,8 @@ function LevelSelectState:drawCard(card, hover)
     Theme.solid(r.x, r.y, r.width, r.height, R, { 40 / 255, 30 / 255, 22 / 255, 0.9 })
 
     -- Picture across the top, text strip below
-    local th = r.height - CARD_TEXT_H
+    -- the name band grows with the subline under the text size setting
+    local th = r.height - CARD_TEXT_H - math.floor((Theme.textSize(15) - 15) * 1.4 + 0.5)
     Theme.withMask(function()
         love.graphics.rectangle("fill", r.x, r.y, r.width, r.height, R, R, 32)
     end, function()
@@ -458,7 +459,9 @@ function LevelSelectState:drawCard(card, hover)
         starRow(r.x + r.width - 14, nameY + 10, 7, level.stars, Theme.colors.goldLight, { 0.94, 0.82, 0.48, 0.55 })
     end
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print(self:cardSubline(level), tx, nameY + 22, Theme.font("italic", 15))
+    local subFont = Theme.font("italic", 15)
+    Theme.print(Theme.ellipsize(self:cardSubline(level), subFont, r.width - 28), tx,
+        math.min(nameY + 22, r.y + r.height - subFont:getHeight() + 1), subFont)
 
     -- Outline on top of the picture
     if selected then
@@ -543,7 +546,7 @@ function LevelSelectState:drawPanel(mx, my)
     Theme.setColor(INK_SOFT)
     for i = 1, math.min(3, #(self.descLines or {})) do
         Theme.print(self.descLines[i], x, y, descFont)
-        y = y + 21
+        y = y + Theme.pitch(21, 16)
     end
     y = y + 10
 
@@ -617,7 +620,7 @@ function LevelSelectState:drawPanel(mx, my)
     Theme.setColor(Theme.colors.inkMuted)
     for _, line in ipairs(lines) do
         Theme.print(line, indent, y, noteFont)
-        y = y + 18
+        y = y + Theme.pitch(18, 14)
     end
     y = y + 14
 

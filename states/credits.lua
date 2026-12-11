@@ -101,18 +101,18 @@ function CreditsState:createUI()
             if type(item) == "table" then name, by = item[1], item[2] end
             for _, line in ipairs(Theme.wrap(name, nameFont, width)) do
                 rows[#rows + 1] = { kind = "name", text = line, y = y }
-                y = y + 26
+                y = y + Theme.pitch(26, 19)
             end
             if by then
                 rows[#rows + 1] = { kind = "sub", text = by, y = y - 2 }
-                y = y + 24
+                y = y + Theme.pitch(24, 16)
             end
             y = y + 4
         end
         if section.note then
             for _, line in ipairs(Theme.wrap(section.note, noteFont, width)) do
                 rows[#rows + 1] = { kind = "note", text = line, y = y + 2 }
-                y = y + 20
+                y = y + Theme.pitch(20, 15)
             end
         end
     end

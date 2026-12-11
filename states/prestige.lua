@@ -260,7 +260,7 @@ function PrestigeState:drawRight(mx, my)
         Theme.printTracked(bl[1], x, y, Theme.font("caps", 10), 1.8)
         Theme.setColor(BODY)
         for j, line in ipairs(Theme.wrap(bl[2], f, half - 16)) do
-            if j <= 2 then Theme.print(line, x, y + 16 + (j - 1) * 18, f) end
+            if j <= 2 then Theme.print(line, x, y + 16 + (j - 1) * Theme.pitch(18, 15), f) end
         end
     end
 

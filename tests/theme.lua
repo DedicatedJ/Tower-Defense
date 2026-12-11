@@ -49,6 +49,32 @@ return function(T)
     check(not same(Theme.cv("keep"), Theme.hex("#2E6A2A")), "deutan swaps the green keep mark for another hue")
     Prefs.set("colorVision", "standard")
 
+    -- text size: reading kinds grow, small text the most, titles not at all
+    check(Theme.textSize(15) == 15, "standard leaves sizes alone")
+    local sizes = {}
+    for _, v in ipairs({ "standard", "large", "largest" }) do
+        Prefs.set("textSize", v)
+        sizes[v] = { body = Theme.font("italic", 15):getHeight(), caps = Theme.font("caps", 15):getHeight(),
+            fixed = Theme.font("italic", 15, { fixed = true }):getHeight(), big = Theme.textSize(34),
+            small = Theme.textSize(15), mid = Theme.textSize(23), pitch = Theme.pitch(19, 15) }
+    end
+    check(sizes.large.body > sizes.standard.body and sizes.largest.body > sizes.large.body,
+        "italic grows with each step")
+    check(sizes.largest.caps == sizes.standard.caps, "caps labels keep their size")
+    check(sizes.largest.fixed == sizes.standard.fixed, "opts.fixed ignores the setting")
+    check(sizes.largest.big == 34, "30 px and up stays as it is")
+    check(sizes.largest.small == 20, "15 px grows by 1.3 at Largest")
+    check(sizes.largest.mid > 23 and sizes.largest.mid < 30, "mid sizes grow less")
+    check(sizes.standard.pitch == 19 and sizes.largest.pitch > 19, "pitch follows the font")
+    -- printLines fits a block into its room, tightening before cutting
+    Prefs.set("textSize", "largest")
+    local f = Theme.font("italic", 16)
+    local h = Theme.printLines({ "one", "two", "three" }, 0, 0, f, { size = 16, pitch = 20, room = 72, width = 200 })
+    check(h <= 72, "printLines stays inside its room (" .. h .. ")")
+    Prefs.set("textSize", "standard")
+    check(Theme.printLines({ "a", "b" }, 0, 0, f, { size = 16, pitch = 20 }) == 20 + f:getHeight(),
+        "printLines at standard keeps the given pitch")
+
     -- every helper draws (onto a canvas, so a bad call shows up here)
     local canvas = love.graphics.newCanvas(400, 300)
     local ok, err = pcall(function()

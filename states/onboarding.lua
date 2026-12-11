@@ -343,12 +343,12 @@ function OnboardingState:drawTrainingStep(mx, my)
         Theme.print(o.title, o.x + 16, o.y + 54, Theme.font("caps", 17))
         Theme.setColor(INK_SOFT)
         for i, line in ipairs(o.lines) do
-            Theme.print(line, o.x + 16, o.y + 82 + (i - 1) * 20, Theme.font("body", 15))
+            Theme.print(line, o.x + 16, o.y + 82 + (i - 1) * Theme.pitch(20, 15), Theme.font("body", 15))
         end
     end
 
     Theme.setColor(Theme.colors.inkMuted)
-    Theme.print("The manual stays on the main menu (Tutorial) if you change your mind.",
+    Theme.print("The manual stays under Tutorial on the main menu.",
         c.x + c.width / 2, c.y + 290, Theme.font("italic", 15), "center")
 
     Theme.ghostButton(self.backRect, "Back", { onLight = true, size = 13, semi = true, hover = Theme.hit(self.backRect, mx, my) })

@@ -201,7 +201,7 @@ function AchievementState:drawCard(a, r, hover)
     Theme.setColor(Theme.hex("#D6C4A4"), a.unlocked and 1 or 0.8)
     local lines = secret and { "Keep playing to reveal" } or a.lines
     for i = 1, math.min(#lines, 2) do
-        Theme.print(lines[i], tx, textTop + 26 + (i - 1) * 19, descFont)
+        Theme.print(lines[i], tx, textTop + 26 + (i - 1) * Theme.pitch(19, 16), descFont)
     end
 
     -- Progress bar, only when the data has a target

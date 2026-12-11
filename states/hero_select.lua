@@ -268,7 +268,7 @@ function HeroSelectState:drawCard(i, mx, my)
     Theme.setColor(Theme.colors.textMuted)
     for _, line in ipairs(Theme.wrap(hero.role or "", roleFont, tw)) do
         Theme.print(line, tx, y, roleFont)
-        y = y + 19
+        y = y + Theme.pitch(19, 15)
     end
 
     -- Ability keys along the card's foot
@@ -343,12 +343,9 @@ function HeroSelectState:drawDetails()
     if t.strikeNote then
         Theme.setColor(BODY)
         local nf = Theme.font("italic", 14)
-        for i, line in ipairs(Theme.wrap(t.strikeNote, nf, inner)) do
-            if i > 2 then break end
-            Theme.print(line, x, y + 6, nf)
-            y = y + 19
-        end
-        y = y + 3
+        local lines = Theme.wrap(t.strikeNote, nf, inner)
+        local used = Theme.printLines(lines, x, y + 6, nf, { size = 14, pitch = 19, maxLines = 2, width = inner })
+        y = y + math.max(used, math.min(#lines, 2) * 19) + 3
     end
 
     -- Abilities, with the keys that cast them in battle
@@ -377,9 +374,8 @@ function HeroSelectState:drawDetails()
             Theme.print(a.cooldown .. "s cooldown", bx + bw - 16, ry + 4, Theme.font("italic", 14), "right")
         end
         Theme.setColor(BODY)
-        for k = 1, math.min(#a.lines, 2) do
-            Theme.print(a.lines[k], bx + 50, ry + 25 + (k - 1) * 18, lineFont)
-        end
+        Theme.printLines(a.lines, bx + 50, ry + 25, lineFont,
+            { size = 15, pitch = 18, maxLines = 2, room = rowH - 30, width = bw - 66 })
         if i < #t.abilities then
             love.graphics.setColor(0.94, 0.82, 0.48, 0.12)
             love.graphics.line(bx + 50, ry + rowH - 2, bx + bw - 16, ry + rowH - 2)

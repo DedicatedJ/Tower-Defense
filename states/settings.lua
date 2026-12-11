@@ -175,6 +175,9 @@ local function rowDefs(tab, self)
         }, 62
     elseif tab == "accessibility" then
         return {
+            { id = "textSize", kind = "seg", label = "Text size", note = "Grows reading text; titles and labels stay put",
+              options = { { value = "standard", label = "Standard" }, { value = "large", label = "Large" },
+                          { value = "largest", label = "Largest" } } },
             { id = "colorVision", kind = "stepper", label = "Color vision", note = "Recolors health, range and placement",
               swatches = true, h = 112, width = 250,
               options = { { value = "standard", label = "Standard" }, { value = "deutan", label = "Red-green (deutan)" },
@@ -217,6 +220,7 @@ function SettingsState:init() end
 function SettingsState:enter(previous)
     self.previousState = previous
     self.snapshot = Prefs.snapshot()
+    self.openTextSize = Prefs.get("textSize")
     self.resOptions = resolutionOptions()
     self.t = 0
     self.listening = nil
@@ -554,6 +558,11 @@ function SettingsState:cancel()
     self.listening = nil
     Sfx.play("back")
     Gamestate.pop()
+    -- The screen underneath measured its text at the old size: lay it out again
+    local prev = self.previousState
+    if Prefs.get("textSize") ~= self.openTextSize and prev and prev.resize then
+        prev:resize(love.graphics.getDimensions())
+    end
 end
 
 function SettingsState:startListening(actionId)

@@ -20,7 +20,7 @@ Prefs.groups = {
     display = { "windowMode", "resolution", "uiScale", "frameCap", "vsync", "pauseOnFocusLoss" },
     audio = { "masterVolume", "musicVolume", "effectsVolume", "interfaceVolume", "muteInBackground" },
     controls = { "keybinds" },
-    accessibility = { "colorVision", "reduceMotion", "showBuildGrid", "holdToSell", "focusOutline" },
+    accessibility = { "textSize", "colorVision", "reduceMotion", "showBuildGrid", "holdToSell", "focusOutline" },
     gameplay = { "autoCallWaves", "showTutorial" },
 }
 
@@ -41,6 +41,7 @@ Prefs.defaults = {
     -- controls (filled by systems/input.lua defaults when empty)
     keybinds = {},
     -- accessibility
+    textSize = "standard",        -- standard | large | largest (Theme.font grows small text)
     colorVision = "standard",     -- standard | deutan | protan | tritan
     reduceMotion = false,
     showBuildGrid = false,

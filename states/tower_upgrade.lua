@@ -413,7 +413,7 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
     Theme.print(rank, tx, d.y + 88, Theme.font("italic", 16))
     Theme.setColor(BODY)
     for i = 1, math.min(#(tower.descLines or {}), 2) do
-        Theme.print(tower.descLines[i], tx, d.y + 114 + (i - 1) * 20, Theme.font("italic", 16))
+        Theme.print(tower.descLines[i], tx, d.y + 114 + (i - 1) * Theme.pitch(20, 16), Theme.font("italic", 16))
     end
 
     -- Current stats, with the next tier's change

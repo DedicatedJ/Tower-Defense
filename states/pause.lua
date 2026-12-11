@@ -123,8 +123,11 @@ function PauseState:resume()
     self:layout()
 end
 
-function PauseState:resize()
+function PauseState:resize(w, h)
     self:layout()
+    -- the battle underneath lays out its HUD text too
+    local g = self.previousState
+    if g and g.resize then g:resize(w, h) end
 end
 
 function PauseState:update(dt)

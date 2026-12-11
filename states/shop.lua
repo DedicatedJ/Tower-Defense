@@ -402,16 +402,15 @@ function ShopState:drawSoonCard(item, r)
     Theme.printTracked((item.name or "?"):upper(), cx, r.y + 140, Theme.font("caps", 17), 1.2, "center")
     local descFont = Theme.font("italic", 16)
     Theme.setColor(BODY, 0.6)
-    for i = 1, math.min(#(item.descLines or {}), 3) do
-        Theme.print(item.descLines[i], cx, r.y + 170 + (i - 1) * 20, descFont, "center")
-    end
+    Theme.printLines(item.descLines or {}, cx, r.y + 168, descFont,
+        { size = 16, pitch = 20, align = "center", maxLines = 3, room = 72, width = r.width - 40 })
 
     Theme.divider(cx, r.y + 248, 90, { 0.83, 0.67, 0.31, 0.3 })
     Theme.setColor(Theme.colors.textMuted)
     Theme.printTracked("COMING SOON", cx, r.y + 272, Theme.font("capsSemi", 13), 2.4, "center")
     local reasonFont = Theme.font("italic", 15)
     for i, line in ipairs(Theme.wrap(SOON_CATEGORIES[item.category] or "Arrives in a later update", reasonFont, r.width - 48)) do
-        Theme.print(line, cx, r.y + 298 + (i - 1) * 19, reasonFont, "center")
+        Theme.print(line, cx, r.y + 298 + (i - 1) * Theme.pitch(19, 15), reasonFont, "center")
     end
 
     Theme.soonSeal(r.x + r.width - 10, r.y + 10, 19)
@@ -475,9 +474,8 @@ function ShopState:drawCard(item, r, hover, buyHover)
     Theme.printTracked((item.name or "?"):upper(), cx, r.y + 140, Theme.font("caps", 17), 1.2, "center")
     local descFont = Theme.font("italic", 16)
     Theme.setColor(BODY)
-    for i = 1, math.min(#(item.descLines or {}), 3) do
-        Theme.print(item.descLines[i], cx, r.y + 170 + (i - 1) * 20, descFont, "center")
-    end
+    Theme.printLines(item.descLines or {}, cx, r.y + 168, descFont,
+        { size = 16, pitch = 20, align = "center", maxLines = 3, room = 72, width = r.width - 40 })
 
     -- Price
     Theme.divider(cx, r.y + 248, 90, { 0.83, 0.67, 0.31, 0.55 })

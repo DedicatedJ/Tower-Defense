@@ -100,7 +100,61 @@ function Theme.setFontScale(s)
     Theme.fontScale = math.ceil(s * 4) / 4
 end
 
-function Theme.font(kind, size)
+-- Text size setting: how much reading text grows. Only the EB Garamond
+-- kinds (body, italic, medium) grow; Cinzel caps are short labels sized to
+-- their pills and buttons and stay put. Text at 16 px and below grows by
+-- the full amount, 30 px and up not at all, in between on a slope.
+local READING = { body = true, italic = true, medium = true }
+Theme.TEXT_SCALES = { standard = 1, large = 1.15, largest = 1.3 }
+
+function Theme.textScale()
+    local Prefs = package.loaded['systems.prefs']
+    local v = Prefs and Prefs.get("textSize")
+    return Theme.TEXT_SCALES[v] or 1
+end
+
+-- Size Theme.font will use for a design size under the text size setting.
+function Theme.textSize(size)
+    local k = Theme.textScale()
+    if k == 1 then return size end
+    local t = math.max(0, math.min(1, (30 - size) / 14))
+    return math.floor(size * (1 + (k - 1) * t) + 0.5)
+end
+
+-- Line pitch for reading text set by hand: `base` is the pitch at the
+-- Standard setting for a font of nominal `size`; it grows with the font.
+function Theme.pitch(base, size)
+    return math.floor(base * Theme.textSize(size) / size + 0.5)
+end
+
+-- Print wrapped lines of reading text. opts: size (nominal font size, for
+-- the pitch), pitch (pitch at Standard), align, maxLines, room (height the
+-- block may use), width (for the ellipsis when lines are cut). Under a
+-- larger text size the pitch tightens toward the font height before any
+-- line is dropped; a cut block ends in "...". Returns the height used.
+function Theme.printLines(lines, x, y, font, opts)
+    opts = opts or {}
+    local fh = font:getHeight()
+    local pitch = opts.pitch and opts.size and Theme.pitch(opts.pitch, opts.size) or opts.pitch or fh
+    local n = math.min(#lines, opts.maxLines or #lines)
+    local room = opts.room
+    if room and n > 1 and (n - 1) * pitch + fh > room then
+        pitch = math.max(math.floor(fh * 0.82), math.floor((room - fh) / (n - 1)))
+        while n > 1 and (n - 1) * pitch + fh > room do n = n - 1 end
+    end
+    for i = 1, n do
+        local line = lines[i]
+        if i == n and n < #lines and opts.width then
+            line = Theme.ellipsize(line .. " " .. lines[i + 1], font, opts.width)
+        end
+        Theme.print(line, x, y + (i - 1) * pitch, font, opts.align)
+    end
+    return n > 0 and ((n - 1) * pitch + fh) or 0
+end
+
+-- opts.fixed: ignore the text size setting (text inside fixed-size marks).
+function Theme.font(kind, size, opts)
+    if READING[kind] and not (opts and opts.fixed) then size = Theme.textSize(size) end
     local dpi = Theme.fontScale or 1
     local key = kind .. ":" .. size .. "@" .. dpi
     if not fontCache[key] then
@@ -388,7 +442,7 @@ function Theme.giltButton(rect, label, opts)
         local ty = y + (h - total) / 2
         Theme.printTracked(label:upper(), x + w / 2, ty, font, size * 0.12, "center")
         love.graphics.setColor(0.29, 0.2, 0.06, alpha)
-        Theme.print(opts.sub, x + w / 2, ty + font:getHeight() - 4, subFont, "center")
+        Theme.print(Theme.ellipsize(opts.sub, subFont, w - 24), x + w / 2, ty + font:getHeight() - 4, subFont, "center")
     else
         Theme.printTracked(label:upper(), x + w / 2, y + (h - font:getHeight()) / 2, font, size * 0.12, "center")
     end
@@ -935,7 +989,7 @@ end
 -- Cinzel has old-style digits ("1" reads as "I"), so keycap labels with
 -- numbers use EB Garamond Medium a size up.
 local function keycapFont(label, size)
-    if label:find("%d") then return Theme.font("medium", (size or 10) + 2) end
+    if label:find("%d") then return Theme.font("medium", (size or 10) + 2, { fixed = true }) end
     return Theme.font("caps", size or 10)
 end
 
@@ -943,7 +997,7 @@ end
 -- as letters ("Player1" -> "PLAYERI"), so text with digits gets EB Garamond
 -- Medium a size up.
 function Theme.capsFontFor(text, size)
-    if tostring(text):find("%d") then return Theme.font("medium", size + 2) end
+    if tostring(text):find("%d") then return Theme.font("medium", size + 2, { fixed = true }) end
     return Theme.font("caps", size)
 end
 

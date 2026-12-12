@@ -285,6 +285,9 @@ end
 ------------------------------------------------------------------------
 
 function GameState:initUI()
+    -- each battle starts with the whole map in view
+    self.zoom, self.zoomFocus = 1, nil
+    self.touches, self.pinch, self.pinchEnded = nil, nil, nil
     self.layoutKey = nil
     self:refreshLayout()
     self.ui.draw = function() self:drawHUD() end
@@ -341,16 +344,164 @@ function GameState:refreshLayout(force)
     self.view = {
         s = s, ox = ox, oy = oy,
         fieldX = fsx, fieldY = fsy, fieldW = fsw, fieldH = fsh,
-        mapScale = ms,
+        baseScale = ms, mapScale = ms,
         mapX = fsx + (fsw - mapW * ms) / 2,
         mapY = fsy + (fsh - mapH * ms) / 2,
         mapW = mapW, mapH = mapH,
     }
+    -- Fit chip: bottom-right of the field while zoomed in (the training
+    -- coach card can sit top-right)
+    self.ui.zoomFit = { x = field.x + field.width - 12 - 98, y = field.y + field.height - 12 - 28, width = 98, height = 28 }
+    self:applyZoom()
+end
+
+------------------------------------------------------------------------
+-- Zoom: pinch (touch) or the wheel (mouse) zooms the field around a
+-- point; the Fit chip goes back. self.zoom is 1 (the whole map fits) to
+-- ZOOM_MAX; self.zoomFocus is the world point at the field center.
+------------------------------------------------------------------------
+
+GameState.ZOOM_MAX = 2.5
+
+function GameState:applyZoom()
+    local v = self.view
+    local z = self.zoom or 1
+    local ms = v.baseScale * z
+    local mw, mh = v.mapW * ms, v.mapH * ms
+    local f = self.zoomFocus or { x = v.mapW / 2, y = v.mapH / 2 }
+    local function axis(origin, size, len, c)
+        if len <= size then return origin + (size - len) / 2 end
+        return math.max(origin + size - len, math.min(origin, origin + size / 2 - c * ms))
+    end
+    v.mapScale = ms
+    v.mapX = axis(v.fieldX, v.fieldW, mw, f.x)
+    v.mapY = axis(v.fieldY, v.fieldH, mh, f.y)
+    -- keep the focus where the clamp left it, so panning past an edge stops there
+    if z > 1 then
+        self.zoomFocus = { x = (v.fieldX + v.fieldW / 2 - v.mapX) / ms, y = (v.fieldY + v.fieldH / 2 - v.mapY) / ms }
+    end
     -- Old field name kept for callers: the map plate in design space
     self.ui.map = {
-        x = (self.view.mapX - ox) / s, y = (self.view.mapY - oy) / s,
-        width = mapW * ms / s, height = mapH * ms / s,
+        x = (v.mapX - v.ox) / v.s, y = (v.mapY - v.oy) / v.s,
+        width = mw / v.s, height = mh / v.s,
     }
+end
+
+function GameState:zoomed()
+    return (self.zoom or 1) > 1.001
+end
+
+-- Zoom to z keeping the world point under screen point (px, py) in place
+function GameState:zoomAt(px, py, z)
+    local v = self.view
+    z = math.max(1, math.min(GameState.ZOOM_MAX, z))
+    local wx, wy = self:screenToWorld(px, py)
+    local ms = v.baseScale * z
+    self.zoom = z
+    self.zoomFocus = { x = wx + (v.fieldX + v.fieldW / 2 - px) / ms, y = wy + (v.fieldY + v.fieldH / 2 - py) / ms }
+    if z <= 1.001 then self.zoom, self.zoomFocus = 1, nil end
+    self:applyZoom()
+end
+
+-- Move the view by a screen offset (the fingers' midpoint moved by dx, dy)
+function GameState:panBy(dx, dy)
+    if not self:zoomed() then return end
+    local f, ms = self.zoomFocus, self.view.mapScale
+    self.zoomFocus = { x = f.x - dx / ms, y = f.y - dy / ms }
+    self:applyZoom()
+end
+
+function GameState:resetZoom()
+    self.zoom, self.zoomFocus = 1, nil
+    self:applyZoom()
+end
+
+-- Pan just enough that world point (x, y) sits inside the field with a margin
+function GameState:keepInView(x, y)
+    if not self:zoomed() then return end
+    local v = self.view
+    local sx, sy = self:worldToScreen(x, y)
+    local m = 48 * v.s
+    local dx = math.max(0, v.fieldX + m - sx) - math.max(0, sx - (v.fieldX + v.fieldW - m))
+    local dy = math.max(0, v.fieldY + m - sy) - math.max(0, sy - (v.fieldY + v.fieldH - m))
+    if dx ~= 0 or dy ~= 0 then self:panBy(dx, dy) end
+end
+
+function GameState:wheelmoved(_, wy)
+    if wy == 0 or self.isGameOver or self.showKeys then return end
+    self:refreshLayout()
+    local mx, my = love.mouse.getPosition()
+    local dx, dy = Theme.toDesign(mx, my)
+    if not self:pointInRect(dx, dy, self.ui.field) then return end
+    self:zoomAt(mx, my, (self.zoom or 1) * (1.15 ^ wy))
+end
+
+-- Two fingers on the field pinch-zoom and pan. While they are down, the
+-- mouse events the system makes from the first finger are ignored.
+function GameState:touchpressed(id, x, y)
+    if id == nil then return end
+    self.touches = self.touches or {}
+    -- drop fingers the system no longer reports (a release lost to another
+    -- screen), so a stale finger never turns the next tap into a pinch
+    local active = love.touch and love.touch.getTouches and love.touch.getTouches() or {}
+    if #active > 0 then
+        local live = {}
+        for _, t in ipairs(active) do live[t] = true end
+        for tid in pairs(self.touches) do
+            if not live[tid] then self.touches[tid] = nil end
+        end
+    end
+    self.touches[id] = { x = x, y = y }
+    local ids = {}
+    for tid in pairs(self.touches) do ids[#ids + 1] = tid end
+    if #ids == 2 and not self.pinch and not self.isGameOver and not self.showKeys then
+        self:refreshLayout()
+        local a, b = self.touches[ids[1]], self.touches[ids[2]]
+        local ax, ay = Theme.toDesign(a.x, a.y)
+        local bx, by = Theme.toDesign(b.x, b.y)
+        if self:pointInRect(ax, ay, self.ui.field) and self:pointInRect(bx, by, self.ui.field) then
+            local d = math.max(1, math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2))
+            self.pinch = { a = ids[1], b = ids[2], dist = d, zoom = self.zoom or 1,
+                mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 }
+            -- the first finger's tap aimed a tower spot; a pinch is not a tap
+            self.touchAim = nil
+            self.hold = nil
+        end
+    end
+end
+
+function GameState:touchmoved(id, x, y)
+    if not (self.touches and self.touches[id]) then return end
+    self.touches[id].x, self.touches[id].y = x, y
+    local p = self.pinch
+    if not p then return end
+    local a, b = self.touches[p.a], self.touches[p.b]
+    if not (a and b) then return end
+    local d = math.max(1, math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2))
+    local mx, my = (a.x + b.x) / 2, (a.y + b.y) / 2
+    -- the world point under the old midpoint follows the fingers
+    self:zoomAt(p.mx, p.my, p.zoom * d / p.dist)
+    self:panBy(mx - p.mx, my - p.my)
+    p.mx, p.my = mx, my
+end
+
+function GameState:touchreleased(id)
+    if self.touches then self.touches[id] = nil end
+    if self.pinch and (id == self.pinch.a or id == self.pinch.b) then
+        self.pinch = nil
+        self.pinchEnded = true -- until every finger is up
+    end
+    if not (self.touches and next(self.touches)) then self.pinchEnded = nil end
+end
+
+-- Back from pause or another screen: fingers that went down there are not ours
+function GameState:resume()
+    self.touches, self.pinch, self.pinchEnded = nil, nil, nil
+end
+
+-- True while a pinch owns the fingers (mouse events from them are skipped)
+function GameState:gesturing()
+    return self.pinch ~= nil or self.pinchEnded == true
 end
 
 function GameState:resize()
@@ -419,6 +570,7 @@ function GameState:movePadCursor(x, y)
     local ts = self.tileSize
     self.padCursor.x = math.max(2, math.min(#self.grid[1] * ts - 2, x))
     self.padCursor.y = math.max(2, math.min(#self.grid * ts - 2, y))
+    self:keepInView(self.padCursor.x, self.padCursor.y)
 end
 
 -- Sticks and triggers are axes: poll them (real time, not game speed)
@@ -643,6 +795,7 @@ end
 
 function GameState:drawHUD()
     self:drawTopBar()
+    self:drawZoomChip()
     self:drawArmory()
     self:drawInfoCard()
     self:drawHeroPlate()
@@ -650,6 +803,35 @@ function GameState:drawHUD()
     self:drawBanner()
     self:drawErrorMessages()
     self:drawDeedToast()
+end
+
+-- While zoomed in: the zoom level and a Fit chip that shows the whole map
+function GameState:drawZoomChip()
+    if not self:zoomed() then return end
+    local r = self.ui.zoomFit
+    local mx, my = Theme.toDesign(love.mouse.getPosition())
+    local hover = self:pointInRect(mx, my, r)
+    Theme.glass(r.x, r.y, r.width, r.height, r.height / 2)
+    if hover then
+        Theme.outline(r.x, r.y, r.width, r.height, r.height / 2, Theme.colors.goldLight, 1.5)
+    end
+    -- four corner ticks: "fit to frame"
+    local cx, cy, k = r.x + 18, r.y + r.height / 2, 6
+    Theme.setColor(Theme.colors.goldLight)
+    love.graphics.setLineWidth(1.5)
+    for _, d in ipairs({ { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }) do
+        local x, y = cx + d[1] * k, cy + d[2] * k
+        love.graphics.line(x, y - d[2] * 3, x, y, x - d[1] * 3, y)
+    end
+    love.graphics.setLineWidth(1)
+    Theme.setColor(Theme.colors.text)
+    local f = Theme.font("capsSemi", 11)
+    Theme.printTracked("FIT", r.x + 32, cy - f:getHeight() / 2, f, 1.6)
+    -- the zoom level, on the right
+    Theme.setColor(Theme.colors.textMuted)
+    local zf = Theme.font("medium", 13, { fixed = true })
+    Theme.print(string.format("%.1f\195\151", self.zoom), r.x + r.width - 12, cy - zf:getHeight() / 2 - 1, zf, "right")
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 function GameState:drawTopBar()
@@ -1707,6 +1889,7 @@ end
 
 function GameState:mousepressed(x, y, button)
     self:refreshLayout()
+    if self:gesturing() then return end
     local dx, dy = Theme.toDesign(x, y)
 
     if self.isGameOver then
@@ -1743,6 +1926,12 @@ function GameState:mousepressed(x, y, button)
     if self:pointInRect(dx, dy, self.ui.pause) then
         Sfx.play("click")
         self:pauseGame()
+        return
+    end
+
+    if self:zoomed() and self:pointInRect(dx, dy, self.ui.zoomFit) then
+        Sfx.play("click")
+        self:resetZoom()
         return
     end
 
@@ -1864,6 +2053,7 @@ function GameState:mousepressed(x, y, button)
 end
 
 function GameState:mousereleased(x, y, button)
+    if self:gesturing() then return end
     if button == 1 and self.hold and self.hold.source == "mouse" then
         self.hold = nil
     end
@@ -2607,12 +2797,23 @@ function GameState:draw()
 
     -- Map (world) layer. Figures are not clipped, so flyers on the top row
     -- can rise over the frame.
-    love.graphics.push()
-    love.graphics.translate(v.mapX, v.mapY)
-    love.graphics.scale(v.mapScale, v.mapScale)
-    Theme.setFontScale(v.mapScale)
-    self:drawWorld()
-    love.graphics.pop()
+    local function world()
+        love.graphics.push()
+        love.graphics.translate(v.mapX, v.mapY)
+        love.graphics.scale(v.mapScale, v.mapScale)
+        Theme.setFontScale(v.mapScale)
+        self:drawWorld()
+        love.graphics.pop()
+    end
+    if self:zoomed() then
+        -- zoomed in, the map runs past the frame: keep it inside
+        local r = 14 * v.s
+        Theme.withMask(function()
+            love.graphics.rectangle("fill", v.fieldX, v.fieldY, v.fieldW, v.fieldH, r, r, 32)
+        end, world)
+    else
+        world()
+    end
 
     -- Bounty coins fly to the purse (screen space)
     local s = v.s
@@ -3204,6 +3405,7 @@ function GameState:keyHelpRows()
         { Input.label("pause"), "Cancel, then pause", "B; Start pauses" },
         { Input.label("keyHelp"), "Show or hide this card", Input.padLabel("keyHelp") },
         { "Mouse", "Aim on the field", "Left stick" },
+        { "Wheel", "Zoom the field; on touch, pinch", "" },
     }
 end
 

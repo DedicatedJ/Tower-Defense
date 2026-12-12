@@ -35,6 +35,7 @@ Run.RUNS = {
     { "gamepad", "gamepad" },
     { "guide", "guide" },
     { "theme", "theme" },
+    { "zoom", "zoom" },
 }
 -- Only when named
 Run.EXTRA = {

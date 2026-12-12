@@ -31,7 +31,7 @@ header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-be
 h1{font:700 clamp(1.6rem,4vw,2.3rem)/1.05 var(--display);letter-spacing:.03em;margin:0;color:#fbe7a6;text-wrap:balance}
 .tag{margin:0;color:var(--muted);font-style:italic}
 .stage{position:relative;width:min(100%,calc((100vh - 120px)*4/3));margin:0 auto;aspect-ratio:4/3;background:#000;border:1px solid var(--edge);border-radius:8px;overflow:hidden;box-shadow:0 10px 40px #0009}
-#canvas{display:block;width:100%;height:100%;outline:none}
+#canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
 .overlay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;
   background:radial-gradient(ellipse at center,rgba(40,31,22,.9),rgba(12,9,6,.97))}
 .overlay h2{font:700 clamp(1.3rem,3.5vw,2rem) var(--display);margin:0;letter-spacing:.04em;color:#fbe7a6}
@@ -86,6 +86,7 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
         <tr><td>Champion abilities</td><td><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd>, or click the orbs</td></tr>
         <tr><td>Repair Kit, Freeze Potion</td><td><kbd>R</kbd> <kbd>T</kbd>, or the Satchel (buy them with crowns in the shop)</td></tr>
         <tr><td>Call the next wave</td><td><kbd>Space</kbd> or the wave button</td></tr>
+        <tr><td>Zoom the field</td><td>Mouse wheel over the field, or pinch with two fingers; the Fit chip shows the whole map again</td></tr>
         <tr><td>Game speed</td><td><kbd>F</kbd> or the 1&times; 2&times; 3&times; buttons</td></tr>
         <tr><td>Next tower on the map</td><td><kbd>Tab</kbd></td></tr>
         <tr><td>Cancel, then pause</td><td><kbd>Esc</kbd></td></tr>

@@ -124,7 +124,6 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 - Unused Higgsfield art waiting on features: archangel portrait (no archangel hero), holy shrine tower (no holy tower type), angel walk sheet (no angel unit). See `art/manifest.md`.
 - Shop item icons `assets/items/*.png` (the shop draws glyphs instead and will use the files automatically if added).
 - Tutorial images `sprites/ui/tutorial/tutorial_N.png` (optional overrides; pages draw their own illustrations).
-- Audio files listed in 5.4.
 
 **On disk but unused**
 
@@ -203,7 +202,8 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 ## Touch
 
 - **Fixed.** Tower placement on touch screens: the first tap on the field aims (ghost tower, range ring, cost or the reason it cannot be built), a second tap on the same cell builds, a tap elsewhere moves the aim. Mouse play is unchanged. `Input.touch` (systems/input.lua) records that the last press came from a finger; the info card and placement label switch to tap wording.
-- Not done: pinch zoom, and hover-only details elsewhere (menu tooltips) have no touch equivalent.
+- **Fixed.** Field zoom: two fingers pinch-zoom (1x to 2.5x) around their midpoint and pan as they move; the mouse wheel zooms at the cursor. While zoomed, a Fit chip (bottom-right of the field, with the zoom level) shows the whole map, the world layer is masked to the field frame, and the gamepad cursor pans the view to stay inside it. `GameState:applyZoom`, `zoomAt`, `panBy`, `keepInView`; `main.lua` forwards `love.touch*`. Mouse events from a pinching finger are ignored, and fingers the system no longer reports are dropped. Every battle starts fitted. The web page sets `touch-action: none` on the canvas so a pinch zooms the field, not the page. Tests: `tests/zoom.lua`.
+- Not done: hover-only details elsewhere (menu tooltips) have no touch equivalent.
 
 ## Already fixed in this branch (do not redo)
 

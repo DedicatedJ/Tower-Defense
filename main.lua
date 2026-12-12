@@ -190,9 +190,22 @@ function love.mousepressed(x, y, button, istouch)
     end
 end
 
--- Fingers also arrive as mouse presses; this only records the device
-function love.touchpressed()
+-- Fingers also arrive as mouse presses (the first finger); the touch
+-- events go to states that read several fingers (battle pinch zoom)
+function love.touchpressed(id, x, y)
     Input.noteTouch()
+    local st = Gamestate.current()
+    if st and st.touchpressed then st:touchpressed(id, x, y) end
+end
+
+function love.touchmoved(id, x, y)
+    local st = Gamestate.current()
+    if st and st.touchmoved then st:touchmoved(id, x, y) end
+end
+
+function love.touchreleased(id, x, y)
+    local st = Gamestate.current()
+    if st and st.touchreleased then st:touchreleased(id, x, y) end
 end
 
 function love.mousereleased(x, y, button)

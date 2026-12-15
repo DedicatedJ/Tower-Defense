@@ -29,6 +29,7 @@ Input.actions = {
     { id = "supply2",   name = "Use Freeze Potion",     key = "t",      pad = "D-pad Down" },
     { id = "upgrade",   name = "Upgrade tower",         key = "u",      pad = "X" },
     { id = "sell",      name = "Sell tower",            key = "s",      pad = "Y on a tower" },
+    { id = "aim",       name = "Change tower target",   key = "a",      pad = "LB / RB on a tower" },
     { id = "nextTower", name = "Next tower on the map", key = "tab",    pad = "Right stick" },
     { id = "keyHelp",   name = "Key reference",         key = "f1",     pad = "Back" },
     { id = "tower1",    name = "Armory slot 1",         key = "1",      pad = "LB / RB" },
@@ -42,7 +43,7 @@ Input.actions = {
 -- Short button names drawn in keycaps while a gamepad is in use
 Input.padCap = {
     pause = "Start", callWave = "Y", speed = "D-pad", ability1 = "LT", ability2 = "RT", ability3 = "RS",
-    hero = "LS", supply1 = "Up", supply2 = "Down", upgrade = "X", sell = "Y", nextTower = "R stick",
+    hero = "LS", supply1 = "Up", supply2 = "Down", upgrade = "X", sell = "Y", aim = "RB", nextTower = "R stick",
     keyHelp = "Back",
 }
 

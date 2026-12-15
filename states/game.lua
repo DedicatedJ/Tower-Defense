@@ -336,6 +336,7 @@ function GameState:refreshLayout(force)
     local info = self.ui.info
     self.ui.upgradeBtn = { x = info.x + info.width - 168, y = info.y + 16, width = 152, height = 40 }
     self.ui.sellBtn = { x = info.x + info.width - 168, y = info.y + 64, width = 152, height = 40 }
+    self.ui.aimBtn = { x = info.x + 186, y = info.y + 35, width = 76, height = 20 }
 
     -- Map transform: field rect in design -> screen, map fit inside it
     local fsx, fsy = ox + field.x * s, oy + field.y * s
@@ -533,7 +534,8 @@ end
 --
 --   left stick      move the cursor          A    act at the cursor (build,
 --   right stick     previous / next tower         select a tower, select or
---   LB / RB         armory slot back / next       send the champion)
+--   LB / RB         armory slot back / next;      send the champion)
+--                   on a tower, its target
 --   LT / RT / RS    abilities 1 / 2 / 3      B    cancel, then pause
 --   LS (click)      select the champion      X    upgrade the selected tower
 --   D-pad up/down   Repair Kit / Freeze      Y    call the wave; on a
@@ -663,10 +665,10 @@ function GameState:gamepadpressed(button)
         else
             Sfx.play("error")
         end
-    elseif button == "leftshoulder" then
-        self:cycleArmory(-1)
-    elseif button == "rightshoulder" then
-        self:cycleArmory(1)
+    elseif button == "leftshoulder" or button == "rightshoulder" then
+        local dir = button == "leftshoulder" and -1 or 1
+        -- on a selected tower the shoulders change its target instead
+        if self.selectedPlaced then self:cycleAim(dir) else self:cycleArmory(dir) end
     elseif button == "triggerleft" then
         self:castAbility(1)
     elseif button == "triggerright" then
@@ -1436,6 +1438,28 @@ function GameState:drawSelectedCard(card)
     Theme.print("Rank " .. Theme.roman(t.level or 1) .. " of " .. Theme.roman(#Tiers.get(t.id) + 1),
         tx, card.y + 36, Theme.font("italic", 15))
 
+    -- Target: who this tower shoots (click or the aim key to change)
+    local Tower = require("systems.tower")
+    local ab = self.ui.aimBtn
+    local hoverAim = self:isMouseOver(ab)
+    Theme.solid(ab.x, ab.y, ab.width, ab.height, ab.height / 2, { 0.54, 0.42, 0.2, hoverAim and 0.26 or 0.14 })
+    Theme.outline(ab.x, ab.y, ab.width, ab.height, ab.height / 2, { 0.42, 0.31, 0.2, 0.6 }, 1)
+    Theme.setColor(Theme.colors.ink)
+    local af = Theme.font("caps", 10)
+    Theme.printTracked((Tower.AIM_NAMES[t.aim or "first"] or "First"):upper(), ab.x + ab.width / 2,
+        ab.y + (ab.height - af:getHeight()) / 2, af, 1, "center")
+    Theme.keycap(Input.hint("aim"), ab.x + ab.width + 2, ab.y - 6, { light = true, align = "right", size = 9, height = 15, minWidth = 15 })
+    if hoverAim then
+        -- what the setting means, in a tag over the card
+        local tip = "Shoots " .. Tower.AIM_HELP[t.aim or "first"] .. ". Click to change."
+        local tf = Theme.font("body", 14)
+        local tw = tf:getWidth(tip) + 20
+        local tipX, tipY = ab.x - 10, card.y - 34
+        Theme.solid(tipX, tipY, tw, 26, 8, { 0.1, 0.07, 0.05, 0.92 })
+        Theme.setColor(Theme.colors.text)
+        Theme.print(tip, tipX + 10, tipY + (26 - tf:getHeight()) / 2, tf)
+    end
+
     -- stat chips
     local function round(v) return type(v) == "number" and tostring(math.floor(v + 0.5)) or "-" end
     local chips = {
@@ -1979,6 +2003,10 @@ function GameState:mousepressed(x, y, button)
             self:tryUpgrade()
             return
         end
+        if self:pointInRect(dx, dy, self.ui.aimBtn) then
+            self:cycleAim(1)
+            return
+        end
     end
 
     -- Hero plate: ability orbs cast, the portrait selects the champion
@@ -2131,6 +2159,8 @@ function GameState:keypressed(key)
         end
     elseif Input.is(key, "upgrade") then
         self:tryUpgrade()
+    elseif Input.is(key, "aim") then
+        self:cycleAim(1)
     elseif Input.is(key, "nextTower") then
         self:cycleTowers()
     elseif Input.is(key, "ability1") then
@@ -2196,6 +2226,23 @@ function GameState:cycleTowers()
     self.hold = nil
     self.selectedPlaced = self.towers[idx % #self.towers + 1]
     Sfx.play("select")
+end
+
+-- Step the selected tower's target: First, Last, Strongest, Closest
+function GameState:cycleAim(dir)
+    local t = self.selectedPlaced
+    if not t then
+        Sfx.play("error")
+        self:showError("Select a tower to change its target", "info")
+        return
+    end
+    local Tower = require("systems.tower")
+    local aims = Tower.AIMS
+    local i = 1
+    for k, a in ipairs(aims) do if a == (t.aim or "first") then i = k end end
+    t.aim = aims[(i - 1 + (dir or 1)) % #aims + 1]
+    self.stats.aimChanged = (self.stats.aimChanged or 0) + 1
+    Sfx.play("click")
 end
 
 function GameState:tryUpgrade()
@@ -2749,12 +2796,45 @@ function GameState:handleFoeEvents(enemy)
             else
                 enemy.breathTimer = 1 -- nothing in reach: look again in a second
             end
+        elseif ev.kind == "heal" then
+            -- mend every other living foe in reach, a share of its full health
+            local healed = 0
+            local r2 = ev.radius * ev.radius
+            for _, f in ipairs(self.enemies) do
+                if f ~= enemy and not f.dead and not f.reachedEnd and f.health < f.maxHealth
+                    and (f.x - enemy.x) ^ 2 + (f.y - enemy.y) ^ 2 <= r2 then
+                    local add = math.min(f.maxHealth - f.health, f.maxHealth * ev.amount)
+                    f.health = f.health + add
+                    healed = healed + add
+                end
+            end
+            self.raiseFx = self.raiseFx or {}
+            table.insert(self.raiseFx, { x = enemy.x, y = enemy.y, age = 0, radius = ev.radius,
+                color = { 0.45, 0.92, 0.85 } })
+            if healed > 0 then
+                self.stats.healed = (self.stats.healed or 0) + healed
+                if self.clock - (self.lastHealLabel or -10) > 0.8 then
+                    self.lastHealLabel = self.clock
+                    self.fx:label(enemy.x, enemy.y - 34, "MEND +" .. math.floor(healed + 0.5), Theme.hex("#7FE8D6"))
+                end
+            end
+        elseif ev.kind == "shieldBroken" then
+            self.fx:label(enemy.x, enemy.y - 34, "SHIELD BROKEN", Theme.hex("#FFD27A"))
+            Sfx.play("shot_heavy")
         elseif ev.kind == "enrage" then
             -- one label at a time when a pack of orcs rages together
             if self.clock - (self.lastRageLabel or -10) > 0.6 then
                 self.lastRageLabel = self.clock
                 self.fx:label(enemy.x, enemy.y - 34, "ENRAGED", Theme.hex("#FF8A6A"))
             end
+        end
+    end
+    -- Shield wall soaked a hit: say so, at most once a second
+    if (enemy.blocked or 0) > 0 then
+        enemy.blocked = 0
+        if self.clock - (enemy.blockShown or -10) > 1.0 then
+            enemy.blockShown = self.clock
+            self.fx:label(enemy.x, enemy.y - 34, "BLOCKED", Theme.hex("#D8DEE8"))
         end
     end
     -- Skeletons shrug off burns: say so, at most once a second and a half
@@ -3009,7 +3089,7 @@ local function drawRangeRing(cx, cy, r, strong)
     Theme.dashedCircle(cx, cy, r, 1.5, 6, 2)
 end
 
--- Dragons fly straight from an entrance to the keep. While one is in the
+-- Flyers (dragons, banshees) go straight from an entrance to the keep. While one is in the
 -- field, queued, or due in the next wave, its line is drawn as a warning.
 function GameState:dragonLines()
     local Enemy = require("systems.enemy")
@@ -3047,7 +3127,7 @@ function GameState:drawFlightLines()
             -- tag at the middle of the line, kept inside the map
             local mapW = #self.grid[1] * ts
             local mx, my = math.max(70, math.min(mapW - 70, sx + dx * 0.5)), sy + dy * 0.5
-            Fx.tag("DRAGON FLIGHT", mx, my - 9, Theme.hex("#FFB49A"))
+            Fx.tag("FLIGHT LINE", mx, my - 9, Theme.hex("#FFB49A"))
         end
     end
     love.graphics.setColor(1, 1, 1, 1)
@@ -3056,8 +3136,9 @@ end
 function GameState:drawRaiseFx()
     for _, r in ipairs(self.raiseFx or {}) do
         local t = r.age / 0.8
-        local rad = 10 + 26 * t
-        love.graphics.setColor(0.62, 0.95, 0.55, 0.5 * (1 - t))
+        local rad = (r.radius or 36) * (0.28 + 0.72 * t)
+        local c = r.color or { 0.62, 0.95, 0.55 }
+        love.graphics.setColor(c[1], c[2], c[3], 0.5 * (1 - t))
         love.graphics.setLineWidth(3)
         love.graphics.ellipse("line", r.x, r.y + 10, rad, rad * 0.45, 32)
         love.graphics.setLineWidth(1)
@@ -3385,6 +3466,7 @@ function GameState:keyHelpRows()
         { Input.label("hero"), "Select champion, then click to move", Input.padLabel("hero") },
         { Input.label("supply1") .. " " .. Input.label("supply2"), "Use Repair Kit, Freeze Potion", "D-pad Up / Down" },
         { Input.label("upgrade"), "Upgrade selected tower", Input.padLabel("upgrade") },
+        { Input.label("aim"), "Change the selected tower's target", Input.padLabel("aim") },
         { Input.label("sell"), Prefs.get("holdToSell") and "Sell selected tower (hold)" or "Sell selected tower", Input.padLabel("sell") },
         { Input.label("speed"), "Cycle speed 1×, 2×, 3×", Input.padLabel("speed") },
         { Input.label("callWave"), "Call next wave early", Input.padLabel("callWave") },

@@ -128,6 +128,36 @@ A.enemies = {
                   "One dominant color: ember orange.",
       gear = "No gear.",
       notCarried = "No hood, no clothing, no human body. It is a four-legged winged dragon." },
+    -- Batch A (docs/ROADMAP.md), generated 2026-12-15 with the zombie runtime
+    -- sheet as image 1; see art/manifest.md for the jobs.
+    { id = "enemy_banshee", file = "sprites/enemies/banshee.png",
+      name = "banshee",
+      character = "A floating female ghost with long streaming silver-white hair, a pale blue-white translucent " ..
+                  "body and hollow glowing pale cyan eyes. Her body ends in a long tattered wisp instead of legs; " ..
+                  "she hovers above the ground. In each row the three frames are hair and robe swept back, level, " ..
+                  "swept forward, instead of footsteps. One dominant color: pale ghostly blue-white.",
+      gear = "A long tattered grey-blue funeral shroud.",
+      notCarried = "No hood, no brown tunic, no green skin, no feet." },
+    { id = "enemy_goblin", file = "sprites/enemies/goblin.png",
+      name = "goblin skirmisher",
+      character = "A small, wiry, quick goblin with mustard-yellow skin, huge pointed ears, a long nose and a sly " ..
+                  "grin, a little shorter than the zombie, leaning forward as if running. One dominant color: mustard yellow.",
+      gear = "A rust-red bandana, a patched leather vest, bare feet and a curved iron dagger in each hand.",
+      notCarried = "No hood, no tunic, no green skin." },
+    { id = "enemy_shaman", file = "sprites/enemies/shaman.png",
+      name = "orc shaman",
+      character = "An old, stooped orc with rust-red skin, small tusks and white braided hair, a little taller than " ..
+                  "the zombie. One dominant color: teal, from his cloak and the glow.",
+      gear = "A teal feathered hide cloak over the shoulders, a bone necklace, a leather kilt and a gnarled wooden " ..
+             "staff in his right hand topped with a ram skull and a soft teal-green glow.",
+      notCarried = "No hood, no brown tunic, no green skin." },
+    { id = "enemy_troll", file = "sprites/enemies/troll.png",
+      name = "troll bulwark",
+      character = "A huge hulking troll with slate blue-grey skin, a heavy brow, a big underbite with two tusks and " ..
+                  "long arms, taller and much wider than the zombie. One dominant color: slate blue-grey.",
+      gear = "A huge rectangular wooden tower shield bound with dark iron bands held in front on its left arm, iron " ..
+             "shoulder plates and a hide loincloth.",
+      notCarried = "No hood, no tunic, no green skin." },
 }
 
 ------------------------------------------------------------------------

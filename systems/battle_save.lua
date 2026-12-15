@@ -90,6 +90,7 @@ function BattleSave.snapshot(g)
         snap.towers[#snap.towers + 1] = {
             id = t.id, x = t.gridX, y = t.gridY, rank = t.level or 1,
             invested = t.invested, kills = t.kills or 0,
+            aim = (t.aim and t.aim ~= "first") and t.aim or nil,
             scorched = t.scorched and round(t.scorched, 2) or nil,
             attackTimer = round(math.max(0, t.attackTimer or 0), 3),
         }
@@ -107,6 +108,8 @@ function BattleSave.snapshot(g)
                 enraged = e.enraged or nil,
                 summoned = e.summoned, summonTimer = e.summonTimer and round(e.summonTimer, 2),
                 breathTimer = e.breathTimer and round(e.breathTimer, 2),
+                healTimer = e.healTimer and round(e.healTimer, 2),
+                shield = e.shield,
             }
         end
     end
@@ -151,6 +154,7 @@ function BattleSave.restore(g, snap)
             local t = Tower.create(s.id, s.x, s.y, g.tileSize)
             if t then
                 t.kills = s.kills or 0
+                if s.aim then t.aim = s.aim end
                 t.invested = s.invested or g.towerData[s.id].cost
                 g:applyTowerBonuses(t)
                 for r = 2, (s.rank or 1) do
@@ -184,6 +188,8 @@ function BattleSave.restore(g, snap)
                 if s.summoned then e.summoned = s.summoned end
                 if s.summonTimer then e.summonTimer = s.summonTimer end
                 if s.breathTimer then e.breathTimer = s.breathTimer end
+                if s.healTimer then e.healTimer = s.healTimer end
+                if s.shield then e.shield = s.shield end
             end
         end
     end

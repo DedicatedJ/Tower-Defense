@@ -75,7 +75,8 @@ Enemy.ANIM_BASE_SPEED = 40              -- px/s the frame time was tuned for
 Enemy.FOOT_OFFSET = 10                  -- feet sit this far below the cell center
 Enemy.HOVER_HEIGHT = 22                 -- flyers' body center above their ground point
 -- On-map figure height in pixels, per enemy type (scale is data, per asset)
-Enemy.DRAW_HEIGHT = { default = 40, zombie = 40, skeleton = 40, orc = 46, necromancer = 44, dragon = 56 }
+Enemy.DRAW_HEIGHT = { default = 40, zombie = 40, skeleton = 40, orc = 46, necromancer = 44, dragon = 56,
+    banshee = 46, goblin = 34, shaman = 44, troll = 54 }
 
 -- Damage kinds: physical (arrows, bolts, cannon and bombard shot) and magic
 -- (every other tower). Champions' damage ignores both resistances.
@@ -94,7 +95,11 @@ function Enemy.powers(typeId)
     local function pct(v) return math.floor(v * 100 + 0.5) .. "%" end
     if t.flying then out[#out + 1] = { name = "Flies", short = "flies straight to the keep", text = "Takes a straight line over the field to the keep" } end
     if t.armor then out[#out + 1] = { name = "Armored", short = "shrugs off arrows, bolts and shot", text = "Arrows, bolts and shot deal " .. pct(t.armor) .. " less" } end
-    if t.magicResist then out[#out + 1] = { name = "Scaled", short = "resists magic", text = "Magic deals " .. pct(t.magicResist) .. " less" } end
+    if t.magicResist then
+        -- warded foes resist by spellcraft, dragons by their scales
+        local n = t.wardName or "Warded"
+        out[#out + 1] = { name = n, short = "resists magic", text = "Magic deals " .. pct(t.magicResist) .. " less" }
+    end
     if t.dotImmune then out[#out + 1] = { name = "Bloodless", short = "is immune to burns and blight", text = "Burns, rot and blight do nothing" } end
     if t.enrage then
         out[#out + 1] = { name = "Enrage", short = "runs faster when badly hurt", text = "Below " .. pct(t.enrage.at) .. " health, runs " .. pct(t.enrage.speed - 1) .. " faster" }
@@ -103,6 +108,13 @@ function Enemy.powers(typeId)
         local s = t.summon
         local name = (Enemy.types[s.type] and Enemy.types[s.type].name or s.type):lower()
         out[#out + 1] = { name = "Raise dead", short = "raises zombies as it walks", text = "Raises " .. s.count .. " " .. name .. "s every " .. s.every .. "s as it walks" }
+    end
+    if t.heal then
+        local h = t.heal
+        out[#out + 1] = { name = "Mend", short = "heals foes around it", text = "Every " .. h.every .. "s heals foes near it by " .. pct(h.amount) .. " of their health" }
+    end
+    if t.shield then
+        out[#out + 1] = { name = "Shield wall", short = "blocks the first " .. t.shield .. " tower hits", text = "Its shield blocks the first " .. t.shield .. " tower hits; fast-firing towers break it sooner" }
     end
     if t.breath then
         out[#out + 1] = { name = "Fire breath", short = "scorches towers so they cannot fire", text = "Scorches the nearest tower; it cannot fire for " .. t.breath.silence .. "s" }
@@ -114,6 +126,13 @@ end
 function Enemy.init()
     if Enemy.initialized then return end
     
+    -- New foes share one animation table (painted sheets replace it)
+    local DEFAULT_ANIMS = {
+        walk = { frames = {1, 2, 3, 4}, speed = 0.2 },
+        attack = { frames = {5, 6, 7, 8}, speed = 0.15 },
+        die = { frames = {9, 10, 11, 12}, speed = 0.2 },
+    }
+
     -- Define enemy types
     Enemy.types = {
         zombie = {
@@ -227,6 +246,7 @@ function Enemy.init()
             value = 100,
             flying = true,         -- straight from its entrance to the keep
             magicResist = 0.25,    -- magic hits lose 25%
+            wardName = "Scaled",
             -- scorches the nearest tower in `range`: it cannot fire for `silence` s
             breath = { first = 4, every = 6, range = 110, silence = 2.5 },
             spriteSheet = "sprites/enemies/dragon.png",
@@ -244,7 +264,58 @@ function Enemy.init()
                     speed = 0.35
                 }
             }
-        }
+        },
+        -- The Restless Dead: a wailing spirit that drifts over the field
+        banshee = {
+            id = "banshee",
+            name = "Banshee",
+            health = 170,
+            speed = 34,
+            damage = 2,
+            value = 25,
+            flying = true,
+            magicResist = 0.4,     -- warded: magic hits lose 40%
+            spriteSheet = "sprites/enemies/banshee.png",
+            animations = DEFAULT_ANIMS,
+        },
+        -- The Iron Warband
+        goblin = {
+            id = "goblin",
+            name = "Goblin Skirmisher",
+            health = 55,
+            speed = 72,
+            damage = 1,
+            value = 8,
+            strike = { damage = 5, interval = 0.6 },
+            spriteSheet = "sprites/enemies/goblin.png",
+            animations = DEFAULT_ANIMS,
+        },
+        shaman = {
+            id = "shaman",
+            name = "Orc Shaman",
+            health = 170,
+            speed = 28,
+            damage = 2,
+            value = 25,
+            strike = { damage = 9, interval = 1.1 },
+            -- every `every` s heals foes within `radius` px by `amount` of
+            -- their full health (not itself)
+            heal = { first = 2, every = 3.5, radius = 80, amount = 0.12 },
+            spriteSheet = "sprites/enemies/shaman.png",
+            animations = DEFAULT_ANIMS,
+        },
+        troll = {
+            id = "troll",
+            name = "Troll Bulwark",
+            health = 340,
+            speed = 22,
+            damage = 3,
+            value = 35,
+            strike = { damage = 20, interval = 1.4 },
+            shield = 8,            -- the first 8 tower hits do nothing
+            spriteSheet = "sprites/enemies/troll.png",
+            animations = DEFAULT_ANIMS,
+        },
     }
     
     -- Create default enemy sprites
@@ -299,6 +370,14 @@ function Enemy.createDefaultSprite(enemy)
         color = {0.7, 0.2, 0.2} -- Red for orc
     elseif enemy.id == "necromancer" then
         color = {0.5, 0.1, 0.5} -- Purple for necromancer
+    elseif enemy.id == "banshee" then
+        color = {0.8, 0.88, 0.95}
+    elseif enemy.id == "goblin" then
+        color = {0.85, 0.7, 0.2}
+    elseif enemy.id == "shaman" then
+        color = {0.2, 0.6, 0.6}
+    elseif enemy.id == "troll" then
+        color = {0.45, 0.5, 0.6}
     elseif enemy.id == "dragon" then
         color = {0.8, 0.4, 0.1} -- Orange for dragon
     end
@@ -397,6 +476,10 @@ function Enemy.create(type, path, gridSize)
         summoned = 0,
         breath = template.breath,
         breathTimer = template.breath and template.breath.first,
+        heal = template.heal,
+        healTimer = template.heal and template.heal.first,
+        shield = template.shield,      -- tower hits it can still block
+        shieldMax = template.shield,
         -- Things the battle acts on (raise, scorch, enrage); it empties this
         events = {},
         timer = Timer.new(), -- per-enemy timer instance (never the HUMP default)
@@ -433,6 +516,25 @@ function Enemy.create(type, path, gridSize)
         end
     end
     
+    -- Road left to the keep, in pixels (towers aim "first" by this)
+    enemy.remaining = function(self)
+        local path = self.path
+        if self._lenFor ~= path then
+            -- suffix[i]: length from cell i to the last cell
+            local suffix, n = {}, #path
+            suffix[n] = 0
+            for i = n - 1, 1, -1 do
+                local a, b = path[i], path[i + 1]
+                suffix[i] = suffix[i + 1] + math.sqrt((a.x - b.x)^2 + (a.y - b.y)^2) * self.gridSize
+            end
+            self._suffix, self._lenFor = suffix, path
+        end
+        local i = math.max(1, math.min(#path, self.currentPathIndex))
+        local c = path[i]
+        local tx, ty = (c.x - 0.5) * self.gridSize, (c.y - 0.5) * self.gridSize
+        return math.sqrt((tx - self.x)^2 + (ty - self.y)^2) + self._suffix[i]
+    end
+
     -- Held in place (a full slow is how stuns and freezes work)
     enemy.isHeld = function(self)
         return self.effects.slowed and self.effects.slowed.amount >= 1
@@ -449,6 +551,14 @@ function Enemy.create(type, path, gridSize)
                 local n = math.min(s.count, s.max - self.summoned)
                 self.summoned = self.summoned + n
                 table.insert(self.events, { kind = "summon", type = s.type, count = n, health = s.health, value = s.value })
+            end
+        end
+        local h = self.heal
+        if h then
+            self.healTimer = self.healTimer - dt
+            if self.healTimer <= 0 then
+                self.healTimer = h.every
+                table.insert(self.events, { kind = "heal", radius = h.radius, amount = h.amount })
             end
         end
         local b = self.breath
@@ -556,6 +666,13 @@ function Enemy.create(type, path, gridSize)
     -- kind: "physical", "magic" or nil (champions, burns: no resistance)
     enemy.takeDamage = function(self, amount, kind)
         if self.state == "dead" then return end
+        -- Shield wall: a tower hit (it has a kind) is spent on the shield
+        if kind and (self.shield or 0) > 0 then
+            self.shield = self.shield - 1
+            self.blocked = (self.blocked or 0) + 1
+            if self.shield == 0 then table.insert(self.events, { kind = "shieldBroken" }) end
+            return
+        end
         if kind == "physical" and self.armor then
             amount = amount * (1 - self.armor)
         elseif kind == "magic" and self.magicResist then

@@ -33,15 +33,29 @@ local DIFFICULTY_WORDS = { "Gentle", "Hardened", "Deadly" }
 
 -- Waves, gold, lives and foe health come from data/levels.lua. The foe
 -- mix comes from GameState:generateWaveEnemies, the same on every field.
-local FOES = {
-    { name = "Zombies", color = { Theme.hex("#B8C79A"), Theme.hex("#5E6E3A") } },
-    { name = "Skeletons", color = { Theme.hex("#FFFDF2"), Theme.hex("#BDB59C") } },
-    { name = "Orcs", color = { Theme.hex("#A8C060"), Theme.hex("#5E7A28") } },
+-- Foe dots on the level card: plural name and dot colors per foe type.
+-- Which foes come, and from which wave, is read from data/waves.lua.
+local FOE_STYLE = {
+    zombie = { name = "Zombies", color = { Theme.hex("#B8C79A"), Theme.hex("#5E6E3A") } },
+    skeleton = { name = "Skeletons", color = { Theme.hex("#FFFDF2"), Theme.hex("#BDB59C") } },
+    orc = { name = "Orcs", color = { Theme.hex("#E0907A"), Theme.hex("#8A3A28") } },
+    necromancer = { name = "Necromancers", color = { Theme.hex("#C79AE8"), Theme.hex("#5A2A80") } },
+    dragon = { name = "Dragons", color = { Theme.hex("#F08A6A"), Theme.hex("#8A2219") } },
+    banshee = { name = "Banshees", color = { Theme.hex("#E6F0F8"), Theme.hex("#8A9CB0") } },
+    goblin = { name = "Goblins", color = { Theme.hex("#E8CC6A"), Theme.hex("#8A6A18") } },
+    shaman = { name = "Shamans", color = { Theme.hex("#7FD8CC"), Theme.hex("#2A6A64") } },
+    troll = { name = "Trolls", color = { Theme.hex("#AEB8C8"), Theme.hex("#4A5468") } },
 }
-local LATE_FOES = {
-    { name = "Necromancers", note = "wave 5+", color = { Theme.hex("#C79AE8"), Theme.hex("#5A2A80") } },
-    { name = "Dragon", note = "wave 8+", color = { Theme.hex("#F08A6A"), Theme.hex("#8A2219") } },
-}
+
+local function levelFoes(level)
+    local list = {}
+    for _, r in ipairs(require('data.waves').roster(level.id, level.waves)) do
+        local st = FOE_STYLE[r.type] or { name = r.type, color = { Theme.hex("#CCCCCC"), Theme.hex("#666666") } }
+        list[#list + 1] = { type = r.type, name = st.name, color = st.color,
+            note = r.first > 1 and ("wave " .. r.first .. "+") or nil }
+    end
+    return list
+end
 
 local BODY_DARK = Theme.hex("#D6C4A4")
 local INK_SOFT = Theme.hex("#4A3420")
@@ -578,7 +592,11 @@ function LevelSelectState:drawPanel(mx, my)
     Theme.print("Foes:", x, y, foeFont)
     local indent = x + 50
     local fx, fy = indent, y
-    for _, list in ipairs({ FOES, LATE_FOES }) do
+    if not self.foeList or self.foeList.id ~= level.id then
+        self.foeList = { id = level.id, foes = levelFoes(level) }
+        self.powerParts = nil
+    end
+    for _, list in ipairs({ self.foeList.foes }) do
         for _, f in ipairs(list) do
             local iw = 22 + foeFont:getWidth(f.name) + (f.note and noteFont:getWidth(" (" .. f.note .. ")") or 0)
             if fx > indent and fx + iw > x + w then fx, fy = indent, fy + 25 end
@@ -598,7 +616,8 @@ function LevelSelectState:drawPanel(mx, my)
     local Enemy = require('systems.enemy')
     if not self.powerParts then
         local parts = {}
-        for _, id in ipairs({ "zombie", "skeleton", "orc", "necromancer", "dragon" }) do
+        for _, f in ipairs(self.foeList.foes) do
+            local id = f.type
             local names = {}
             for _, pw in ipairs(Enemy.powers(id)) do names[#names + 1] = pw.name:lower() end
             if #names > 0 then parts[#parts + 1] = Enemy.types[id].name .. ": " .. table.concat(names, ", ") end

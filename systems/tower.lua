@@ -348,6 +348,7 @@ function Tower.create(towerType, gridX, gridY, tileSize)
     instance.gridY = gridY
     instance.tileSize = tileSize or 32
     instance.level = 1
+    instance.aim = "first"   -- targeting priority (Tower.AIMS)
     instance.target = nil
     instance.cooldown = 0
 
@@ -500,35 +501,9 @@ function TowerInstance:update(dt, gameState)
         end
     end
     
-    -- Find target if we don't have one or it's dead/out of range
-    if not self.target or self.target.dead or self.target.reachedEnd then
-        self.target = nil
-    else
-        local targetX, targetY = self.target.x, self.target.y
-        local dist = math.sqrt((x - targetX)^2 + (y - targetY)^2)
-        if dist > totalRange then
-            self.target = nil
-        end
-    end
-    
-    -- Find a new target
-    if not self.target then
-        local closestEnemy = nil
-        local closestDist = totalRange
-        
-        for _, enemy in ipairs(gameState.enemies) do
-            if not enemy.dead and not enemy.reachedEnd then
-                local dist = math.sqrt((x - enemy.x)^2 + (y - enemy.y)^2)
-                if dist < closestDist then
-                    closestEnemy = enemy
-                    closestDist = dist
-                end
-            end
-        end
-        
-        self.target = closestEnemy
-    end
-    
+    -- Pick a target every frame by this tower's aim (Tower.AIMS)
+    self.target = self:pickTarget(gameState.enemies, x, y, totalRange)
+
     -- Scorched by dragon fire: no shots until it passes
     if (self.scorched or 0) > 0 then
         self.scorched = math.max(0, self.scorched - dt)
@@ -540,6 +515,39 @@ function TowerInstance:update(dt, gameState)
         self:attack(gameState)
         self.attackTimer = totalAttackSpeed
     end
+end
+
+-- Targeting priority. First is the foe nearest the keep along its road.
+Tower.AIMS = { "first", "last", "strong", "close" }
+Tower.AIM_NAMES = { first = "First", last = "Last", strong = "Strongest", close = "Closest" }
+Tower.AIM_HELP = {
+    first = "the foe closest to the keep",
+    last = "the foe furthest from the keep",
+    strong = "the foe with the most health",
+    close = "the foe nearest this tower",
+}
+
+-- The foe this tower should shoot, or nil. Hidden (stealthed, not yet
+-- revealed) foes cannot be picked.
+function TowerInstance:pickTarget(enemies, x, y, range)
+    local aim = self.aim or "first"
+    local best, bestScore = nil, nil
+    local r2 = range * range
+    for _, e in ipairs(enemies or {}) do
+        if not e.dead and not e.reachedEnd and not e.hidden then
+            local d2 = (x - e.x)^2 + (y - e.y)^2
+            if d2 <= r2 then
+                local left = e.remaining and e:remaining() or 0
+                local score
+                if aim == "last" then score = left
+                elseif aim == "strong" then score = (e.health or 0) * 1e6 - left
+                elseif aim == "close" then score = -d2
+                else score = -left end
+                if not bestScore or score > bestScore then best, bestScore = e, score end
+            end
+        end
+    end
+    return best
 end
 
 -- Tower attacks its current target

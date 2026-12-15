@@ -55,6 +55,9 @@ return function(T)
       local g = busyBattle()
       check(g.waveInProgress and #g.enemies > 3, "wave 8 in progress with foes: " .. #g.enemies)
       g.hero.cooldowns[2] = 7.5
+      g.towers[2].aim = "strong"
+      local tr = g:addEnemy(require('systems.enemy').create("troll", g.enemies[1].path, g.tileSize))
+      tr.shield = 3
       local ok = BS.write(g)
       check(ok and BS.exists(), "battle written")
       local snap = BS.read()
@@ -65,6 +68,9 @@ return function(T)
       check(g2.resources == g.resources and g2.lives == g.lives and g2.maxLives == g.maxLives, "gold and lives match: " .. g2.resources .. "/" .. g2.lives)
       check(#g2.towers == #g.towers, "towers: " .. #g2.towers .. " vs " .. #g.towers)
       check(g2.towers[1].level == 3 and g2.towers[1].damage == g.towers[1].damage and g2.towers[1].range == g.towers[1].range, "rank III tower restored with same stats")
+      check(g2.towers[2].aim == "strong" and g2.towers[1].aim == "first", "tower targets kept")
+      local tr2; for _, e in ipairs(g2.enemies) do if e.type == "troll" then tr2 = e end end
+      check(tr2 and tr2.shield == 3 and tr2.shieldMax == 8, "troll shield kept: " .. tostring(tr2 and tr2.shield))
       check(g2.towers[1].invested == g.towers[1].invested and g2:sellValue(g2.towers[1]) == g:sellValue(g.towers[1]), "sell value kept")
       local alive = 0; for _, e in ipairs(g.enemies) do if not e.dead and not e.reachedEnd then alive = alive + 1 end end
       check(#g2.enemies == alive, "foes: " .. #g2.enemies .. " vs " .. alive)

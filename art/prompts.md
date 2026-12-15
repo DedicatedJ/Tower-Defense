@@ -209,6 +209,82 @@ Not carried over: No hood, no clothing, no human body. It is a four-legged winge
 Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
 ```
 
+### enemy_banshee
+
+- Save as: `art/incoming/enemy_banshee_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different banshee. Keep exactly: the grid, the place of every figure, every pose and facing, the camera, the height of the figures, the proportions, the painting style and the transparent background. Change only the creature and its gear.
+
+Character: A floating female ghost with long streaming silver-white hair, a pale blue-white translucent body and hollow glowing pale cyan eyes. Her body ends in a long tattered wisp instead of legs; she hovers above the ground. In each row the three frames are hair and robe swept back, level, swept forward, instead of footsteps. One dominant color: pale ghostly blue-white.
+
+Gear: A long tattered grey-blue funeral shroud. Plain surfaces throughout.
+
+Not carried over: No hood, no brown tunic, no green skin, no feet.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### enemy_goblin
+
+- Save as: `art/incoming/enemy_goblin_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different goblin skirmisher. Keep exactly: the grid, the place of every figure, every pose and facing, the camera, the height of the figures, the proportions, the painting style and the transparent background. Change only the creature and its gear.
+
+Character: A small, wiry, quick goblin with mustard-yellow skin, huge pointed ears, a long nose and a sly grin, a little shorter than the zombie, leaning forward as if running. One dominant color: mustard yellow.
+
+Gear: A rust-red bandana, a patched leather vest, bare feet and a curved iron dagger in each hand. Plain surfaces throughout.
+
+Not carried over: No hood, no tunic, no green skin.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### enemy_shaman
+
+- Save as: `art/incoming/enemy_shaman_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different orc shaman. Keep exactly: the grid, the place of every figure, every pose and facing, the camera, the height of the figures, the proportions, the painting style and the transparent background. Change only the creature and its gear.
+
+Character: An old, stooped orc with rust-red skin, small tusks and white braided hair, a little taller than the zombie. One dominant color: teal, from his cloak and the glow.
+
+Gear: A teal feathered hide cloak over the shoulders, a bone necklace, a leather kilt and a gnarled wooden staff in his right hand topped with a ram skull and a soft teal-green glow. Plain surfaces throughout.
+
+Not carried over: No hood, no brown tunic, no green skin.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### enemy_troll
+
+- Save as: `art/incoming/enemy_troll_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different troll bulwark. Keep exactly: the grid, the place of every figure, every pose and facing, the camera, the height of the figures, the proportions, the painting style and the transparent background. Change only the creature and its gear.
+
+Character: A huge hulking troll with slate blue-grey skin, a heavy brow, a big underbite with two tusks and long arms, taller and much wider than the zombie. One dominant color: slate blue-grey.
+
+Gear: A huge rectangular wooden tower shield bound with dark iron bands held in front on its left arm, iron shoulder plates and a hide loincloth. Plain surfaces throughout.
+
+Not carried over: No hood, no tunic, no green skin.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
 ## 4. Screen backdrops
 
 ### bg_hub

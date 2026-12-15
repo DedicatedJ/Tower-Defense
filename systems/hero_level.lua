@@ -24,7 +24,8 @@ HeroLevel.DAMAGE_PER = 0.06    -- strike and ability damage per level
 HeroLevel.WAVE_XP = 10         -- each wave held with the champion on the field
 HeroLevel.VICTORY_XP = 40
 HeroLevel.ASSIST_XP = 1        -- a foe felled by towers inside the champion's reach
-HeroLevel.KILL_XP = { zombie = 3, skeleton = 3, orc = 6, necromancer = 8, dragon = 25 }
+HeroLevel.KILL_XP = { zombie = 3, skeleton = 3, orc = 6, necromancer = 8, dragon = 25,
+    banshee = 7, goblin = 2, shaman = 7, troll = 10 }
 HeroLevel.RAISED_XP = 1        -- zombies raised by a necromancer
 
 function HeroLevel.need(level)

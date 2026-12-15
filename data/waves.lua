@@ -12,10 +12,10 @@
 -- level's hpScale, so a script sets the mix and the pacing, not the toughness.
 -- Levels without a script use Waves.generated (the old formula).
 --
--- Rosters (docs/ROADMAP.md): Radiant lands are raided by the Restless Dead,
--- Shadow lands by the Iron Warband, Twilight lands by the Feral Wilds. Until
--- each roster's new foes land, scripts use the foes that exist and lean on
--- the roster's own (undead, orcs, drakes).
+-- Rosters (docs/ROADMAP.md): Radiant lands are raided by the Restless Dead
+-- (zombie, skeleton, necromancer, banshee), Shadow lands by the Iron Warband
+-- (orc, goblin, shaman, troll), Twilight lands by the Feral Wilds. The Wilds'
+-- own foes come in a later batch; until then their scripts lean on drakes.
 local Waves = {}
 
 Waves.GAP = 1.5
@@ -28,11 +28,11 @@ Waves.SCRIPTS = {
         "4 skeleton @1.0; 5 zombie +3",
         "6 zombie; 5 skeleton @1.0 +2",
         "5 zombie; 1 necromancer; 6 skeleton @1.0 +3",
-        "6 skeleton @0.8; 4 zombie +2; 2 necromancer @2.5; 2 zombie",
+        "6 skeleton @0.8; 4 zombie +2; 2 necromancer @2.5; 2 zombie; 1 banshee +3",
         "5 zombie; 2 necromancer @2.5; 8 skeleton @0.9 +4",
-        "6 zombie; 2 necromancer @2.5; 8 skeleton @0.9 +3; 1 dragon +4",
-        "8 skeleton @0.7; 4 zombie +2; 3 necromancer @2.5; 2 zombie; 1 dragon +4",
-        "6 zombie; 6 skeleton @0.8; 3 necromancer @2.5 +3; 3 zombie; 2 dragon @4 +5",
+        "6 zombie; 2 necromancer @2.5; 8 skeleton @0.9 +3; 2 banshee @2.5 +4",
+        "8 skeleton @0.7; 4 zombie +2; 3 necromancer @2.5; 2 zombie; 2 banshee @2.5 +4",
+        "6 zombie; 6 skeleton @0.8; 3 necromancer @2.5 +3; 3 zombie; 4 banshee @2 +5",
     },
     crystal_spires = {
         "3 zombie >1; 3 skeleton >2",
@@ -40,13 +40,13 @@ Waves.SCRIPTS = {
         "5 skeleton @0.9 >2; 4 zombie +2 >1",
         "6 zombie; 5 skeleton @1.0",
         "6 skeleton @0.8 >1; 6 skeleton @0.8 +1 >2",
-        "5 zombie >2; 2 necromancer @2.5 >2; 7 skeleton @0.9 +3 >1",
+        "5 zombie >2; 2 necromancer @2.5 >2; 7 skeleton @0.9 +3 >1; 1 banshee +3",
         "8 zombie; 3 necromancer @2.5; 4 skeleton @0.8",
-        "6 skeleton @0.8 >1; 6 skeleton @0.8 >2; 4 zombie +3; 1 dragon +4",
-        "9 zombie >1; 3 necromancer @2.5 +2 >2; 5 skeleton @0.8 >2; 1 dragon +4",
-        "8 skeleton @0.7 >2; 8 zombie +2 >1; 3 necromancer @2.5; 1 dragon +4",
-        "6 zombie; 6 skeleton @0.8; 4 necromancer @2.5 +3; 3 zombie; 2 dragon @4 +5",
-        "10 skeleton @0.6 >1; 6 zombie +2 >2; 4 necromancer @2.5 >2; 3 dragon @4 +5",
+        "6 skeleton @0.8 >1; 6 skeleton @0.8 >2; 4 zombie +3; 2 banshee @2.5 +4",
+        "9 zombie >1; 3 necromancer @2.5 +2 >2; 5 skeleton @0.8 >2; 2 banshee @2.5 +4",
+        "8 skeleton @0.7 >2; 8 zombie +2 >1; 3 necromancer @2.5; 2 banshee @2.5 +4",
+        "6 zombie; 6 skeleton @0.8; 4 necromancer @2.5 +3; 3 zombie; 4 banshee @2 +5",
+        "10 skeleton @0.6 >1; 6 zombie +2 >2; 4 necromancer @2.5 >2; 5 banshee @2 +5",
     },
     celestial_citadel = {
         "4 zombie; 2 skeleton",
@@ -54,60 +54,60 @@ Waves.SCRIPTS = {
         "6 skeleton @0.9; 3 zombie +3",
         "7 zombie; 4 skeleton @1.0 +2",
         "6 zombie; 2 necromancer @2.5; 4 skeleton @1.0 +2",
-        "8 skeleton @0.8; 4 zombie +2; 2 necromancer @2.5",
+        "8 skeleton @0.8; 4 zombie +2; 2 necromancer @2.5; 1 banshee +3",
         "6 zombie; 3 necromancer @2.5; 6 skeleton @0.9 +3",
-        "10 skeleton @0.7; 4 zombie +3; 2 necromancer @2.5; 1 dragon +4",
-        "8 zombie; 4 necromancer @2.5 +2; 5 skeleton @0.8; 1 dragon +4",
-        "6 skeleton @0.6; 6 skeleton @0.6 +2; 5 zombie +2; 2 necromancer @2.5; 1 dragon +4",
-        "8 zombie; 4 necromancer @2.5; 7 skeleton @0.8 +3; 2 dragon @4 +4",
-        "10 skeleton @0.6; 6 zombie +2; 4 necromancer @2.5; 2 zombie; 1 dragon +4",
-        "8 zombie; 5 necromancer @2.5 +2; 8 skeleton @0.7 +3; 3 dragon @4 +5",
-        "12 skeleton @0.6; 6 zombie +2; 5 necromancer @2.5 +2; 3 dragon @4 +5",
+        "10 skeleton @0.7; 4 zombie +3; 2 necromancer @2.5; 2 banshee @2.5 +4",
+        "8 zombie; 4 necromancer @2.5 +2; 5 skeleton @0.8; 2 banshee @2.5 +4",
+        "6 skeleton @0.6; 6 skeleton @0.6 +2; 5 zombie +2; 2 necromancer @2.5; 2 banshee @2.5 +4",
+        "8 zombie; 4 necromancer @2.5; 7 skeleton @0.8 +3; 4 banshee @2 +4",
+        "10 skeleton @0.6; 6 zombie +2; 4 necromancer @2.5; 2 zombie; 2 banshee @2.5 +4",
+        "8 zombie; 5 necromancer @2.5 +2; 8 skeleton @0.7 +3; 5 banshee @2 +5",
+        "12 skeleton @0.6; 6 zombie +2; 5 necromancer @2.5 +2; 5 banshee @2 +5",
     },
 
     -- Shadow: the Iron Warband ---------------------------------------
     haunted_forest = {
-        "3 orc @2.0; 3 skeleton",
-        "4 orc @1.8; 4 zombie +3",
-        "5 orc @1.8; 4 skeleton @1.0 +3",
-        "6 orc @1.6; 5 zombie +2",
-        "5 orc @1.6; 1 necromancer +2; 6 skeleton @1.0 +3",
-        "8 orc @1.4; 6 skeleton @0.9 +3",
-        "7 orc @1.4; 2 necromancer @2.5 +2; 6 zombie",
-        "8 orc @1.3; 8 skeleton @0.9 +3; 1 dragon +4",
-        "10 orc @1.2; 3 necromancer @2.5 +2; 4 skeleton @0.8; 1 dragon +4",
-        "8 orc @1.2; 6 skeleton @0.8 +2; 3 orc @1.0 +3; 1 necromancer; 2 dragon @4 +5",
+        "3 orc @2.0; 4 goblin @0.9",
+        "4 orc @1.8; 5 goblin @0.9 +3",
+        "5 orc @1.8; 6 goblin @0.8 +3",
+        "6 orc @1.6; 1 shaman; 5 goblin @0.8 +2",
+        "5 orc @1.6; 1 troll +2; 6 goblin @0.8 +3",
+        "7 orc @1.4; 1 shaman; 7 goblin @0.7 +3",
+        "7 orc @1.4; 2 shaman @2.5; 1 troll +2; 6 goblin @0.7",
+        "8 orc @1.3; 8 goblin @0.7 +3; 2 troll @3 +3",
+        "9 orc @1.2; 2 shaman @2.5; 6 goblin @0.6 +2; 2 troll @3 +3",
+        "8 orc @1.2; 8 goblin @0.6 +2; 2 shaman @2.5; 3 troll @3 +4",
     },
     obsidian_caves = {
-        "3 orc @2.0; 3 zombie",
-        "5 orc @1.8; 3 skeleton +3",
-        "4 orc @1.8; 5 zombie +3",
-        "7 orc @1.6; 4 skeleton @1.0 +2",
-        "6 orc @1.6; 2 necromancer @2.5; 4 zombie +2",
-        "9 orc @1.4; 5 skeleton @0.9 +3",
-        "8 orc @1.4; 2 necromancer @2.5 +2; 5 zombie",
-        "10 orc @1.3; 6 skeleton @0.9 +3; 1 dragon +4",
-        "6 orc @1.0; 6 orc @1.0 +4; 5 zombie +2; 1 dragon +4",
-        "12 orc @1.2; 3 necromancer @2.5 +2; 4 skeleton @0.8; 1 dragon +4",
-        "10 orc @1.1; 7 skeleton @0.8 +2; 2 necromancer @2.5; 2 dragon @4 +5",
-        "14 orc @1.0; 3 necromancer @2.5 +3; 4 zombie; 2 dragon @4 +5",
+        "3 orc @2.0; 4 goblin @0.9",
+        "5 orc @1.8; 4 goblin @0.9 +3",
+        "4 orc @1.8; 7 goblin @0.8 +3",
+        "7 orc @1.6; 1 shaman; 4 goblin @0.8 +2",
+        "6 orc @1.6; 1 troll +2; 6 goblin @0.8 +2",
+        "9 orc @1.4; 1 shaman; 6 goblin @0.7 +3",
+        "8 orc @1.4; 2 shaman @2.5 +2; 1 troll +2; 5 goblin @0.7",
+        "10 orc @1.3; 7 goblin @0.7 +3; 2 troll @3 +3",
+        "6 orc @1.0; 6 orc @1.0 +4; 1 shaman; 6 goblin @0.6 +2; 1 troll +3",
+        "12 orc @1.2; 2 shaman @2.5 +2; 6 goblin @0.6; 2 troll @3 +3",
+        "10 orc @1.1; 8 goblin @0.6 +2; 2 shaman @2.5; 3 troll @3 +4",
+        "14 orc @1.0; 3 shaman @2.5 +3; 6 goblin @0.6; 3 troll @3 +4",
     },
     necropolis = {
-        "3 orc @2.0; 3 zombie",
-        "4 orc @1.8; 4 skeleton @1.0 +3",
-        "5 orc @1.8; 4 zombie +3",
-        "6 orc @1.6; 5 skeleton @1.0 +2",
-        "6 orc @1.6; 2 necromancer @2.5; 4 zombie +2",
-        "8 orc @1.4; 6 skeleton @0.9 +3",
-        "7 orc @1.4; 3 necromancer @2.5 +2; 5 zombie",
-        "10 orc @1.3; 6 skeleton @0.9 +3; 1 dragon +4",
-        "8 orc @1.2; 4 necromancer @2.5 +2; 5 zombie; 1 dragon +4",
-        "6 orc @1.0; 6 orc @1.0 +4; 7 skeleton @0.8 +2; 1 dragon +4",
-        "10 orc @1.2; 4 necromancer @2.5 +2; 5 zombie; 2 dragon @4 +5",
-        "12 orc @1.1; 8 skeleton @0.7 +3; 2 necromancer @2.5; 1 dragon +4",
-        "10 orc @1.0; 5 necromancer @2.5 +2; 7 zombie; 2 dragon @4 +5",
-        "14 orc @1.0; 8 skeleton @0.7 +3; 2 necromancer @2.5; 2 dragon @4 +5",
-        "16 orc @0.9; 4 necromancer @2.5 +3; 4 skeleton @0.7; 3 dragon @4 +5",
+        "3 orc @2.0; 4 goblin @0.9",
+        "4 orc @1.8; 5 goblin @0.9 +3",
+        "5 orc @1.8; 6 goblin @0.8 +3",
+        "6 orc @1.6; 1 shaman; 6 goblin @0.8 +2",
+        "6 orc @1.6; 1 troll +2; 6 goblin @0.8 +2",
+        "8 orc @1.4; 1 shaman; 7 goblin @0.7 +3",
+        "7 orc @1.4; 2 shaman @2.5 +2; 1 troll +2; 6 goblin @0.7",
+        "10 orc @1.3; 8 goblin @0.7 +3; 2 troll @3 +3",
+        "8 orc @1.2; 3 shaman @2.5 +2; 6 goblin @0.6; 2 troll @3 +3",
+        "6 orc @1.0; 6 orc @1.0 +4; 8 goblin @0.6 +2; 2 troll @3 +3",
+        "10 orc @1.2; 3 shaman @2.5 +2; 6 goblin @0.6; 3 troll @3 +4",
+        "12 orc @1.1; 10 goblin @0.5 +3; 2 shaman @2.5; 2 troll @3 +3",
+        "10 orc @1.0; 4 shaman @2.5 +2; 8 goblin @0.5; 3 troll @3 +4",
+        "14 orc @1.0; 10 goblin @0.5 +3; 3 shaman @2.5; 3 troll @3 +4",
+        "16 orc @0.9; 4 shaman @2.5 +3; 8 goblin @0.5; 4 troll @2.5 +4",
     },
 
     -- Twilight: the Feral Wilds --------------------------------------
@@ -235,6 +235,23 @@ end
 function Waves.types(levelId, n)
     local out = {}
     for _, e in ipairs(Waves.queue(levelId, n)) do out[#out + 1] = e.t end
+    return out
+end
+
+-- Who comes to a level, in order of first sighting: { { type, first } }
+-- (first = the wave it first appears in). Levels without a script use
+-- the generator, read over `waves` waves.
+function Waves.roster(levelId, waves)
+    local n = Waves.count(levelId) or waves or 10
+    local out, seen = {}, {}
+    for w = 1, n do
+        for _, t in ipairs(Waves.types(levelId, w)) do
+            if not seen[t] then
+                seen[t] = true
+                out[#out + 1] = { type = t, first = w }
+            end
+        end
+    end
     return out
 end
 

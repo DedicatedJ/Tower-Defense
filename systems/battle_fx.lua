@@ -190,6 +190,16 @@ function Fx.drawEnemy(enemy, look)
     -- the map, where the HUD bar cannot cover it.
     barY = math.max(barY, 3)
     Fx.healthBar(barCX, barY, barW, barH, enemy.health / enemy.maxHealth, Fx.isBoss(enemy))
+    -- Shield wall: a steel strip over the health bar, one notch per hit left
+    if (enemy.shield or 0) > 0 and enemy.shieldMax then
+        local sy = barY - 4
+        local p = enemy.shield / enemy.shieldMax
+        love.graphics.setColor(0.08, 0.08, 0.1, 0.75 * la)
+        love.graphics.rectangle("fill", barCX - barW / 2 - 1, sy - 1, barW + 2, 4)
+        love.graphics.setColor(0.82, 0.86, 0.94, la)
+        love.graphics.rectangle("fill", barCX - barW / 2, sy, barW * p, 2)
+        barY = sy
+    end
     -- badges right of the bar, newest first, at most 3
     local bx = barCX + barW / 2 + 9
     local by = barY + barH / 2

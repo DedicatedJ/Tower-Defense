@@ -6,6 +6,7 @@ return function(T)
     local check = T.check
 
     local g
+    local archetypes
 
     local function setup()
       local Save = require 'systems.save'
@@ -201,6 +202,119 @@ return function(T)
       -- full wave 8 sim: a real battle with towers to make sure nothing breaks
       g = newGame("crystal_spires")
       g.resources = 99999
+
+      archetypes(Enemy, Waves)
+    end
+
+    -- Batch A foes (Banshee, Goblin, Shaman, Troll) and tower targeting
+    function archetypes(Enemy, Waves)
+      -- rosters: each homeland's invaders, and the level card reads the scripts
+      local function has(id, kind)
+        for w = 1, Waves.count(id) do
+          for _, t in ipairs(Waves.types(id, w)) do if t == kind then return true end end
+        end
+        return false
+      end
+      for _, id in ipairs({ "haunted_forest", "obsidian_caves", "necropolis" }) do
+        local undead = has(id, "zombie") or has(id, "skeleton") or has(id, "necromancer") or has(id, "dragon")
+        check(not undead, id .. ": no undead or dragons in the Iron Warband's raids")
+        check(has(id, "goblin") and has(id, "shaman") and has(id, "troll"), id .. ": goblins, shamans and trolls come")
+      end
+      for _, id in ipairs({ "sunlit_meadows", "crystal_spires", "celestial_citadel" }) do
+        check(has(id, "banshee") and not has(id, "dragon") and not has(id, "orc"), id .. ": banshees, no dragons or orcs")
+      end
+      local roster = Waves.roster("sunlit_meadows")
+      check(roster[1].type == "zombie" and roster[1].first == 1, "roster starts with wave 1 foes")
+      local firstBanshee
+      for _, r in ipairs(roster) do if r.type == "banshee" then firstBanshee = r.first end end
+      check(firstBanshee == 6, "roster: banshees first come in wave 6: " .. tostring(firstBanshee))
+
+      g = newGame("haunted_forest")
+      g.wave = 1
+      local function spawn(t) g.waveEnemies = { t }; g:spawnEnemy(); return g.enemies[#g.enemies] end
+
+      -- Banshee: a warded flyer
+      local b = spawn("banshee")
+      check(b.flying and #b.path == 2, "banshee flies straight to the keep")
+      local b0 = b.health; b:takeDamage(100, "magic")
+      check(math.abs((b0 - b.health) - 60) < 0.01, "banshee wards off magic: 100 -> 60")
+      local b1 = b.health; b:takeDamage(100, "physical")
+      check(math.abs((b1 - b.health) - 100) < 0.01, "banshee takes full physical")
+      check(Enemy.powers("banshee")[2].name == "Warded" and Enemy.powers("dragon")[2].name == "Scaled", "warded and scaled are named apart")
+      check(g:dragonLines(), "a banshee in the field shows the flight line")
+
+      -- Goblin: a runner
+      check(Enemy.types.goblin.speed > Enemy.types.skeleton.speed and Enemy.types.goblin.health < Enemy.types.skeleton.health,
+        "goblin is faster and frailer than a skeleton")
+
+      -- Troll: the shield takes the first tower hits
+      local tr = spawn("troll"); local hp = tr.health
+      for _ = 1, 7 do tr:takeDamage(50, "physical") end
+      check(tr.health == hp and tr.shield == 1, "troll shield blocks 7 hits, 1 left: " .. tr.shield)
+      tr:takeDamage(30)
+      check(tr.health == hp - 30 and tr.shield == 1, "champion damage goes past the shield and keeps it")
+      tr:takeDamage(50, "magic")
+      check(tr.health == hp - 30 and tr.shield == 0, "8th tower hit breaks the shield")
+      local broke = false
+      for _, ev in ipairs(tr.events) do if ev.kind == "shieldBroken" then broke = true end end
+      check(broke, "breaking the shield is an event")
+      tr:takeDamage(50, "magic")
+      check(tr.health == hp - 80, "after the shield, hits land")
+      g:handleFoeEvents(tr)
+
+      -- Shaman: mends foes near it, not itself, not far ones
+      for _, e in ipairs(g.enemies) do e.dead = true; e.state = "dead"; e.removed = true end
+      g.enemies = {}
+      local sh = spawn("shaman")
+      local near = spawn("orc"); near.x, near.y = sh.x + 20, sh.y
+      local far = spawn("orc"); far.x, far.y = sh.x + 400, sh.y + 400
+      for _, e in ipairs({ sh, near, far }) do e.speed = 0; e.health = e.maxHealth * 0.5 end
+      local n0, f0, s0 = near.health, far.health, sh.health
+      sh.healTimer = 0.01
+      step(g, 0.1)
+      check(math.abs((near.health - n0) - near.maxHealth * 0.12) < 0.5, "shaman mends a near orc by 12%: " .. (near.health - n0))
+      check(far.health == f0, "shaman does not reach a far orc")
+      check(sh.health == s0, "shaman does not mend itself")
+      check((g.stats.healed or 0) > 0, "mending is counted")
+      near.health = near.maxHealth - 1
+      sh.healTimer = 0.01
+      step(g, 0.1)
+      check(near.health == near.maxHealth, "mending stops at full health")
+
+      -- Road left: shrinks as a foe walks
+      local walker = spawn("zombie")
+      local left0 = walker:remaining()
+      step(g, 1)
+      check(walker:remaining() < left0 - 20, "road left shrinks as it walks: " .. left0 .. " -> " .. walker:remaining())
+
+      -- Targeting priority
+      local Tower = require 'systems.tower'
+      local tw = Tower.create("archer_tower", 1, 1, g.tileSize)
+      check(tw.aim == "first", "towers aim at the first foe by default")
+      local a = Enemy.create("zombie", walker.path, g.tileSize)
+      local c = Enemy.create("orc", walker.path, g.tileSize)
+      a.currentPathIndex = 6; a.x, a.y = (a.path[5].x - 0.5) * g.tileSize, (a.path[5].y - 0.5) * g.tileSize
+      c.currentPathIndex = 3; c.x, c.y = (c.path[2].x - 0.5) * g.tileSize, (c.path[2].y - 0.5) * g.tileSize
+      local list = { a, c }
+      local px, py = c.x, c.y -- a point next to c
+      tw.aim = "first"; check(tw:pickTarget(list, px, py, 9999) == a, "first: the foe furthest along")
+      tw.aim = "last"; check(tw:pickTarget(list, px, py, 9999) == c, "last: the foe furthest back")
+      tw.aim = "close"; check(tw:pickTarget(list, px, py, 9999) == c, "closest: the nearest foe")
+      tw.aim = "strong"; check(tw:pickTarget(list, px, py, 9999) == c, "strongest: the orc (more health)")
+      a.health = 1000; check(tw:pickTarget(list, px, py, 9999) == a, "strongest follows health")
+      tw.aim = "first"
+      check(tw:pickTarget(list, px, py, 5) == c, "range still limits the choice")
+      a.hidden = true; check(tw:pickTarget(list, px, py, 9999) == c, "hidden foes cannot be targeted")
+
+      -- The card and key step through the four
+      g.selectedPlaced = tw
+      g:cycleAim(1); check(tw.aim == "last", "aim steps First -> Last")
+      g:cycleAim(1); g:cycleAim(1); check(tw.aim == "close", "-> Strongest -> Closest")
+      g:cycleAim(1); check(tw.aim == "first", "and back to First")
+      g:cycleAim(-1); check(tw.aim == "close", "backwards wraps to Closest")
+      g.selectedPlaced = nil
+      g:cycleAim(1) -- nothing selected: a hint, no change
+      check(tw.aim == "close", "with no tower selected nothing changes")
     end
 
 

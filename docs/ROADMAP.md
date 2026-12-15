@@ -135,5 +135,5 @@ depth instead of new towers:
 | Step | Status |
 |---|---|
 | 1 | Done: `data/waves.lua` scripts all 12 levels with the current foes (Radiant undead, Shadow orc-led, Twilight drake-heavy); rosters fill in as step 2 adds foes |
-| 2 | In progress. Done: targeting priority (First, Last, Strongest, Closest) on every tower; the healer, shieldbearer and warded archetypes; batch A (Banshee, Goblin Skirmisher, Orc Shaman, Troll Bulwark) with painted walk sheets; Restless Dead and Iron Warband scripts now use only their own rosters; the level card lists foes from the scripts. Next: batch B (Wisp, Stone Golem and Shard, Harpy: swarm, splitter) and batch C (Wraith, Rift Sapper: stealth with detection, sapper) |
+| 2 | In progress. Done: targeting priority (First, Last, Strongest, Closest) on every tower; the healer, shieldbearer, warded, swarm and splitter archetypes; batch A (Banshee, Goblin Skirmisher, Orc Shaman, Troll Bulwark) and batch B (Wisp, Stone Golem and Shard, Harpy) with painted walk sheets; every homeland's scripts now use only its own invaders; the level card lists foes from the scripts. Next: batch C (Wraith, Rift Sapper: stealth with detection, sapper) |
 | 3 to 7 | Not started |

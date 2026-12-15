@@ -287,6 +287,42 @@ return function(T)
       step(g, 1)
       check(walker:remaining() < left0 - 20, "road left shrinks as it walks: " .. left0 .. " -> " .. walker:remaining())
 
+      -- Batch B: the Feral Wilds
+      for _, id in ipairs({ "misty_borderlands", "ethereal_ruins", "nexus_of_balance" }) do
+        local others = has(id, "zombie") or has(id, "skeleton") or has(id, "necromancer") or has(id, "orc")
+        check(not others and has(id, "wisp") and has(id, "golem") and has(id, "harpy"), id .. ": the Feral Wilds' own foes only")
+      end
+      check(Enemy.powers("wisp")[1].name == "Swarm", "wisps are a swarm")
+      check(Enemy.sheets.shard == nil or Enemy.sheets.shard == Enemy.sheets.golem, "the shard draws with the golem's sheet")
+      check((Enemy.DRAW_HEIGHT.shard or 0) < Enemy.DRAW_HEIGHT.golem, "the shard is drawn smaller")
+      local hp = spawn("harpy")
+      check(hp.flying and #hp.path == 2, "harpy flies")
+      -- a golem breaks into two shards that walk on from where it fell
+      for _, e in ipairs(g.enemies) do e.dead = true; e.state = "dead"; e.removed = true; e._counted = true end
+      g.enemies = {}
+      local go = spawn("golem")
+      step(g, 2)
+      local wt, gold = g.waveTotal, g.resources
+      local idx = go.currentPathIndex
+      go:takeDamage(go.health + 10)
+      step(g, 0.05)
+      local shards = {}
+      for _, e in ipairs(g.enemies) do if e.type == "shard" then shards[#shards + 1] = e end end
+      check(#shards == 2, "golem splits into 2 shards: " .. #shards)
+      check(g.waveTotal == wt + 2, "shards count toward the wave")
+      check(g.resources >= gold + go.value, "the golem still pays its bounty")
+      local near = true
+      for _, sh in ipairs(shards) do
+        if math.abs(sh.currentPathIndex - idx) > 1 or (sh.x - go.x) ^ 2 + (sh.y - go.y) ^ 2 > 40 ^ 2 then near = false end
+      end
+      check(near, "shards walk on from where the golem fell")
+      shards[1]:takeDamage(1000)
+      step(g, 0.05)
+      local n = 0
+      for _, e in ipairs(g.enemies) do if e.type == "shard" and not e.dead then n = n + 1 end end
+      check(n == 1, "a slain shard does not split again")
+      check(Enemy.powers("golem")[2] and Enemy.powers("golem")[2].name == "Splits", "golem lists Splits")
+
       -- Targeting priority
       local Tower = require 'systems.tower'
       local tw = Tower.create("archer_tower", 1, 1, g.tileSize)

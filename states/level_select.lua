@@ -45,6 +45,9 @@ local FOE_STYLE = {
     goblin = { name = "Goblins", color = { Theme.hex("#E8CC6A"), Theme.hex("#8A6A18") } },
     shaman = { name = "Shamans", color = { Theme.hex("#7FD8CC"), Theme.hex("#2A6A64") } },
     troll = { name = "Trolls", color = { Theme.hex("#AEB8C8"), Theme.hex("#4A5468") } },
+    wisp = { name = "Wisps", color = { Theme.hex("#DDF5A0"), Theme.hex("#6A8A2A") } },
+    golem = { name = "Stone Golems", color = { Theme.hex("#B8B4A4"), Theme.hex("#5A5648") } },
+    harpy = { name = "Harpies", color = { Theme.hex("#D89A6A"), Theme.hex("#7A3E1E") } },
 }
 
 local function levelFoes(level)

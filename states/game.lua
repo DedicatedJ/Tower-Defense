@@ -2543,6 +2543,13 @@ end
 
 function GameState:enemyKilled(enemy)
     enemy._counted = true
+    -- Stone golems break into shards that walk on
+    if enemy.split and not enemy.reachedEnd then
+        for k = 1, enemy.split.count do self:spawnBeside(enemy, enemy.split.type, k) end
+        self.stats.split = (self.stats.split or 0) + enemy.split.count
+        self.raiseFx = self.raiseFx or {}
+        table.insert(self.raiseFx, { x = enemy.x, y = enemy.y, age = 0, radius = 40, color = { 0.85, 0.7, 0.45 } })
+    end
     local value = enemy.value or 0
     -- Dark Ritual and the like: kills pay more while the hero is empowered
     if self.hero then value = math.floor(value * self.hero:bountyMult() + 0.5) end
@@ -2753,6 +2760,22 @@ function GameState:noteFoe(typeId)
     n.timer = 5
 end
 
+-- A foe that joins the field beside another (raised dead, a golem's
+-- shards) and walks on along its road. Counts toward the wave.
+function GameState:spawnBeside(enemy, typeId, k, healthMult, value)
+    local Enemy = require("systems.enemy")
+    local minion = Enemy.create(typeId, enemy.path, self.tileSize)
+    if not minion then return nil end
+    local off = (k % 2 == 0 and 1 or -1) * (6 + 4 * k)
+    minion.x, minion.y = enemy.x + off, enemy.y + off * 0.5
+    minion.currentPathIndex = enemy.currentPathIndex
+    minion.direction = enemy.direction
+    minion.value = value or minion.value
+    self:addEnemy(minion, healthMult)
+    self.waveTotal = self.waveTotal + 1
+    return minion
+end
+
 -- Raised dead, fire breath and rage, queued by the foes themselves
 function GameState:handleFoeEvents(enemy)
     local Enemy = require("systems.enemy")
@@ -2760,18 +2783,8 @@ function GameState:handleFoeEvents(enemy)
         local ev = table.remove(enemy.events, 1)
         if ev.kind == "summon" then
             for k = 1, ev.count do
-                local minion = Enemy.create(ev.type, enemy.path, self.tileSize)
-                if minion then
-                    -- start beside the caster, walking its road from there
-                    local off = (k % 2 == 0 and 1 or -1) * (6 + 4 * k)
-                    minion.x, minion.y = enemy.x + off, enemy.y + off * 0.5
-                    minion.currentPathIndex = enemy.currentPathIndex
-                    minion.direction = enemy.direction
-                    minion.value = ev.value or minion.value
-                    minion.raised = true
-                    self:addEnemy(minion, ev.health)
-                    self.waveTotal = self.waveTotal + 1
-                end
+                local minion = self:spawnBeside(enemy, ev.type, k, ev.health, ev.value)
+                if minion then minion.raised = true end
             end
             self.stats.raised = (self.stats.raised or 0) + ev.count
             self.raiseFx = self.raiseFx or {}

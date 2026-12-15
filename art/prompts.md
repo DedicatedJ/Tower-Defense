@@ -285,6 +285,63 @@ Not carried over: No hood, no tunic, no green skin.
 Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
 ```
 
+### enemy_wisp
+
+- Save as: `art/incoming/enemy_wisp_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different forest wisp. Keep exactly: the grid, the place of every figure, every pose and facing, the camera, the height of the figures, the proportions, the painting style and the transparent background. Change only the creature and its gear.
+
+Character: A small floating forest spirit, about half the height of the zombie: a round glowing body of pale lime-green light with a darker green core, two small dark eyes, two tiny leaf-like wings and a short trailing tail of light. It hovers above the ground. In each row the three frames are wings up, level, down. Crisp edges with no glow or haze around it. One dominant color: pale lime green.
+
+Gear: A tiny crown of twigs and leaves. Plain surfaces throughout.
+
+Not carried over: No hood, no tunic, no body, no arms, no legs, no feet.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### enemy_golem
+
+- Save as: `art/incoming/enemy_golem_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different stone golem. Keep exactly: the grid, the place of every figure, every pose and facing, the camera, the height of the figures, the proportions, the painting style and the transparent background. Change only the creature and its gear.
+
+Character: A hulking golem built of heavy grey boulders held together by moss and roots, with small glowing amber rune eyes and amber cracks between the stones, a small head sunk between huge rocky shoulders, long arms with boulder fists. Taller and much wider than the zombie. One dominant color: mossy stone grey.
+
+Gear: No gear. Patches of green moss and a few small ferns growing on the shoulders. Plain surfaces throughout.
+
+Not carried over: No hood, no tunic, no skin, no cloth.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### enemy_harpy
+
+- Save as: `art/incoming/enemy_harpy_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different harpy flying. Keep exactly: the grid, the place of every figure, every pose and facing, the camera, the height of the figures, the proportions, the painting style and the transparent background. Change only the creature and its gear.
+
+Character: A wild harpy: the head and upper body of a gaunt woman with tangled dark hair and fierce yellow eyes, large wings of rust-brown and tawny feathers instead of arms, and the scaly legs and hooked talons of a bird of prey. She flies with her wings spread, hovering. In each row the three frames are wings raised, level, lowered, instead of footsteps. One dominant color: rust brown.
+
+Gear: A ragged feather skirt and a necklace of small bones. Plain surfaces throughout.
+
+Not carried over: No hood, no tunic, no green skin, no human arms.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
 ## 4. Screen backdrops
 
 ### bg_hub

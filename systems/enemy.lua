@@ -76,7 +76,7 @@ Enemy.FOOT_OFFSET = 10                  -- feet sit this far below the cell cent
 Enemy.HOVER_HEIGHT = 22                 -- flyers' body center above their ground point
 -- On-map figure height in pixels, per enemy type (scale is data, per asset)
 Enemy.DRAW_HEIGHT = { default = 40, zombie = 40, skeleton = 40, orc = 46, necromancer = 44, dragon = 56,
-    banshee = 46, goblin = 34, shaman = 44, troll = 54 }
+    banshee = 46, goblin = 34, shaman = 44, troll = 54, wisp = 24, golem = 56, shard = 32, harpy = 48 }
 
 -- Damage kinds: physical (arrows, bolts, cannon and bombard shot) and magic
 -- (every other tower). Champions' damage ignores both resistances.
@@ -108,6 +108,14 @@ function Enemy.powers(typeId)
         local s = t.summon
         local name = (Enemy.types[s.type] and Enemy.types[s.type].name or s.type):lower()
         out[#out + 1] = { name = "Raise dead", short = "raises zombies as it walks", text = "Raises " .. s.count .. " " .. name .. "s every " .. s.every .. "s as it walks" }
+    end
+    if t.swarm then
+        out[#out + 1] = { name = "Swarm", short = "comes in great numbers", text = "Frail alone, but comes in great numbers; splash and chains thin it fast" }
+    end
+    if t.split then
+        local sp = t.split
+        local name = (Enemy.types[sp.type] and Enemy.types[sp.type].name or sp.type):lower()
+        out[#out + 1] = { name = "Splits", short = "breaks into " .. sp.count .. " " .. name .. "s when slain", text = "When slain, breaks into " .. sp.count .. " " .. name .. "s that walk on" }
     end
     if t.heal then
         local h = t.heal
@@ -316,6 +324,55 @@ function Enemy.init()
             spriteSheet = "sprites/enemies/troll.png",
             animations = DEFAULT_ANIMS,
         },
+        -- The Feral Wilds
+        wisp = {
+            id = "wisp",
+            name = "Wisp",
+            health = 28,
+            speed = 58,
+            damage = 1,
+            value = 4,
+            swarm = true,          -- comes in big, tight groups (data/waves.lua)
+            strike = { damage = 3, interval = 0.8 },
+            spriteSheet = "sprites/enemies/wisp.png",
+            animations = DEFAULT_ANIMS,
+        },
+        golem = {
+            id = "golem",
+            name = "Stone Golem",
+            health = 380,
+            speed = 22,
+            damage = 3,
+            value = 30,
+            magicResist = 0.35,    -- warded: magic hits lose 35%
+            split = { type = "shard", count = 2 },
+            strike = { damage = 18, interval = 1.4 },
+            spriteSheet = "sprites/enemies/golem.png",
+            animations = DEFAULT_ANIMS,
+        },
+        shard = {
+            id = "shard",
+            name = "Stone Shard",
+            health = 90,
+            speed = 34,
+            damage = 1,
+            value = 6,
+            magicResist = 0.35,
+            strike = { damage = 7, interval = 1.0 },
+            spriteSheet = "sprites/enemies/golem.png", -- the golem, drawn small
+            animations = DEFAULT_ANIMS,
+        },
+        harpy = {
+            id = "harpy",
+            name = "Harpy",
+            health = 90,
+            speed = 36,            -- the straight line is short: not too fast
+            damage = 1,
+            value = 15,
+            flying = true,
+            spriteSheet = "sprites/enemies/harpy.png",
+            animations = DEFAULT_ANIMS,
+        },
     }
     
     -- Create default enemy sprites
@@ -326,10 +383,13 @@ function Enemy.init()
     -- Painted walk sheets cut by tools/artcut: a PNG plus a .lua file with
     -- the frame layout next to it. Types without one keep the default.
     Enemy.sheets = {}
+    local byPath = {} -- one image per file (the shard reuses the golem's)
     for id, enemy in pairs(Enemy.types) do
         local png = enemy.spriteSheet
         local metaPath = png and (png:gsub("%.png$", ".lua"))
-        if png and love.filesystem.getInfo(png) and love.filesystem.getInfo(metaPath) then
+        if png and byPath[png] then
+            Enemy.sheets[id] = byPath[png]
+        elseif png and love.filesystem.getInfo(png) and love.filesystem.getInfo(metaPath) then
             local okMeta, meta = pcall(function() return love.filesystem.load(metaPath)() end)
             local okImg, img = pcall(love.graphics.newImage, png, { mipmaps = true })
             if okMeta and okImg and type(meta) == "table" then
@@ -345,6 +405,7 @@ function Enemy.init()
                     end
                 end
                 Enemy.sheets[id] = { image = img, quads = quads, meta = meta }
+                byPath[png] = Enemy.sheets[id]
             else
                 print("WARNING: could not load walk sheet for " .. id)
             end
@@ -478,6 +539,7 @@ function Enemy.create(type, path, gridSize)
         breathTimer = template.breath and template.breath.first,
         heal = template.heal,
         healTimer = template.heal and template.heal.first,
+        split = template.split,
         shield = template.shield,      -- tower hits it can still block
         shieldMax = template.shield,
         -- Things the battle acts on (raise, scorch, enrage); it empties this

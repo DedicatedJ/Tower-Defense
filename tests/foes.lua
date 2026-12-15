@@ -142,15 +142,62 @@ return function(T)
       check(#g.fx.assaults == 0, "Reduce motion: a short fade")
       require('systems.prefs').set("reduceMotion", false)
 
-      -- wave mix
+      -- wave mix: the old formula (levels without a script)
+      local Waves = require 'data.waves'
       for w = 1, 15 do
         local c = {}
-        for _, t in ipairs(g:generateWaveEnemies(w)) do c[t] = (c[t] or 0) + 1 end
-        print(string.format("MIX w%-2d z%d s%d o%d n%d d%d", w, c.zombie or 0, c.skeleton or 0, c.orc or 0, c.necromancer or 0, c.dragon or 0))
-        if w == 8 then check((c.dragon or 0) == 1, "wave 8: one dragon") end
-        if w == 12 then check((c.dragon or 0) == 3, "wave 12: three dragons") end
-        if w < 8 then check((c.dragon or 0) == 0, "no dragon in wave " .. w) end
+        for _, t in ipairs(Waves.generated(w)) do c[t] = (c[t] or 0) + 1 end
+        if w == 8 then check((c.dragon or 0) == 1, "formula wave 8: one dragon") end
+        if w == 12 then check((c.dragon or 0) == 3, "formula wave 12: three dragons") end
+        if w < 8 then check((c.dragon or 0) == 0, "formula: no dragon in wave " .. w) end
       end
+      -- scripted waves (data/waves.lua)
+      local Levels = require 'data.levels'
+      local problems = Waves.validate(Levels, Enemy.types)
+      check(#problems == 0, "every wave script is valid" .. (#problems > 0 and (": " .. table.concat(problems, "; ")) or ""))
+      for _, fac in ipairs({ "radiant", "shadow", "twilight" }) do
+        for _, lv in ipairs(Levels.list(fac)) do
+          check(Waves.hasScript(lv.id), lv.id .. " has a wave script")
+        end
+      end
+      check(Waves.parse("6 zombie @0.8 +3 >2")[1].lane == 2, "parse reads count, gap, wait and entrance")
+      check(Waves.parse("6 zombie ^2") == nil, "parse refuses an unknown option")
+      local q = Waves.queue("crystal_spires", 1)
+      check(#q == 6 and q[1].l == 1 and q[4].l == 2, "scripted entrances reach the queue")
+      check(q[1].d == Waves.GAP and q[2].d == Waves.GAP, "default gap between foes")
+      local q5 = Waves.queue("sunlit_meadows", 2)
+      check(q5[6].d == 3, "a group's wait comes before its first foe")
+      check(#Waves.types("sunlit_meadows", 99) == #Waves.types("sunlit_meadows", 10), "past the script the last wave repeats")
+      -- radiant fields are raided by the dead, shadow fields by the warband
+      local function share(id, kind)
+        local n, all = 0, 0
+        for w = 1, Waves.count(id) do
+          for _, t in ipairs(Waves.types(id, w)) do all = all + 1; if t == kind then n = n + 1 end end
+        end
+        return n / all
+      end
+      check(share("sunlit_meadows", "orc") == 0, "no orcs on Sunlit Meadows")
+      check(share("haunted_forest", "orc") > 0.4, "orcs lead the Haunted Forest waves")
+      -- a scripted wave spawns in order, on its entrances, with its gaps
+      g = newGame("crystal_spires")
+      g.resources = 0
+      g:startNextWave()
+      check(#g.waveEnemies == 6, "wave 1 queue from the script")
+      local spawned = {}
+      for _ = 1, 60 * 12 do
+        local before = #g.enemies
+        g:simulate(1 / 60)
+        if #g.enemies > before then spawned[#spawned + 1] = g.enemies[#g.enemies] end
+        if #g.waveEnemies == 0 then break end
+      end
+      check(#spawned == 6, "all six spawned: " .. #spawned)
+      local sp2 = g.spawns[2]
+      local fromBranch = 0
+      for i = 4, 6 do
+        local p = spawned[i] and spawned[i].path and spawned[i].path[1]
+        if p and p.x == sp2.x and p.y == sp2.y then fromBranch = fromBranch + 1 end
+      end
+      check(fromBranch == 3, "the skeletons come down the branch: " .. fromBranch)
       -- full wave 8 sim: a real battle with towers to make sure nothing breaks
       g = newGame("crystal_spires")
       g.resources = 99999

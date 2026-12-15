@@ -81,7 +81,7 @@ return function(T)
       check(g2.hero.cooldowns[2] == 7.5 and math.abs(g2.hero.x - g.hero.x) < 0.01, "champion place and cooldowns")
       check(g2.stats.kills == g.stats.kills and g2.stats.bounty == g.stats.bounty, "stats kept: kills " .. g2.stats.kills)
       check(g2.grid[g.towers[1].gridY][g.towers[1].gridX] == 2, "tower cells occupied")
-      check(g2.foesSeen and g2.foesSeen.orc, "first-sighting notices not repeated")
+      check(g2.foesSeen and g2.foesSeen.zombie and g2.foesSeen.skeleton, "first-sighting notices not repeated")
       -- the resumed battle plays on to the wave's end
       local wave = g2.wave
       for _ = 1, 120 * 60 do g2:simulate(1 / 60); if not g2.waveInProgress or g2.isGameOver then break end end

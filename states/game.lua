@@ -2452,7 +2452,10 @@ function GameState:simulate(dt)
     if self.waveInProgress then
         if #self.waveEnemies > 0 then
             self.enemySpawnTimer = self.enemySpawnTimer + dt
-            if self.enemySpawnTimer >= self.enemySpawnDelay then
+            -- each queued foe carries its own delay (data/waves.lua)
+            local nextFoe = self.waveEnemies[1]
+            local delay = type(nextFoe) == "table" and nextFoe.d or self.enemySpawnDelay
+            if self.enemySpawnTimer >= delay then
                 self:spawnEnemy()
                 self.enemySpawnTimer = 0
             end
@@ -2608,17 +2611,22 @@ function GameState:startNextWave()
     self.waveInProgress = true
     self.autoCallTimer = nil
 
-    -- Generate wave enemies
-    self.waveEnemies = self:generateWaveEnemies(self.wave)
+    -- The wave's spawn queue (data/waves.lua)
+    self.waveEnemies = require('data.waves').queue(self.levelId, self.wave)
     self.waveTotal = #self.waveEnemies
     self.enemySpawnTimer = 0
     self.stats.waveBounty = 0
     self.stats.waveLivesLost = 0
 
     local groups, total = self:waveGroups(self.wave)
+    -- the entrances this wave uses: scripted lanes, or all of them in turn
+    local used, all = {}, false
+    for _, q in ipairs(self.waveEnemies) do
+        if type(q) == "table" and q.l then used[q.l] = true else all = true end
+    end
     local dirs, seen = {}, {}
-    for _, sp in ipairs(self.spawns or {}) do
-        local d = self:spawnDirection(sp)
+    for i, sp in ipairs(self.spawns or {}) do
+        local d = (all or used[i]) and self:spawnDirection(sp)
         if d and not seen[d] then seen[d] = true; dirs[#dirs + 1] = d end
     end
     local line = self:compositionText(groups) .. (total == 1 and " marches" or " march")
@@ -2627,47 +2635,26 @@ function GameState:startNextWave()
     Sfx.play("horn")
 end
 
--- The wave mix, the same on every field: groups of three of each ground
--- foe (zombies, skeletons, orcs, then necromancers from wave 5), extras
--- cycling through them, and from wave 8 dragons at the end: one, plus one
--- more every second wave (they fly straight in, so they come few).
+-- Foe types of wave n, in order: the level's script (data/waves.lua), or
+-- the old formula for a level without one.
 function GameState:generateWaveEnemies(waveNumber)
-    local waveEnemies = {}
-    local baseCount = 5 + math.floor(waveNumber * 1.5)
-    local ground = { "zombie", "skeleton", "orc" }
-    if waveNumber >= 5 then
-        table.insert(ground, "necromancer")
-    end
-    local dragons = 0
-    if waveNumber >= 8 then
-        dragons = 1 + math.floor((waveNumber - 8) / 2)
-    end
-
-    for i = 1, baseCount - dragons do
-        local t
-        if i <= 3 * #ground then
-            t = ground[math.ceil(i / 3)]
-        else
-            t = ground[(i - 1) % #ground + 1]
-        end
-        table.insert(waveEnemies, t)
-    end
-    for _ = 1, dragons do
-        table.insert(waveEnemies, "dragon")
-    end
-
-    return waveEnemies
+    return require('data.waves').types(self.levelId, waveNumber)
 end
 
 function GameState:spawnEnemy()
     if #self.waveEnemies == 0 then return end
 
-    -- Get enemy type from queue
-    local enemyType = table.remove(self.waveEnemies, 1)
+    -- Next in the queue: { t = type, d = delay, l = entrance } (a plain type
+    -- string in battles saved before scripted waves)
+    local entry = table.remove(self.waveEnemies, 1)
+    local enemyType = type(entry) == "table" and entry.t or entry
+    local lane = type(entry) == "table" and entry.l or nil
 
-    -- Path from the next entrance in turn to the keep
+    -- Path from the scripted entrance, else the next entrance in turn
     local sx, sy = self.startX, self.startY
-    if self.spawns and #self.spawns > 1 then
+    if lane and self.spawns and self.spawns[lane] then
+        sx, sy = self.spawns[lane].x, self.spawns[lane].y
+    elseif self.spawns and #self.spawns > 1 then
         self.spawnTurn = (self.spawnTurn or 0) % #self.spawns + 1
         sx, sy = self.spawns[self.spawnTurn].x, self.spawns[self.spawnTurn].y
     end
@@ -3028,7 +3015,7 @@ function GameState:dragonLines()
     local Enemy = require("systems.enemy")
     local function flies(t) return Enemy.types[t] and Enemy.types[t].flying end
     local due = false
-    for _, t in ipairs(self.waveEnemies or {}) do if flies(t) then due = true end end
+    for _, q in ipairs(self.waveEnemies or {}) do if flies(type(q) == "table" and q.t or q) then due = true end end
     for _, e in ipairs(self.enemies) do if e.flying and not e.dead then due = true end end
     if not due and not self.waveInProgress and self.wave < (self.maxWaves or 0) then
         for _, t in ipairs(self:generateWaveEnemies(self.wave + 1)) do if flies(t) then due = true end end

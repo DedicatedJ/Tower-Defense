@@ -1,5 +1,6 @@
 -- Browser build: make engine errors catchable before anything loads files
-require('systems.web').install()
+local Web = require('systems.web')
+Web.install()
 
 local Gamestate = require 'libs.hump.gamestate'
 -- Screens load on demand (each requires the ones it opens)
@@ -161,7 +162,7 @@ end
 function love.keypressed(key)
     Input.noteKey()
     -- Handle global key presses
-    if key == "f11" then
+    if key == "f11" and not Web.isBrowser() then
         local mode = Prefs.get("windowMode") == "windowed" and "fullscreen" or "windowed"
         Prefs.set("windowMode", mode)
         Prefs.applyWindow()
@@ -240,7 +241,7 @@ end
 function love.resize(w, h)
     -- Remember a window the player dragged to a new size, so the next
     -- applyWindow does not snap it back.
-    if Prefs.get("windowMode") == "windowed" and not love.window.getFullscreen() then
+    if Prefs.get("windowMode") == "windowed" and not love.window.getFullscreen() and not Web.isBrowser() then
         Prefs.set("resolution", { w, h })
         local st = started and Gamestate.current()
         if st and st.snapshot then st.snapshot.resolution = { w, h } end

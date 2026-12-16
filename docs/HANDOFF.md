@@ -239,4 +239,6 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
   - strips mipmaps (WebGL1 rejects them on non-power-of-two textures);
   - turns a missing file into a Lua `error()` (in love.js an engine exception inside `pcall` corrupts the stack instead of returning false);
   - validates shaders before compiling them.
+- In the browser the saved window size, mode and VSync are ignored (the page frames the game at 16:9, `Prefs.applyWindow`), Settings hides those rows, F11 does nothing, and map thumbnails are the paintings themselves rather than canvases (a canvas thumbnail drew blank on a phone).
+- `tools/web/index.html` counts the engine's animation frames: an uncaught script error only shows "The game stopped" when frames stop after it, with the file and line; otherwise it is logged to the console.
 - Only git-tracked files ship, so `git add` new files before building.

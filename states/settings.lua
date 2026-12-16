@@ -25,6 +25,7 @@ local Prefs = require 'systems.prefs'
 local Input = require 'systems.input'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
+local Web = require 'systems.web'
 
 ------------------------------------------------------------------------
 -- Layout constants (design space)
@@ -414,6 +415,14 @@ end
 function SettingsState:layoutRows()
     if not self.resOptions then self.resOptions = resolutionOptions() end
     local defs, rowH = rowDefs(self.tab, self)
+    -- The browser build keeps a fixed 16:9 frame: no window rows there
+    if Web.isBrowser() then
+        local kept = {}
+        for _, d in ipairs(defs) do
+            if d.id ~= "windowMode" and d.id ~= "resolution" and d.id ~= "vsync" then kept[#kept + 1] = d end
+        end
+        defs = kept
+    end
     self.rows = {}
     local y = CY0
     local segFont = Theme.font("capsSemi", 12)

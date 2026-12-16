@@ -247,10 +247,36 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
     say("Graphics reset", "The browser dropped the game's graphics context. Reload the page to continue.", true);
     offerReload();
   });
-  // The engine stops on an uncaught error; say so instead of leaving a frozen picture
+  // An uncaught error can stop the engine's frame loop, or be harmless (an
+  // input handler, a browser extension). Count the frames the engine asks
+  // for; only when they stop after an error say the game stopped, with
+  // where the error came from.
+  let frames = 0;
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = cb => raf(t => { frames++; cb(t); });
+  const where = e => {
+    const file = (e.filename || "").split("/").pop();
+    return file ? " at " + file + ":" + (e.lineno || "?") + (e.colno ? ":" + e.colno : "") : "";
+  };
+  let pending = null;
+  const checkStopped = (msg) => {
+    const before = frames;
+    setTimeout(() => {
+      if (document.visibilityState !== "visible") {
+        document.addEventListener("visibilitychange", () => checkStopped(msg), { once: true });
+        return;
+      }
+      if (frames === before && overlay.hidden) fail(new Error("The game stopped (" + msg + ")."));
+      else pending = null;
+    }, 1500);
+  };
   window.addEventListener("error", e => {
     if (!started || !overlay.hidden) return;
-    fail(new Error("The game stopped (" + (e.message || "unknown error") + ")."));
+    const msg = (e.message || "unknown error") + where(e);
+    console.warn("Uncaught error: " + msg);
+    if (pending) return;
+    pending = msg;
+    checkStopped(msg);
   });
   $("full").addEventListener("click", () => {
     const el = $("stage"), req = el.requestFullscreen || el.webkitRequestFullscreen;

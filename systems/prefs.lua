@@ -129,6 +129,16 @@ end
 -- something actually changed (setMode recreates the window).
 function Prefs.applyWindow()
     if not love.window or not love.window.getMode then return end
+    -- Browser: the page frames the game at 16:9, so the saved window size,
+    -- mode and VSync do not apply (owner, 2026-12-16)
+    if require('systems.web').isBrowser() then
+        local w, h, flags = love.window.getMode()
+        if math.abs(w / h - 16 / 9) > 0.02 or flags.fullscreen then
+            local ok, err = pcall(love.window.setMode, 1280, 720, { resizable = true, msaa = flags.msaa })
+            if not ok then print("Prefs.applyWindow failed: " .. tostring(err)) end
+        end
+        return
+    end
     local mode = Prefs.get("windowMode")
     local res = Prefs.get("resolution") or { 1280, 720 }
     local w, h, flags = love.window.getMode()

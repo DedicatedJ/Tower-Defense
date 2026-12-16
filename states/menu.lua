@@ -58,6 +58,13 @@ function MenuState:enter()
     self:layout()
 end
 
+-- The next battlefield's thumbnail, made here rather than while drawing
+function MenuState:nextThumb(info)
+    local level = info and info.next
+    if not level then return nil end
+    return level.thumbnail or require('systems.plate').thumbnail(level.id)
+end
+
 -- Back from a pushed overlay (settings, tutorial, confirm...): the window
 -- size or the profile may have changed.
 function MenuState:resume()
@@ -130,6 +137,7 @@ function MenuState:campaignInfo()
     else
         info.stars = Save.totalStars()
     end
+    info.thumb = self:nextThumb(info)
     return info
 end
 
@@ -479,8 +487,8 @@ function MenuState:drawCampaign()
     local thW, thH = wide and 120 or 86, bh - 20
     local thX, thY = bx + 10, by + 10
     local level = info.next
-    -- ground plate in small (built once, outside the mask)
-    local thumb = level and (level.thumbnail or require('systems.plate').thumbnail(level.id))
+    -- ground plate in small (built on enter, see nextThumb)
+    local thumb = level and info.thumb
     Theme.withMask(function()
         love.graphics.rectangle("fill", thX, thY, thW, thH, 10, 10, 16)
     end, function()

@@ -366,7 +366,16 @@ function Plate.thumbnail(levelId)
     if level then
         local scale = 0.25
         local file = paintedPath(level)
-        if file then
+        local web = require('systems.web').isBrowser()
+        if file and web then
+            -- Browser: the painting itself, no canvas. A thumbnail canvas
+            -- drawn into came out blank on a phone (2026-12-16).
+            local ok, img = pcall(love.graphics.newImage, file)
+            if ok then
+                img:setFilter("linear", "linear")
+                thumb = img
+            end
+        elseif file then
             local ok, img = pcall(love.graphics.newImage, file, { mipmaps = true })
             if ok then
                 img:setFilter("linear", "linear")

@@ -3,6 +3,7 @@
 -- lasting boon and makes foes tougher.
 --
 --   Prestige.level()            prestige level of the active profile (0-5)
+--   Prestige.fields(faction)    the battlefields prestige asks for (maps 1 to 3)
 --   Prestige.progress()         won, total, missing = { level, ... }
 --   Prestige.canAscend()        ok, reason
 --   Prestige.ascend()           ok, info = { level, boon, grant } or reason
@@ -47,10 +48,23 @@ function Prestige.level(p)
     return math.max(0, math.min(Prestige.MAX_LEVEL, tonumber(p and p.prestigeLevel) or 0))
 end
 
+-- Prestige asks for the faction's maps 1 to 3 (owner, 2026-12-16), so new
+-- maps do not change it until the rule for maps 4 to 15 is decided.
+Prestige.FIELDS = 3
+
+function Prestige.fields(faction)
+    local out = {}
+    for i, level in ipairs(Levels.list(faction) or {}) do
+        if i > Prestige.FIELDS then break end
+        out[i] = level
+    end
+    return out
+end
+
 -- Battlefields of the profile's territory won since the last prestige
 function Prestige.progress(p)
     p = p or profile()
-    local list = p and Levels.list(p.selectedFaction) or nil
+    local list = p and Prestige.fields(p.selectedFaction) or nil
     local won, missing = 0, {}
     for _, level in ipairs(list or {}) do
         local r = p.levelResults and p.levelResults[level.id]

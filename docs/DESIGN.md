@@ -22,6 +22,21 @@ waits for the owner.
   world maps are keyed by faction.
 - **Map 7** is where the three roads meet: a story beat, not a boss.
 
+### Flow between screens
+
+**Decided (owner, 2026-12-16).** Walked by `tests/flow.lua`; the board "Tower Defense screen flow" draws the same routes.
+
+- **World map:** opens from the Hub once map 6 is won. Each faction's homeland is a node on it; the homeland node
+  opens Choose a Battlefield (maps 1 to 6). Each faction's road (maps 4 to 6) is drawn as the path from its homeland
+  node to map 7. Back returns to the Hub.
+- **Map 6 Victory** goes to the World map with map 7 highlighted.
+- **Abandon Battle** (pause, with a confirm): maps 1 to 6 return to Choose a Battlefield, maps 7 and later to the
+  World map. Save and Quit still goes to the Main Menu.
+- **Defeat** offers Try Again, Choose a Battlefield ("World Map" on world maps) and Hub.
+- **Settings** opens over the screen that called it: Main Menu, Pause and the Hub (gear button left of the crowns).
+- **Prestige** asks for the faction's maps 1 to 3 won (`Prestige.fields`). What it asks once maps 4 to 15 exist is
+  **open**.
+
 ### World layout
 
 **Decided.**
@@ -210,7 +225,9 @@ and the faction select screen labels the trait.
 ## 5. Role bonus objectives
 
 **Decided.** Some maps carry one optional objective that a role is best at. It is shown on the level card and the HUD,
-pays an **extra star plus crowns** (no new currency), and never blocks a win.
+pays an **extra star plus crowns** (no new currency), and never blocks a win. It is one line on the battlefield card, a
+persistent line under the HUD status row (fading notices stack below it) and a line on the Victory card (owner,
+2026-12-16).
 
 | Role | Objective | Towers can earn it by |
 |---|---|---|
@@ -243,6 +260,9 @@ Support needs two new pieces: a **champion heal effect** (nothing heals a unit t
   - Riftbreaker (map 12): each phase shuts off part of the tower volley.
 - **Randomness** comes from the fight's own seeded generator, so fights are repeatable and testable.
 - **Losing** restarts the boss fight only, with the same carry-over; the tower defense result is kept. Abandon stays.
+  The boss Defeat card offers Fight again and Hub (owner, 2026-12-16).
+- **Continue** from the Main Menu resumes into the boss fight, also when the save was made between the last wave and
+  the fight.
 - **Rewards:** crowns, a large chunk of champion experience and the map's stars.
 - **Saving:** the fight saves mid-fight the same way as a battle (`systems/battle_save.lua`): boss health and phase,
   cooldowns, effects and whose turn it is. Resume puts the player back on the same turn.
@@ -326,6 +346,8 @@ Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the
 - **Map 7:** the three factions meet and do not trust each other. The world maps are them learning to hold one line.
 - **Finale:** the Hollow King, behind the Rift.
 - **Delivery:** a short card before each battle and one line after it; no cutscenes. Text lives in `data/story.lua`.
+  The card shows by itself on a map's first attempt only, with a Skip button; replays and Continue skip it. On maps 7
+  and later it sits between the World map and the battle (owner, 2026-12-16).
   Maps 1 to 6 have faction text; maps 7 and up have shared world text plus a line from the champion.
 - **Champion text** is written per role: three versions per faction (one each for tank, damage and support), plus the
   shared world text. Keep it short.

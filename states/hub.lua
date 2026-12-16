@@ -60,6 +60,9 @@ function HubState:layout()
     -- The PRESTIGE stat on the faction card opens the Prestige screen
     local colW = RIGHT_W / 4
     self.prestigeRect = { x = RIGHT_X + colW * 3 + 6, y = 124 + 116, width = colW - 12, height = 64 }
+    -- Settings gear, left of the crowns capsule (owner, 2026-12-16)
+    local purseW = Theme.crownPurseWidth(require('systems.treasury').balance())
+    self.gearRect = { x = Theme.DESIGN_W - 40 - purseW - 12 - 44, y = 30, width = 44, height = 44 }
 
     -- Keyboard / pad focus (March to Battle first)
     self.targets = {
@@ -68,6 +71,7 @@ function HubState:layout()
         { id = "shop", rect = self.shopRect, action = self.goToShop },
         { id = "prestige", rect = self.prestigeRect, action = self.goToPrestige },
         { id = "champion", rect = LEFT, action = self.goToChampion },
+        { id = "settings", rect = self.gearRect, action = self.openSettings },
         { id = "back", rect = self.backRect, action = self.goBack, back = true },
     }
     local items = {}
@@ -203,6 +207,11 @@ end
 function HubState:activate(t)
     Sfx.play(t.back and "back" or "click")
     t.action(self)
+end
+
+-- Settings opens over the Hub and returns to it
+function HubState:openSettings()
+    Gamestate.push(require('states.settings').new())
 end
 
 function HubState:goBack()
@@ -472,6 +481,13 @@ function HubState:draw()
     local title = FactionArt.title(self.selectedFaction)
     Theme.header(Theme.DESIGN_W / 2, (title and (title .. " · ") or "") .. "War Camp", "Muster Your Forces")
     Theme.crownPurse(require('systems.treasury').balance())
+    local g = self.gearRect
+    local ghover = Theme.hit(g, mx, my)
+    Theme.glass(g.x, g.y, g.width, g.height, g.height / 2)
+    if ghover then
+        Theme.solid(g.x + 2, g.y + 2, g.width - 4, g.height - 4, (g.height - 4) / 2, { 0.94, 0.82, 0.48, 0.14 })
+    end
+    Theme.gear(g.x + g.width / 2, g.y + g.height / 2, 13, ghover and Theme.colors.goldPale or Theme.colors.text)
 
     self:drawChampion()
     self:drawFactionCard()

@@ -564,11 +564,19 @@ function Theme.crown(cx, cy, r)
 end
 
 -- Crowns capsule (shop, hub): top-right of the design space.
+-- Width of the crowns capsule for an amount, so screens can place
+-- things beside it before it is drawn
+function Theme.crownPurseWidth(amount)
+    local num = Theme.font("caps", 17)
+    local label = Theme.font("capsSemi", 10)
+    return 68 + num:getWidth(tostring(amount)) + Theme.trackedWidth("CROWNS", label, 1.6)
+end
+
 function Theme.crownPurse(amount, x1, y)
     local num = Theme.font("caps", 17)
     local label = Theme.font("capsSemi", 10)
     local text = tostring(amount)
-    local w = 68 + num:getWidth(text) + Theme.trackedWidth("CROWNS", label, 1.6)
+    local w = Theme.crownPurseWidth(amount)
     local h = 44
     local x = (x1 or (Theme.DESIGN_W - 40)) - w
     y = y or 30
@@ -581,6 +589,27 @@ function Theme.crownPurse(amount, x1, y)
     Theme.printTracked("CROWNS", x + w - 18, cy - label:getHeight() / 2, label, 1.6, "right")
     love.graphics.setColor(1, 1, 1, 1)
     return { x = x, y = y, width = w, height = h }
+end
+
+-- Gear glyph (settings): a toothed ring around a hole. r = outer radius.
+function Theme.gear(cx, cy, r, color)
+    Theme.setColor(color or Theme.colors.text)
+    local teeth = 8
+    local inner = r * 0.72
+    for i = 0, teeth - 1 do
+        local a = (i / teeth) * math.pi * 2
+        local ca, sa = math.cos(a), math.sin(a)
+        local tw = r * 0.22
+        local px, py = -sa * tw, ca * tw
+        local x1, y1 = cx + ca * inner * 0.9, cy + sa * inner * 0.9
+        local x2, y2 = cx + ca * r, cy + sa * r
+        love.graphics.polygon("fill", x1 + px, y1 + py, x2 + px * 0.8, y2 + py * 0.8,
+            x2 - px * 0.8, y2 - py * 0.8, x1 - px, y1 - py)
+    end
+    love.graphics.setLineWidth(r * 0.3)
+    love.graphics.circle("line", cx, cy, inner - r * 0.15, 32)
+    love.graphics.setLineWidth(1)
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 function Theme.heart(cx, cy, size, color)

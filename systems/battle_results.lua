@@ -12,7 +12,7 @@ local Focus = require 'systems.focus'
 local Results = {}
 
 local SHEET_W = 540
-local CX = 512
+local CX = Theme.DESIGN_W / 2
 local X0, CW = CX - 230, 460 -- content left edge and width
 
 local function plural(name, n)
@@ -78,7 +78,7 @@ local function replay(game)
     end
 end
 
-local function nextBattlefield(game)
+local function toBattlefields(game)
     return function()
         local ls = require('states.level_select').new()
         ls:setup(game.selectedFaction, game.selectedHero)
@@ -178,21 +178,22 @@ function Results.prepare(game)
     if d.unsaved then d.unsavedY = y; y = y + Theme.pitch(20, 14) end
     d.buttonsY = y + 6; y = y + 56
     d.sheetH = y + 32
-    d.top = math.floor(384 - d.sheetH / 2)
+    d.top = math.floor(Theme.DESIGN_H / 2 - d.sheetH / 2)
 
     -- Buttons (design coords)
     local by = d.top + d.buttonsY
     local buttons
     if victory then
         buttons = {
-            { id = "next", label = "Next Battlefield", x = X0, y = by, width = 240, height = 50, action = nextBattlefield(game) },
+            { id = "next", label = "Next Battlefield", x = X0, y = by, width = 240, height = 50, action = toBattlefields(game) },
             { id = "replay", label = "Replay", x = X0 + 250, y = by, width = 110, height = 50, action = replay(game) },
             { id = "hub", label = "Hub", x = X0 + 370, y = by, width = 90, height = 50, action = toHub(game) },
         }
     else
         buttons = {
-            { id = "retry", label = "Try Again", x = X0, y = by, width = 340, height = 50, action = replay(game) },
-            { id = "hub", label = "Hub", x = X0 + 350, y = by, width = 110, height = 50, action = toHub(game) },
+            { id = "retry", label = "Try Again", x = X0, y = by, width = 150, height = 50, action = replay(game) },
+            { id = "battlefields", label = "Choose a Battlefield", x = X0 + 160, y = by, width = 210, height = 50, action = toBattlefields(game) },
+            { id = "hub", label = "Hub", x = X0 + 380, y = by, width = 80, height = 50, action = toHub(game) },
         }
     end
     for _, b in ipairs(buttons) do b.activate = b.action end

@@ -68,7 +68,7 @@ function PauseState:layout()
             { id = "save", text = "Save Game", action = function() self:saveGame() end },
             { id = "savequit", text = "Save and Quit", action = function() self:saveAndQuit() end },
             { id = "settings", text = "Settings", action = function() self:openSettings() end },
-            { id = "mainmenu", text = "Main Menu", action = function() self:confirmMainMenu() end },
+            { id = "abandon", text = "Abandon Battle", action = function() self:confirmAbandon() end },
         }
         -- During the guided first battle (systems/battle_guide.lua)
         local guide = self.previousState and self.previousState.guide
@@ -382,23 +382,31 @@ function PauseState:battleFacts()
     return eyebrow, facts
 end
 
--- Ask first; then pop back to the battle and replace it with the menu
--- (switching from the pushed pause state would leave the abandoned battle
--- on the state stack).
-function PauseState:confirmMainMenu()
+-- Ask first; then pop back to the battle and replace it with Choose a
+-- Battlefield (owner, 2026-12-16). Switching from the pushed pause state
+-- would leave the abandoned battle on the state stack.
+function PauseState:confirmAbandon()
     local eyebrow, facts = self:battleFacts()
     Gamestate.push(require('states.confirm').new({
         eyebrow = eyebrow,
         title = "Abandon this battle?",
-        body = "You return to the main menu. The campaign keeps everything earned before this battle began.",
+        body = "You return to Choose a Battlefield. The campaign keeps everything earned before this battle began.",
         facts = facts,
         safe = "Keep Fighting", risky = "Abandon",
         escHint = "keeps fighting",
         onConfirm = function()
             BattleSave.clear()
-            self:returnToMenu()
+            self:returnToBattlefields()
         end,
     }))
+end
+
+function PauseState:returnToBattlefields()
+    if Gamestate.current() == self then Gamestate.pop() end
+    local game = self.previousState
+    local ls = require('states.level_select').new()
+    ls:setup(game and game.selectedFaction, game and game.selectedHero)
+    Gamestate.switch(ls)
 end
 
 function PauseState:returnToMenu()

@@ -12,7 +12,6 @@ local FactionArt = require 'data.faction_art'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
 local Save = require 'systems.save'
-local Levels = require 'data.levels'
 local Prestige = require 'systems.prestige'
 local Treasury = require 'systems.treasury'
 
@@ -61,7 +60,7 @@ function PrestigeState:refresh()
     self.ready, self.reason = Prestige.canAscend(self.profile)
     self.won, self.total = Prestige.progress(self.profile)
     self.fields = {}
-    for _, l in ipairs(Levels.list(self.profile and self.profile.selectedFaction or self.selectedFaction) or {}) do
+    for _, l in ipairs(Prestige.fields(self.profile and self.profile.selectedFaction or self.selectedFaction)) do
         local r = self.profile and self.profile.levelResults and self.profile.levelResults[l.id]
         self.fields[#self.fields + 1] = { name = l.name, won = r and (r.wins or 0) > 0, stars = r and r.stars or 0 }
     end

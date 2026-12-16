@@ -143,13 +143,13 @@ return function(T)
       -- 6. abandon clears
       local g6 = Gamestate.current()
       local p6 = Pause.new(g6); Gamestate.push(p6)
-      p6:confirmMainMenu()
+      p6:confirmAbandon()
       local c6 = Gamestate.current()
       local hasFact = false
       for _, f in ipairs(c6.opts.facts) do if f.text:find("saved copy") then hasFact = true end end
       check(hasFact, "abandon dialog says the save is discarded")
       c6.opts.onConfirm()
-      check(not BS.exists() and cur() == "states.menu", "abandon discards the save")
+      check(not BS.exists() and cur() == "states.level_select", "abandon discards the save and opens Choose a Battlefield")
       -- 7. game over clears; new battle clears
       local g7 = newGame(); g7:startNextWave(); BS.write(g7); check(BS.exists(), "saved")
       g7:gameOver(false); check(not BS.exists(), "defeat clears the save")

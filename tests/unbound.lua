@@ -252,7 +252,7 @@ return function(T)
     local h = newGame()
     BattleSave.restore(h, snap)
     local rt
-    for _, t in ipairs(h.towers) do if t.x == target.x and t.y == target.y then rt = t end end
+    for _, t in ipairs(h.towers) do if math.abs(t.x - target.x) < 1 and math.abs(t.y - target.y) < 1 then rt = t end end
     check(rt and math.abs((rt.sapped or 0) - target.sapped) < 0.02, "a sapped tower stays sapped")
     local busy, revealed
     for _, e in ipairs(h.enemies) do

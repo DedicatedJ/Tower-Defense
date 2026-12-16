@@ -90,6 +90,10 @@ painted twice. Until then, no map paintings are made.
   with a retry).
 - Done so far: the road model (the 12 layouts converted from the 24 x 18 grid by the 4:3 to 16:9 stretch of their
   paintings, `x = (cell - 0.5) * 4/3`, `y = cell - 0.5`).
+- Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 40,
+  Crystal Spires 44, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
+  Nexus of Balance 32, Ancient Ruins 46. Generated plates keep the 64 px road. Sunlit Meadows is measured again
+  after its repaint.
 
 PR #4's respec commits (31479fe, 805aa91, 751fde0, db2acc2, bc3990b, babc9cc) are the reference; its branch
 `feature/game-polish` is kept.

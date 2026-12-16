@@ -19,7 +19,9 @@
 --       pits or ruins painted on them; no building there.
 --   zones   = { {x1, y1, x2, y2}, ... }  optional: where towers may be
 --       built. Without zones the whole field is open.
---   roadWidth  optional, world px (default Levels.ROAD_WIDTH).
+--   roadWidth  optional, world px (default Levels.ROAD_WIDTH). Painted
+--       plates set it to their painted road, curbs included, read off
+--       the plate (2026-12-16); towers keep clear of that edge.
 -- Towers stand anywhere open: off the road, the spurs, the blocked
 -- rectangles and the HUD, and apart from other towers (systems/level.lua).
 -- Levels.validate checks the data.
@@ -63,7 +65,7 @@ local LIST = {
         id = "sunlit_meadows", faction = "radiant", name = "Sunlit Meadows",
         description = "A road of switchbacks through open meadow, with room to build on every side.",
         difficulty = 1, waves = 10, startGold = 200, hpScale = 1.0,
-        plate = "level1", grade = "meadow", seed = 11,
+        roadWidth = 40, plate = "level1", grade = "meadow", seed = 11,
         paths = {
             { {-1,0.5}, {10,0.5}, {10,7.5}, {18,7.5}, {18,2.5}, {23.33,2.5}, {23.33,11.5}, {4.67,11.5}, {4.67,16.5}, {23.33,16.5} },
         },
@@ -72,7 +74,7 @@ local LIST = {
         id = "crystal_spires", faction = "radiant", name = "Crystal Spires",
         description = "Two roads enter from the west, join at a crossing and run on to the keep.",
         difficulty = 2, waves = 12, startGold = 220, hpScale = 1.15,
-        painted = true, plate = "crystal_spires", grade = "highland", seed = 23,
+        roadWidth = 44, painted = true, plate = "crystal_spires", grade = "highland", seed = 23,
         paths = {
             { {-1,14.5}, {6,14.5}, {6,8.5}, {16.67,8.5}, {16.67,15.5}, {26,15.5}, {26,9.5}, {31.33,9.5} },
             { {-1,2.5}, {11.33,2.5}, {11.33,8.5}, {16.67,8.5}, {16.67,15.5}, {26,15.5}, {26,9.5}, {31.33,9.5} },
@@ -94,7 +96,7 @@ local LIST = {
         id = "haunted_forest", faction = "shadow", name = "Haunted Forest",
         description = "A trail that doubles back across the forest floor three times, in and out by the west edge.",
         difficulty = 1, waves = 10, startGold = 200, hpScale = 1.0,
-        painted = true, plate = "haunted_forest", grade = "gloom", seed = 41,
+        roadWidth = 44, painted = true, plate = "haunted_forest", grade = "gloom", seed = 41,
         paths = {
             { {-1,2.5}, {26,2.5}, {26,6.5}, {6,6.5}, {6,10.5}, {26,10.5}, {26,14.5}, {0.67,14.5} },
         },
@@ -103,7 +105,7 @@ local LIST = {
         id = "obsidian_caves", faction = "shadow", name = "Obsidian Caves",
         description = "A narrow track between rock pits, with little open floor to build on. Gold is scarce.",
         difficulty = 2, waves = 12, startGold = 160, hpScale = 1.2,
-        painted = true, plate = "obsidian_caves", grade = "ember", seed = 53,
+        roadWidth = 36, painted = true, plate = "obsidian_caves", grade = "ember", seed = 53,
         paths = {
             { {-1,8.5}, {7.33,8.5}, {7.33,2.5}, {15.33,2.5}, {15.33,14.5}, {23.33,14.5}, {23.33,8.5}, {31.33,8.5} },
         },
@@ -113,7 +115,7 @@ local LIST = {
         id = "necropolis", faction = "shadow", name = "Necropolis",
         description = "Portal to portal around a chasm. A short road, and the dead are tougher here.",
         difficulty = 3, waves = 15, startGold = 260, hpScale = 1.4,
-        painted = true, plate = "necropolis", grade = "grave", seed = 67,
+        roadWidth = 46, painted = true, plate = "necropolis", grade = "grave", seed = 67,
         paths = {
             { {3.33,3.5}, {11.33,3.5}, {11.33,8.5}, {18,8.5}, {18,13.5}, {26,13.5}, {26,5.5}, {30,5.5} },
         },
@@ -126,7 +128,7 @@ local LIST = {
         id = "misty_borderlands", faction = "twilight", name = "Misty Borderlands",
         description = "A sunken track through the fog that climbs north, drops south, then turns east for the keep.",
         difficulty = 1, waves = 10, startGold = 200, hpScale = 1.0,
-        painted = true, plate = "misty_borderlands", grade = "mist", seed = 71,
+        roadWidth = 40, painted = true, plate = "misty_borderlands", grade = "mist", seed = 71,
         paths = {
             { {-1,8.5}, {7.33,8.5}, {7.33,2.5}, {15.33,2.5}, {15.33,14.5}, {22,14.5}, {22,5.5}, {31.33,5.5} },
         },
@@ -135,7 +137,7 @@ local LIST = {
         id = "ethereal_ruins", faction = "twilight", name = "Ethereal Ruins",
         description = "Two roads, one out of the ruins and one from the west, join and climb east to the keep.",
         difficulty = 2, waves = 12, startGold = 220, hpScale = 1.2,
-        painted = true, plate = "ethereal_ruins", grade = "dusk", seed = 83,
+        roadWidth = 38, painted = true, plate = "ethereal_ruins", grade = "dusk", seed = 83,
         paths = {
             { {-1,14.5}, {8.67,14.5}, {8.67,8.5}, {18,8.5}, {18,13.5}, {23.33,13.5}, {23.33,4.5}, {31.33,4.5} },
             { {3.33,2.5}, {11.33,2.5}, {11.33,8.5}, {18,8.5}, {18,13.5}, {23.33,13.5}, {23.33,4.5}, {31.33,4.5} },
@@ -146,7 +148,7 @@ local LIST = {
         id = "nexus_of_balance", faction = "twilight", name = "Nexus of Balance",
         description = "Roads from the shadow side and the radiant side meet in the middle, then run east together.",
         difficulty = 3, waves = 15, startGold = 250, hpScale = 1.4,
-        painted = true, plate = "nexus_of_balance", grade = "nexus", seed = 97,
+        roadWidth = 32, painted = true, plate = "nexus_of_balance", grade = "nexus", seed = 97,
         paths = {
             { {-1,2.5}, {11.33,2.5}, {11.33,8.5}, {7.33,8.5}, {7.33,14.5}, {16.67,14.5}, {16.67,10.5}, {20.67,10.5}, {20.67,15.5}, {31.33,15.5} },
             { {19.33,-1}, {19.33,3.5}, {24.67,3.5}, {24.67,7.5}, {16.67,7.5}, {16.67,10.5}, {20.67,10.5}, {20.67,15.5}, {31.33,15.5} },
@@ -177,7 +179,7 @@ local LIST = {
         id = "ancient_ruins", faction = "default", name = "Ancient Ruins",
         description = "Two old roads meet among the ruins and run east together to the keep.",
         difficulty = 3, waves = 14, startGold = 240, hpScale = 1.3,
-        painted = true, plate = "ancient_ruins", grade = "dusk", seed = 127,
+        roadWidth = 46, painted = true, plate = "ancient_ruins", grade = "dusk", seed = 127,
         paths = {
             { {-1,14.5}, {7.33,14.5}, {7.33,8.5}, {18,8.5}, {18,13.5}, {26,13.5}, {26,4.5}, {31.33,4.5} },
             { {-1,2.5}, {11.33,2.5}, {11.33,8.5}, {18,8.5}, {18,13.5}, {26,13.5}, {26,4.5}, {31.33,4.5} },

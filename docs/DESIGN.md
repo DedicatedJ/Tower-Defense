@@ -249,6 +249,71 @@ Support needs two new pieces: a **champion heal effect** (nothing heals a unit t
   middle of a fight resumes exactly.
 - **Art:** one battle image per boss; the champion portraits; a backdrop from the map plate.
 
+### Fight scale
+
+**Decided (owner, 2026-12-16).** Numbers are first drafts; the deterministic tests above tune them.
+
+- **Turn scale:** one turn is about 10 seconds of battle (the cooldown rule). Attack deals 3x the champion's strike
+  damage per second (Galahad 90, Zephyr 108, Lyra 37 at level 1); abilities deal the damage `data/heroes.lua` lists
+  (Judgment 320). Champion levels scale both as in battle (`systems/hero_level.lua`).
+- **Lives to shield:** each life left gives the champion 10 shield.
+- **Volley:** each standing tower adds 10% of its battle damage per second, times its rank, every turn.
+- **Detectors:** a sapped or scorched detecting tower still counts as standing and still reveals, as in battle.
+
+| | Map 3 bosses | Veil Matron (map 9) |
+|---|---|---|
+| Target length (mid-level champion, average carry-over) | about 12 turns | about 16 turns |
+| Health | about 3,000 | about 5,000 |
+| Normal hit | about 15% of a mid-level champion's health | about 18% |
+| Big move | 2.5x a normal hit | 2.5x a normal hit |
+
+### Bone Colossus (Radiant map 3, the Restless Dead; the pilot)
+
+**Decided (owner, 2026-12-16).**
+
+| Phase | Health | Moves |
+|---|---|---|
+| 1 | 100 to 60% | **Bone Slam**: one hit. **Raise Dead**: 2 Zombie adds join. **Grave Quake**: the big move, shown a turn ahead, 2.5x unless the champion Guards |
+| 2 | 60 to 25% | Sheds bone plating: takes 25% more damage, attacks twice every third turn |
+| 3 | under 25% | **Reassemble**: heals 10% of his health each turn while any Zombie add lives. Grave Quake every 3 turns |
+
+Lesson: kill the adds, Guard the Quake.
+
+### Warlord Grimtusk (Shadow map 3, the Iron Warband)
+
+**Decided (owner, 2026-12-16).**
+
+| Phase | Health | Moves |
+|---|---|---|
+| 1 | 100 to 50% | **Shield Wall**: takes half damage until a stun or a single hit of 150 or more breaks it (down 2 turns). **War Cry**: shown a turn ahead, his next hit deals double |
+| 2 | under 50% | **Berserk**: drops the shield, hits harder. Calls an Orc Shaman add that heals him each turn |
+
+Lesson: break the shield with stun or burst, then kill the healer first.
+
+### Elder Dragon (Twilight map 3, the Feral Wilds)
+
+**Decided (owner, 2026-12-16).**
+
+| Phase | Health | Moves |
+|---|---|---|
+| 1 | 100 to 65% | Grounded: **Claw** and **Tail Sweep** |
+| 2 | 65 to 30% | **Airborne**: the champion's Attack deals half; abilities and the tower volley hit fully. **Firestorm**: shown a turn ahead ("draws breath"), a big hit plus burn on the champion |
+| 3 | under 30% | Lands, enraged. Wisp adds swarm in every 2 turns |
+
+Lesson: save abilities for the air phase, Guard the Firestorm, clear the Wisps.
+
+### Veil Matron (map 9, the Unbound, Frostmarch)
+
+**Decided (owner, 2026-12-16).**
+
+| Phase | Health | Moves |
+|---|---|---|
+| 1 | 100 to 60% | **Veil Lash**: one hit. **Shroud**: vanishes for a turn and cannot be targeted unless a detecting tower is still standing; the next turn **Frost Embrace** hits big unless Guarded |
+| 2 | 60 to 30% | Calls 2 Wraith adds, also hidden: only the champion's area effects or a detector reach them |
+| 3 | under 30% | Shrouds every other turn. **Chill**: slows the champion (no extra turns) |
+
+Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the last wave, or she cannot be found.
+
 ## 7. Story
 
 **Decided as a direction.**

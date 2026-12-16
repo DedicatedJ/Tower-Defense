@@ -36,6 +36,8 @@ Run.RUNS = {
     { "guide", "guide" },
     { "theme", "theme" },
     { "zoom", "zoom" },
+    { "screens", "screens" },
+    { "sound", "sound" },
 }
 -- Only when named
 Run.EXTRA = {

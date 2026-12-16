@@ -43,6 +43,8 @@ local FILES = {
 }
 local gainOf, gapOf, capOf = {}, { hover = 0.06 }, {}
 local voices = {} -- name -> list of playing clones (capped cues only)
+-- Seen by tests/sound.lua only: the voice lists and last play times
+Sfx._voices, Sfx._lastPlay, Sfx._caps = voices, lastPlay, capOf
 
 -- Projectile type -> shot cue
 local SHOTS = {
@@ -139,15 +141,17 @@ function Sfx.init()
     if not ok then print("Sfx.init failed: " .. tostring(err)) end
 end
 
+-- Plays a cue; returns true when it sounded (false: unknown cue, muted,
+-- too soon after the last one, or its cap of copies is already playing)
 function Sfx.play(name)
     local src = sources[name]
-    if not src then return end
+    if not src then return false end
     -- hover ticks are throttled so sweeping across buttons is not noisy
     local now = love.timer and love.timer.getTime() or 0
     local gap = gapOf[name]
-    if gap and lastPlay[name] and now - lastPlay[name] < gap then return end
+    if gap and lastPlay[name] and now - lastPlay[name] < gap then return false end
     local vol = Prefs.volume(channelOf[name] or "effects") * (gainOf[name] or 1)
-    if vol <= 0 then return end
+    if vol <= 0 then return false end
     local cap = capOf[name]
     if cap then
         local list = voices[name] or {}
@@ -155,13 +159,14 @@ function Sfx.play(name)
             if not list[i]:isPlaying() then table.remove(list, i) end
         end
         voices[name] = list
-        if #list >= cap then return end
+        if #list >= cap then return false end
     end
     lastPlay[name] = now
     local s = src:clone()
     s:setVolume(vol)
     s:play()
     if cap then table.insert(voices[name], s) end
+    return true
 end
 
 -- A tower firing a projectile of `kind` (arrow, bomb, magic, ...)

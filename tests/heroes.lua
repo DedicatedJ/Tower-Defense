@@ -35,7 +35,7 @@ return function(T)
       end
       print("towers", #g.towers)
       -- move hero toward the spawn side, to meet foes
-      h:moveTo(T.roadPoint(g, 0.35))
+      h:moveTo(T.roadPoint(g, 0.6))
       check(h:isMoving(), "hero walks on order")
       g.lives = g.lives - 3
       g:startNextWave()

@@ -57,7 +57,7 @@ Done so far: batch A, B and C foe sheets (Banshee, Goblin, Shaman, Troll, Wisp, 
 | 2 | Done: this file, `docs/DESIGN.md`, rosters and the 8 campaign checks |
 | 3 | Done: the bot weighs every cell by the foe health-seconds still to come, flyers on their straight line counted double; champion posted 10 road cells before the keep. Flyers leaked over the 9 maps: 6 before, 1 after. Measured lengths below |
 | 4 | Done: Wraith (stealth) and Rift Sapper (sapper) with painted walk sheets; Light Bringer, Soul Harvester and Balance Keeper detect; `tests/unbound.lua`. No map uses them until step 6 |
-| 5 | In progress: road model done (pixel roads, free tower placement, the 12 layouts converted); painted maps use their painted road width; the battle HUD over the map in PR #4's boxes (927 checks pass; the bot wins all 9 home maps, Nexus of Balance with 15 lives). Open: which HUD boxes hide until hover, and hero figures on the map. Next: every screen at 1280x720, web page, map retrace, Sunlit Meadows repaint |
+| 5 | In progress: road model done (pixel roads, free tower placement, the 12 layouts converted); painted maps use their painted road width; the battle HUD over the map in PR #4's boxes; champions walk the map as painted figures and keep to the road (955 checks pass). Open: which HUD boxes hide until hover. Next: every screen at 1280x720, web page, map retrace, Sunlit Meadows repaint |
 | 6 to 14 | Not started |
 
 Measured battle lengths (balance bot, normal speed, with the 12 s auto-call wait before each wave after the first; the bot never upgrades, so a player may be faster):

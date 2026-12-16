@@ -3,7 +3,13 @@
 --   local hero = Hero.new(game, heroData, x, y)
 --   hero:update(dt)          game seconds (called from GameState:simulate)
 --   hero:cast(i)             ability 1..3; returns ok, message
---   hero:moveTo(x, y)        map pixels; the hero walks there
+--   hero:moveTo(x, y)        map pixels; the hero walks there along the
+--                            roads (systems/road_walk.lua), to the road
+--                            point nearest (x, y)
+--   hero:moveTo(x, y, { free = true })
+--                            straight there, off the road: only for a
+--                            skill that flies or leaves the road
+--   hero:place(x, y)         set down at once (a skill that ports)
 --   hero:drawGround(sel)     ring and range under the hero (world space)
 --   hero:draw()              figure, or the portrait token without a sheet (world space, sorted)
 --   hero:drawEffects()       ability rings, beams and hex marks (world space)
@@ -18,10 +24,14 @@
 -- At 0 health the hero falls, lets them go, and returns to its starting
 -- point RESPAWN game seconds later with full health. Out of combat it heals.
 -- Events for the battle (level up, fall, return) go to hero.events.
+-- Champions keep to the road (owner call 2026-12-16): clicks off the road
+-- walk to the nearest road point, the walk follows the road's bends, and
+-- roads join only where they meet (portals carry foes only).
 
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
 local HeroLevel = require 'systems.hero_level'
+local RoadWalk = require 'systems.road_walk'
 
 local Hero = {}
 Hero.__index = Hero
@@ -201,20 +211,29 @@ function Hero:update(dt)
         if self.empower.t <= 0 then self.empower = nil end
     end
 
-    -- Walk toward the ordered point
+    -- Walk toward the ordered point, through each route point in turn
     local moving = false
-    if self.tx then
-        local d = dist(self.x, self.y, self.tx, self.ty)
-        local step = Hero.SPEED * (self.speedMult or 1) * dt
+    local step = Hero.SPEED * (self.speedMult or 1) * dt
+    while self.tx and step > 0 do
+        local wx, wy = self.tx, self.ty
+        if self.route and self.route[1] then wx, wy = self.route[1][1], self.route[1][2] end
+        local d = dist(self.x, self.y, wx, wy)
         if d <= step then
-            self.x, self.y = self.tx, self.ty
-            self.tx, self.ty = nil, nil
+            self.x, self.y = wx, wy
+            step = step - d
+            if self.route and self.route[1] then table.remove(self.route, 1) end
+            if not (self.route and self.route[1]) then
+                self.route, self.tx, self.ty = nil, nil, nil
+            else
+                moving = true
+            end
         else
-            local dx, dy = (self.tx - self.x) / d, (self.ty - self.y) / d
+            local dx, dy = (wx - self.x) / d, (wy - self.y) / d
             self.x, self.y = self.x + dx * step, self.y + dy * step
             if math.abs(dx) > 0.2 then self.facing = dx > 0 and 1 or -1 end
             self:face(dx, dy)
             moving = true
+            step = 0
         end
     end
     self.walk = moving and (self.walk + dt) or 0
@@ -344,7 +363,7 @@ function Hero:fall()
     self.down = Hero.RESPAWN
     self.falls = self.falls + 1
     self:releaseAll()
-    self.tx, self.ty = nil, nil
+    self.route, self.tx, self.ty = nil, nil, nil
     self.empower = nil
     self.target = nil
     self.walk = 0
@@ -363,13 +382,40 @@ function Hero:addFx(v)
     self.vfx[#self.vfx + 1] = v
 end
 
-function Hero:moveTo(x, y)
+function Hero:moveTo(x, y, opts)
     if self.down > 0 then return end
     local map = self.game.map
     local mapW, mapH = map and map.width or 1024, map and map.height or 576
-    self.tx = math.max(Hero.RADIUS, math.min(mapW - Hero.RADIUS, x))
-    self.ty = math.max(Hero.RADIUS, math.min(mapH - Hero.RADIUS, y))
+    x = math.max(Hero.RADIUS, math.min(mapW - Hero.RADIUS, x))
+    y = math.max(Hero.RADIUS, math.min(mapH - Hero.RADIUS, y))
+    local free = type(opts) == "table" and opts.free
+    local route = not free and map and map.roads and RoadWalk.route(map, self.x, self.y, x, y)
+    if route then
+        local last = route[#route]
+        self.route = {}
+        for i = 1, #route do
+            local p = route[i]
+            -- skip the points the hero already stands on
+            if #self.route > 0 or math.abs(p[1] - self.x) + math.abs(p[2] - self.y) > 0.5 then
+                self.route[#self.route + 1] = p
+            end
+        end
+        if #self.route == 0 then
+            self.route, self.tx, self.ty = nil, nil, nil
+            return
+        end
+        self.tx, self.ty = last[1], last[2]
+    else
+        self.route = nil
+        self.tx, self.ty = x, y
+    end
     self.target = nil
+end
+
+-- Set down at once, for a skill that ports (no walk, no road)
+function Hero:place(x, y)
+    self.x, self.y = x, y
+    self.route, self.tx, self.ty = nil, nil, nil
 end
 
 function Hero:isMoving()
@@ -617,7 +663,10 @@ function Hero:drawGround(selected, hover, clock)
     if self.tx then
         love.graphics.setColor(c[1], c[2], c[3], 0.5)
         love.graphics.setLineWidth(1.5)
-        love.graphics.line(self.x, self.y, self.tx, self.ty)
+        local pts = { self.x, self.y }
+        for _, p in ipairs(self.route or {}) do pts[#pts + 1] = p[1]; pts[#pts + 1] = p[2] end
+        if not self.route then pts[3], pts[4] = self.tx, self.ty end
+        if #pts >= 4 then love.graphics.line(pts) end
         love.graphics.ellipse("line", self.tx, self.ty, 9, 4.5, 20)
         love.graphics.setLineWidth(1)
     end

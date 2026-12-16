@@ -102,8 +102,8 @@ painted twice. Until then, no map paintings are made.
   training coach card takes the first free field corner, top left first; the Fit chip sits bottom center. Towers are
   not built under the boxes. The other screens are still laid out at 1024x768 until the every-screen step.
 - Open (owner): which always-on boxes (status, pause, speed, Call Wave, champion, satchel, towers) hide until hover
-  or a ? mark; once a box hides, towers may be built under its spot (owner: yes). The champion on the map becomes a
-  real figure (walk sheets, one per hero) instead of the portrait token.
+  or a ? mark; once a box hides, towers may be built under its spot (owner: yes). The champion on the map is a real
+  figure since 2026-12-16 (section 4).
 - Roads under the HUD boxes today (`Levels.hudConflicts`, tests/foes.lua): Sunlit Meadows (repaint), Celestial Citadel
   (generated plate, retrace). The painted Crystal Spires and Nexus of Balance keep their roads under the see-through
   boxes (owner, 2026-12-16: no repaint).
@@ -197,7 +197,13 @@ and the faction select screen labels the trait.
   Seraphiel, the winged lancer (the earlier plan lists a portrait as already generated; it is not in the repo, so
   confirm it in the Higgsfield project when the step starts); Ossian, the Gravecaller, whose thralls and Bone Wall hold the
   road; Rowan, the Wildwarden, ranger and trapper. Each third champion gives its faction a way to see stealthed foes.
-- Hero walk sheets wait; a credit estimate for 6 (later 9) comes with the third champions step.
+- **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four
+  facings and a walk cycle; the portrait token stays as the fallback. The three new champions get sheets in their step.
+- **Champions keep to the road (owner call 2026-12-16, built):** a click off the road walks to the nearest road point;
+  the walk follows the road's bends; a champion changes roads only where road center lines meet (the keep, or a merge
+  before it); portals carry foes only (no map has one today). The exception is any skill that flies, ports or moves
+  off the road: it uses `Hero:moveTo(x, y, { free = true })` or `Hero:place(x, y)`. No current skill does. After one,
+  the next order hops back to the nearest road point first. Spurs (painted road nobody walks) are not walked.
 
 ## 5. Role bonus objectives
 

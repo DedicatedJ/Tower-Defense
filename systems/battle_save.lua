@@ -213,7 +213,7 @@ function BattleSave.restore(g, snap)
     local c, h = snap.champion, g.hero
     if c and h then
         h.x, h.y = c.x, c.y
-        h.tx, h.ty = nil, nil
+        h.route, h.tx, h.ty = nil, nil, nil
         local cds = unpack_(c.cooldowns or {})
         for i in pairs(h.cooldowns or {}) do h.cooldowns[i] = cds[i] or 0 end
         -- Experience earned before the save; banked when the battle ends

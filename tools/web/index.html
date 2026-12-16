@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tower Defense</title>
-<meta name="claude:search" content="A playable fantasy tower defense game that runs in the browser. Pick a faction, choose a painted battlefield, build archer, cannon, frost and magic towers along the road and hold the keep against waves of zombies, skeletons, orcs, necromancers and dragons. Dark stone page with a gold Play button around a 4:3 game screen.">
+<meta name="claude:search" content="A playable fantasy tower defense game that runs in the browser. Pick a faction, choose a painted battlefield, build archer, cannon, frost and magic towers along the road and hold the keep against waves of zombies, skeletons, orcs, necromancers and dragons. Dark stone page with a gold Play button around a 16:9 game screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
@@ -12,7 +12,7 @@
 /*
   VOICE: a game box at night; the page only frames the game and gets out of its way.
   IDEA: a stone gatehouse around the battlefield, gold the game's own accent.
-  PICTURE: the game itself, 4:3, as large as the pane allows.
+  PICTURE: the game itself, 16:9, as large as the pane allows.
   COLOUR and TYPE: the game's own dark stone and gold, Cinzel titles, EB Garamond text (the game's fonts).
   LAYOUT: title row, stage, then controls and browser notes side by side (stacked on phones).
   Browser build: LOVE 11.4 in WebAssembly (love.js 11.4.1 compat, MIT). game.json lists the
@@ -26,11 +26,11 @@
 html,body{background:var(--bg);color:var(--ink)}
 body{margin:0;font:17px/1.5 var(--body);padding:18px max(16px,3vw) 40px;overflow-x:clip}
 [hidden]{display:none!important}
-.wrap{max-width:1100px;margin:0 auto;display:grid;gap:16px}
+.wrap{max-width:1280px;margin:0 auto;display:grid;gap:16px}
 header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
 h1{font:700 clamp(1.6rem,4vw,2.3rem)/1.05 var(--display);letter-spacing:.03em;margin:0;color:#fbe7a6;text-wrap:balance}
 .tag{margin:0;color:var(--muted);font-style:italic}
-.stage{position:relative;width:min(100%,calc((100vh - 120px)*4/3));margin:0 auto;aspect-ratio:4/3;background:#000;border:1px solid var(--edge);border-radius:8px;overflow:hidden;box-shadow:0 10px 40px #0009}
+.stage{position:relative;width:min(100%,calc((100vh - 120px)*16/9));margin:0 auto;aspect-ratio:16/9;background:#000;border:1px solid var(--edge);border-radius:8px;overflow:hidden;box-shadow:0 10px 40px #0009}
 #canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
 .overlay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;
   background:radial-gradient(ellipse at center,rgba(40,31,22,.9),rgba(12,9,6,.97))}
@@ -65,7 +65,7 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
   </header>
 
   <div class="stage" id="stage">
-    <canvas id="canvas" width="1024" height="768" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+    <canvas id="canvas" width="1280" height="720" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
     <div class="overlay" id="overlay">
       <h2 id="ov-title">Ready to play</h2>
       <p id="ov-text">The game is a <span id="size">30</span> MB download, then it runs right here in the browser.</p>
@@ -88,10 +88,10 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
         <tr><td>Repair Kit, Freeze Potion</td><td><kbd>R</kbd> <kbd>T</kbd>, or the Satchel (buy them with crowns in the shop)</td></tr>
         <tr><td>Call the next wave</td><td><kbd>Space</kbd> or the wave button</td></tr>
         <tr><td>Zoom the field</td><td>Mouse wheel over the field, or pinch with two fingers; the Fit chip shows the whole map again</td></tr>
-        <tr><td>Game speed</td><td><kbd>F</kbd> or the 1&times; 2&times; 3&times; buttons</td></tr>
+        <tr><td>Game speed</td><td><kbd>F</kbd> or the speed chip (1&times;, 2&times;, 3&times;)</td></tr>
         <tr><td>Next tower on the map</td><td><kbd>Tab</kbd></td></tr>
         <tr><td>Cancel, then pause</td><td><kbd>Esc</kbd></td></tr>
-        <tr><td>All keys</td><td><kbd>F1</kbd> (rebind in Settings)</td></tr>
+        <tr><td>All keys</td><td><kbd>F1</kbd> or the <kbd>?</kbd> button (rebind in Settings)</td></tr>
       </table>
     </section>
     <section class="panel">

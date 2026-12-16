@@ -274,11 +274,12 @@ end
 -- to the visible window edges (Theme.designBounds), so on a 16:9 window
 -- they sit exactly where the map keeps them clear:
 --   status    top center: gold, lives, wave
---   controls  top right: pause, speed, call wave; the next-wave drop-down
---             (preview, auto-call) opens under it
+--   controls  top right: pause, speed, call wave; the next-wave chip
+--             sits just left of it
 --   hero      bottom left: the champion and abilities
 --   satchel   bottom right, left of the towers box: Repair Kit, Freeze
---   towers    bottom right: tower buttons; the stats card opens above it
+--   towers    bottom right: tower buttons; the stats card pops up above
+--             the one under the mouse
 -- The selected tower's card opens beside the tower; notices and deed
 -- toasts sit top left under the status row; the Fit chip bottom center.
 ------------------------------------------------------------------------
@@ -334,11 +335,7 @@ function GameState:refreshLayout(force)
     ui.pause = { x = c.x, y = c.y, width = 44, height = c.height }
     ui.speed = { x = c.x + 52, y = c.y, width = 44, height = c.height }
     ui.startWave = { x = c.x + 104, y = c.y, width = c.width - 104, height = c.height }
-    -- Next-wave drop-down under the controls box: preview, then auto-call
-    ui.drop = { x = c.x, y = c.y + c.height + 6, width = c.width, height = 168 }
-    ui.preview = { x = ui.drop.x + 12, y = ui.drop.y + 12, width = ui.drop.width - 24, height = 108 }
-    ui.autoCall = { x = ui.drop.x + 12, y = ui.drop.y + ui.drop.height - 38, width = ui.drop.width - 24, height = 28 }
-    -- Tower stats while picking: a card above the towers box
+    -- Tower stats on hover: a card above the towers box
     local t = ui.towerPanel
     ui.info = { x = t.x + t.width - 440, y = t.y - 8 - 120, width = 440, height = 120 }
     -- Notices and deed toasts: top left, under the status row
@@ -805,13 +802,26 @@ function GameState:drawHUD()
     self:drawTowerBox()
     self:drawSatchel()
     self:drawHeroPlate()
-    self:drawInfoCard()
     if self.ui.card then self:drawSelectedCard(self.ui.card) end
-    self:drawWaveDrop()
+    self:drawNextChip()
+    self:drawInfoCard()
     self:drawSatchelTip()
     self:drawBanner()
     self:drawErrorMessages()
     self:drawDeedToast()
+end
+
+-- HUD box background: see-through (HUD_ALPHA) so the map shows under it,
+-- solid while the pointer is on it
+GameState.HUD_ALPHA = 0.4
+function GameState:hudGlass(r, radius)
+    local g = Theme.colors.glass
+    if self:isMouseOver(r) then
+        Theme.glass(r.x, r.y, r.width, r.height, radius)
+    else
+        Theme.glass(r.x, r.y, r.width, r.height, radius, { shadow = false,
+            fill = { g[1], g[2], g[3], GameState.HUD_ALPHA }, line = { 0.94, 0.82, 0.48, 0.3 } })
+    end
 end
 
 -- A HUD point over one of the boxes or an open card (clicks there do not
@@ -822,8 +832,7 @@ function GameState:overHud(x, y)
         if self:pointInRect(x, y, r) then return true end
     end
     if ui.card and self:pointInRect(x, y, ui.card) then return true end
-    if self.dropShown and self:pointInRect(x, y, ui.drop) then return true end
-    if self:infoTowerId() and self:pointInRect(x, y, ui.info) then return true end
+    if ui.next and self:pointInRect(x, y, ui.next) then return true end
     return false
 end
 
@@ -860,7 +869,7 @@ end
 function GameState:drawStatus()
     local bar = self.ui.status
     local cy = bar.y + bar.height / 2
-    Theme.glass(bar.x, bar.y, bar.width, bar.height, bar.height / 2)
+    self:hudGlass(bar, bar.height / 2)
 
     local num = Theme.font("caps", 17)
     local small = Theme.font("italic", 14)
@@ -941,7 +950,7 @@ function GameState:drawControls()
     local shover = self:isMouseOver(sp)
     local scx, scy = sp.x + sp.width / 2, sp.y + sp.height / 2
     local fast = (self.speed or 1) > 1
-    Theme.glass(sp.x, sp.y, sp.width, sp.height, sp.height / 2)
+    self:hudGlass(sp, sp.height / 2)
     if fast then
         Theme.fill(sp.x + 2, sp.y + 2, sp.width - 4, sp.height - 4, (sp.height - 4) / 2, Theme.stops.gilt)
         Theme.setColor(Theme.colors.inkButton)
@@ -957,28 +966,62 @@ function GameState:drawControls()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Next-wave drop-down under the controls box: opens while the mouse is on
--- Call Wave (and stays while it moves down onto the drop-down), and between
--- waves while a gamepad is in use (it has no pointer for the HUD).
-function GameState:waveDropOpen()
-    if self.isGameOver or self.showKeys then return false end
-    local mx, my = self:mouseDesign()
-    if self:pointInRect(mx, my, self.ui.startWave) then return true end
-    local d, c = self.ui.drop, self.ui.controls
-    local bridge = { x = d.x, y = c.y, width = d.width, height = d.y + d.height - c.y }
-    if self.dropShown and self:pointInRect(mx, my, bridge) then return true end
-    return Input.lastDevice == "gamepad" and self:canCallWave()
+-- Next wave chip, top, just left of the controls box (pause): the coming
+-- foes as small orbs with their counts; hovering it names them. Auto-call
+-- is in Settings > Gameplay.
+function GameState:nextWaveChip()
+    local c = self.ui.controls
+    local n = self.wave + 1
+    local label = n > self.maxWaves and "FINAL" or ("NEXT " .. n)
+    local groups = n <= self.maxWaves and self:waveGroups(n) or {}
+    local lf = Theme.font("capsSemi", 10)
+    local step = 30
+    local left = self.ui.status.x + self.ui.status.width + 8
+    local room = c.x - 8 - left
+    local base = 12 + Theme.trackedWidth(label, lf, 1.4) + 10
+    local fit = math.max(0, math.floor((room - base - 8) / step))
+    local shown = math.min(#groups, fit)
+    local w = base + shown * step + 6
+    local chip = { x = c.x - 8 - w, y = c.y, width = w, height = c.height,
+        label = label, groups = groups, shown = shown, base = base, step = step }
+    self.ui.next = chip
+    return chip
 end
 
-function GameState:drawWaveDrop()
-    self.dropShown = self:waveDropOpen()
-    if not self.dropShown then return end
-    local d = self.ui.drop
-    Theme.glass(d.x, d.y, d.width, d.height, 16, { fill = { 30 / 255, 22 / 255, 16 / 255, 0.92 } })
-    self:drawNextWave(self.ui.preview)
-    love.graphics.setColor(0.94, 0.82, 0.48, 0.25)
-    love.graphics.line(d.x + 14, self.ui.autoCall.y - 4, d.x + d.width - 14, self.ui.autoCall.y - 4)
-    self:drawAutoCall()
+function GameState:drawNextChip()
+    if self.isGameOver then self.ui.next = nil return end
+    local r = self:nextWaveChip()
+    self:hudGlass(r, r.height / 2)
+    local cy = r.y + r.height / 2
+    Theme.setColor(Theme.colors.gold)
+    local lf = Theme.font("capsSemi", 10)
+    Theme.printTracked(r.label, r.x + 12, cy - lf:getHeight() / 2, lf, 1.4)
+    local cf = Theme.font("caps", 10)
+    for i = 1, r.shown do
+        local g = r.groups[i]
+        local ox = r.x + r.base + (i - 1) * r.step + r.step / 2
+        local boss = GameState.isBossType(g.type)
+        Fx.enemyOrb(g.type, ox, cy - 5, 11, boss)
+        Fx.outlined("\195\151" .. g.count, ox, cy + 6, cf, boss and Theme.hex("#FFB4A6") or Theme.colors.textBright, 1, "center")
+    end
+    if self:isMouseOver(r) then
+        -- names, under the chip
+        local names = {}
+        for _, g in ipairs(r.groups) do
+            names[#names + 1] = g.count .. " " .. plural(enemyName(g.type), g.count) .. (GameState.isBossType(g.type) and " (boss)" or "")
+        end
+        local text = #names > 0 and joinList(names) or "No more waves after this one. Hold the keep."
+        local f = Theme.font("italic", 14)
+        local w = 260
+        local lines = Theme.wrap(text, f, w - 24)
+        local h = 16 + #lines * Theme.pitch(18, 14)
+        local x = math.max(r.x + r.width - w, Theme.designBounds(FRAME).left + 6)
+        local y = r.y + r.height + 6
+        Theme.solid(x, y, w, h, 10, { 0.12, 0.08, 0.05, 0.95 })
+        Theme.outline(x, y, w, h, 10, { 0.94, 0.82, 0.48, 0.6 }, 1)
+        Theme.setColor(Theme.hex("#D6C4A4"))
+        for k, line in ipairs(lines) do Theme.print(line, x + 12, y + 8 + (k - 1) * Theme.pitch(18, 14), f) end
+    end
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -1039,7 +1082,7 @@ end
 -- the stats card above it names the one under the mouse
 function GameState:drawTowerBox()
     local panel = self.ui.towerPanel
-    Theme.glass(panel.x, panel.y, panel.width, panel.height, 16)
+    self:hudGlass(panel, 16)
 
     local Tower = require("systems.tower")
     local costFont = Theme.font("medium", 15)
@@ -1117,7 +1160,7 @@ function GameState:drawSatchel()
     self.satchelHover = nil
     if #buttons == 0 then return end
     local box = self.ui.satchel
-    Theme.glass(box.x, box.y, box.width, box.height, 16)
+    self:hudGlass(box, 16)
     for _, b in ipairs(buttons) do
         local n = Treasury.stock(b.ware.id)
         local hover = self:isMouseOver(b)
@@ -1202,47 +1245,6 @@ function GameState:useSupply(ware)
     return true
 end
 
-function GameState:drawNextWave(pv)
-    local cx = pv.x + pv.width / 2
-    local capFont = Theme.font("caps", 11)
-    local nextWave = self.wave + 1
-    if self.waveInProgress then nextWave = self.wave + 1 end
-    if nextWave > self.maxWaves then
-        Theme.setColor(Theme.colors.goldPale)
-        Theme.printTracked("FINAL WAVE", cx, pv.y + 6, capFont, 2.2, "center")
-        Theme.setColor(Theme.colors.textMuted)
-        local lines = Theme.wrap("No more waves after this one. Hold the keep.", Theme.font("italic", 15), pv.width - 10)
-        for i, l in ipairs(lines) do
-            Theme.print(l, cx, pv.y + 34 + (i - 1) * Theme.pitch(18, 15), Theme.font("italic", 15), "center")
-        end
-        return
-    end
-    Theme.setColor(Theme.colors.goldPale)
-    Theme.printTracked("NEXT · WAVE " .. nextWave, cx, pv.y + 2, capFont, 2.2, "center")
-
-    local groups = self:waveGroups(nextWave)
-    local n = #groups
-    local spacing = math.min(48, (pv.width - 4) / math.max(1, n))
-    local countFont = Theme.font("caps", 11)
-    for i, g in ipairs(groups) do
-        local ox = cx + (i - (n + 1) / 2) * spacing
-        local boss = GameState.isBossType(g.type)
-        Fx.enemyOrb(g.type, ox, pv.y + 34, 14, boss)
-        Theme.setColor(boss and Theme.hex("#FFB4A6") or Theme.colors.textBright)
-        Theme.print("×" .. g.count, ox, pv.y + 52, countFont, "center")
-    end
-    local names = {}
-    for _, g in ipairs(groups) do
-        names[#names + 1] = plural(enemyName(g.type), g.count) .. (GameState.isBossType(g.type) and " (boss)" or "")
-    end
-    local font = Theme.font("italic", 14)
-    local lines = Theme.wrap(joinList(names), font, pv.width - 6)
-    Theme.setColor(Theme.colors.textMuted)
-    for i = 1, math.min(2, #lines) do
-        Theme.print(lines[i], cx, pv.y + 68 + (i - 1) * Theme.pitch(17, 14), font, "center")
-    end
-end
-
 function GameState:canCallWave()
     return not self.waveInProgress and self.wave < self.maxWaves and not self.isGameOver
 end
@@ -1268,48 +1270,31 @@ function GameState:drawCallButton()
             hover = self:isMouseOver(btn), size = 13, sub = sub })
         Theme.keycap(Input.hint("callWave"), btn.x + btn.width - 14, btn.y - 5, { align = "right", size = 9, height = 15, minWidth = 15 })
     else
-        Theme.glass(btn.x, btn.y, btn.width, btn.height, btn.height / 2)
+        self:hudGlass(btn, btn.height / 2)
         Theme.ghostButton(btn, self.waveInProgress and "In progress" or "All called",
             { size = 12, disabled = true })
     end
 end
 
-function GameState:drawAutoCall()
-    local r = self.ui.autoCall
-    local on = Prefs.get("autoCallWaves") == true
-    local hover = self:isMouseOver(r)
-    local font = Theme.font("body", 15)
-    local text = "Auto-call next wave"
-    local tw = font:getWidth(text)
-    local total = 18 + 8 + tw
-    local bx = r.x + (r.width - total) / 2
-    local by = r.y + (r.height - 18) / 2
-    if on then
-        Theme.fill(bx, by, 18, 18, 4, Theme.stops.gilt)
-        Theme.outline(bx, by, 18, 18, 4, Theme.colors.goldEdge, 1)
-        Theme.checkMark(bx + 9, by + 9, 1, Theme.colors.inkButton)
-    else
-        Theme.solid(bx, by, 18, 18, 4, { 0, 0, 0, 0.3 })
-        Theme.outline(bx, by, 18, 18, 4, { 0.94, 0.82, 0.48, hover and 0.9 or 0.6 }, 1.5)
-    end
-    Theme.setColor(hover and Theme.colors.goldPale or Theme.hex("#E9DCC0"))
-    Theme.print(text, bx + 26, r.y + (r.height - font:getHeight()) / 2 - 1, font)
-    love.graphics.setColor(1, 1, 1, 1)
-end
-
--- The tower type the stats card shows: the button under the mouse, else
--- the one being placed
+-- The tower type the stats card shows: the tower button under the mouse
 function GameState:infoTowerId()
-    local id = self.hoverTowerId or self.selectedTower
+    local id = self.hoverTowerId
     return id and self.towerData[id] and id or nil
 end
 
--- Stats card above the towers box while picking or placing a tower
+-- Stats card: pops up above the tower button under the mouse, kept on
+-- screen
 function GameState:drawInfoCard()
     local id = self:infoTowerId()
     if not id then return end
     local tower = self.towerData[id]
     local card = self.ui.info
+    local b = Theme.designBounds(FRAME)
+    for _, btn in ipairs(self:getTowerButtons()) do
+        if btn.id == id then
+            card.x = math.max(b.left + 6, math.min(b.right - 6 - card.width, btn.x + btn.width / 2 - card.width / 2))
+        end
+    end
     Theme.parchment(card.x, card.y, card.width, card.height, 16, { shadow = true })
 
     -- Icon medallion
@@ -1567,7 +1552,7 @@ end
 function GameState:drawHeroPlate()
     local plate = self.ui.hero
     if plate.width < 160 then return end
-    Theme.glass(plate.x, plate.y, plate.width, plate.height, 16, { shadow = false })
+    self:hudGlass(plate, 16)
     local hero = self.hero
     local data = hero and hero.data or self:resolveHeroData(self.selectedHero)
 
@@ -1969,10 +1954,6 @@ function GameState:mousepressed(x, y, button)
         return
     end
 
-    if self.dropShown and self:pointInRect(dx, dy, self.ui.autoCall) then
-        self:toggleAutoCall()
-        return
-    end
 
     -- Satchel
     for _, b in ipairs(self:satchelButtons()) do

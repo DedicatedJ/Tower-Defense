@@ -304,12 +304,12 @@ function Guide:layout()
         local x, y = g:worldToDesign(g.hero.x, g.hero.y)
         avoid[#avoid + 1] = { x = x - 30, y = y - 40, width = 60, height = 70 }
     end
-    -- Wave banner (top center) while it shows; the open next-wave drop-down
+    -- Wave banner (top center) while it shows; the next-wave chip
     if g.banner then
         local cx = field.x + field.width / 2
         avoid[#avoid + 1] = { x = cx - 230, y = field.y, width = 460, height = 250 }
     end
-    if g.dropShown then avoid[#avoid + 1] = ui.drop end
+    if ui.next then avoid[#avoid + 1] = ui.next end
     if ui.card then avoid[#avoid + 1] = ui.card end
     if g:infoTowerId() then avoid[#avoid + 1] = ui.info end
     -- The spawn marker and its "They come from here" label

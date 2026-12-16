@@ -158,10 +158,11 @@ return function(T)
           check(Waves.hasScript(lv.id), lv.id .. " has a wave script")
         end
       end
-      -- level data, and roads against the HUD boxes. Known conflicts wait
-      -- on the map retrace (Sunlit Meadows is repainted, Celestial Citadel's
-      -- plate is generated) and on the owner's call for the two painted
-      -- maps whose roads run under a box (Crystal Spires, Nexus of Balance).
+      -- level data, and roads against the HUD boxes. Sunlit Meadows and
+      -- Celestial Citadel wait on the map retrace (Sunlit is repainted,
+      -- Celestial's plate is generated). Crystal Spires and Nexus of Balance
+      -- keep their painted roads under the see-through boxes (owner,
+      -- 2026-12-16: no repaint).
       local HUD_PENDING = {
         sunlit_meadows = "hero satchel",
         crystal_spires = "satchel towers",

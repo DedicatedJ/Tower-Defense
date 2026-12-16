@@ -158,6 +158,27 @@ return function(T)
           check(Waves.hasScript(lv.id), lv.id .. " has a wave script")
         end
       end
+      -- level data, and roads against the HUD boxes. Known conflicts wait
+      -- on the map retrace (Sunlit Meadows is repainted, Celestial Citadel's
+      -- plate is generated) and on the owner's call for the two painted
+      -- maps whose roads run under a box (Crystal Spires, Nexus of Balance).
+      local HUD_PENDING = {
+        sunlit_meadows = "hero satchel",
+        crystal_spires = "satchel towers",
+        celestial_citadel = "controls hero satchel status towers",
+        nexus_of_balance = "satchel status towers",
+      }
+      local Level = require 'systems.level'
+      for _, lv in ipairs(Levels.all()) do
+        local ok, why = Levels.validate(lv)
+        check(ok, lv.id .. " level data is valid" .. (why and (": " .. why) or ""))
+        local got = table.concat(Levels.hudConflicts(lv), " ")
+        check(got == (HUD_PENDING[lv.id] or ""), lv.id .. " roads under the HUD: '" .. got .. "'")
+      end
+      check(Level.canBuild(Level.build(Levels.get("haunted_forest")), 640 / 1.25, 26 / 1.25) == false,
+        "no tower under the status box")
+      check(Level.canBuild(Level.build(Levels.get("haunted_forest")), 1100 / 1.25, 670 / 1.25) == false,
+        "no tower under the towers box")
       check(Waves.parse("6 zombie @0.8 +3 >2")[1].lane == 2, "parse reads count, gap, wait and entrance")
       check(Waves.parse("6 zombie ^2") == nil, "parse refuses an unknown option")
       local q = Waves.queue("crystal_spires", 1)

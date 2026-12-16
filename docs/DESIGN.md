@@ -94,6 +94,15 @@ painted twice. Until then, no map paintings are made.
   Crystal Spires 44, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 32, Ancient Ruins 46. Generated plates keep the 64 px road. Sunlit Meadows is measured again
   after its repaint.
+- The battle HUD is built (`states/game.lua` Layout): PR #4's boxes (`Levels.HUD`, 1280x720 design px) plus the
+  satchel box left of the towers box; the next-wave preview and auto-call open in a drop-down under the controls box;
+  the stats card opens above the towers box; the selected tower's card opens beside the tower; notices and deed toasts
+  sit top left under the status row; the training coach card takes the first free field corner, top left first; the
+  Fit chip sits bottom center. Towers are not built under the boxes. The other screens are still laid out at 1024x768
+  until the every-screen step.
+- Roads under the HUD boxes today (`Levels.hudConflicts`, tests/foes.lua): Sunlit Meadows (repaint), Celestial Citadel
+  (generated plate, retrace), and the painted Crystal Spires (bottom run under the satchel and towers boxes) and Nexus
+  of Balance (north entrance through the status box). Open: the owner's call on the two painted ones.
 
 PR #4's respec commits (31479fe, 805aa91, 751fde0, db2acc2, bc3990b, babc9cc) are the reference; its branch
 `feature/game-polish` is kept.

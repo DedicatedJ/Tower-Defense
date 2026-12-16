@@ -85,7 +85,7 @@ return function(T)
 
     -- Fit chip
     local r = g.ui.zoomFit
-    local s, ox, oy = Theme.designTransform()
+    local s, ox, oy = Theme.designTransform(Theme.BATTLE)
     g:mousepressed(ox + (r.x + r.width / 2) * s, oy + (r.y + r.height / 2) * s, 1)
     check(not g:zoomed(), "the Fit chip shows the whole map")
 

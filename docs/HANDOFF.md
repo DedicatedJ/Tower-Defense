@@ -175,7 +175,7 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 
 ### 10.3 Conventions for new screens
 
-- Lay out at 1024x768 with `Theme.pushDesign()` / `Theme.toDesign()`; anchor wide-only extras with `Theme.designBounds()` (see `states/menu.lua` wide layout).
+- Lay out at 1024x768 with `Theme.pushDesign()` / `Theme.toDesign()`; anchor wide-only extras with `Theme.designBounds()` (see `states/menu.lua` wide layout). The battle HUD is the exception: it is laid out at 1280x720, passing `Theme.BATTLE` as the frame to the same functions, in the `Levels.HUD` boxes pinned to the window edges.
 - Give every interactive thing a Focus item, play `Sfx` on hover and activate, and support Esc as back.
 - Anything destructive (quit, abandon, delete, overwrite) goes through `states/confirm.lua` with facts from real data.
 - Never show invented numbers. Unbuilt features use the Coming soon treatment (`Theme.hatch` + `Theme.soonSeal` + a one-line reason). Remove each when its feature lands:

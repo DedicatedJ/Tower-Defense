@@ -34,13 +34,13 @@ Level.HUD_MARGIN = 19        -- and this far outside the HUD boxes
 --   blocked        rectangles {x1, y1, x2, y2} in world px
 --   zones          rectangles where building is allowed (nil = anywhere)
 --   hud            rectangles {x, y, w, h} in world px the HUD covers
---                  (set by the battle screen, empty until then)
+--                  (Levels.HUD on the 16:9 screen)
 function Level.build(level)
     local u = Levels.UNIT
     local map = {
         width = Levels.WIDTH, height = Levels.HEIGHT,
         roadWidth = level.roadWidth or Levels.ROAD_WIDTH,
-        roads = {}, spurs = {}, portals = {}, blocked = {}, hud = {},
+        roads = {}, spurs = {}, portals = {}, blocked = {}, hud = Levels.hudWorld(),
     }
     for _, wps in ipairs(level.paths) do
         local road = Path.new(Levels.pieces(wps), map.roadWidth)

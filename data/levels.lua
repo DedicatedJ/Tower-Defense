@@ -44,6 +44,31 @@ Levels.WIDTH, Levels.HEIGHT = Levels.COLS * Levels.UNIT, Levels.ROWS * Levels.UN
 Levels.ROAD_WIDTH = 64                    -- world px (80 on the design screen)
 Levels.LIVES = 20
 
+-- The battle HUD boxes on the 1280 x 720 design screen ({x, y, w, h}),
+-- PR #4's four plus the satchel. Towers are not built under them
+-- (systems/level.lua); roads keep out of them (Levels.hudConflicts). On a
+-- screen that is not 16:9 the boxes are pinned to the screen edges, so
+-- they never cover more of the map than this.
+Levels.DESIGN_SCALE = 1.25                -- design px per world px
+Levels.HUD = {
+    status   = { 460, 6, 360, 40 },       -- gold, lives, wave
+    controls = { 1004, 6, 270, 44 },      -- pause, speed, call wave
+    hero     = { 6, 630, 284, 84 },       -- champion and abilities
+    towers   = { 1004, 630, 270, 84 },    -- tower buttons
+    satchel  = { 880, 630, 116, 84 },     -- Repair Kit, Freeze
+}
+Levels.HUD_ORDER = { "status", "controls", "hero", "satchel", "towers" }
+
+-- The HUD boxes in world px ({x, y, w, h}).
+function Levels.hudWorld()
+    local k, out = Levels.DESIGN_SCALE, {}
+    for _, name in ipairs(Levels.HUD_ORDER) do
+        local b = Levels.HUD[name]
+        out[#out + 1] = { b[1] / k, b[2] / k, b[3] / k, b[4] / k, name = name }
+    end
+    return out
+end
+
 -- Color grades for generated plates (systems/plate.lua).
 --   sat: saturation (1 = unchanged); mul: RGB multiplier; lift: added RGB;
 --   light: strength of the warm top-left light
@@ -312,6 +337,36 @@ function Levels.validate(level)
         if not (z[1] < z[3] and z[2] < z[4]) then return false, ("zone %d is not x1 < x2, y1 < y2"):format(i) end
     end
     return true
+end
+
+-- HUD boxes a level's road surface runs under, by name (empty when the
+-- roads keep clear). Straight runs between waypoints are checked, every
+-- 4 world px, with the level's road width.
+function Levels.hudConflicts(level)
+    local half = (level.roadWidth or Levels.ROAD_WIDTH) / 2
+    local hits, list = {}, {}
+    for _, wps in ipairs(level.paths or {}) do
+        for _, piece in ipairs(Levels.pieces(wps)) do
+            for k = 1, #piece - 1 do
+                local a, b = piece[k], piece[k + 1]
+                local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+                for i = 0, math.max(1, math.ceil(len / 4)) do
+                    local t = i / math.max(1, math.ceil(len / 4))
+                    local x, y = a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t
+                    for _, h in ipairs(Levels.hudWorld()) do
+                        local dx = math.max(h[1] - x, 0, x - (h[1] + h[3]))
+                        local dy = math.max(h[2] - y, 0, y - (h[2] + h[4]))
+                        if dx * dx + dy * dy < half * half and not hits[h.name] then
+                            hits[h.name] = true
+                            list[#list + 1] = h.name
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(list)
+    return list
 end
 
 return Levels

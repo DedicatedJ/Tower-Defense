@@ -204,7 +204,7 @@ function Guide:targets()
         if s == "spend" then
             local list = g:getTowerButtons()
             local last = list[#list]
-            if b and last then b = { x = b.x, y = b.y, width = b.width, height = last.y + last.height - b.y } end
+            if b and last then b = { x = b.x, y = b.y, width = last.x + last.width - b.x, height = b.height } end
         end
         return { inflate(b, 4) }
     elseif s == "place" then
@@ -236,7 +236,7 @@ function Guide:targets()
         end
         return { { x = x0 - 6, y = y0 - 6, width = x1 - x0 + 12, height = y1 - y0 + 12 } }
     elseif s == "watch" then
-        return { inflate(g.ui.topBar and { x = g.ui.topBar.x, y = g.ui.topBar.y, width = 150, height = g.ui.topBar.height }, 2) }
+        return { inflate(g.ui.status and { x = g.ui.status.x, y = g.ui.status.y, width = 234, height = g.ui.status.height }, 2) }
     end
     return {}
 end
@@ -287,48 +287,44 @@ function Guide:layout()
     local bodyFont = Theme.font("body", 15)
     local lines = Theme.wrap(body, bodyFont, CARD_W - 36)
     local h = 16 + 16 + 24 + #lines * 19 + 14 + 30 + 14
-    local field = g.ui.field
-    local m = 14
+    local field, ui = g.ui.field, g.ui
+    local m = 12
+    -- Field corners clear of the HUD boxes, top left first: the first one
+    -- clear of what the card points at is used
     local cands = {
-        { x = field.x + m, y = field.y + m },
-        { x = field.x + field.width - CARD_W - m, y = field.y + m },
-        { x = field.x + m, y = field.y + field.height - h - m },
-        { x = field.x + field.width - CARD_W - m, y = field.y + field.height - h - m },
-        { x = field.x + (field.width - CARD_W) / 2, y = field.y + m },
+        { x = field.x + m, y = ui.status.y + ui.status.height + 10 },
+        { x = field.x + field.width - CARD_W - m, y = ui.controls.y + ui.controls.height + 10 },
+        { x = field.x + m, y = ui.hero.y - h - 10 },
+        { x = field.x + field.width - CARD_W - m, y = ui.towerPanel.y - h - 10 },
     }
     local targets = self:targets()
-    local t = targets[1]
     local avoid = {}
     for _, r in ipairs(targets) do avoid[#avoid + 1] = r end
     if g.hero then
         local x, y = g:worldToDesign(g.hero.x, g.hero.y)
         avoid[#avoid + 1] = { x = x - 30, y = y - 40, width = 60, height = 70 }
     end
-    -- Wave banner and deed toasts (top center) while they show
-    if g.banner or (g.deedToasts and #g.deedToasts > 0) then
+    -- Wave banner (top center) while it shows; the open next-wave drop-down
+    if g.banner then
         local cx = field.x + field.width / 2
         avoid[#avoid + 1] = { x = cx - 230, y = field.y, width = 460, height = 250 }
     end
+    if g.dropShown then avoid[#avoid + 1] = ui.drop end
+    if ui.card then avoid[#avoid + 1] = ui.card end
     -- The spawn marker and its "They come from here" label
     local first = g.spawns and g.spawns[1]
     if first then
         local x, y = g:worldToDesign(first.x, first.y)
         avoid[#avoid + 1] = { x = x - 40, y = y - 40, width = 200, height = 150 }
     end
-    local best, bestD
+    local best
     for _, c in ipairs(cands) do
         local r = { x = c.x, y = c.y, width = CARD_W, height = h }
         local clear = true
         for _, a in ipairs(avoid) do if overlaps(r, a, 16) then clear = false end end
-        local d = 0
-        if t then
-            local dx = (r.x + r.width / 2) - (t.x + t.width / 2)
-            local dy = (r.y + r.height / 2) - (t.y + t.height / 2)
-            d = dx * dx + dy * dy
-        end
-        if not clear then d = d + 1e9 end
-        if not bestD or d < bestD then best, bestD = r, d end
+        if clear then best = r break end
     end
+    best = best or { x = cands[1].x, y = cands[1].y, width = CARD_W, height = h }
     best.title, best.lines, best.gotIt, best.bodyFont = title, lines, gotIt, bodyFont
     local by = best.y + best.height - 14 - 30
     best.skipRect = { x = best.x + 18, y = by, width = 120, height = 30 }
@@ -367,7 +363,7 @@ function Guide:draw()
     self.card = card
     local pulse = Theme.reduceMotion() and 0.6 or (0.5 + 0.5 * math.sin(self.t * 4))
     local mx, my = love.mouse.getPosition()
-    mx, my = Theme.toDesign(mx, my)
+    mx, my = Theme.toDesign(mx, my, Theme.BATTLE)
 
     -- Arrow from the card to the first target
     local t = targets[1]

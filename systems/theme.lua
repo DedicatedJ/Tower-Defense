@@ -783,34 +783,46 @@ end
 -- (Settings > Display, Prefs "uiScale"). Returns scale, offsetX, offsetY.
 Theme.DESIGN_W, Theme.DESIGN_H = 1024, 768
 
+-- The battle screen's frame: its HUD is laid out at 1280 x 720 (16:9, the
+-- battlefield's shape). Pass it as `frame` to the functions below; without
+-- one they use DESIGN_W x DESIGN_H.
+Theme.BATTLE = { w = 1280, h = 720 }
+
 function Theme.uiScale()
     local ok, Prefs = pcall(require, 'systems.prefs')
     local v = ok and Prefs.get("uiScale") or 1.5
     return math.max(0.75, math.min(2, tonumber(v) or 1.5))
 end
 
-function Theme.designTransform()
+local function frameSize(frame)
+    if frame then return frame.w, frame.h end
+    return Theme.DESIGN_W, Theme.DESIGN_H
+end
+
+function Theme.designTransform(frame)
+    local dw, dh = frameSize(frame)
     local w, h = love.graphics.getDimensions()
-    local s = math.min(w / Theme.DESIGN_W, h / Theme.DESIGN_H, Theme.uiScale())
-    return s, (w - Theme.DESIGN_W * s) / 2, (h - Theme.DESIGN_H * s) / 2
+    local s = math.min(w / dw, h / dh, Theme.uiScale())
+    return s, (w - dw * s) / 2, (h - dh * s) / 2
 end
 
 -- Visible window edges in design coordinates. On a wide window left < 0
--- and right > 1024: anchor things to these to use the extra space.
-function Theme.designBounds()
+-- and right > the design width: anchor things to these to use the extra
+-- space.
+function Theme.designBounds(frame)
     local w, h = love.graphics.getDimensions()
-    local s, ox, oy = Theme.designTransform()
+    local s, ox, oy = Theme.designTransform(frame)
     return { left = -ox / s, top = -oy / s, right = (w - ox) / s, bottom = (h - oy) / s, scale = s }
 end
 
-function Theme.toDesign(x, y)
-    local s, ox, oy = Theme.designTransform()
+function Theme.toDesign(x, y, frame)
+    local s, ox, oy = Theme.designTransform(frame)
     return (x - ox) / s, (y - oy) / s
 end
 
 -- push() + transform into design space; pair with love.graphics.pop().
-function Theme.pushDesign()
-    local s, ox, oy = Theme.designTransform()
+function Theme.pushDesign(frame)
+    local s, ox, oy = Theme.designTransform(frame)
     Theme.setFontScale(s)
     love.graphics.push()
     love.graphics.translate(ox, oy)

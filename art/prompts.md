@@ -211,7 +211,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 
 ### enemy_banshee
 
-- Save as: `art/incoming/enemy_banshee_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Save as: `art/incoming/enemy_banshee_v2.png` (next try `_v3`; never overwrite). Format: png.
 - Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: image 1 = the approved `enemy_zombie` sheet
@@ -230,7 +230,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 
 ### enemy_goblin
 
-- Save as: `art/incoming/enemy_goblin_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Save as: `art/incoming/enemy_goblin_v2.png` (next try `_v3`; never overwrite). Format: png.
 - Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: image 1 = the approved `enemy_zombie` sheet
@@ -249,7 +249,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 
 ### enemy_shaman
 
-- Save as: `art/incoming/enemy_shaman_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Save as: `art/incoming/enemy_shaman_v2.png` (next try `_v3`; never overwrite). Format: png.
 - Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: image 1 = the approved `enemy_zombie` sheet
@@ -268,7 +268,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 
 ### enemy_troll
 
-- Save as: `art/incoming/enemy_troll_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Save as: `art/incoming/enemy_troll_v2.png` (next try `_v3`; never overwrite). Format: png.
 - Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: image 1 = the approved `enemy_zombie` sheet
@@ -287,7 +287,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 
 ### enemy_wisp
 
-- Save as: `art/incoming/enemy_wisp_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Save as: `art/incoming/enemy_wisp_v2.png` (next try `_v3`; never overwrite). Format: png.
 - Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: image 1 = the approved `enemy_zombie` sheet
@@ -306,7 +306,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 
 ### enemy_golem
 
-- Save as: `art/incoming/enemy_golem_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Save as: `art/incoming/enemy_golem_v2.png` (next try `_v3`; never overwrite). Format: png.
 - Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: image 1 = the approved `enemy_zombie` sheet
@@ -325,7 +325,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 
 ### enemy_harpy
 
-- Save as: `art/incoming/enemy_harpy_v1.png` (next try `_v2`; never overwrite). Format: png.
+- Save as: `art/incoming/enemy_harpy_v2.png` (next try `_v3`; never overwrite). Format: png.
 - Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: image 1 = the approved `enemy_zombie` sheet
@@ -716,7 +716,7 @@ Scene: Repaint image 1 as a finished painted map for a tower defense game, seen 
 
 Road: packed brown earth with stone edging inside the dark band. It enters at the left edge near the top and has exactly 8 right-angle turns. Its far end is in the middle part of the image, near the center, where a small ruined stone gate stands across the road, copied from image 2.
 
-Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks and short tufts only, sunlit golden-green grass, warm late light. No trees, no buildings, no towers, no units, no animals, no smoke, no flags.
+Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small white limestone stones and short tufts only, sunlit golden-green grass, warm late light. No open ground is brown, tan or sandstone: those colors belong to the road alone. No trees, no buildings, no towers, no units, no animals, no smoke, no flags.
 
 Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
 ```

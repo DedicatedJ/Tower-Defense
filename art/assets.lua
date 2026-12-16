@@ -215,8 +215,23 @@ A.mapLevelTemplate = "Scene: Repaint image 1 as a finished painted map for a tow
     "Road: packed brown earth with stone edging inside the dark band. It enters at the left edge %s and has " ..
     "exactly %d right-angle turns. Its far end is in the %s part of the image, %s, where a small ruined stone " ..
     "gate stands across the road, copied from image 2.\n\n" ..
-    "Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with small rocks " ..
-    "and short tufts only, %s. No trees, no buildings, no towers, no units, no animals, no smoke, no flags."
+    "Ground: open, flat grass, even and uncluttered so a tower can stand on any patch of it, with %s and " ..
+    "short tufts only, %s. No open ground is brown, tan or sandstone: those colors belong to the road alone. " ..
+    "No trees, no buildings, no towers, no units, no animals, no smoke, no flags."
+
+-- Rock material per level, keyed by the level's grade in data/levels.lua.
+-- Each biome gets its own stone so maps do not share one generic rock.
+A.mapRocks = {
+    meadow   = "small rounded grey fieldstones",
+    highland = "small pale granite stones with crystal flecks",
+    golden   = "small white limestone stones",
+    gloom    = "small moss-covered black stones",
+    ember    = "small cracked black basalt stones",
+    grave    = "small broken grey slate stones",
+    mist     = "small wet blue-grey stones",
+    dusk     = "small violet-grey weathered stones",
+    nexus    = "small stones of pale marble and dark slate",
+}
 
 -- Keyed by the level's grade in data/levels.lua
 A.mapMoods = {

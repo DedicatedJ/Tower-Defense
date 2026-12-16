@@ -59,6 +59,22 @@ match.
 Attach the last output as image 1 and change one thing: "Image 1 is the previous version. Change only one
 thing: [the change]. Keep everything else exactly." Rewriting the whole prompt loses what was right.
 
+## Prompt rules
+
+Rules every new prompt follows. `tools/artkit` applies the first one and the two map rules itself; the
+champion rules go into `art/assets.lua` with each new champion.
+
+- **Next free version.** Each "Save as" names the next `_vN` that no file in `art/incoming/` uses yet
+  (cleaned copies such as `_v1_clean.png` count). A retry never overwrites a download.
+- **Do not copy the reference person.** A portrait or walk sheet attached as a style reference gives the
+  look (paint, light, framing), never the face, hair or build. Say so in the prompt.
+- **Same-faction champions are visibly distinct.** Each champion gets a silhouette, a dominant color and
+  a hair or head detail that no other champion of the same faction shares, written into the prompt as a
+  "not" line too (for example Galahad has no wings, so a winged Radiant champion reads apart from him).
+- **Per-level rock material.** Map prompts name the level's own stone (`A.mapRocks`, keyed by grade).
+- **No open ground in road colors.** Map prompts forbid brown, tan or sandstone on open ground, so the
+  road is the only thing in those colors and `tools/artcut mapcheck` can find it.
+
 ## Accept checklist
 
 - [ ] Full size (not silently dropped to 1K when 2K was asked)
@@ -80,9 +96,14 @@ thing: [the change]. Keep everything else exactly." Rewriting the whole prompt l
 | `info <in> [floor]` | Size, transparency report, bounding box | report only |
 | `tower <in> <out> <width>` | One transparent object: strip glow below alpha 200, trim, scale | `sprites/towers/*.png`, 96 px wide |
 | `sheet <in> <out.png> <out.lua> <figureH> [floor] [rows] [cols] [feet\|mass]` | 4x3 walk sheet: find figures by shape, align (feet for walkers, body for flyers), scale | sheet PNG plus frame layout `.lua` |
-| `backdrop <in> <out> <w> <h>` | Opaque image: center crop to aspect, scale | `assets/backgrounds/*.png` at 1280x960 |
-| `mapcheck <map> <blockout> <cols> <rows>` | Cell-by-cell road match against the blockout | report and grid |
-| `mapfix <map> <blockout> <out> <w> <h>` | Stretch the painted road onto the grid (runs at most one cell off) | `sprites/maps/*.png` at 1536x1152 |
+| `backdrop <in> <out> <w> <h> [--stretch]` | Opaque image: center crop to aspect (or stretch the whole image), scale | `assets/backgrounds/*.png` at 1280x960 |
+| `mapcheck <map> <blockout> <cols> <rows> [--stretch] [--road=stone\|auto]` | Cell-by-cell road match against the blockout. Near-black blockout cells are rock, not road | report and grid |
+| `mapfix <map> <blockout> <out> <w> <h> [--stretch] [--road=stone\|auto]` | Stretch the painted road onto the grid (runs at most one cell off) | `sprites/maps/*.png` at 1536x1152 |
+
+Map flags: `--stretch` uses the whole painting stretched to the layout's aspect (for a painting made at
+another aspect that kept the layout by stretching); the default crops. `--road=stone` finds a grey stone
+road; `--road=auto` learns the painting's own road, ground and rock colors from the cells the layout says
+they are (any road color; it trusts that most of the road is in place). Default `earth` finds brown earth.
 | `icons <in> <outDir> <size> <rows> <cols> <names>` | Round icons on a sheet; keys out a painted-in checkerboard | one PNG per icon |
 
 ## Rights

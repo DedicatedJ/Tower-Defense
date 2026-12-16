@@ -198,7 +198,8 @@ local function mapLevelPrompt(A, level)
     local gateV = third(last[2], LEVELS.GRID_H, { "upper", "middle", "lower" })
     local gateH = third(last[1], LEVELS.GRID_W, { "left of center", "near the center", "right of center" })
     local mood = A.mapMoods[level.grade] or A.mapMoods.meadow
-    return string.format(A.mapLevelTemplate, entry, #level.road - 2, gateV, gateH, mood)
+    local rocks = A.mapRocks[level.grade] or A.mapRocks.meadow
+    return string.format(A.mapLevelTemplate, entry, #level.road - 2, gateV, gateH, rocks, mood)
 end
 
 ------------------------------------------------------------------------
@@ -229,13 +230,36 @@ local function buildPrompts(root)
     local function w(s) out[#out + 1] = s or "" end
     local function styled(p) return p .. "\n\nStyle: " .. A.style end
 
+    -- The next version number no file in art/incoming uses yet (cleaned
+    -- copies such as _v1_clean.png count too), so a retry never overwrites
+    -- a download that is already there. art/incoming is not in git, so the
+    -- numbers follow the machine that built the pack.
+    local SUFFIXES = { ".png", ".jpg", ".webp", ".wav", ".mp3", "_clean.png" }
+    local function exists(path)
+        local f = io.open(path, "rb")
+        if f then f:close() return true end
+        return false
+    end
+    local function nextVersion(id)
+        local v = 1
+        while true do
+            local used = false
+            for _, suf in ipairs(SUFFIXES) do
+                if exists(root .. "/art/incoming/" .. id .. "_v" .. v .. suf) then used = true break end
+            end
+            if not used then return v end
+            v = v + 1
+        end
+    end
+
     local function entry(id, group, attach, prompt, extra)
         local s = A.settings[group]
         local ext = group == "sfx" and "wav or mp3" or "png"
+        local v = nextVersion(id)
         w("### " .. id)
         w("")
-        w("- Save as: `art/incoming/" .. id .. "_v1." .. (group == "sfx" and "wav" or "png") ..
-          "` (next try `_v2`; never overwrite). Format: " .. ext .. ".")
+        w("- Save as: `art/incoming/" .. id .. "_v" .. v .. "." .. (group == "sfx" and "wav" or "png") ..
+          "` (next try `_v" .. (v + 1) .. "`; never overwrite). Format: " .. ext .. ".")
         if group == "sfx" then
             w("- Model: " .. s.model .. ". Duration: " .. extra .. " s.")
         else

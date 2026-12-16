@@ -105,7 +105,8 @@ function Results.prepare(game)
         d.line = "The keep fell at wave " .. game.wave .. " of " .. game.maxWaves .. "."
     end
     -- Story lines (data/story.lua): the faction's line above the facts; on a
-    -- win the map's after line below them; the champion's line last, left
+    -- win the map's after line below them (or the champion's unique line
+    -- for that map); the champion's line last, left
     -- out when it says the same as the faction's
     local fs = Story.factions[game.factionKey and game:factionKey() or ""]
     d.factionLine = fs and (victory and fs.victory or fs.defeat) or nil
@@ -113,6 +114,9 @@ function Results.prepare(game)
     d.afterLine = (victory and ls) and ls.after or nil
     local hd = game.hero and game.hero.data
     local hs = hd and Story.heroes[hd.id]
+    -- a champion's unique line takes the after line's place on that map
+    local own = victory and hs and hs.unique and game.level and hs.unique[game.level.id]
+    if own then d.afterLine = "\"" .. own .. "\" · " .. (hd.name or "") end
     local said = hs and (victory and hs.victory or hs.defeat)
     if said and said ~= d.factionLine then
         d.heroLine = "\"" .. said .. "\" · " .. (hd.name or "")

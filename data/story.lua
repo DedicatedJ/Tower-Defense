@@ -18,6 +18,7 @@
 -- Where each line shows (owner, 2026-12-16):
 --   levels.before      the story card before a map's first attempt (states/story_card.lua)
 --   levels.after       the Victory scroll, under the facts line
+--   heroes.unique      in place of levels.after for that champion on that map
 --   factions.select    Choose Your Allegiance (placement still open)
 --   factions.victory / defeat   the Victory or Defeat scroll, above the facts line
 --   heroes.question    Choose Your Champion, above the champion's story
@@ -97,7 +98,9 @@ Story.world = {
     defeat = "The line breaks. Hold it again.",
 }
 
--- question: the one the campaign answers for them
+-- question: the one the campaign answers for them; unique: a line that
+-- replaces the map's after line on a win there (owner approved the three
+-- map 3 lines, 2026-12-16)
 Story.heroes = {
     galahad = {
         question = "Is a vow to a place, or to the people it shelters?",
@@ -110,6 +113,7 @@ Story.heroes = {
         battle = "Be at rest.",
         victory = "I remember you. Sleep.",
         defeat = "Not yet. Light, not yet.",
+        unique = { celestial_citadel = "I knew their names. I will say every one of them tonight." },
     },
     malachi = {
         question = "When does collecting what is owed become simple hunger?",
@@ -122,6 +126,7 @@ Story.heroes = {
         battle = "Be still.",
         victory = "Bound, and done.",
         defeat = "The knot slips. Tie it tighter.",
+        unique = { necropolis = "My words bound them. My words could not hold." },
     },
     zephyr = {
         question = "What does keeping a secret cost the people you kept it from?",
@@ -134,6 +139,7 @@ Story.heroes = {
         battle = "Listen.",
         victory = "There. Hear it?",
         defeat = "The song breaks. Breathe, and begin again.",
+        unique = { nexus_of_balance = "At the end, it sang. Who took its song?" },
     },
 }
 

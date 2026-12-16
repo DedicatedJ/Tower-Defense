@@ -375,9 +375,10 @@ Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the
   faction's and the champion's lines. The champion's battle line is a notice when a battle starts; their question
   sits above their story on Choose Your Champion. The prestige line sits under the Prestige title and the confirm
   line is the confirm body (title kept). The Quartermaster's greeting sits under the shop title, each ware's flavor
-  under its effect. The bestiary is data only until its screen exists. Still open: the faction select line
-  (replace the card blurb, or add under it), and the bible's unique map 3 lines (Celestia, Morgana, Lyra), not
-  approved.
+  under its effect. The bestiary is data only until its screen exists. The bible's unique map 3 lines for
+  Celestia, Morgana and Lyra are approved (owner, 2026-12-16): on a win on that champion's map 3 the line takes the
+  map's after line's place, as the bible says; the champion's own victory line still follows. Still open: the
+  faction select line (replace the card blurb, or add under it).
 
 ## 8. Towers
 

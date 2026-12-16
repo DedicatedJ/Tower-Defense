@@ -107,6 +107,24 @@ return function(T)
     check(d.factionLine == Story.factions.shadow.defeat, "Shadow defeat line")
     check(d.afterLine == nil, "no after line on a defeat")
     check(d.heroLine ~= nil and d.heroLine:find("So. Now I owe.", 1, true) ~= nil, "Malachi's defeat line on the scroll")
+    -- Unique map 3 lines: in place of the after line, on a win only
+    for hero, hs in pairs(Story.heroes) do
+        for levelId in pairs(hs.unique or {}) do
+            local lv = Levels.get(levelId)
+            check(lv ~= nil, hero .. ": unique line map " .. levelId .. " exists")
+        end
+    end
+    d = battle("radiant", "celestia", "celestial_citadel", true)
+    check(d.afterLine == "\"I knew their names. I will say every one of them tonight.\" · Lady Celestia",
+        "Celestia's map 3 line replaces the after line")
+    d = battle("radiant", "celestia", "celestial_citadel", false)
+    check(d.afterLine == nil, "no unique line on a defeat")
+    d = battle("radiant", "galahad", "celestial_citadel", true)
+    check(d.afterLine == Story.levels.celestial_citadel.after, "Galahad keeps the map's after line on map 3")
+    d = battle("shadow", "morgana", "necropolis", true)
+    check(d.afterLine and d.afterLine:find("My words could not hold.", 1, true) ~= nil, "Morgana's map 3 line")
+    d = battle("twilight", "lyra", "nexus_of_balance", true)
+    check(d.afterLine and d.afterLine:find("Who took its song?", 1, true) ~= nil, "Lyra's map 3 line")
 
     -- No em dash or en dash anywhere (project rule)
     local bad = {}

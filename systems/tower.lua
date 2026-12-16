@@ -309,13 +309,13 @@ function Tower.createDefaultProjectileSprite(color)
     return canvas
 end
 
--- Create a new tower instance
-function Tower.create(towerType, gridX, gridY, tileSize)
+-- Create a new tower instance standing at (x, y), world px (its center)
+function Tower.create(towerType, x, y)
     if not Tower.initialized then
         Tower.init()
     end
     
-    print("Creating tower: " .. tostring(towerType) .. " at grid position " .. gridX .. "," .. gridY)
+    print(("Creating tower: %s at %d,%d"):format(tostring(towerType), x, y))
     
     -- Find tower data
     local towerData = nil
@@ -344,9 +344,8 @@ function Tower.create(towerType, gridX, gridY, tileSize)
     end
     
     -- Set instance-specific properties
-    instance.gridX = gridX
-    instance.gridY = gridY
-    instance.tileSize = tileSize or 32
+    instance.x = x
+    instance.y = y
     instance.level = 1
     instance.aim = "first"   -- targeting priority (Tower.AIMS)
     instance.target = nil
@@ -385,11 +384,9 @@ end
 
 -- Tower instance methods
 
--- Pixel center of the tower's grid cell. Grid cells are 1-based:
--- cell (gx, gy) spans (gx-1)*tileSize .. gx*tileSize.
+-- Where the tower stands (world px)
 function TowerInstance:getCenter()
-    local ts = self.tileSize or 32
-    return (self.gridX - 0.5) * ts, (self.gridY - 0.5) * ts
+    return self.x, self.y
 end
 
 -- Update tower logic.
@@ -461,7 +458,7 @@ function TowerInstance:update(dt, gameState)
                 local dist = math.sqrt((x - towerX)^2 + (y - towerY)^2)
                 if dist <= buffRange then
                     -- Apply buff
-                    tower.buffs[self.id .. self.gridX .. self.gridY] = {
+                    tower.buffs["buff:" .. self.id .. ":" .. self.x .. ":" .. self.y] = {
                         source = self,
                         damageMod = 1 + buffAmount,
                         duration = 0.5  -- Refresh every 0.5 seconds
@@ -480,7 +477,7 @@ function TowerInstance:update(dt, gameState)
             if tower ~= self and tower.buffs then
                 local tx, ty = tower:getCenter()
                 if (x - tx)^2 + (y - ty)^2 <= reach * reach then
-                    tower.buffs["aura:" .. self.gridX .. ":" .. self.gridY] = {
+                    tower.buffs["aura:" .. self.x .. ":" .. self.y] = {
                         source = self, aura = true,
                         damageMod = 1 + self.aura,
                         duration = 0.5
@@ -628,11 +625,11 @@ function TowerInstance:attack(gameState)
             self.y = self.y + math.sin(self.angle) * self.speed * dt
             
             -- Gone once it leaves the map (world coordinates, any window size)
-            local grid, ts = gameState.grid, gameState.tileSize
-            if grid and grid[1] and ts then
-                local m = ts
-                if self.x < -m or self.x > #grid[1] * ts + m or
-                   self.y < -m or self.y > #grid * ts + m then
+            local map = gameState.map
+            if map then
+                local m = 32
+                if self.x < -m or self.x > map.width + m or
+                   self.y < -m or self.y > map.height + m then
                     self.destroyed = true
                     return
                 end
@@ -914,10 +911,11 @@ end
 
 -- Draw the tower
 function TowerInstance:draw()
-    -- Top-left corner of the tower's cell (drawing below is relative to it)
-    local ts = self.tileSize or 32
-    local x = (self.gridX - 1) * ts
-    local y = (self.gridY - 1) * ts
+    -- Top-left corner of a 32 px square around the tower (drawing below is
+    -- relative to it)
+    local ts = 32
+    local x = self.x - ts / 2
+    local y = self.y - ts / 2
 
     -- Draw tower sprite or fallback shape
     if self.painted then

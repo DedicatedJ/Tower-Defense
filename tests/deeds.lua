@@ -12,11 +12,7 @@ return function(T)
       Gamestate.switch(g)
       return g
     end
-    local function cells()
-      local out = {}
-      for y = 1, #g.grid do for x = 1, #g.grid[1] do if g.grid[y][x] == 1 then out[#out + 1] = { x, y } end end end
-      return out
-    end
+    local function cells() return T.spots(g) end
     local function clearWave()
       local guard = 0
       while g.waveInProgress and guard < 5000 do

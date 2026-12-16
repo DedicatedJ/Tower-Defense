@@ -30,26 +30,29 @@ return function(T)
     end
     local function step(g, secs) for _ = 1, math.floor(secs * 60 + 0.5) do g:simulate(1 / 60) end end
     local function spawn(g, t) g.waveEnemies = { t }; g:spawnEnemy(); return g.enemies[#g.enemies] end
-    local function center(g, c) return (c.x - 0.5) * g.tileSize, (c.y - 0.5) * g.tileSize end
-    -- a foe standing still on road cell k
+    -- Road stops are 32 px apart: stop k is k * 32 px along the road
+    local STOP = 32
+    -- a foe standing still at road stop k, on the center line
     local function standAt(g, e, k)
-      e.currentPathIndex = k; e.x, e.y = center(g, e.path[k]); e.speed = 0
+      e.distance = k * STOP; e.offset = 0; e:placeAt(); e.speed = 0
     end
-    -- a free build cell next to road cell k (orthogonal), or nil
-    local function besideRoad(g, c)
-      for _, d in ipairs({ { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) do
-        local x, y = c.x + d[1], c.y + d[2]
-        if g:canPlaceTower(x, y) then return x, y end
+    -- a free spot just beside road stop k (either side), or nil
+    local function besideRoad(g, road, k)
+      local x, y, nx, ny = road:pointAt(k * STOP)
+      local off = g.map.roadWidth / 2 + require('systems.level').TOWER_CLEARANCE + 4
+      for _, side in ipairs({ 1, -1 }) do
+        local tx, ty = x + nx * off * side, y + ny * off * side
+        if g:canPlaceTower(tx, ty) then return tx, ty end
       end
     end
     local function place(g, id, x, y)
-      check(g:placeTower(x, y, id), "placed " .. id .. " at " .. x .. "," .. y)
+      check(g:placeTower(x, y, id), "placed " .. id .. " at " .. math.floor(x) .. "," .. math.floor(y))
       return g.towers[#g.towers]
     end
-    -- the first road cell (past the entrance) with a free build cell beside it
-    local function roadSpot(g, path, from)
-      for k = from or 4, #path - 4 do
-        local x, y = besideRoad(g, path[k])
+    -- the first road stop (past the entrance) with a free spot beside it
+    local function roadSpot(g, road, from)
+      for k = from or 4, math.floor(road:length() / STOP) - 4 do
+        local x, y = besideRoad(g, road, k)
         if x then return k, x, y end
       end
     end
@@ -78,7 +81,7 @@ return function(T)
     ------------------------------------------------------------------
     local g = newGame()
     local w = spawn(g, "wraith")
-    local k, bx, by = roadSpot(g, w.path)
+    local k, bx, by = roadSpot(g, w.road)
     check(k ~= nil, "a build cell beside the road")
     standAt(g, w, k)
     w.health, w.maxHealth = 100000, 100000 -- lives through the whole check
@@ -99,7 +102,7 @@ return function(T)
     step(g, 0.1)
 
     -- a Light Bringer in reach reveals it to everyone
-    local k2, lx, ly = roadSpot(g, w.path, k + 1)
+    local k2, lx, ly = roadSpot(g, w.road, k + 1)
     local lb = place(g, "light_bringer", lx, ly)
     step(g, 1 / 60)
     check(not w.hidden, "a Light Bringer in reach reveals the Wraith")
@@ -115,7 +118,7 @@ return function(T)
     check(w.hidden, "hidden again after 1.5 s")
     -- every detecting tower sees, and only in its reach
     for _, id in ipairs({ "soul_harvester", "balance_keeper" }) do
-      local t = Tower.create(id, lx, ly, g.tileSize)
+      local t = Tower.create(id, lx, ly)
       g.towers[#g.towers + 1] = t
       step(g, 1 / 60)
       check(not w.hidden, id .. " reveals a Wraith in its reach")
@@ -123,7 +126,7 @@ return function(T)
       step(g, 2)
       check(w.hidden, "and it hides again once " .. id .. " is gone")
     end
-    local far = Tower.create("light_bringer", lx, ly, g.tileSize)
+    local far = Tower.create("light_bringer", lx, ly)
     far.range = 1; far.currentRange = nil
     g.towers[#g.towers + 1] = far
     step(g, 1 / 60)
@@ -140,8 +143,8 @@ return function(T)
     ------------------------------------------------------------------
     g = newGame()
     local s = spawn(g, "rift_sapper")
-    local sk, sx, sy = roadSpot(g, s.path)
-    standAt(g, s, sk - 1)
+    local sk, sx, sy = roadSpot(g, s.road, 6)
+    standAt(g, s, sk - 3)
     s.speed = Enemy.types.rift_sapper.speed
     local target = place(g, "archer_tower", sx, sy)
     -- walk it up to the tower
@@ -170,7 +173,7 @@ return function(T)
     -- held by the champion: the work is lost
     g = newGame()
     s = spawn(g, "rift_sapper")
-    sk, sx, sy = roadSpot(g, s.path)
+    sk, sx, sy = roadSpot(g, s.road)
     standAt(g, s, sk)
     target = place(g, "archer_tower", sx, sy)
     step(g, 0.5)
@@ -198,17 +201,17 @@ return function(T)
     -- in a Holy Guardian's blessing, half as long
     g = newGame()
     s = spawn(g, "rift_sapper")
-    sk, sx, sy = roadSpot(g, s.path)
+    sk, sx, sy = roadSpot(g, s.road)
     standAt(g, s, sk)
     target = place(g, "archer_tower", sx, sy)
     local placedGuardian = false
-    for dy = -2, 2 do for dx = -2, 2 do
-      if not placedGuardian and (dx ~= 0 or dy ~= 0) and g:canPlaceTower(sx + dx, sy + dy) then
-        local tx, ty = target:getCenter()
-        local gx, gy = (sx + dx - 0.5) * g.tileSize, (sy + dy - 0.5) * g.tileSize
+    local reach = Enemy.types.rift_sapper.sap.reach * require('data.levels').UNIT
+    for dy = -8, 8 do for dx = -8, 8 do
+      local gx, gy = sx + dx * 16, sy + dy * 16
+      if not placedGuardian and g:canPlaceTower(gx, gy) then
         -- out of the sapper's reach, so it goes for the archer
-        if (gx - s.x) ^ 2 + (gy - s.y) ^ 2 > (1.5 * g.tileSize) ^ 2 and (gx - tx) ^ 2 + (gy - ty) ^ 2 <= 110 ^ 2 then
-          place(g, "holy_guardian", sx + dx, sy + dy); placedGuardian = true
+        if (gx - s.x) ^ 2 + (gy - s.y) ^ 2 > (reach + 8) ^ 2 and (gx - sx) ^ 2 + (gy - sy) ^ 2 <= 110 ^ 2 then
+          place(g, "holy_guardian", gx, gy); placedGuardian = true
         end
       end
     end end
@@ -223,21 +226,20 @@ return function(T)
     local BattleSave = require 'systems.battle_save'
     g = newGame()
     s = spawn(g, "rift_sapper")
-    sk, sx, sy = roadSpot(g, s.path)
+    sk, sx, sy = roadSpot(g, s.road)
     standAt(g, s, sk)
     target = place(g, "archer_tower", sx, sy)
     step(g, 2.6)
     check((target.sapped or 0) > 0, "sapped before saving")
     -- a second sapper half way through work on another tower
-    local fx, fy
-    for y = 1, #g.grid do for x = 1, #g.grid[1] do if not fx and g:canPlaceTower(x, y) then fx, fy = x, y end end end
+    local fx, fy = T.spots(g)[1][1], T.spots(g)[1][2]
     local other = place(g, "archer_tower", fx, fy)
     local s2 = spawn(g, "rift_sapper")
     standAt(g, s2, sk)
     s2.sapping = { tower = other, left = 1.2 }
     -- a revealed Wraith
     w = spawn(g, "wraith")
-    local lk, lx2, ly2 = roadSpot(g, w.path, sk + 2)
+    local lk, lx2, ly2 = roadSpot(g, w.road, sk + 4)
     standAt(g, w, lk)
     w.health, w.maxHealth = 100000, 100000
     place(g, "light_bringer", lx2, ly2)
@@ -250,7 +252,7 @@ return function(T)
     local h = newGame()
     BattleSave.restore(h, snap)
     local rt
-    for _, t in ipairs(h.towers) do if t.gridX == target.gridX and t.gridY == target.gridY then rt = t end end
+    for _, t in ipairs(h.towers) do if t.x == target.x and t.y == target.y then rt = t end end
     check(rt and math.abs((rt.sapped or 0) - target.sapped) < 0.02, "a sapped tower stays sapped")
     local busy, revealed
     for _, e in ipairs(h.enemies) do
@@ -258,6 +260,6 @@ return function(T)
       if e.type == "wraith" and not e.hidden then revealed = true end
     end
     check(busy and math.abs(busy.sapping.left - wl) < 0.02, "a sapper at work keeps its progress")
-    check(busy and busy.sapping.tower.gridX == worker.sapping.tower.gridX, "on the same tower")
+    check(busy and busy.sapping.tower.x == worker.sapping.tower.x and busy.sapping.tower.y == worker.sapping.tower.y, "on the same tower")
     check(revealed, "a revealed Wraith stays revealed")
 end

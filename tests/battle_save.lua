@@ -25,9 +25,9 @@ return function(T)
     local function buildSome(g, n)
       local ids = { "archer_tower", "cannon_tower", "light_bringer", "holy_guardian" }
       local k = 0
-      for y = 1, #g.grid do for x = 1, #g.grid[1] do
-        if k < n and g:canPlaceTower(x, y) then k = k + 1; g:placeTower(x, y, ids[(k - 1) % 4 + 1]) end
-      end end
+      for _, p in ipairs(T.spots(g)) do
+        if k < n and g:canPlaceTower(p[1], p[2]) then k = k + 1; g:placeTower(p[1], p[2], ids[(k - 1) % 4 + 1]) end
+      end
     end
 
     local function busyBattle()
@@ -56,7 +56,7 @@ return function(T)
       check(g.waveInProgress and #g.enemies > 3, "wave 8 in progress with foes: " .. #g.enemies)
       g.hero.cooldowns[2] = 7.5
       g.towers[2].aim = "strong"
-      local tr = g:addEnemy(require('systems.enemy').create("troll", g.enemies[1].path, g.tileSize))
+      local tr = g:addEnemy(require('systems.enemy').create("troll", g.map.roads[1], { lane = 1, distance = 200 }))
       tr.shield = 3
       local ok = BS.write(g)
       check(ok and BS.exists(), "battle written")
@@ -77,7 +77,7 @@ return function(T)
       local same = true
       for i, e in ipairs(g2.enemies) do
         local s = snap.enemies[i]
-        if e.type ~= s.type or math.abs(e.x - s.x) > 0.01 or math.abs(e.health - s.health) > 0.01 or e.currentPathIndex ~= s.step then same = false end
+        if e.type ~= s.type or math.abs(e.x - s.x) > 0.01 or math.abs(e.health - s.health) > 0.01 or math.abs(e.distance - s.distance) > 0.01 or e.lane ~= s.lane then same = false end
       end
       check(same, "every foe back at its place with its health")
       local r2 = 0; for _, e in ipairs(g2.enemies) do if e.raised then r2 = r2 + 1 end end
@@ -86,7 +86,8 @@ return function(T)
       check(#g2.waveEnemies == #g.waveEnemies, "foes still to come: " .. #g2.waveEnemies)
       check(g2.hero.cooldowns[2] == 7.5 and math.abs(g2.hero.x - g.hero.x) < 0.01, "champion place and cooldowns")
       check(g2.stats.kills == g.stats.kills and g2.stats.bounty == g.stats.bounty, "stats kept: kills " .. g2.stats.kills)
-      check(g2.grid[g.towers[1].gridY][g.towers[1].gridX] == 2, "tower cells occupied")
+      check(g2.towers[1].x == g.towers[1].x and g2.towers[1].y == g.towers[1].y
+        and not g2:canPlaceTower(g.towers[1].x, g.towers[1].y), "towers stand where they stood")
       check(g2.foesSeen and g2.foesSeen.zombie and g2.foesSeen.skeleton, "first-sighting notices not repeated")
       -- the resumed battle plays on to the wave's end
       local wave = g2.wave

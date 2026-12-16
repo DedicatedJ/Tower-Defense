@@ -160,7 +160,7 @@ end
 
 ------------------------------------------------------------------------
 -- Map blockouts, one per level, from the roads in data/levels.lua.
--- 24 x 18 cells at 80 px = 1920 x 1440 (4:3). Mid gray is the road.
+-- 32 x 18 units at 60 px = 1920 x 1080 (16:9). Mid gray is the road.
 -- Sunlit Meadows keeps its old name (map_level1_blockout.png).
 ------------------------------------------------------------------------
 local LEVELS -- data/levels.lua, loaded in love.load
@@ -170,36 +170,49 @@ local function blockoutName(level)
 end
 
 local function mapBlockouts()
-    local cell = 80
+    local unit = 60
+    local k = unit / LEVELS.UNIT
     for _, level in ipairs(LEVELS.all()) do
       if level.faction ~= "default" and not level.painted then
-        local canvas = love.graphics.newCanvas(LEVELS.GRID_W * cell, LEVELS.GRID_H * cell)
+        local canvas = love.graphics.newCanvas(LEVELS.COLS * unit, LEVELS.ROWS * unit)
         love.graphics.setCanvas(canvas)
         love.graphics.clear(GRAY.ground)
         love.graphics.setColor(GRAY.road)
-        for _, p in ipairs(LEVELS.cells(level)) do
-            love.graphics.rectangle("fill", (p[1] - 1) * cell, (p[2] - 1) * cell, cell, cell)
+        local w = (level.roadWidth or LEVELS.ROAD_WIDTH) * k
+        love.graphics.setLineWidth(w)
+        love.graphics.setLineJoin("bevel")
+        for _, wps in ipairs(level.paths) do
+            for _, piece in ipairs(LEVELS.pieces(wps)) do
+                local pts = {}
+                for _, q in ipairs(piece) do
+                    pts[#pts + 1] = q[1] * k
+                    pts[#pts + 1] = q[2] * k
+                end
+                if #pts >= 4 then love.graphics.line(pts) end
+                for i = 1, #pts, 2 do love.graphics.circle("fill", pts[i], pts[i + 1], w / 2) end
+            end
         end
+        love.graphics.setLineWidth(1)
         save(canvas, blockoutName(level))
       end
     end
 end
 
--- Plain words for where a cell sits in the image.
+-- Plain words for where a point (units) sits in the image.
 local function third(v, n, words)
-    local t = (v - 0.5) / n
+    local t = v / n
     return t < 0.36 and words[1] or (t > 0.64 and words[3] or words[2])
 end
 
 local function mapLevelPrompt(A, level)
-    local cells = LEVELS.cells(level)
-    local first, last = cells[1], cells[#cells]
-    local entry = third(first[2], LEVELS.GRID_H, { "near the top", "at mid height", "near the bottom" })
-    local gateV = third(last[2], LEVELS.GRID_H, { "upper", "middle", "lower" })
-    local gateH = third(last[1], LEVELS.GRID_W, { "left of center", "near the center", "right of center" })
+    local road = level.paths[1]
+    local first, last = road[1], road[#road]
+    local entry = third(first[2], LEVELS.ROWS, { "near the top", "at mid height", "near the bottom" })
+    local gateV = third(last[2], LEVELS.ROWS, { "upper", "middle", "lower" })
+    local gateH = third(last[1], LEVELS.COLS, { "left of center", "near the center", "right of center" })
     local mood = A.mapMoods[level.grade] or A.mapMoods.meadow
     local rocks = A.mapRocks[level.grade] or A.mapRocks.meadow
-    return string.format(A.mapLevelTemplate, entry, #level.road - 2, gateV, gateH, rocks, mood)
+    return string.format(A.mapLevelTemplate, entry, #road - 2, gateV, gateH, rocks, mood)
 end
 
 ------------------------------------------------------------------------

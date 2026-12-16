@@ -52,7 +52,7 @@ return function(T)
       local dragon = spawn("dragon"); local d0 = dragon.health
       dragon:takeDamage(100, "magic"); check(math.abs((d0 - dragon.health) - 75) < 0.01, "dragon resists magic: 100 -> 75")
       local d1 = dragon.health; dragon:takeDamage(100, "physical"); check(math.abs((d1 - dragon.health) - 100) < 0.01, "dragon full physical")
-      check(#dragon.path == 2, "dragon path is a straight line (2 points)")
+      check(#dragon.road.xs == 2, "dragon road is a straight line (2 points)")
       -- skeleton immune to dot
       local sk = spawn("skeleton"); sk:applyDot(10, 3)
       check(sk.effects.dot == nil, "skeleton ignores damage over time")
@@ -70,7 +70,7 @@ return function(T)
       check(g.waveTotal == wt + 2, "wave total counts raised dead")
       local zz; for _, e in ipairs(g.enemies) do if e.raised then zz = e end end
       check(zz and zz.value == 2, "raised zombie bounty 2: " .. tostring(zz and zz.value))
-      check(zz and math.abs(zz.currentPathIndex - nec.currentPathIndex) <= 1 and (zz.x - nec.x)^2 + (zz.y - nec.y)^2 < 60^2, "raised zombie walks on from the caster: idx " .. tostring(zz and zz.currentPathIndex) .. " vs " .. nec.currentPathIndex)
+      check(zz and math.abs(zz.distance - nec.distance) <= 40 and (zz.x - nec.x)^2 + (zz.y - nec.y)^2 < 60^2, "raised zombie walks on from the caster: at " .. tostring(zz and math.floor(zz.distance)) .. " vs " .. math.floor(nec.distance))
       check(zz and zz.maxHealth < 100 * (g.hpScale or 1), "raised zombie weaker: " .. (zz and zz.maxHealth or -1))
       step(g, 12.2)
       check(count(g, "zombie") == 6, "max 6 raised: " .. count(g, "zombie"))
@@ -85,8 +85,7 @@ return function(T)
       -- dragon breath scorches nearest tower
       g.enemies = {}; g.towers = {}
       local dr = spawn("dragon")
-      local gx, gy = math.floor(dr.x / g.tileSize) + 1, math.floor(dr.y / g.tileSize) + 1
-      local t = Tower.create("archer_tower", gx + 1, gy, g.tileSize); table.insert(g.towers, t)
+      local t = Tower.create("archer_tower", dr.x + 32, dr.y); table.insert(g.towers, t)
       step(g, 4.1)
       check((t.scorched or 0) > 2, "breath scorched the tower: " .. tostring(t.scorched))
       local fired = 0; local att = t.attack; t.attack = function(...) fired = fired + 1; return att(...) end
@@ -112,8 +111,7 @@ return function(T)
       local Fx = require 'systems.battle_fx'
       local zk = spawn("zombie")
       local lives0 = g.lives
-      zk.currentPathIndex = #zk.path
-      zk.x, zk.y = (zk.path[#zk.path].x - 0.5) * g.tileSize - 4, (zk.path[#zk.path].y - 0.5) * g.tileSize
+      zk.distance = zk.road:length() - 4; zk:placeAt()
       for _ = 1, 120 do g:simulate(1 / 60); if g.lives < lives0 then break end end
       check(g.lives == lives0 - 1, "a foe at the keep costs a life at once")
       check(#g.fx.assaults == 1 and g.fx.assaults[1].enemy == zk, "the foe's assault on the gate starts")
@@ -133,8 +131,7 @@ return function(T)
       g.fx:keepAssault(zk)
       g.keepBurst = nil
       local zr = spawn("zombie"); local l1 = g.lives
-      zr.currentPathIndex = #zr.path
-      zr.x, zr.y = (zr.path[#zr.path].x - 0.5) * g.tileSize - 4, (zr.path[#zr.path].y - 0.5) * g.tileSize
+      zr.distance = zr.road:length() - 4; zr:placeAt()
       for _ = 1, 120 do g:simulate(1 / 60); if g.lives < l1 then break end end
       check(g.keepBurst and g.keepBurst >= 0, "Reduce motion: the rays show at once")
       g.fx:update(0.2)
@@ -192,11 +189,9 @@ return function(T)
         if #g.waveEnemies == 0 then break end
       end
       check(#spawned == 6, "all six spawned: " .. #spawned)
-      local sp2 = g.spawns[2]
       local fromBranch = 0
       for i = 4, 6 do
-        local p = spawned[i] and spawned[i].path and spawned[i].path[1]
-        if p and p.x == sp2.x and p.y == sp2.y then fromBranch = fromBranch + 1 end
+        if spawned[i] and spawned[i].lane == 2 and spawned[i].road == g.map.roads[2] then fromBranch = fromBranch + 1 end
       end
       check(fromBranch == 3, "the skeletons come down the branch: " .. fromBranch)
       -- full wave 8 sim: a real battle with towers to make sure nothing breaks
@@ -235,7 +230,7 @@ return function(T)
 
       -- Banshee: a warded flyer
       local b = spawn("banshee")
-      check(b.flying and #b.path == 2, "banshee flies straight to the keep")
+      check(b.flying and #b.road.xs == 2, "banshee flies straight to the keep")
       local b0 = b.health; b:takeDamage(100, "magic")
       check(math.abs((b0 - b.health) - 60) < 0.01, "banshee wards off magic: 100 -> 60")
       local b1 = b.health; b:takeDamage(100, "physical")
@@ -296,14 +291,14 @@ return function(T)
       check(Enemy.sheets.shard == nil or Enemy.sheets.shard == Enemy.sheets.golem, "the shard draws with the golem's sheet")
       check((Enemy.DRAW_HEIGHT.shard or 0) < Enemy.DRAW_HEIGHT.golem, "the shard is drawn smaller")
       local hp = spawn("harpy")
-      check(hp.flying and #hp.path == 2, "harpy flies")
+      check(hp.flying and #hp.road.xs == 2, "harpy flies")
       -- a golem breaks into two shards that walk on from where it fell
       for _, e in ipairs(g.enemies) do e.dead = true; e.state = "dead"; e.removed = true; e._counted = true end
       g.enemies = {}
       local go = spawn("golem")
       step(g, 2)
       local wt, gold = g.waveTotal, g.resources
-      local idx = go.currentPathIndex
+      local at = go.distance
       go:takeDamage(go.health + 10)
       step(g, 0.05)
       local shards = {}
@@ -313,7 +308,7 @@ return function(T)
       check(g.resources >= gold + go.value, "the golem still pays its bounty")
       local near = true
       for _, sh in ipairs(shards) do
-        if math.abs(sh.currentPathIndex - idx) > 1 or (sh.x - go.x) ^ 2 + (sh.y - go.y) ^ 2 > 40 ^ 2 then near = false end
+        if math.abs(sh.distance - at) > 32 or (sh.x - go.x) ^ 2 + (sh.y - go.y) ^ 2 > 40 ^ 2 then near = false end
       end
       check(near, "shards walk on from where the golem fell")
       shards[1]:takeDamage(1000)
@@ -325,12 +320,10 @@ return function(T)
 
       -- Targeting priority
       local Tower = require 'systems.tower'
-      local tw = Tower.create("archer_tower", 1, 1, g.tileSize)
+      local tw = Tower.create("archer_tower", 16, 16)
       check(tw.aim == "first", "towers aim at the first foe by default")
-      local a = Enemy.create("zombie", walker.path, g.tileSize)
-      local c = Enemy.create("orc", walker.path, g.tileSize)
-      a.currentPathIndex = 6; a.x, a.y = (a.path[5].x - 0.5) * g.tileSize, (a.path[5].y - 0.5) * g.tileSize
-      c.currentPathIndex = 3; c.x, c.y = (c.path[2].x - 0.5) * g.tileSize, (c.path[2].y - 0.5) * g.tileSize
+      local a = Enemy.create("zombie", walker.road, { distance = 5 * 32, offset = 0 })
+      local c = Enemy.create("orc", walker.road, { distance = 2 * 32, offset = 0 })
       local list = { a, c }
       local px, py = c.x, c.y -- a point next to c
       tw.aim = "first"; check(tw:pickTarget(list, px, py, 9999) == a, "first: the foe furthest along")
@@ -358,11 +351,11 @@ return function(T)
     -- road and casts whenever it can; calls each wave as soon as the last
     -- one is over (no early-call gold).
     --
-    -- Where it builds: the free cell whose tower reach covers the most foe
-    -- health-seconds still to come. Every foe of the remaining waves adds its
-    -- health / speed (time spent per cell) to each cell it will cross:
-    -- walkers to the road cells from their entrance, flyers to their straight
-    -- line from the entrance to the keep (one sample per cell of length).
+    -- Where it builds: the open spot (16 px lattice) whose tower reach
+    -- covers the most foe health-seconds still to come. Every foe of the
+    -- remaining waves adds its health / speed (time spent per 32 px) to each
+    -- road sample it will cross: walkers on their road from their entrance,
+    -- flyers on their straight line to the keep (one sample per 32 px).
     -- Flyers count double: the champion never holds them, so towers alone
     -- must kill them (tried 1, 1.5, 2 and 3: 1 leaks 12 flyers over the 9
     -- maps, 2 leaks 1). Only the remaining waves count, as a player who
@@ -372,7 +365,8 @@ return function(T)
     local function botPlan(g, levelId, from)
       local Enemy = require 'systems.enemy'
       local Waves = require 'data.waves'
-      local spawns = g.spawns or { { x = g.startX, y = g.startY } }
+      local Level = require 'systems.level'
+      local spawns = g.map.roads
       local ground, air = {}, {}
       for i = 1, #spawns do ground[i], air[i] = 0, 0 end
       local turn = 0
@@ -389,17 +383,20 @@ return function(T)
         end
       end
       local samples, totalAir, total = {}, 0, 0
-      for i, sp in ipairs(spawns) do
-        local path = Enemy.findPath(sp.x, sp.y, g.endX, g.endY)
-        for _, c in ipairs(path) do
-          if ground[i] > 0 then samples[#samples + 1] = { x = c.x, y = c.y, w = ground[i] } end
+      for i, road in ipairs(spawns) do
+        if ground[i] > 0 then
+          for d = 0, road:length(), 32 do
+            local x, y = road:pointAt(d)
+            samples[#samples + 1] = { x = x, y = y, w = ground[i] }
+          end
         end
         if air[i] > 0 then
-          local len = math.sqrt((g.endX - sp.x) ^ 2 + (g.endY - sp.y) ^ 2)
+          local line = Level.straight(g.map, i)
+          local len = line:length() / 32
           local n = math.max(1, math.ceil(len))
           for k = 0, n do
-            local f = k / n
-            samples[#samples + 1] = { x = sp.x + (g.endX - sp.x) * f, y = sp.y + (g.endY - sp.y) * f, w = air[i] * BOT_AIR_WEIGHT * len / (n + 1) }
+            local x, y = line:pointAt(line:length() * k / n)
+            samples[#samples + 1] = { x = x, y = y, w = air[i] * BOT_AIR_WEIGHT * len / (n + 1) }
           end
         end
         totalAir, total = totalAir + air[i], total + air[i] + ground[i]
@@ -436,6 +433,8 @@ return function(T)
           for id, t in pairs(g.towerData) do ids[#ids + 1] = { id = id, cost = t.cost, range = t.range } end
           table.sort(ids, function(a, b) return a.cost < b.cost end)
           local turn = 0
+          local Level = require 'systems.level'
+          local open = Level.openSpots(g.map, 16)
           local function build()
             while true do
               turn = turn % #ids + 1
@@ -445,29 +444,30 @@ return function(T)
                 pick = ids[1]
               end
               local best, bestN
-              for y = 1, #g.grid do for x = 1, #g.grid[1] do
-                if g:canPlaceTower(x, y) then
-                  local cx, cy = (x - 0.5) * g.tileSize, (y - 0.5) * g.tileSize
+              for _, p in ipairs(open) do
+                local cx, cy = p[1], p[2]
+                local free = true
+                for _, t in ipairs(g.towers) do
+                  if (t.x - cx) ^ 2 + (t.y - cy) ^ 2 < Level.TOWER_SPACING ^ 2 then free = false; break end
+                end
+                if free then
                   local n = 0
                   for _, c in ipairs(road()) do
-                    local rx, ry = (c.x - 0.5) * g.tileSize, (c.y - 0.5) * g.tileSize
-                    if (rx - cx) ^ 2 + (ry - cy) ^ 2 <= pick.range ^ 2 then n = n + c.w end
+                    if (c.x - cx) ^ 2 + (c.y - cy) ^ 2 <= pick.range ^ 2 then n = n + c.w end
                   end
-                  if not bestN or n > bestN then best, bestN = { x, y }, n end
+                  if not bestN or n > bestN then best, bestN = { cx, cy }, n end
                 end
-              end end
+              end
               if not best then return end
               g:placeTower(best[1], best[2], pick.id)
             end
           end
-          -- champion post: the road cell 10 cells before the keep on the
-          -- first entrance's road (on every map with two entrances this
-          -- stretch is shared, so the champion meets walkers from both)
+          -- champion post: 10 units (320 px) before the keep on the first
+          -- entrance's road (on every map with two entrances this stretch is
+          -- shared, so the champion meets walkers from both)
           if g.hero then
-            local sp = (g.spawns or { { x = g.startX, y = g.startY } })[1]
-            local path = Enemy.findPath(sp.x, sp.y, g.endX, g.endY)
-            local c = path[math.max(1, #path - 10)]
-            if c then g.hero:moveTo((c.x - 0.5) * g.tileSize, (c.y - 0.5) * g.tileSize) end
+            local r1 = g.map.roads[1]
+            g.hero:moveTo(r1:pointAt(math.max(0, r1:length() - 320)))
           end
           local guard = 0
           while not g.isGameOver and guard < 60 * 60 * 40 do

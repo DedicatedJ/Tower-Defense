@@ -8,7 +8,7 @@ return function(T)
     local heroId = T.arg or "galahad"
 
     local function sim(seconds) for _ = 1, math.floor(seconds * 60) do g:simulate(1 / 60); if g.isGameOver then return end end end
-    local function cellScreen(gx, gy) return g:worldToScreen((gx - 0.5) * 32, (gy - 0.5) * 32) end
+    local function roadScreen(f) return g:worldToScreen(T.roadPoint(g, f)) end
 
     local function run()
       local Prefs = require 'systems.prefs'
@@ -29,15 +29,13 @@ return function(T)
       print("cast with no foes:", ok, why)
       -- towers next to hero
       g.resources = 5000
-      local hx, hy = math.floor(h.x / 32) + 1, math.floor(h.y / 32) + 1
-      for _, c in ipairs({ {hx - 2, hy}, {hx + 2, hy}, {hx, hy - 2}, {hx, hy + 2}, {hx - 2, hy - 2}, {hx + 2, hy + 2} }) do
+      local hx, hy = h.x, h.y
+      for _, c in ipairs({ {hx - 64, hy}, {hx + 64, hy}, {hx, hy - 64}, {hx, hy + 64}, {hx - 64, hy - 64}, {hx + 64, hy + 64} }) do
         if g:canPlaceTower(c[1], c[2]) then g:placeTower(c[1], c[2], next(g.towerData) and (function() for k in pairs(g.towerData) do return k end end)()) end
       end
       print("towers", #g.towers)
       -- move hero toward the spawn side, to meet foes
-      local cells = g.roadCells
-      local mid = cells[math.floor(#cells * 0.35)]
-      h:moveTo((mid[1] - 0.5) * 32, (mid[2] - 0.5) * 32)
+      h:moveTo(T.roadPoint(g, 0.35))
       check(h:isMoving(), "hero walks on order")
       g.lives = g.lives - 3
       g:startNextWave()
@@ -80,7 +78,7 @@ return function(T)
       -- key path
       g.hero.cooldowns = {0, 0, 0}
       g:keypressed("h"); check(g.heroSelected, "H selects champion")
-      local sx, sy = cellScreen(cells[#cells - 6][1], cells[#cells - 6][2])
+      local sx, sy = roadScreen(0.85)
       g:mousepressed(sx, sy, 1); check(h:isMoving(), "click on field moves selected champion")
       g:keypressed("escape"); check(not g.heroSelected, "Esc deselects champion")
     end

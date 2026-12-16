@@ -1,33 +1,36 @@
 -- Ground plates for battle maps.
 --
 -- A level with a painted plate (sprites/maps/<plate>.png, see
--- art/README.md) uses it as is. Every other level gets a plate built here
--- from the Sunlit Meadows painting:
+-- art/README.md) uses it as is: its painted road is the road. Every other
+-- level gets a plate built here from the Sunlit Meadows painting:
 --   1. grass: road-free patches of the painting, scattered with soft edges
---   2. road: one painted road cell per target cell, picked from cells of the
---      painting with the same connections and clean surroundings (corners are
---      drawn after straights so their edge stones win)
---   3. gate: the painted keep gate at the end of the road
+--   2. road: a straight stretch of the painted road, cut once, laid along
+--      each road of the level (systems/path.lua center lines, rounded
+--      corners) with feathered edges
+--   3. gate: the painted keep gate at the end of the main road
 --   4. grade: the level's color grade (data/levels.lua GRADES)
 -- Generation is seeded by the level, so a level always looks the same.
 -- A painted plate for a level replaces the generated one with no code change
 -- (sprites/maps/<plate or id>.png or .jpg).
 
 local Levels = require 'data.levels'
+local Level = require 'systems.level'
 
 local Plate = {}
 
 local SOURCE_ID = "sunlit_meadows"
 local SOURCE_FILE = "sprites/maps/level1.png"
-local CELL = 64                        -- plate pixels per grid cell
-local PLATE_W, PLATE_H = Levels.GRID_W * CELL, Levels.GRID_H * CELL
-local MARGIN = 22                      -- crop margin around a road cell
+local CELL = 64                        -- plate pixels per unit
+local PLATE_W, PLATE_H = Levels.COLS * CELL, Levels.ROWS * CELL
+local K = CELL / Levels.UNIT           -- plate pixels per world pixel
 local GRASS_PATCH, GRASS_STEP = 224, 136
--- Gate crop relative to the source end cell's top-left corner
-local GATE = { x = -128, y = -74, w = 240, h = 160 }
-
-local N, E, S, W = 1, 2, 4, 8
-local DIRS = { { 0, -1, N }, { 1, 0, E }, { 0, 1, S }, { -1, 0, W } }
+-- Gate crop around the source keep, in source pixels
+local GATE = { x = -160, y = -106, w = 240, h = 160 }
+-- The painted road stretch the strip is cut from: an east-west run of the
+-- Sunlit Meadows main road, given as two of its waypoint indices (minus the
+-- corners). Update with the Sunlit Meadows road data.
+local STRIP_RUN = { 7, 8 }
+local STRIP_EDGE = 18                  -- source px of verge kept each side
 
 local source, catalog
 local cache = {}        -- level id -> full-size drawable
@@ -62,162 +65,164 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
 }
 ]]
 
-local featherShader, gradeShader
+local STRIP_SHADER = [[
+extern float feather;  // fraction of the strip width that fades out
+vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+    vec4 c = Texel(tex, tc);
+    float a = smoothstep(0.0, feather, tc.y) * smoothstep(0.0, feather, 1.0 - tc.y);
+    return vec4(c.rgb, c.a * a) * color;
+}
+]]
+
+local featherShader, gradeShader, stripShader
 
 local function shaders()
     if not featherShader then
         featherShader = love.graphics.newShader(FEATHER_SHADER)
         gradeShader = love.graphics.newShader(GRADE_SHADER)
+        stripShader = love.graphics.newShader(STRIP_SHADER)
     end
 end
 
--- Connection mask of a road cell in a grid (0 = road).
-local function connections(grid, x, y)
-    local m = 0
-    for _, d in ipairs(DIRS) do
-        local row = grid[y + d[2]]
-        if row and row[x + d[1]] == 0 then m = m + d[3] end
-    end
-    return m
-end
-
--- Painted road cells by connection mask, and road-free grass patch spots.
+-- From the source painting: road-free grass patch spots, the average grass
+-- color, the painted road strip and where the gate sits. The source is
+-- read through its own level data (world px -> source px by its size).
 local function buildCatalog()
     local level = Levels.get(SOURCE_ID)
-    local grid = Levels.grid(level)
-    local cells = Levels.cells(level)
-    local last = cells[#cells]
-    local gw, gh = Levels.GRID_W, Levels.GRID_H
-
-    -- How far the painted road sits off each cell's center line. Measured
-    -- per straight run of the painting (median, so a rock by the road does
-    -- not skew it): `h` is the vertical offset of horizontal runs, `v` the
-    -- horizontal offset of vertical runs.
+    local map = Level.build(level)
     local data = love.image.newImageData(SOURCE_FILE)
     local iw, ih = data:getDimensions()
-    local function roadish(px, py)
-        local r, g, b = data:getPixel(px, py)
-        return not (g >= r * 0.97 and g > b * 1.2)
-    end
-    local function bandCenter(horizontal, x, y)
-        local px, py = (x - 1) * CELL, (y - 1) * CELL
-        local first, last
-        for o = -24, CELL + 23 do
-            local hits, n = 0, 0
-            for t = 8, CELL - 8, 4 do
-                local sx, sy
-                if horizontal then sx, sy = px + t, py + o else sx, sy = px + o, py + t end
-                if sx >= 0 and sy >= 0 and sx < iw and sy < ih then
-                    n = n + 1
-                    if roadish(sx, sy) then hits = hits + 1 end
-                end
-            end
-            if n > 0 and hits / n > 0.6 then
-                first = first or o
-                last = o
-            end
-        end
-        if not first then return 0 end
-        return (first + last) / 2 - CELL / 2
-    end
-    local function median(t)
-        if #t == 0 then return 0 end
-        table.sort(t)
-        return t[math.floor((#t + 1) / 2)]
-    end
-    -- segment k runs from waypoint k to waypoint k+1
-    local segOf, segOff, segH = {}, {}, {}
-    do
-        local road, k = level.road, 1
-        for i = 1, #cells do
-            local c = cells[i]
-            segOf[i] = k
-            if k < #road and c[1] == road[k + 1][1] and c[2] == road[k + 1][2] then k = k + 1 end
-        end
-        for seg = 1, #road - 1 do
-            local horizontal = road[seg][2] == road[seg + 1][2]
-            local samples = {}
-            for i = 1, #cells do
-                -- inner cells of the run only (corners and the gate skew it)
-                if segOf[i] == seg and i > 1 and i < #cells - 3 and not (cells[i][1] == road[seg + 1][1] and cells[i][2] == road[seg + 1][2])
-                    and not (cells[i][1] == road[seg][1] and cells[i][2] == road[seg][2]) and cells[i][2] > 1 then
-                    table.insert(samples, bandCenter(horizontal, cells[i][1], cells[i][2]))
-                end
-            end
-            segOff[seg], segH[seg] = median(samples), horizontal
-        end
-    end
-    local function offsetsAt(i)
-        -- cell i lies in segment segOf[i]; a corner also ends segment segOf[i]-1
-        local ox, oy = 0, 0
-        for _, seg in ipairs({ segOf[i], segOf[i] - 1 }) do
-            if segOff[seg] then
-                if segH[seg] then oy = (oy ~= 0) and oy or segOff[seg] else ox = (ox ~= 0) and ox or segOff[seg] end
-            end
-        end
-        return ox, oy
-    end
+    local kx, ky = iw / Levels.WIDTH, ih / Levels.HEIGHT
 
-    local pieces = {}
-    for i, c in ipairs(cells) do
-        local x, y = c[1], c[2]
-        local inside = x > 1 and y > 1 and x < gw and y < gh
-        local nearGate = i >= #cells - 3
-        if inside and not nearGate then
-            local clean = true
-            for _, d in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
-                if grid[y + d[2]][x + d[1]] == 0 then clean = false end
-            end
-            if clean then
-                local m = connections(grid, x, y)
-                local ox, oy = offsetsAt(i)
-                if m == E + W then ox = 0 elseif m == N + S then oy = 0 end
-                pieces[m] = pieces[m] or {}
-                table.insert(pieces[m], { x = x, y = y, ox = ox, oy = oy })
-            end
-        end
-    end
-    -- the gate run's offset, so the gate lines up with the road into it
-    local gateOy = segOff[#level.road - 1] or 0
-
-    -- Cells a grass patch must not touch: road and gate, grown by one cell
-    local blocked = {}
-    local function block(x, y)
-        for dy = -1, 1 do
-            for dx = -1, 1 do blocked[(x + dx) .. "," .. (y + dy)] = true end
-        end
-    end
-    for _, c in ipairs(cells) do block(c[1], c[2]) end
-    for dy = -2, 1 do
-        for dx = -2, 1 do block(last[1] + dx, last[2] + dy) end
-    end
+    -- grass patches clear of the road (and its verge) and the gate
+    local keepX, keepY = map.keep.x * kx, map.keep.y * ky
     local spots = {}
-    for py = 0, PLATE_H - GRASS_PATCH, 32 do
-        for px = 0, PLATE_W - GRASS_PATCH, 32 do
+    for py = 0, ih - GRASS_PATCH, 32 do
+        for px = 0, iw - GRASS_PATCH, 32 do
             local ok = true
-            for cy = math.floor(py / CELL) + 1, math.floor((py + GRASS_PATCH - 1) / CELL) + 1 do
-                for cx = math.floor(px / CELL) + 1, math.floor((px + GRASS_PATCH - 1) / CELL) + 1 do
-                    if blocked[cx .. "," .. cy] then ok = false end
+            for sy = py, py + GRASS_PATCH, 28 do
+                for sx = px, px + GRASS_PATCH, 28 do
+                    if ok and (Level.onRoad(map, sx / kx, sy / ky, 18)
+                        or (sx - keepX) ^ 2 + (sy - keepY) ^ 2 < 200 ^ 2) then ok = false end
                 end
             end
-            if ok then table.insert(spots, { x = px, y = py }) end
+            if ok then spots[#spots + 1] = { x = px, y = py } end
         end
     end
-
-    -- Average grass color, for the base fill
     local r, g, b, n = 0, 0, 0, 0
-    for _, s in ipairs(spots) do
-        local pr, pg, pb = data:getPixel(s.x + GRASS_PATCH / 2, s.y + GRASS_PATCH / 2)
+    for _, sp in ipairs(spots) do
+        local pr, pg, pb = data:getPixel(sp.x + GRASS_PATCH / 2, sp.y + GRASS_PATCH / 2)
         r, g, b, n = r + pr, g + pg, b + pb, n + 1
     end
+    if n == 0 then r, g, b, n = 0.37, 0.39, 0.13, 1 end
+
+    -- the road strip: an east-west run, its painted band measured
+    local wps = level.paths[1]
+    local a, z = wps[STRIP_RUN[1]], wps[STRIP_RUN[2]]
+    local corner = Levels.ROAD_WIDTH * 1.2
+    local x0 = math.min(a[1], z[1]) * Levels.UNIT + corner
+    local x1 = math.max(a[1], z[1]) * Levels.UNIT - corner
+    local cy = a[2] * Levels.UNIT * ky
+    local function roadish(px, py)
+        local pr, pg, pb = data:getPixel(px, py)
+        return not (pg >= pr * 0.97 and pg > pb * 1.2)
+    end
+    local first, last
+    for o = -80, 80 do
+        local hits, m = 0, 0
+        for x = math.floor(x0 * kx), math.floor(x1 * kx), 8 do
+            local y = math.floor(cy + o)
+            if y >= 0 and y < ih then
+                m = m + 1
+                if roadish(x, y) then hits = hits + 1 end
+            end
+        end
+        if m > 0 and hits / m > 0.6 then
+            first = first or o
+            last = o
+        end
+    end
+    first, last = first or -32, last or 32
+    local top = math.max(0, math.floor(cy + first - STRIP_EDGE))
+    local bottom = math.min(ih - 1, math.floor(cy + last + STRIP_EDGE))
+    local sx0, sx1 = math.floor(x0 * kx), math.floor(x1 * kx)
+    local strip = love.image.newImageData(sx1 - sx0, bottom - top)
+    strip:paste(data, 0, 0, sx0, top, sx1 - sx0, bottom - top)
     data:release()
+    local stripImg = love.graphics.newImage(strip)
+    stripImg:setWrap("mirroredrepeat", "clamp")
+    stripImg:setFilter("linear", "linear")
+    strip:release()
 
     return {
-        pieces = pieces,
         spots = spots,
-        gate = { x = (last[1] - 1) * CELL, y = (last[2] - 1) * CELL, oy = gateOy },
         grass = { r / n, g / n, b / n },
+        strip = stripImg,
+        gate = { x = keepX, y = keepY },
     }
+end
+
+-- A path as a textured strip (plate pixels): the road picture runs along
+-- the center line, its width across the road
+local function stripMesh(path, width, img)
+    local verts = {}
+    local tw, th = img:getDimensions()
+    local uLen = tw * width / th          -- plate px per texture repeat
+    for _, samples in ipairs(path.pieces) do
+        local n = #samples
+        if n >= 2 then
+            local s = 0
+            for i = 1, n do
+                local p = samples[i]
+                local prev, nxt = samples[math.max(1, i - 1)], samples[math.min(n, i + 1)]
+                local dx, dy = nxt[1] - prev[1], nxt[2] - prev[2]
+                local l = math.sqrt(dx * dx + dy * dy)
+                if l == 0 then dx, dy, l = 1, 0, 1 end
+                local nx, ny = -dy / l, dx / l
+                if i > 1 then
+                    local q = samples[i - 1]
+                    s = s + math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) * K
+                end
+                local x, y, h = p[1] * K, p[2] * K, width / 2
+                local u = s / uLen
+                verts[#verts + 1] = { x + nx * h, y + ny * h, u, 0 }
+                verts[#verts + 1] = { x - nx * h, y - ny * h, u, 1 }
+            end
+            if #verts >= 4 then
+                local mesh = love.graphics.newMesh(verts, "strip", "static")
+                mesh:setTexture(img)
+                love.graphics.draw(mesh)
+                mesh:release()
+            end
+            verts = {}
+        end
+    end
+end
+
+-- Flat roads for the fallback map with no source painting (map pixels)
+function Plate.drawRoads(map, road, edge)
+    local function stroke(w, c)
+        love.graphics.setColor(c)
+        love.graphics.setLineWidth(w)
+        love.graphics.setLineJoin("none")
+        local paths = {}
+        for _, p in ipairs(map.spurs) do paths[#paths + 1] = p end
+        for _, p in ipairs(map.roads) do paths[#paths + 1] = p end
+        for _, path in ipairs(paths) do
+            for _, samples in ipairs(path.pieces) do
+                local pts = {}
+                for _, q in ipairs(samples) do
+                    pts[#pts + 1] = q[1]
+                    pts[#pts + 1] = q[2]
+                end
+                if #pts >= 4 then love.graphics.line(pts) end
+                for i = 1, #pts, 2 do love.graphics.circle("fill", pts[i], pts[i + 1], w / 2) end
+            end
+        end
+    end
+    stroke(map.roadWidth, edge)
+    stroke(map.roadWidth - 10, road)
+    love.graphics.setLineWidth(1)
 end
 
 local function ensureSource()
@@ -245,8 +250,7 @@ end
 
 -- Compose the ungraded plate into the current canvas (plate pixels).
 local function compose(level, rng)
-    local grid = Levels.grid(level)
-    local cells = Levels.cells(level)
+    local map = Level.build(level)
 
     love.graphics.clear(catalog.grass[1], catalog.grass[2], catalog.grass[3], 1)
     love.graphics.setShader(featherShader)
@@ -254,53 +258,31 @@ local function compose(level, rng)
 
     -- 1. grass
     local spots = catalog.spots
-    for gy = -GRASS_STEP, PLATE_H, GRASS_STEP do
-        for gx = -GRASS_STEP, PLATE_W, GRASS_STEP do
-            local s = spots[rng:random(#spots)]
-            local jx, jy = rng:random(-28, 28), rng:random(-28, 28)
-            drawPiece(s.x, s.y, GRASS_PATCH, GRASS_PATCH, gx + jx, gy + jy, 56, rng:random() < 0.5)
-        end
-    end
-
-    -- 2. road: straights, then corners on top
-    local last = #cells
-    local function pieceFor(i)
-        local c = cells[i]
-        local m = connections(grid, c[1], c[2])
-        if i == 1 and m % 16 < W then m = m + W end   -- the road enters from off the map
-        local list = catalog.pieces[m]
-        if not list then return nil end
-        return list[rng:random(#list)], m
-    end
-    local plan = {}
-    for i = 1, last - 1 do
-        local p, m = pieceFor(i)
-        if p then
-            table.insert(plan, { p = p, c = cells[i], corner = not (m == E + W or m == N + S) })
-        else
-            print(("Plate: no painted road piece for %s cell %d"):format(level.id, i))
-        end
-    end
-    for pass = 1, 2 do
-        for _, item in ipairs(plan) do
-            if item.corner == (pass == 2) then
-                -- shift the crop so the painted road center sits on the cell center
-                local ox, oy = item.p.ox, item.p.oy
-                drawPiece((item.p.x - 1) * CELL - MARGIN + ox, (item.p.y - 1) * CELL - MARGIN + oy,
-                    CELL + 2 * MARGIN, CELL + 2 * MARGIN,
-                    (item.c[1] - 1) * CELL - MARGIN, (item.c[2] - 1) * CELL - MARGIN, MARGIN, false)
+    if #spots > 0 then
+        for gy = -GRASS_STEP, PLATE_H, GRASS_STEP do
+            for gx = -GRASS_STEP, PLATE_W, GRASS_STEP do
+                local sp = spots[rng:random(#spots)]
+                local jx, jy = rng:random(-28, 28), rng:random(-28, 28)
+                drawPiece(sp.x, sp.y, GRASS_PATCH, GRASS_PATCH, gx + jx, gy + jy, 56, rng:random() < 0.5)
             end
         end
     end
 
+    -- 2. roads: dead ends first, then the entrances, the main road on top
+    love.graphics.setShader(stripShader)
+    stripShader:send("feather", 0.16)
+    local width = map.roadWidth * K * 1.25
+    for _, spur in ipairs(map.spurs) do stripMesh(spur, width, catalog.strip) end
+    for i = #map.roads, 1, -1 do stripMesh(map.roads[i], width, catalog.strip) end
+
     -- 3. gate at the keep
-    local e = cells[last]
-    drawPiece(catalog.gate.x + GATE.x, catalog.gate.y + GATE.y + catalog.gate.oy, GATE.w, GATE.h,
-        (e[1] - 1) * CELL + GATE.x, (e[2] - 1) * CELL + GATE.y, 26, false)
+    love.graphics.setShader(featherShader)
+    drawPiece(catalog.gate.x + GATE.x, catalog.gate.y + GATE.y, GATE.w, GATE.h,
+        map.keep.x * K + GATE.x, map.keep.y * K + GATE.y, 26, false)
     love.graphics.setShader()
 end
 
--- Build a graded plate canvas at `scale` (1 = 1536x1152).
+-- Build a graded plate canvas at `scale` (1 = 2048x1152).
 local function build(level, scale)
     scale = scale or 1
     local w, h = math.floor(PLATE_W * scale + 0.5), math.floor(PLATE_H * scale + 0.5)
@@ -376,7 +358,7 @@ function Plate.get(levelId)
     return img, painted
 end
 
--- Small plate for level select cards (384x288), cached per level.
+-- Small plate for level select cards (512x288), cached per level.
 function Plate.thumbnail(levelId)
     if thumbs[levelId] ~= nil then return thumbs[levelId] or nil end
     local level = Levels.get(levelId)

@@ -12,6 +12,10 @@
 --   T.check(cond, message)   one check
 --   T.near(a, b [, tol])     number compare (default 0.01)
 --   T.arg, T.mode            per-run parameters (see Run.RUNS)
+--   T.spots(g)               open tower spots { {x, y}, ... } (world px)
+--                            on a 48 px lattice, so any of them can take
+--                            a tower together; free of the towers built now
+--   T.roadPoint(g, f, lane)  a point f (0..1) of the way along a road
 
 local Run = {}
 
@@ -115,6 +119,18 @@ local function runAll(runs, missing)
             return cond
         end
         function T.near(a, b, tol) return math.abs(a - b) <= (tol or 0.01) end
+        function T.spots(g)
+            local Level = require 'systems.level'
+            local out = {}
+            for _, p in ipairs(Level.openSpots(g.map, 48)) do
+                if Level.canBuild(g.map, p[1], p[2], g.towers) then out[#out + 1] = p end
+            end
+            return out
+        end
+        function T.roadPoint(g, f, lane)
+            local road = g.map.roads[lane or 1]
+            return road:pointAt(road:length() * f)
+        end
         print("== " .. name)
         local t0 = love.timer.getTime()
         local ok, err = xpcall(function()

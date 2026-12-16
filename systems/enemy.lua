@@ -3,69 +3,18 @@ local Timer = require("libs.hump.timer")
 local Utils = require("utils")
 local Error = require("utils.error")
 
--- Use local pathfinding instead of Jumper library which may be missing
-local Pathfinder = {}
-
-function Pathfinder.new(grid, walkable)
-    local pf = {}
-    pf.grid = grid
-    pf.walkable = walkable or 0
-    
-    -- Breadth-first search pathfinding
-    function pf:getPath(startX, startY, endX, endY)
-        -- Create a queue for BFS
-        local queue = {{x = startX, y = startY}}
-        local visited = {}
-        local parent = {}
-        local key = startX .. "," .. startY
-        visited[key] = true
-        
-        while #queue > 0 do
-            local current = table.remove(queue, 1)
-            local currKey = current.x .. "," .. current.y
-            
-            -- If we reached the end, reconstruct the path
-            if current.x == endX and current.y == endY then
-                local path = {}
-                local curr = currKey
-                while curr do
-                    local x, y = curr:match("(%d+),(%d+)")
-                    table.insert(path, 1, {x = tonumber(x), y = tonumber(y)})
-                    curr = parent[curr]
-                end
-                return path
-            end
-            
-            -- Check neighbors (up, right, down, left)
-            local directions = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}}
-            for _, dir in ipairs(directions) do
-                local nx, ny = current.x + dir[1], current.y + dir[2]
-                local nkey = nx .. "," .. ny
-                
-                -- Check if neighbor is valid and walkable
-                if nx >= 1 and ny >= 1 and nx <= #self.grid[1] and ny <= #self.grid and 
-                   self.grid[ny][nx] == self.walkable and not visited[nkey] then
-                    table.insert(queue, {x = nx, y = ny})
-                    visited[nkey] = true
-                    parent[nkey] = currKey
-                end
-            end
-        end
-        
-        -- No path found
-        return {}
-    end
-    
-    return pf
-end
-
 -- Enemy system
 local Enemy = {
     initialized = false,
     types = {},
     sprites = {},
-    pathfinder = nil
 }
+
+-- Foes walk a road (systems/path.lua) by distance, each at its own
+-- sideways offset, so a road carries several abreast. Flyers get a
+-- straight road from their entrance to the keep (systems/level.lua).
+Enemy.LANE_MARGIN = 4                   -- px kept between a foe and the road edge
+Enemy.LANE_SPREAD = 0.7                 -- share of the free width offsets use
 
 -- Walk sheet playback (sheet layout: art/README.md and tools/artcut)
 Enemy.FACING_ROW = { down = 1, right = 2, left = 3, up = 4 }
@@ -133,7 +82,7 @@ function Enemy.powers(typeId)
     if t.sap then
         local sp = t.sap
         out[#out + 1] = { name = "Sapper", short = "stops to wreck a tower beside the road",
-            text = "Stops beside a tower within " .. sp.reach .. " cells and works " .. sp.work .. "s; the tower then cannot fire for "
+            text = "Stops at a tower beside the road and works " .. sp.work .. "s; the tower then cannot fire for "
                 .. sp.disable .. "s (half as long in a Holy Guardian's blessing). Held by a champion, it cannot work" }
     end
     if t.breath then
@@ -409,10 +358,11 @@ function Enemy.init()
             damage = 2,
             value = 25,
             strike = { damage = 12, interval = 1.1 },
-            -- stops at a tower within `reach` cells, works `work` s, then the
-            -- tower cannot fire for `disable` s; may sap again `cooldown` s
-            -- later (GameState:updateSappers)
-            sap = { reach = 1.5, work = 2.5, disable = 8, cooldown = 6 },
+            -- stops at a tower within `reach` units (Levels.UNIT) of it:
+            -- the first row of towers beside the road. Works `work` s, then
+            -- the tower cannot fire for `disable` s; may sap again
+            -- `cooldown` s later (GameState:updateSappers)
+            sap = { reach = 2.5, work = 2.5, disable = 8, cooldown = 6 },
             spriteSheet = "sprites/enemies/rift_sapper.png",
             animations = DEFAULT_ANIMS,
         },
@@ -509,13 +459,17 @@ function Enemy.createDefaultSprite(enemy)
     return canvas
 end
 
--- Create enemy instance
-function Enemy.create(type, path, gridSize)
+-- Create enemy instance on a road (a Path). opts (all optional):
+--   distance  how far along the road it starts (px)
+--   offset    sideways offset from the center line (px); random if nil
+--   lane      the entrance it came from (battle save, bots)
+function Enemy.create(type, road, opts)
     -- Initialize enemy system if not done already
     if not Enemy.initialized then
         Enemy.init()
     end
-    
+    opts = opts or {}
+
     -- Find enemy template
     local template = Enemy.types[type]
     if not template then
@@ -523,43 +477,37 @@ function Enemy.create(type, path, gridSize)
         return nil
     end
 
-    if not path or #path == 0 then
-        Error.show("No path found for enemy '" .. type .. "'")
+    if not (road and road.pointAt) then
+        Error.show("No road for enemy '" .. type .. "'")
         return nil
     end
 
-    -- Positions are pixel centers. Grid cell (gx, gy) is 1-based and spans
-    -- (gx-1)*gridSize .. gx*gridSize, so its center is (gx-0.5)*gridSize.
-    local function cellCenter(cell)
-        return (cell.x - 0.5) * gridSize, (cell.y - 0.5) * gridSize
-    end
-    if template.flying and #path > 2 then
-        path = { path[1], path[#path] }
-    end
-    local startX, startY = cellCenter(path[1])
+    local radius = 12
+    local free = math.max(0, (road.width or 0) / 2 - radius - Enemy.LANE_MARGIN)
+    local offset = opts.offset
+    if offset == nil then offset = (love.math.random() * 2 - 1) * free * Enemy.LANE_SPREAD end
+    offset = math.max(-free, math.min(free, offset))
 
     -- Create enemy instance
     local enemy = {
         id = Utils.generateID("enemy"),
         type = type,
         name = template.name,
-        x = startX,
-        y = startY,
+        x = 0,
+        y = 0,
         width = 32,
         height = 32,
-        radius = 12, -- hit radius used by projectiles
+        radius = radius, -- hit radius used by projectiles
         health = template.health,
         maxHealth = template.health,
         speed = template.speed,
         damage = template.damage,
         value = template.value,
-        path = path,
-        currentPathIndex = 1,
-        targetX = startX,
-        targetY = startY,
-        gridX = path[1].x,
-        gridY = path[1].y,
-        gridSize = gridSize,
+        road = road,                 -- the Path it walks
+        distance = opts.distance or 0, -- px along the road
+        offset = offset,             -- px to the left of the center line
+        lane = opts.lane,            -- entrance index
+        dirX = 1, dirY = 0,          -- unit direction of travel
         state = "walking", -- walking, attacking, dead
         dead = false,       -- read by towers/projectiles
         reachedEnd = false, -- read by towers/projectiles
@@ -629,21 +577,19 @@ function Enemy.create(type, path, gridSize)
     
     -- Road left to the keep, in pixels (towers aim "first" by this)
     enemy.remaining = function(self)
-        local path = self.path
-        if self._lenFor ~= path then
-            -- suffix[i]: length from cell i to the last cell
-            local suffix, n = {}, #path
-            suffix[n] = 0
-            for i = n - 1, 1, -1 do
-                local a, b = path[i], path[i + 1]
-                suffix[i] = suffix[i + 1] + math.sqrt((a.x - b.x)^2 + (a.y - b.y)^2) * self.gridSize
-            end
-            self._suffix, self._lenFor = suffix, path
+        return math.max(0, self.road:length() - self.distance)
+    end
+
+    -- Position, facing and travel direction at the current distance
+    enemy.placeAt = function(self)
+        local x, y, nx, ny, dx, dy = self.road:pointAt(self.distance)
+        self.x, self.y = x + nx * self.offset, y + ny * self.offset
+        self.dirX, self.dirY = dx, dy
+        if math.abs(dx) >= math.abs(dy) then
+            self.direction = dx >= 0 and "right" or "left"
+        else
+            self.direction = dy > 0 and "down" or "up"
         end
-        local i = math.max(1, math.min(#path, self.currentPathIndex))
-        local c = path[i]
-        local tx, ty = (c.x - 0.5) * self.gridSize, (c.y - 0.5) * self.gridSize
-        return math.sqrt((tx - self.x)^2 + (ty - self.y)^2) + self._suffix[i]
     end
 
     -- Held in place (a full slow is how stuns and freezes work)
@@ -715,53 +661,33 @@ function Enemy.create(type, path, gridSize)
         self.currentSpeed = currentSpeed
     end
     
-    -- Move enemy along path
+    -- Move along the road; at its end the foe reaches the keep
     enemy.move = function(self, dt)
         local speed = self.currentSpeed or self.speed
-        local targetX = (self.path[self.currentPathIndex].x - 0.5) * self.gridSize
-        local targetY = (self.path[self.currentPathIndex].y - 0.5) * self.gridSize
-        
-        -- Calculate direction to target
-        local dx = targetX - self.x
-        local dy = targetY - self.y
-        local distance = math.sqrt(dx*dx + dy*dy)
-        
-        -- Update direction for animation
-        if math.abs(dx) > math.abs(dy) then
-            if dx > 0 then self.direction = "right" else self.direction = "left" end
-        else
-            if dy > 0 then self.direction = "down" else self.direction = "up" end
-        end
-        
-        -- Move if not at target
-        if distance > 2 then
-            local moveX = dx / distance * speed * dt
-            local moveY = dy / distance * speed * dt
-            
-            -- Check if we would overshoot
-            if math.abs(moveX) > math.abs(dx) then moveX = dx end
-            if math.abs(moveY) > math.abs(dy) then moveY = dy end
-            
-            self.x = self.x + moveX
-            self.y = self.y + moveY
-        else
-            -- Reached waypoint, go to next one
-            self.x = targetX
-            self.y = targetY
-            self.gridX = self.path[self.currentPathIndex].x
-            self.gridY = self.path[self.currentPathIndex].y
-            
-            if self.currentPathIndex < #self.path then
-                self.currentPathIndex = self.currentPathIndex + 1
+        -- Pushed off its line (a champion held it): walk back to it first
+        local px, py, nx, ny = self.road:pointAt(self.distance)
+        local gx, gy = px + nx * self.offset - self.x, py + ny * self.offset - self.y
+        local gap = math.sqrt(gx * gx + gy * gy)
+        if gap > 3 then
+            local k = math.min(1, speed * dt / gap)
+            self.x, self.y = self.x + gx * k, self.y + gy * k
+            if math.abs(gx) >= math.abs(gy) then
+                self.direction = gx >= 0 and "right" or "left"
             else
-                -- Reached end of path
-                self.state = "attacking"
-                self.reachedEnd = true
-                self.currentAnimation = "attack"
+                self.direction = gy > 0 and "down" or "up"
             end
+            return
+        end
+        local len = self.road:length()
+        self.distance = math.min(len, self.distance + speed * dt)
+        self:placeAt()
+        if self.distance >= len then
+            self.state = "attacking"
+            self.reachedEnd = true
+            self.currentAnimation = "attack"
         end
     end
-    
+
     -- Update animation
     enemy.updateAnimation = function(self, dt)
         -- Walk cycle clock. Steps speed up and slow down with movement
@@ -865,22 +791,9 @@ function Enemy.create(type, path, gridSize)
     
     -- Drawn by systems/battle_fx.lua (Fx.drawEnemy): sprite, health bar, badges
 
+    enemy:placeAt()
     return enemy
 end
 
--- Set up pathfinder for the grid map
-function Enemy.setPathfinder(grid, walkable)
-    Enemy.pathfinder = Pathfinder.new(grid, walkable)
-end
-
--- Find path from start to end
-function Enemy.findPath(startX, startY, endX, endY)
-    if not Enemy.pathfinder then
-        Error.show("Pathfinder not initialized")
-        return {}
-    end
-    
-    return Enemy.pathfinder:getPath(startX, startY, endX, endY)
-end
 
 return Enemy 

@@ -3,6 +3,7 @@
 return function(T)
     local Gamestate = require 'libs.hump.gamestate'
     local check = T.check
+    local spots = T.spots
 
     local g
     local function newGame(faction, hero)
@@ -63,7 +64,7 @@ return function(T)
       newGame()
       g.resources = 1000
       local cx, cy
-      for y = 1, #g.grid do for x = 1, #g.grid[1] do if not cx and g.grid[y][x] == 1 then cx, cy = x, y end end end
+      cx, cy = spots(g)[1][1], spots(g)[1][2]
       check(g:placeTower(cx, cy, "archer_tower"), "archer placed")
       local t = g.towers[#g.towers]
       check(t.level == 1 and t.damage == 15, "built at rank I")

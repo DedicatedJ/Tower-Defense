@@ -1,8 +1,8 @@
 -- Mid-battle saves: one battle per profile slot, in save/battle_<slot>.json.
 --
 -- Kept: gold, lives, the wave (in progress or cleared), foes still to come,
--- every tower (type, cell, rank, gold put in, kills), every foe on the field
--- (type, place on its road, health, power clocks), the champion (place and
+-- every tower (type, spot, rank, gold put in, kills), every foe on the field
+-- (type, entrance, distance along its road, health, power clocks), the champion (place and
 -- cooldowns) and the battle's running stats.
 -- Not kept: shots in flight, and short effects that run on clocks (slows,
 -- burns, hexes, champion buffs, frost); they end when a battle is loaded.
@@ -14,7 +14,7 @@
 local json = require 'utils.json'
 
 local BattleSave = {}
-BattleSave.VERSION = 1
+BattleSave.VERSION = 2   -- 2: pixel roads (16:9 maps); older saves are dropped
 
 local function path(slot)
     return string.format("save/battle_%d.json", slot or require('systems.save').activeSlot())
@@ -88,7 +88,7 @@ function BattleSave.snapshot(g)
     }
     for _, t in ipairs(g.towers or {}) do
         snap.towers[#snap.towers + 1] = {
-            id = t.id, x = t.gridX, y = t.gridY, rank = t.level or 1,
+            id = t.id, x = round(t.x, 2), y = round(t.y, 2), rank = t.level or 1,
             invested = t.invested, kills = t.kills or 0,
             aim = (t.aim and t.aim ~= "first") and t.aim or nil,
             scorched = t.scorched and round(t.scorched, 2) or nil,
@@ -98,11 +98,11 @@ function BattleSave.snapshot(g)
         }
     end
     for _, e in ipairs(g.enemies or {}) do
-        if not e.dead and not e.reachedEnd and e.path and e.path[1] then
+        if not e.dead and not e.reachedEnd and e.road then
             snap.enemies[#snap.enemies + 1] = {
                 type = e.type,
-                from = { x = e.path[1].x, y = e.path[1].y },
-                step = e.currentPathIndex,
+                lane = e.lane or 1,
+                distance = round(e.distance or 0, 2), offset = round(e.offset or 0, 2),
                 x = round(e.x, 2), y = round(e.y, 2),
                 health = round(e.health, 2), maxHealth = round(e.maxHealth, 2),
                 value = e.value, raised = e.raised or nil,
@@ -114,7 +114,7 @@ function BattleSave.snapshot(g)
                 shield = e.shield,
                 revealed = (e.revealed or 0) > 0 and not e.hidden and round(e.revealed, 2) or nil,
                 sapCooldown = (e.sapCooldown or 0) > 0 and round(e.sapCooldown, 2) or nil,
-                sapping = e.sapping and e.sapping.tower and { x = e.sapping.tower.gridX, y = e.sapping.tower.gridY,
+                sapping = e.sapping and e.sapping.tower and { x = round(e.sapping.tower.x, 2), y = round(e.sapping.tower.y, 2),
                     left = round(e.sapping.left, 2) } or nil,
             }
         end
@@ -155,9 +155,8 @@ function BattleSave.restore(g, snap)
 
     -- Towers, as if built and raised again (same bonuses and ranks)
     for _, s in ipairs(snap.towers or {}) do
-        local row = g.grid[s.y]
-        if g.towerData[s.id] and row and row[s.x] == 1 then
-            local t = Tower.create(s.id, s.x, s.y, g.tileSize)
+        if g.towerData[s.id] and g:canPlaceTower(s.x, s.y) then
+            local t = Tower.create(s.id, s.x, s.y)
             if t then
                 t.kills = s.kills or 0
                 if s.aim then t.aim = s.aim end
@@ -174,20 +173,20 @@ function BattleSave.restore(g, snap)
                 t.sappedFor = s.sappedFor or s.sapped
                 t.attackTimer = s.attackTimer or 0
                 table.insert(g.towers, t)
-                row[s.x] = 2
             end
         end
     end
 
     -- Foes, back on their roads where they were
     for _, s in ipairs(snap.enemies or {}) do
-        local road = Enemy.findPath(s.from.x, s.from.y, g.endX, g.endY)
-        if road and #road > 0 then
-            local e = Enemy.create(s.type, road, g.tileSize)
+        local lane = g.map.roads[s.lane or 1] and (s.lane or 1) or 1
+        if Enemy.types[s.type] then
+            local road = g:roadFor(s.type, lane)
+            local e = Enemy.create(s.type, road, { lane = lane, offset = s.offset or 0,
+                distance = math.max(0, math.min(road:length(), s.distance or 0)) })
             if e then
                 g:addEnemy(e)
-                e.currentPathIndex = math.max(1, math.min(#e.path, s.step or 1))
-                e.x, e.y = s.x, s.y
+                e.x, e.y = s.x or e.x, s.y or e.y
                 e.health, e.maxHealth = s.health, s.maxHealth
                 e.value = s.value or e.value
                 e.raised = s.raised
@@ -202,7 +201,7 @@ function BattleSave.restore(g, snap)
                 if s.sapCooldown then e.sapCooldown = s.sapCooldown end
                 if s.sapping then
                     for _, t in ipairs(g.towers) do
-                        if t.gridX == s.sapping.x and t.gridY == s.sapping.y then
+                        if math.abs(t.x - s.sapping.x) < 0.5 and math.abs(t.y - s.sapping.y) < 0.5 then
                             e.sapping = { tower = t, left = s.sapping.left }
                         end
                     end

@@ -78,12 +78,18 @@ Also checked: every foe the game knows, and every foe a script names, belongs to
 **Decided.** The game switches from 4:3 (1024x768) to 16:9 before any group 2 map is made, so no new map is laid out or
 painted twice. Until then, no map paintings are made.
 
-**Open, to ask when that step starts:**
-- The design size (1280x720 as in PR #4, or another) and the battle grid (cell count and size).
-- The battle HUD: over the map (as PR #4 did) or beside it.
-- The 12 existing maps: refit their layouts and plates, or adopt PR #4's 16:9 layouts and paintings for the 9 home maps
-  (they follow #4's own road model, so the cost of each option is measured first). Any repaint gets a credit count
-  before it is made.
+**Decided when the step started (roadmap step 5):**
+- Design size 1280x720. The battlefield is PR #4's 32 x 18 units of 40 px with 80 px roads. In the code a unit is 32
+  world px (world 1024 x 576, drawn at 1.25), so tower ranges and foe speeds keep their meaning.
+- PR #4's road model: roads are pixel paths with rounded corners (`systems/path.lua`), foes walk them by distance at
+  their own sideways offset, flyers take a straight line to the keep, and towers stand anywhere open: off the road, the
+  painted obstacles and the HUD, and apart from other towers (`systems/level.lua`).
+- The battle HUD sits over the map's edges in PR #4's boxes; roads keep out of them. On screens that are not 16:9 the
+  map stays whole, painted ground fills the spare strips and the HUD is pinned to the screen edges.
+- The 12 maps get 16:9 layouts traced on the 16:9 originals; Sunlit Meadows is repainted at 16:9 (1 credit, about 2
+  with a retry).
+- Done so far: the road model (the 12 layouts converted from the 24 x 18 grid by the 4:3 to 16:9 stretch of their
+  paintings, `x = (cell - 0.5) * 4/3`, `y = cell - 0.5`).
 
 PR #4's respec commits (31479fe, 805aa91, 751fde0, db2acc2, bc3990b, babc9cc) are the reference; its branch
 `feature/game-polish` is kept.
@@ -146,7 +152,8 @@ and the faction select screen labels the trait.
   detecting tower's range (a scorched or sapped detector still sees), and stays revealed 1.5 s after leaving it. While
   hidden, towers cannot aim at it, and shots, chains and splash pass it by; the champion cannot hold, strike or catch it
   in an ability. It is drawn as a faint shape with no health bar.
-- **Sapper rules (built, batch C):** walking the road, it stops at the nearest tower within 1.5 cells that is not
+- **Sapper rules (built, batch C):** walking the road, it stops at the nearest tower within 2.5 units (the first row of
+  towers beside the road; 1.5 cells on the old grid) that is not
   already sapped, works 2.5 s (a ring fills on the tower), then the tower cannot fire for 8 s; it walks on and may sap
   again 6 s later. A champion holding it ends the work; a stun pauses it; selling the tower ends it. Towers in a Holy
   Guardian's blessing are sapped for half as long (full immunity stays the Bastion path).

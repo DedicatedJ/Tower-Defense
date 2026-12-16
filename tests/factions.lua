@@ -28,13 +28,7 @@ return function(T)
     end
 
     -- buildable cells, far from each other or adjacent as asked
-    local function cells()
-      local list = {}
-      for y = 1, #g.grid do for x = 1, #g.grid[1] do
-        if g.grid[y][x] == 1 then list[#list + 1] = { x, y } end
-      end end
-      return list
-    end
+    local function cells() return T.spots(g) end
     local function place(id, x, y)
       check(g:placeTower(x, y, id), "placed " .. id)
       return g.towers[#g.towers]
@@ -90,11 +84,11 @@ return function(T)
       local c = cells()
       local gx, gy = c[1][1], c[1][2]
       local guard = place("holy_guardian", gx, gy)
-      -- find a buildable neighbour cell within 2 cells
+      -- find a buildable spot beside it
       local ax, ay
       for _, p in ipairs(c) do
-        local d = math.abs(p[1] - gx) + math.abs(p[2] - gy)
-        if d > 0 and d <= 2 and not ax then ax, ay = p[1], p[2] end
+        local d = math.sqrt((p[1] - gx) ^ 2 + (p[2] - gy) ^ 2)
+        if d > 0 and d <= 70 and not ax then ax, ay = p[1], p[2] end
       end
       local archer = place("archer_tower", ax, ay)
       guard:update(1 / 60, g)
@@ -229,12 +223,12 @@ return function(T)
         check(g.stats.kills > 0, fac .. " towers killed foes: " .. g.stats.kills)
       end
 
-      -- Touch: first tap aims, second tap on the same cell builds
+      -- Touch: first tap aims, second tap on the same spot builds
       local Input = require 'systems.input'
       newGame("radiant"); g.resources = 500
       c = cells()
-      local function tap(gx, gy)
-        local sx, sy = g:worldToScreen((gx - 0.5) * g.tileSize, (gy - 0.5) * g.tileSize)
+      local function tap(wx, wy)
+        local sx, sy = g:worldToScreen(wx, wy)
         love.touchpressed(); love.mousepressed(sx, sy, 1, true); love.mousereleased(sx, sy, 1, true)
         g:update(1 / 60)
       end
@@ -245,17 +239,17 @@ return function(T)
       tap(tx, ty)
       check(Input.touch, "touch noted")
       check(#g.towers == 0, "first tap does not build")
-      check(g.touchAim and g.touchAim.x == tx and not g.towerPreview.hidden and g.towerPreview.gridX == tx, "first tap aims the preview")
+      check(g.touchAim and near(g.touchAim.x, tx, 1) and not g.towerPreview.hidden and near(g.towerPreview.x, tx, 1), "first tap aims the preview")
       local ux, uy = c[30][1], c[30][2]
       tap(ux, uy)
-      check(#g.towers == 0 and g.touchAim.x == ux, "tap elsewhere moves the aim")
+      check(#g.towers == 0 and near(g.touchAim.x, ux, 1), "tap elsewhere moves the aim")
       tap(ux, uy)
-      check(#g.towers == 1 and g.towers[1].gridX == ux, "second tap on the aim builds")
+      check(#g.towers == 1 and near(g.towers[1].x, ux, 1), "second tap on the aim builds")
       check(g.touchAim == nil, "aim cleared after building")
       -- a mouse click still builds at once
       Input.touch = false
       g:selectTowerType("archer_tower")
-      local sx, sy = g:worldToScreen((tx - 0.5) * g.tileSize, (ty - 0.5) * g.tileSize)
+      local sx, sy = g:worldToScreen(tx, ty)
       g:mousepressed(sx, sy, 1, false)
       check(#g.towers == 2, "mouse click builds in one step")
 

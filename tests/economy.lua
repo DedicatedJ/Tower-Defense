@@ -3,6 +3,7 @@
 return function(T)
     local Gamestate = require 'libs.hump.gamestate'
     local check = T.check
+    local spots = T.spots
 
     local g
     local function sim(sec) for _ = 1, math.floor(sec * 60) do g:simulate(1 / 60); if g.isGameOver then return end end end
@@ -96,9 +97,9 @@ return function(T)
       check(math.abs(g.hero.dmgMult - 1.15) < 1e-6 and math.abs(g.hero.cdMult - 0.85) < 1e-6 and math.abs(g.hero.speedMult - 1.25) < 1e-6, "hero gear applied")
       -- place a tower: instance boosted
       local placed
-      for y = 1, #g.grid do for x = 1, #g.grid[1] do
-        if not placed and g:canPlaceTower(x, y) then g:placeTower(x, y, id); placed = g.towers[#g.towers] end
-      end end
+      for _, p in ipairs(spots(g)) do
+        if not placed and g:canPlaceTower(p[1], p[2]) then g:placeTower(p[1], p[2], id); placed = g.towers[#g.towers] end
+      end
       check(placed and math.abs(placed.damage - baseData.damage * 1.1) < 1e-6, "placed tower boosted")
       -- supplies
       local Ware = Wares.get("repair_kit")

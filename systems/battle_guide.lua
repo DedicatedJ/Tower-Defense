@@ -209,9 +209,9 @@ function Guide:targets()
         return { inflate(b, 4) }
     elseif s == "place" then
         if self.spot then
-            local ts = g.tileSize
-            local x0, y0 = g:worldToDesign((self.spot[1] - 1) * ts, (self.spot[2] - 1) * ts)
-            local x1, y1 = g:worldToDesign(self.spot[1] * ts, self.spot[2] * ts)
+            local h = 16
+            local x0, y0 = g:worldToDesign(self.spot[1] - h, self.spot[2] - h)
+            local x1, y1 = g:worldToDesign(self.spot[1] + h, self.spot[2] + h)
             return { { x = x0, y = y0, width = x1 - x0, height = y1 - y0, spot = true } }
         end
         return {}
@@ -241,38 +241,31 @@ function Guide:targets()
     return {}
 end
 
--- A buildable cell next to the road that covers the most road
+-- An open spot beside the road that covers the most road (world px)
+Guide.REACH = 96   -- road counted within this distance of the spot
 function Guide:suggestSpot()
     local g = self.game
-    local grid = g.grid
-    if not grid then return nil end
-    local roads = {}
-    for y = 1, #grid do
-        for x = 1, #grid[y] do
-            if grid[y][x] == 0 then roads[#roads + 1] = { x, y } end
+    local map = g.map
+    if not map then return nil end
+    local Level = require 'systems.level'
+    local samples = {}
+    for _, road in ipairs(map.roads) do
+        for d = 0, road:length(), 16 do
+            local x, y = road:pointAt(d)
+            samples[#samples + 1] = { x, y }
         end
     end
-    local keepX, keepY = g.endX or #grid[1], g.endY or #grid
+    local beside = map.roadWidth / 2 + Level.TOWER_CLEARANCE + 16
     local best, bestScore
-    for y = 1, #grid do
-        for x = 1, #grid[y] do
-            if grid[y][x] == 1 then
-                local touching = false
-                for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
-                    local row = grid[y + d[2]]
-                    if row and row[x + d[1]] == 0 then touching = true end
-                end
-                if touching then
-                    local score = 0
-                    for _, r in ipairs(roads) do
-                        local dx, dy = r[1] - x, r[2] - y
-                        if dx * dx + dy * dy <= 9 then score = score + 1 end
-                    end
-                    -- ties: nearer the keep
-                    score = score - (math.abs(x - keepX) + math.abs(y - keepY)) * 0.01
-                    if not bestScore or score > bestScore then best, bestScore = { x, y }, score end
-                end
+    for _, p in ipairs(Level.openSpots(map, 16)) do
+        if Level.canBuild(map, p[1], p[2], g.towers) and Level.nearestRoad(map, p[1], p[2]) <= beside then
+            local score = 0
+            for _, q in ipairs(samples) do
+                if (q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2 <= Guide.REACH ^ 2 then score = score + 1 end
             end
+            -- ties: nearer the keep
+            score = score - math.sqrt((p[1] - map.keep.x) ^ 2 + (p[2] - map.keep.y) ^ 2) * 0.0005
+            if not bestScore or score > bestScore then best, bestScore = p, score end
         end
     end
     return best
@@ -317,10 +310,9 @@ function Guide:layout()
         avoid[#avoid + 1] = { x = cx - 230, y = field.y, width = 460, height = 250 }
     end
     -- The spawn marker and its "They come from here" label
-    local first = g.roadCells and g.roadCells[1]
+    local first = g.spawns and g.spawns[1]
     if first then
-        local ts = g.tileSize
-        local x, y = g:worldToDesign((first[1] - 0.5) * ts, (first[2] - 0.5) * ts)
+        local x, y = g:worldToDesign(first.x, first.y)
         avoid[#avoid + 1] = { x = x - 40, y = y - 40, width = 200, height = 150 }
     end
     local best, bestD

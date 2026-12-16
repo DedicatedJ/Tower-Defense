@@ -237,8 +237,7 @@ function Hero:updateHold(dt, moving)
                 e.engagedBy = self
                 e.strikeTimer = e.strike.interval * 0.5
                 -- it faces the hero from the side it walked in from
-                local dirs = { right = { -1, 0 }, left = { 1, 0 }, down = { 0, -1 }, up = { 0, 1 } }
-                e.holdDir = dirs[e.direction] or { -1, 0 }
+                e.holdDir = { -(e.dirX or 1), -(e.dirY or 0) }
                 self.held[#self.held + 1] = e
             end
         end
@@ -316,8 +315,8 @@ end
 
 function Hero:moveTo(x, y)
     if self.down > 0 then return end
-    local mapW = #self.game.grid[1] * self.game.tileSize
-    local mapH = #self.game.grid * self.game.tileSize
+    local map = self.game.map
+    local mapW, mapH = map and map.width or 1024, map and map.height or 576
     self.tx = math.max(Hero.RADIUS, math.min(mapW - Hero.RADIUS, x))
     self.ty = math.max(Hero.RADIUS, math.min(mapH - Hero.RADIUS, y))
     self.target = nil

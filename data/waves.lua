@@ -267,7 +267,7 @@ function Waves.validate(Levels, foeTypes)
             if #script ~= level.waves then
                 problems[#problems + 1] = string.format("%s: %d waves scripted, level has %d", id, #script, level.waves)
             end
-            local lanes = #Levels.spawns(level)
+            local lanes = Levels.entrances(level)
             for w, text in ipairs(script) do
                 local groups, err = Waves.parse(text)
                 if not groups then

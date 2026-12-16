@@ -5,8 +5,10 @@ GameState.music = "game" -- battle track (systems/music.lua)
 -- At 1024x768 the map plate sits at this offset (design pixels) from the
 -- top-left corner, below the top bar and left of the Armory panel. On other
 -- window sizes the map is scaled to fit the field between the HUD panels
--- (see refreshLayout); always convert with screenToWorld / pixelToGrid.
+-- (see refreshLayout); always convert with screenToWorld / worldToScreen.
 GameState.MAP_OFFSET_X = 8
+GameState.TAP_AGAIN = 20       -- world px: a second tap this close builds
+GameState.TOWER_PICK = 20      -- world px: a click this close picks a tower
 GameState.MAP_OFFSET_Y = 56
 
 local Gamestate = require 'libs.hump.gamestate'
@@ -18,6 +20,7 @@ local Prestige = require 'systems.prestige'
 local Sfx = require 'systems.sfx'
 local Fx = require 'systems.battle_fx'
 local Levels = require 'data.levels'
+local Level = require 'systems.level'
 local Plate = require 'systems.plate'
 local Hero = require 'systems.hero'
 local Heroes = require 'data.heroes'
@@ -78,8 +81,7 @@ end
 function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts)
     opts = opts or {}
     self.isSetUp = true
-    self.grid = nil
-    self.tileSize = 32
+    self.map = nil
     self.selectedFaction = selectedFaction or "human"
     self.selectedHero = selectedHero
     -- Level data (data/levels.lua); an unknown or missing id plays the
@@ -222,15 +224,9 @@ function GameState:initHero(selectedHero)
     local data = self:resolveHeroData(selectedHero)
     if not data then return end
     self.heroData = data
-    local cells = self.roadCells or {}
-    local c = cells[math.max(1, #cells - 3)]
-    local ts = self.tileSize
-    local x, y
-    if c then
-        x, y = (c[1] - 0.5) * ts, (c[2] - 0.5) * ts
-    else
-        x, y = (self.endX - 0.5) * ts, (self.endY - 0.5) * ts
-    end
+    -- three units back along the main road from the keep
+    local road = self.map.roads[1]
+    local x, y = road:pointAt(math.max(0, road:length() - 3 * Levels.UNIT))
     self.hero = Hero.new(self, data, x, y)
     local b = self.bonuses or {}
     self.hero.dmgMult = 1 + (b.heroDamage or 0)
@@ -303,8 +299,7 @@ function GameState:refreshLayout(force)
     local b = Theme.designBounds()
     local L, T = b.left + 8, b.top + 8
     local R, B = b.right - 8, b.bottom - 8
-    local mapW = #self.grid[1] * self.tileSize
-    local mapH = #self.grid * self.tileSize
+    local mapW, mapH = self.map.width, self.map.height
 
     local panelX = R - 232
     local barW = panelX - 8 - L
@@ -556,7 +551,7 @@ function GameState:ensurePadCursor()
     if h then
         self.padCursor = { x = h.x, y = h.y }
     else
-        self.padCursor = { x = #self.grid[1] * self.tileSize / 2, y = #self.grid * self.tileSize / 2 }
+        self.padCursor = { x = self.map.width / 2, y = self.map.height / 2 }
     end
 end
 
@@ -569,9 +564,8 @@ end
 
 function GameState:movePadCursor(x, y)
     self:ensurePadCursor()
-    local ts = self.tileSize
-    self.padCursor.x = math.max(2, math.min(#self.grid[1] * ts - 2, x))
-    self.padCursor.y = math.max(2, math.min(#self.grid * ts - 2, y))
+    self.padCursor.x = math.max(2, math.min(self.map.width - 2, x))
+    self.padCursor.y = math.max(2, math.min(self.map.height - 2, y))
     self:keepInView(self.padCursor.x, self.padCursor.y)
 end
 
@@ -708,9 +702,9 @@ end
 -- Cursor: corner brackets on the cell, a dot on the exact point
 function GameState:drawPadCursor()
     if not self:padActive() or self.isGameOver then return end
-    local c, ts = self.padCursor, self.tileSize
-    local gx, gy = math.floor(c.x / ts), math.floor(c.y / ts)
-    local x, y = gx * ts, gy * ts
+    -- brackets of a 32 px square centered on the cursor
+    local c, ts = self.padCursor, 32
+    local x, y = c.x - ts / 2, c.y - ts / 2
     local pulse = 0.75 + 0.25 * math.sin(self.clock * 5)
     -- Champion selected: where A would send it
     local h = self.hero
@@ -998,18 +992,17 @@ function GameState:compositionText(groups)
     return joinList(parts)
 end
 
--- Which map edge the road enters from, read from the enemies' real path
--- (the main entrance, or the given spawn {x, y}).
-function GameState:spawnDirection(spawn)
-    local sx, sy = spawn and spawn.x or self.startX, spawn and spawn.y or self.startY
-    local path = require("systems.enemy").findPath(sx, sy, self.endX, self.endY)
-    if not path or #path < 2 then return nil end
-    local dx, dy = path[2].x - path[1].x, path[2].y - path[1].y
-    local gw, gh = #self.grid[1], #self.grid
-    if dx > 0 and path[1].x == 1 then return "west" end
-    if dx < 0 and path[1].x == gw then return "east" end
-    if dy > 0 and path[1].y == 1 then return "north" end
-    if dy < 0 and path[1].y == gh then return "south" end
+-- Which map edge entrance i (default 1) comes in from, or nil when its
+-- road starts inside the field (a portal, a ruin)
+function GameState:spawnDirection(i)
+    local road = self.map.roads[i or 1]
+    if not road then return nil end
+    local x, y = road:pointAt(0)
+    local u = Levels.UNIT
+    if x <= u then return "west" end
+    if x >= self.map.width - u then return "east" end
+    if y <= u then return "north" end
+    if y >= self.map.height - u then return "south" end
     return nil
 end
 
@@ -1897,8 +1890,6 @@ function GameState:selectTowerType(id)
         self.selectedTower = id
         self.towerPreview = {
             type = id,
-            gridX = 0,
-            gridY = 0,
             x = 0,
             y = 0,
             range = tower.range,
@@ -2028,7 +2019,7 @@ function GameState:mousepressed(x, y, button)
 
     -- Only clicks in the field reach the map
     if not self:pointInRect(dx, dy, self.ui.field) then return end
-    local gridX, gridY = self:pixelToGrid(x, y)
+    self:refreshLayout()
     local wx, wy = self:screenToWorld(x, y)
 
     -- The champion: click selects it; with it selected, a click on open
@@ -2038,7 +2029,7 @@ function GameState:mousepressed(x, y, button)
             self:toggleHeroSelected()
             return
         end
-        if self.heroSelected and not self:towerAt(gridX, gridY) then
+        if self.heroSelected and not self:towerAt(wx, wy) then
             self.hero:moveTo(wx, wy)
             Sfx.play("click")
             return
@@ -2047,20 +2038,22 @@ function GameState:mousepressed(x, y, button)
     end
 
     if self.selectedTower then
-        local kind, reason = self:placementState(gridX, gridY, self.selectedTower)
+        local kind, reason = self:placementState(wx, wy, self.selectedTower)
         -- Touch has no hover: the first tap aims (ghost, range, cost and
-        -- whether it can be built show there), a second tap on that cell builds
+        -- whether it can be built show there), a second tap on that spot builds
         if Input.touch then
             local aim = self.touchAim
-            if not (aim and aim.x == gridX and aim.y == gridY) then
-                self.touchAim = { x = gridX, y = gridY }
+            if not (aim and (aim.x - wx) ^ 2 + (aim.y - wy) ^ 2 <= GameState.TAP_AGAIN ^ 2) then
+                self.touchAim = { x = wx, y = wy }
                 Sfx.play(kind == "valid" and "select" or "error")
                 return
             end
         end
         if kind == "valid" then
+            local aim = self.touchAim
+            if Input.touch and aim then wx, wy = aim.x, aim.y end
             self.touchAim = nil
-            self:placeTower(gridX, gridY, self.selectedTower)
+            self:placeTower(wx, wy, self.selectedTower)
         else
             Sfx.play("error")
             self:showError(reason)
@@ -2069,7 +2062,7 @@ function GameState:mousepressed(x, y, button)
     end
 
     -- Select a built tower
-    local hit = self:towerAt(gridX, gridY)
+    local hit = self:towerAt(wx, wy)
     if hit then
         Sfx.play("select")
         self.selectedPlaced = (self.selectedPlaced ~= hit) and hit or nil
@@ -2296,9 +2289,6 @@ function GameState:sellSelected()
     for i, other in ipairs(self.towers) do
         if other == t then table.remove(self.towers, i); break end
     end
-    if self.grid[t.gridY] and self.grid[t.gridY][t.gridX] == 2 then
-        self.grid[t.gridY][t.gridX] = 1
-    end
     self.resources = self.resources + value
     self.stats.soldTower = true
     self.selectedPlaced = nil
@@ -2396,15 +2386,14 @@ function GameState:update(dt)
     -- Update tower preview: under the mouse, or on the tapped cell (touch)
     if not self.towerPreview then self.touchAim = nil end
     if self.towerPreview then
-        local gridX, gridY = self:pixelToGrid(self:pointer())
+        self:refreshLayout()
+        local wx, wy = self:screenToWorld(self:pointer())
         local aim = Input.touch and self.touchAim
-        if aim then gridX, gridY = aim.x, aim.y end
+        if aim then wx, wy = aim.x, aim.y end
         self.towerPreview.hidden = Input.touch and not aim
-        self.towerPreview.gridX = gridX
-        self.towerPreview.gridY = gridY
-        self.towerPreview.x = (gridX - 1) * self.tileSize
-        self.towerPreview.y = (gridY - 1) * self.tileSize
-        self.towerPreview.canPlace = self:canPlaceTower(gridX, gridY)
+        self.towerPreview.x = wx
+        self.towerPreview.y = wy
+        self.towerPreview.canPlace = self:canPlaceTower(wx, wy)
     end
 end
 
@@ -2683,8 +2672,8 @@ function GameState:startNextWave()
         if type(q) == "table" and q.l then used[q.l] = true else all = true end
     end
     local dirs, seen = {}, {}
-    for i, sp in ipairs(self.spawns or {}) do
-        local d = (all or used[i]) and self:spawnDirection(sp)
+    for i in ipairs(self.map.roads) do
+        local d = (all or used[i]) and self:spawnDirection(i)
         if d and not seen[d] then seen[d] = true; dirs[#dirs + 1] = d end
     end
     local line = self:compositionText(groups) .. (total == 1 and " marches" or " march")
@@ -2708,19 +2697,28 @@ function GameState:spawnEnemy()
     local enemyType = type(entry) == "table" and entry.t or entry
     local lane = type(entry) == "table" and entry.l or nil
 
-    -- Path from the scripted entrance, else the next entrance in turn
-    local sx, sy = self.startX, self.startY
-    if lane and self.spawns and self.spawns[lane] then
-        sx, sy = self.spawns[lane].x, self.spawns[lane].y
-    elseif self.spawns and #self.spawns > 1 then
-        self.spawnTurn = (self.spawnTurn or 0) % #self.spawns + 1
-        sx, sy = self.spawns[self.spawnTurn].x, self.spawns[self.spawnTurn].y
+    -- The scripted entrance, else the next entrance in turn
+    local roads = self.map.roads
+    if not (lane and roads[lane]) then
+        lane = 1
+        if #roads > 1 then
+            self.spawnTurn = (self.spawnTurn or 0) % #roads + 1
+            lane = self.spawnTurn
+        end
     end
-    local path = require("systems.enemy").findPath(sx, sy, self.endX, self.endY)
 
-    -- Create enemy
-    local enemy = require("systems.enemy").create(enemyType, path, self.tileSize)
+    -- Create enemy: on its road, or (flyers) the straight line to the keep
+    local enemy = require("systems.enemy").create(enemyType, self:roadFor(enemyType, lane), { lane = lane })
     if enemy then self:addEnemy(enemy) end
+end
+
+-- The road a foe of this type takes from entrance `lane`: flyers go
+-- straight to the keep (systems/level.lua)
+function GameState:roadFor(enemyType, lane)
+    local Enemy = require("systems.enemy")
+    local t = Enemy.types[enemyType]
+    if t and t.flying then return Level.straight(self.map, lane) end
+    return self.map.roads[lane] or self.map.roads[1]
 end
 
 -- Health scaling, battle hooks and the first-sighting notice for a new foe
@@ -2768,11 +2766,19 @@ end
 -- shards) and walks on along its road. Counts toward the wave.
 function GameState:spawnBeside(enemy, typeId, k, healthMult, value)
     local Enemy = require("systems.enemy")
-    local minion = Enemy.create(typeId, enemy.path, self.tileSize)
+    -- a little behind it, on its own side of the road; it starts where the
+    -- parent stands and steps back onto its line
+    local flies = Enemy.types[typeId] and Enemy.types[typeId].flying and true or false
+    local road, at = enemy.road, enemy.distance
+    if flies ~= (enemy.flying and true or false) then
+        road = self:roadFor(typeId, enemy.lane or 1)
+        at = road:nearest(enemy.x, enemy.y)
+    end
+    local back = math.max(0, math.min(road:length(), at - 4 * k))
+    local minion = Enemy.create(typeId, road, { distance = back, lane = enemy.lane,
+        offset = enemy.offset + (k % 2 == 0 and 1 or -1) * (6 + 4 * k) })
     if not minion then return nil end
-    local off = (k % 2 == 0 and 1 or -1) * (6 + 4 * k)
-    minion.x, minion.y = enemy.x + off, enemy.y + off * 0.5
-    minion.currentPathIndex = enemy.currentPathIndex
+    minion.x, minion.y = enemy.x, enemy.y
     minion.direction = enemy.direction
     minion.value = value or minion.value
     self:addEnemy(minion, healthMult)
@@ -2819,7 +2825,7 @@ end
 -- seconds (half in a Holy Guardian's blessing). A champion holding the
 -- sapper, or the tower being sold, ends the work; a stun pauses it.
 function GameState:updateSappers(dt)
-    local ts = self.tileSize
+    local ts = Levels.UNIT
     -- work under way, drawn on each tower (rebuilt every frame, so a sapper
     -- that dies at work leaves nothing behind)
     for _, t in ipairs(self.towers) do t.sapWork = nil end
@@ -3116,81 +3122,124 @@ function GameState:grassColor()
     return c
 end
 
--- Road continuing past the map edges (screen space): every road cell on an
--- edge (entrances, exits, painted dead ends) gets its edge strip of the
--- plate stretched out to the field edge.
+-- Where roads (and spurs) meet the map edge, cached per map: per side
+-- ("west", "east", "north", "south") merged intervals {a0, a1} along that
+-- edge, world px. A road counts when its center line comes within one unit
+-- of the edge (entrances, exits, painted dead ends).
+function GameState:edgeOpenings()
+    local map = self.map
+    if map.openings then return map.openings end
+    local u, half = Levels.UNIT, map.roadWidth / 2 + 6
+    local sides = { west = {}, east = {}, north = {}, south = {} }
+    local function add(side, c)
+        local list = sides[side]
+        local a0, a1 = c - half, c + half
+        for _, iv in ipairs(list) do
+            if a0 <= iv[2] and a1 >= iv[1] then
+                iv[1], iv[2] = math.min(iv[1], a0), math.max(iv[2], a1)
+                return
+            end
+        end
+        list[#list + 1] = { a0, a1 }
+    end
+    local paths = {}
+    for _, road in ipairs(map.roads) do paths[#paths + 1] = road end
+    for _, spur in ipairs(map.spurs) do paths[#paths + 1] = spur end
+    for _, path in ipairs(paths) do
+        for i = 1, #path.xs do
+            local x, y = path.xs[i], path.ys[i]
+            if x <= u then add("west", math.max(0, math.min(map.height, y))) end
+            if x >= map.width - u then add("east", math.max(0, math.min(map.height, y))) end
+            if y <= u then add("north", math.max(0, math.min(map.width, x))) end
+            if y >= map.height - u then add("south", math.max(0, math.min(map.width, x))) end
+        end
+    end
+    map.openings = sides
+    return sides
+end
+
+-- Road continuing past the map edges (screen space): the plate's edge strip
+-- at every opening is stretched out to the field edge.
 function GameState:drawRoadExtension(img, kx, ky)
     local v = self.view
-    local ts = self.tileSize
-    local gw, gh = #self.grid[1], #self.grid
     local iw, ih = img:getDimensions()
     local mw, mh = v.mapW * v.mapScale, v.mapH * v.mapScale
     local left, right = v.mapX - v.fieldX, (v.fieldX + v.fieldW) - (v.mapX + mw)
     local top, bottom = v.mapY - v.fieldY, (v.fieldY + v.fieldH) - (v.mapY + mh)
+    local open = self:edgeOpenings()
     love.graphics.setColor(1, 1, 1, 1)
-    -- West and east edges: rows with road in the first or last column
-    for y = 1, gh do
-        local a0, a1 = math.max(0, (y - 1) * ts - 6), math.min(v.mapH, y * ts + 6)
-        local qy, qh = a0 / v.mapH * ih, (a1 - a0) / v.mapH * ih
-        local sy = v.mapY + a0 * v.mapScale
-        if left > 0 and self.grid[y][1] == 0 then
-            love.graphics.draw(img, love.graphics.newQuad(0, qy, 2, qh, iw, ih), v.fieldX, sy, 0, left / 2, ky)
-        end
-        if right > 0 and self.grid[y][gw] == 0 then
-            love.graphics.draw(img, love.graphics.newQuad(iw - 2, qy, 2, qh, iw, ih), v.mapX + mw, sy, 0, right / 2, ky)
-        end
-    end
-    -- North and south edges: columns with road in the first or last row
-    for x = 1, gw do
-        local a0, a1 = math.max(0, (x - 1) * ts - 6), math.min(v.mapW, x * ts + 6)
-        local qx, qw = a0 / v.mapW * iw, (a1 - a0) / v.mapW * iw
-        local sx = v.mapX + a0 * v.mapScale
-        if top > 0 and self.grid[1][x] == 0 then
-            love.graphics.draw(img, love.graphics.newQuad(qx, 0, qw, 2, iw, ih), sx, v.fieldY, 0, kx, top / 2)
-        end
-        if bottom > 0 and self.grid[gh][x] == 0 then
-            love.graphics.draw(img, love.graphics.newQuad(qx, ih - 2, qw, 2, iw, ih), sx, v.mapY + mh, 0, kx, bottom / 2)
+    for side, list in pairs(open) do
+        for _, iv in ipairs(list) do
+            if side == "west" or side == "east" then
+                local a0, a1 = math.max(0, iv[1]), math.min(v.mapH, iv[2])
+                local qy, qh = a0 / v.mapH * ih, (a1 - a0) / v.mapH * ih
+                local sy = v.mapY + a0 * v.mapScale
+                if side == "west" and left > 0 then
+                    love.graphics.draw(img, love.graphics.newQuad(0, qy, 2, qh, iw, ih), v.fieldX, sy, 0, left / 2, ky)
+                elseif side == "east" and right > 0 then
+                    love.graphics.draw(img, love.graphics.newQuad(iw - 2, qy, 2, qh, iw, ih), v.mapX + mw, sy, 0, right / 2, ky)
+                end
+            else
+                local a0, a1 = math.max(0, iv[1]), math.min(v.mapW, iv[2])
+                local qx, qw = a0 / v.mapW * iw, (a1 - a0) / v.mapW * iw
+                local sx = v.mapX + a0 * v.mapScale
+                if side == "north" and top > 0 then
+                    love.graphics.draw(img, love.graphics.newQuad(qx, 0, qw, 2, iw, ih), sx, v.fieldY, 0, kx, top / 2)
+                elseif side == "south" and bottom > 0 then
+                    love.graphics.draw(img, love.graphics.newQuad(qx, ih - 2, qw, 2, iw, ih), sx, v.mapY + mh, 0, kx, bottom / 2)
+                end
+            end
         end
     end
 end
 
 -- Ground plate (or the flat fallback map), in map coordinates.
 function GameState:drawMapPlate(imageDrawn)
-    if not self.grid then return end
-    local ts = self.tileSize
-    local mapW, mapH = #self.grid[1] * ts, #self.grid * ts
+    local map = self.map
+    if not map then return end
 
     if not imageDrawn then
         love.graphics.setColor(0.42, 0.62, 0.32)
-        love.graphics.rectangle("fill", 0, 0, mapW, mapH)
-        love.graphics.setColor(0.86, 0.75, 0.52)
-        for y = 1, #self.grid do
-            for x = 1, #self.grid[1] do
-                if self.grid[y][x] == 0 then
-                    love.graphics.rectangle("fill", (x - 1) * ts, (y - 1) * ts, ts, ts)
-                end
-            end
-        end
+        love.graphics.rectangle("fill", 0, 0, map.width, map.height)
+        Plate.drawRoads(map, { 0.86, 0.75, 0.52 }, { 0.62, 0.5, 0.32 })
     end
 
-    -- Build grid while placing, or always with Settings > Show build grid
+    -- Where towers can stand while placing, or always with Settings > Show
+    -- build grid: a dot on every open spot of a 16 px lattice
     if self.towerPreview or Prefs.get("showBuildGrid") then
-        love.graphics.setColor(1, 0.95, 0.8, self.towerPreview and 0.16 or 0.1)
-        for y = 1, #self.grid do
-            for x = 1, #self.grid[1] do
-                if self.grid[y][x] == 1 then
-                    love.graphics.rectangle("line", (x - 1) * ts + 0.5, (y - 1) * ts + 0.5, ts - 1, ts - 1, 4, 4)
-                end
-            end
+        local spots = self:openSpots()
+        love.graphics.setColor(1, 0.95, 0.8, self.towerPreview and 0.3 or 0.18)
+        for _, p in ipairs(spots) do
+            love.graphics.circle("fill", p[1], p[2], 1.6, 6)
         end
     end
     love.graphics.setColor(1, 1, 1, 1)
 end
 
-function GameState:towerAt(gx, gy)
-    for _, tower in ipairs(self.towers) do
-        if tower.gridX == gx and tower.gridY == gy then return tower end
+-- Open spots with the towers standing now (cached until a tower is built
+-- or sold)
+function GameState:openSpots()
+    local key = #self.towers
+    for _, t in ipairs(self.towers) do key = key .. ":" .. t.x .. "," .. t.y end
+    if self.spotsKey ~= key then
+        self.spotsKey = key
+        local list = {}
+        for _, p in ipairs(Level.openSpots(self.map, 16)) do
+            if Level.canBuild(self.map, p[1], p[2], self.towers) then list[#list + 1] = p end
+        end
+        self.spots = list
     end
+    return self.spots
+end
+
+-- The tower standing at (x, y), world px: the nearest within reach
+function GameState:towerAt(x, y)
+    local best, bestD = nil, GameState.TOWER_PICK ^ 2
+    for _, tower in ipairs(self.towers) do
+        local d = (tower.x - x) ^ 2 + (tower.y - y) ^ 2
+        if d <= bestD then best, bestD = tower, d end
+    end
+    return best
 end
 
 local function drawRangeRing(cx, cy, r, strong)
@@ -3216,11 +3265,10 @@ end
 
 function GameState:drawFlightLines()
     if self.isGameOver or not self:dragonLines() then return end
-    local ts = self.tileSize
-    local kx, ky = (self.endX - 0.5) * ts, (self.endY - 0.5) * ts
+    local kx, ky = self.map.keep.x, self.map.keep.y
     local pulse = Theme.reduceMotion() and 1 or (0.75 + 0.25 * math.sin(self.clock * 2.5))
-    for _, sp in ipairs(self.spawns or { { x = self.startX, y = self.startY } }) do
-        local sx, sy = (sp.x - 0.5) * ts, (sp.y - 0.5) * ts
+    for i in ipairs(self.map.roads) do
+        local sx, sy = Level.straight(self.map, i):pointAt(0)
         local dx, dy = kx - sx, ky - sy
         local len = math.sqrt(dx * dx + dy * dy)
         if len > 1 then
@@ -3236,7 +3284,7 @@ function GameState:drawFlightLines()
             end
             love.graphics.setLineWidth(1)
             -- tag at the middle of the line, kept inside the map
-            local mapW = #self.grid[1] * ts
+            local mapW = self.map.width
             local mx, my = math.max(70, math.min(mapW - 70, sx + dx * 0.5)), sy + dy * 0.5
             Fx.tag("FLIGHT LINE", mx, my - 9, Theme.hex("#FFB49A"))
         end
@@ -3311,11 +3359,10 @@ function GameState:drawSapped(tower)
 end
 
 function GameState:drawWorld()
-    local ts = self.tileSize
     -- Spawn (every entrance) and keep markers
-    local kx, ky = (self.endX - 0.5) * ts, (self.endY - 0.5) * ts
-    for _, sp in ipairs(self.spawns or { { x = self.startX, y = self.startY } }) do
-        local sx, sy = (sp.x - 0.5) * ts, (sp.y - 0.5) * ts
+    local kx, ky = self.map.keep.x, self.map.keep.y
+    for _, sp in ipairs(self.spawns) do
+        local sx, sy = sp.x, sp.y
         Fx.spawnMarker(sx, sy, self.clock)
         Fx.tag("SPAWN", sx + 30, sy + 26, Theme.hex("#E8CCFA"))
     end
@@ -3402,8 +3449,8 @@ function GameState:drawWorld()
     local mdx, mdy = Theme.toDesign(mx, my)
     local inField = self:pointInRect(mdx, mdy, self.ui.field)
     if not self.towerPreview and inField and not self.isGameOver then
-        local gx, gy = self:pixelToGrid(mx, my)
-        local t = self:towerAt(gx, gy)
+        self:refreshLayout()
+        local t = self:towerAt(self:screenToWorld(mx, my))
         if t and t ~= sel then
             local cx, cy = t:getCenter()
             drawRangeRing(cx, cy, t.range or 0, false)
@@ -3423,7 +3470,7 @@ function GameState:drawWorld()
     if hero then hero:drawEffects() end
     if (self.frost or 0) > 0 then
         love.graphics.setColor(0.7, 0.86, 1, 0.28 * self.frost)
-        love.graphics.rectangle("fill", 0, 0, #self.grid[1] * ts, #self.grid * ts)
+        love.graphics.rectangle("fill", 0, 0, self.map.width, self.map.height)
     end
     self.fx:drawWorld()
 
@@ -3433,9 +3480,9 @@ function GameState:drawWorld()
         local f = Theme.font("italic", 15)
         local text = "They come from here"
         local w = f:getWidth(text) + 40
-        local mapW, mapH = #self.grid[1] * ts, #self.grid * ts
-        for _, sp in ipairs(self.spawns or { { x = self.startX, y = self.startY } }) do
-            local sx, sy = (sp.x - 0.5) * ts, (sp.y - 0.5) * ts
+        local mapW, mapH = self.map.width, self.map.height
+        for _, sp in ipairs(self.spawns) do
+            local sx, sy = sp.x, sp.y
             -- below the spawn tag, clear of the wave ribbon; above it when
             -- the spawn is near the bottom edge
             local below = sy + 104 + 26 <= mapH
@@ -3468,16 +3515,15 @@ function GameState:drawWorld()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Why a cell can or cannot take this tower: "valid" | "blocked" | "poor"
-function GameState:placementState(gx, gy, type)
+-- Why a spot can or cannot take this tower: "valid" | "blocked" | "poor"
+GameState.CANT_BUILD = {
+    edge = "Too close to the edge", zone = "Can't build here", blocked = "Can't build here",
+    road = "Too close to the road", hud = "Can't build here", tower = "Too close to a tower",
+}
+function GameState:placementState(x, y, type)
     local data = self.towerData[type]
-    if gx < 1 or gy < 1 or gx > #self.grid[1] or gy > #self.grid then
-        return "blocked", "Out of bounds"
-    end
-    local cell = self.grid[gy][gx]
-    if cell == 0 then return "blocked", "Not on the road" end
-    if cell == 2 then return "blocked", "Spot taken" end
-    if cell ~= 1 then return "blocked", "Can't build here" end
+    local ok, why = Level.canBuild(self.map, x, y, self.towers)
+    if not ok then return "blocked", GameState.CANT_BUILD[why] or "Can't build here" end
     if data and data.cost > self.resources then
         return "poor", "Need " .. (data.cost - self.resources) .. " more"
     end
@@ -3486,12 +3532,11 @@ end
 
 function GameState:drawPlacement()
     local p = self.towerPreview
-    local ts = self.tileSize
-    local kind, label = self:placementState(p.gridX, p.gridY, p.type)
+    local kind, label = self:placementState(p.x, p.y, p.type)
     if kind == "valid" and Input.touch and self.touchAim then
         label = "Tap again to build · " .. (self.towerData[p.type] and self.towerData[p.type].cost or 0)
     end
-    local cx, cy = (p.gridX - 0.5) * ts, (p.gridY - 0.5) * ts
+    local cx, cy = p.x, p.y
     if kind == "valid" then
         drawRangeRing(cx, cy, p.range, false)
     end
@@ -3504,7 +3549,7 @@ function GameState:drawPlacement()
         end
     end
     -- badge and label redrawn above the ghost so they stay readable
-    Fx.placement(kind, cx, cy, label, "badge", #self.grid[1] * ts)
+    Fx.placement(kind, cx, cy, label, "badge", self.map.width)
 end
 
 -- Banner fade: in 0.25 s, out over the last 0.5 s
@@ -3649,86 +3694,62 @@ function GameState:drawResults()
     require('systems.battle_results').draw(self)
 end
 
-function GameState:placeTower(gridX, gridY, type)
-    -- Check if tower can be placed
-    if not self:canPlaceTower(gridX, gridY) then
+-- Build a tower of `type` standing at (x, y), world px
+function GameState:placeTower(x, y, type)
+    if not self:canPlaceTower(x, y) then
         return false
     end
 
-    -- Get tower data
     local towerData = self.towerData[type]
     if not towerData then
         self:showError("Invalid tower type: " .. tostring(type))
         return false
     end
 
-    -- Check if we have enough resources
     if self.resources < towerData.cost then
         Sfx.play("error")
         self:showError("Need " .. (towerData.cost - self.resources) .. " more gold")
         return false
     end
 
-    -- Deduct resources
     self.resources = self.resources - towerData.cost
 
-    -- Create tower
     local Tower = require("systems.tower")
-    local tower = Tower.create(type, gridX, gridY, self.tileSize)
+    local tower = Tower.create(type, x, y)
     tower.kills = 0
     tower.invested = towerData.cost
     self:applyTowerBonuses(tower)
 
-    -- Add tower to the game
     table.insert(self.towers, tower)
-
-    -- Update grid to mark as occupied
-    self.grid[gridY][gridX] = 2
     Sfx.play("build")
     self:noteDeed("tower_placed")
 
     return true
 end
 
-function GameState:canPlaceTower(gridX, gridY)
-    -- Check if coordinates are within grid bounds
-    if gridX < 1 or gridY < 1 or gridX > #self.grid[1] or gridY > #self.grid then
-        return false
-    end
-
-    -- Check if the grid cell is a tower placement cell and not occupied
-    return self.grid[gridY][gridX] == 1
+-- Off the road, the spurs, painted obstacles and the HUD, inside the
+-- field and apart from other towers (systems/level.lua)
+function GameState:canPlaceTower(x, y)
+    return (Level.canBuild(self.map, x, y, self.towers))
 end
 
--- Screen pixel to grid cell, through the map transform (refreshLayout)
-function GameState:pixelToGrid(pixelX, pixelY)
-    self:refreshLayout()
-    local wx, wy = self:screenToWorld(pixelX, pixelY)
-    local gridX = math.floor(wx / self.tileSize) + 1
-    local gridY = math.floor(wy / self.tileSize) + 1
-    return gridX, gridY
-end
-
--- Grid, road ends, pathfinder and ground plate for a level (data/levels.lua).
--- Grid cells: 0 = road, 1 = open ground, 2 = tower.
+-- Roads, keep, entrances and ground plate for a level (data/levels.lua).
 function GameState:loadMap(level)
     if type(level) ~= "table" then level = Levels.get(level) or Levels.get("sunlit_meadows") end
-    self.grid = Levels.grid(level)
-    local cells = Levels.cells(level)
-    self.roadCells = cells
-    self.startX, self.startY = cells[1][1], cells[1][2]
-    self.endX, self.endY = cells[#cells][1], cells[#cells][2]
+    self.map = Level.build(level)
     -- Every entrance (painted maps can have more than one); waves take turns
     self.spawns = {}
-    for _, c in ipairs(Levels.spawns(level)) do self.spawns[#self.spawns + 1] = { x = c[1], y = c[2] } end
+    for i in ipairs(self.map.roads) do
+        local x, y = Level.entrance(self.map, i)
+        self.spawns[i] = { x = x, y = y }
+    end
     self.spawnTurn = 0
     self.grassRGB = nil
-
-    require("systems.enemy").setPathfinder(self.grid, 0)
+    self.spotsKey = nil
 
     -- Painted plate when the level has one (art/README.md), otherwise one
     -- generated from the Sunlit Meadows painting (systems/plate.lua). The
-    -- grid above stays the source of truth either way.
+    -- level data stays the source of truth either way.
     local img, painted = Plate.get(level.id)
     self.mapImage = img
     self.mapPainted = painted

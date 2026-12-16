@@ -28,16 +28,13 @@ return function(T)
     local function press(b) love.gamepadpressed(nil, b) end
     local function release(b) love.gamepadreleased(nil, b) end
     local function frames_(g, n) for _ = 1, n do g:update(1 / 60) end end
-    local function cellCenter(g, x, y) return (x - 0.5) * g.tileSize, (y - 0.5) * g.tileSize end
+    -- an open spot: the nearest to `near` ({x, y}), else the first
     local function freeCell(g, near)
       local best, bd
-      for y = 1, #g.grid do for x = 1, #g.grid[1] do
-        if g:canPlaceTower(x, y) then
-          local cx, cy = cellCenter(g, x, y)
-          local d = near and ((cx - near.x) ^ 2 + (cy - near.y) ^ 2) or (x + y)
-          if not bd or d < bd then best, bd = { x, y }, d end
-        end
-      end end
+      for i, p in ipairs(T.spots(g)) do
+        local d = near and ((p[1] - near.x) ^ 2 + (p[2] - near.y) ^ 2) or i
+        if not bd or d < bd then best, bd = p, d end
+      end
       return best
     end
     local function last(g) local m = g.errorMessages[#g.errorMessages]; return m and m.message or "" end
@@ -73,12 +70,12 @@ return function(T)
       axes.leftx = -1; frames_(g, 600); axes.leftx = 0
       check(g.padCursor.x >= 2 and g.padCursor.x < 3, "cursor stops at the map edge")
 
-      -- 3. A builds at the cursor; the preview follows the cursor cell
+      -- 3. A builds at the cursor; the preview follows the cursor
       g.selectedTower = nil; press("rightshoulder")
       local c = freeCell(g, g.hero)
-      g:movePadCursor(cellCenter(g, c[1], c[2]))
+      g:movePadCursor(c[1], c[2])
       frames_(g, 1)
-      check(g.towerPreview.gridX == c[1] and g.towerPreview.gridY == c[2], "preview on the cursor cell")
+      check(math.abs(g.towerPreview.x - c[1]) < 1 and math.abs(g.towerPreview.y - c[2]) < 1, "preview on the cursor")
       local n0 = #g.towers
       press("a")
       check(#g.towers == n0 + 1 and g:towerAt(c[1], c[2]), "A builds at the cursor")
@@ -125,8 +122,7 @@ return function(T)
       g:movePadCursor(10, 10)
       press("leftstick")
       check(g.heroSelected and math.abs(g.padCursor.x - h.x) < 1, "LS selects the champion, cursor on it")
-      local road = g.roadCells[math.floor(#g.roadCells / 2)]
-      g:movePadCursor(cellCenter(g, road[1], road[2]))
+      g:movePadCursor(T.roadPoint(g, 0.5))
       press("a")
       check(h.tx ~= nil, "A sends the champion")
 

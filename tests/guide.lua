@@ -45,8 +45,7 @@ return function(T)
       if target == "watch" then return end
       clearWave(g)
       if target == "spend" then return end
-      local spot
-      for y = 1, #g.grid do for x = 1, #g.grid[y] do if not spot and g.grid[y][x] == 1 then spot = { x, y } end end end
+      local spot = T.spots(g)[1]
       g:placeTower(spot[1], spot[2], firstTower(g)); tick(g)
     end
 
@@ -60,13 +59,10 @@ return function(T)
       check(gd and gd.active and gd.step == "pick", "guide starts on pick")
       g:selectTowerType(firstTower(g)); tick(g)
       check(gd.step == "place", "picking a tower -> place")
-      check(gd.spot and g.grid[gd.spot[2]][gd.spot[1]] == 1, "suggested spot is buildable")
-      local sx, sy = gd.spot[1], gd.spot[2]
-      local touch = false
-      for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
-        local row = g.grid[sy + d[2]]; if row and row[sx + d[1]] == 0 then touch = true end
-      end
-      check(touch, "suggested spot touches the road")
+      check(gd.spot and g:canPlaceTower(gd.spot[1], gd.spot[2]), "suggested spot is buildable")
+      local Level = require 'systems.level'
+      local d = gd.spot and Level.nearestRoad(g.map, gd.spot[1], gd.spot[2]) or math.huge
+      check(d <= g.map.roadWidth / 2 + Level.TOWER_CLEARANCE + 16, "suggested spot is beside the road: " .. math.floor(d))
       g.selectedTower = nil; tick(g)
       check(gd.step == "pick", "cancelling the pick -> back to pick")
       driveTo(g, "call")
@@ -87,8 +83,7 @@ return function(T)
       check(gd.step == "spend" and not gd.hidden, "wave cleared -> spend")
       local towers = #g.towers
 
-      local spot
-      for y = 1, #g.grid do for x = 1, #g.grid[y] do if not spot and g.grid[y][x] == 1 then spot = { x, y } end end end
+      local spot = T.spots(g)[1]
       g:placeTower(spot[1], spot[2], firstTower(g)); tick(g)
       check(#g.towers == towers + 1 and gd.step == "done", "another tower -> done")
       tick(g, 60 * 10)

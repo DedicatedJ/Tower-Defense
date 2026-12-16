@@ -4,7 +4,7 @@
 --
 -- Data comes from systems/achievement.lua: definitions, earned flags and
 -- progress counters. Deeds are earned in battle and pay crowns.
--- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
+-- Laid out at 1280 x 720 (Theme.designTransform scales it to the window).
 
 local AchievementState = {}
 AchievementState.__index = AchievementState
@@ -15,8 +15,8 @@ local Theme = require 'systems.theme'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
 
-local GRID = { x = 72, y = 160, width = 880, height = 516 }
-local COLS = 2
+local GRID = { x = 64, y = 156, width = 1152, height = 510 }
+local COLS = 3
 local CARD_H = 112
 local GAP_X, GAP_Y = 24, 18
 local SCROLL_STEP = 48
@@ -258,7 +258,7 @@ function AchievementState:draw()
 
     Theme.setColor(Theme.colors.textMuted)
     local hint = self.maxScrollY > 0 and "Up / Down or the wheel scroll   ·   Esc to go back" or "Esc to go back"
-    Theme.print(hint, cx, 712, Theme.font("italic", 15), "center")
+    Theme.print(hint, cx, 690, Theme.font("italic", 15), "center")
 
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)

@@ -563,7 +563,7 @@ function Theme.crown(cx, cy, r)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Crowns capsule (shop, hub): top-right of the 1024 x 768 design space.
+-- Crowns capsule (shop, hub): top-right of the design space.
 function Theme.crownPurse(amount, x1, y)
     local num = Theme.font("caps", 17)
     local label = Theme.font("capsSemi", 10)
@@ -778,14 +778,14 @@ end
 -- Screen layout shared by the menu-style screens
 ------------------------------------------------------------------------
 
--- Screens are laid out at 1024 x 768 and scaled to fit the window,
+-- Screens are laid out at 1280 x 720 (16:9) and scaled to fit the window,
 -- centered. They grow on big windows up to the player's Interface scale
 -- (Settings > Display, Prefs "uiScale"). Returns scale, offsetX, offsetY.
-Theme.DESIGN_W, Theme.DESIGN_H = 1024, 768
+Theme.DESIGN_W, Theme.DESIGN_H = 1280, 720
 
 -- The battle screen's frame: its HUD is laid out at 1280 x 720 (16:9, the
--- battlefield's shape). Pass it as `frame` to the functions below; without
--- one they use DESIGN_W x DESIGN_H.
+-- battlefield's shape), the same size as every other screen. Pass it as
+-- `frame` to the functions below; without one they use DESIGN_W x DESIGN_H.
 Theme.BATTLE = { w = 1280, h = 720 }
 
 function Theme.uiScale()

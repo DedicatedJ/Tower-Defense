@@ -15,12 +15,12 @@ local Theme = require 'systems.theme'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
 
--- Layout is designed at 1024 x 768 and scaled to the window by
+-- Layout is designed at 1280 x 720 and scaled to the window by
 -- Theme.pushDesign / Theme.toDesign (grows on big windows too).
-local DESIGN_W = 1024
+local DESIGN_W = Theme.DESIGN_W
 -- Bottom corner radius of the arched hero portraits (drawing and focus ring)
 local PORTRAIT_ARCH = 12
-local CARD = { top = 0, width = 280, gap = 28, pad = 18, portraitW = 116, portraitH = 92, nameH = 26 }
+local CARD = { top = 0, width = 340, gap = 32, pad = 20, portraitW = 136, portraitH = 108, nameH = 26 }
 
 function FactionSelectState.new()
     local self = setmetatable({}, FactionSelectState)
@@ -128,7 +128,7 @@ function FactionSelectState:layout()
 
     local totalW = #self.factions * CARD.width + (#self.factions - 1) * CARD.gap
     local x0 = (DESIGN_W - totalW) / 2
-    local headerBottom, footerTop = 112, 634
+    local headerBottom, footerTop = 112, 596
     local top = headerBottom + (footerTop - headerBottom - cardH) / 2
 
     for i, f in ipairs(self.factions) do
@@ -150,7 +150,7 @@ function FactionSelectState:layout()
 
     local btnFont = Theme.font("caps", 15)
     local btnW = Theme.trackedWidth("CHOOSE CHAMPION", btnFont, 1.8) + 68
-    self.marchRect = { x = (DESIGN_W - btnW) / 2, y = 682, width = btnW, height = 52 }
+    self.marchRect = { x = (DESIGN_W - btnW) / 2, y = 644, width = btnW, height = 52 }
 
     -- Keyboard / pad focus: every hero portrait (moving onto one picks it),
     -- March to War and Back.
@@ -323,9 +323,9 @@ function FactionSelectState:draw()
         local w = leadFont:getWidth(lead) + nameFont:getWidth(name)
         local x = cx - w / 2
         Theme.setColor(Theme.hex("#D6C4A4"))
-        Theme.print(lead, x, 648, leadFont)
+        Theme.print(lead, x, 610, leadFont)
         Theme.setColor(Theme.colors.textBright)
-        Theme.print(name, x + leadFont:getWidth(lead), 650, nameFont)
+        Theme.print(name, x + leadFont:getWidth(lead), 612, nameFont)
     end
 
     -- March to War, with ornament lines on both sides

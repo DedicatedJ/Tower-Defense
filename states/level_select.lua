@@ -2,7 +2,7 @@
 -- the left, the chosen battlefield's details and the March button on the
 -- right. Unlocks come from campaign progress: level 1 is always open, level
 -- N opens when level N-1 has been won (Save.isLevelCompleted).
--- Laid out at 1024 x 768 (Theme.pushDesign scales it to the window).
+-- Laid out at 1280 x 720 (Theme.pushDesign scales it to the window).
 --
 --   local ls = require('states.level_select').new()
 --   ls:setup(faction, hero)      -- ids or tables
@@ -23,8 +23,8 @@ local Levels = require 'data.levels'
 local Plate = require 'systems.plate'
 
 -- Design-space layout
-local GRID = { x = 28, y = 86, width = 568, height = 658, gap = 14 }
-local PANEL = { x = 616, y = 86, width = 380, height = 658 }
+local GRID = { x = 40, y = 92, width = 800, height = 600, gap = 16 }
+local PANEL = { x = 860, y = 92, width = 380, height = 600 }
 local CARD_TEXT_H = 54
 -- Where each card's picture looks on the campaign map when the level has
 -- no thumbnail of its own (fx, fy focus)
@@ -212,23 +212,26 @@ end
 ------------------------------------------------------------------------
 
 function LevelSelectState:createUI()
-    self.backRect = { x = 28, y = 24, width = 104, height = 44 }
+    self.backRect = { x = 40, y = 24, width = 104, height = 44 }
     self.marchRect = { x = PANEL.x + 18, y = PANEL.y + PANEL.height - 18 - 54, width = PANEL.width - 36, height = 54 }
 
     self.levelCards = {}
     local n = #self.levels
-    local cols = n <= 3 and 1 or 2
+    -- Two columns; a card's map picture keeps the battlefield's 16:9 shape.
+    -- An odd last card sits centered under the others.
+    local cols = n <= 1 and 1 or 2
     local rows = math.max(1, math.ceil(n / cols))
     local cw = (GRID.width - (cols - 1) * GRID.gap) / cols
-    local ch = math.min(240, (GRID.height - (rows - 1) * GRID.gap) / rows)
+    local ch = math.min(cw * 9 / 16 + CARD_TEXT_H, (GRID.height - (rows - 1) * GRID.gap) / rows)
     for i, level in ipairs(self.levels) do
         local col = (i - 1) % cols
         local row = math.floor((i - 1) / cols)
+        local lone = cols > 1 and i == n and col == 0
         table.insert(self.levelCards, {
             id = "card" .. i,
             level = level,
             index = i,
-            x = GRID.x + col * (cw + GRID.gap),
+            x = lone and (GRID.x + (GRID.width - cw) / 2) or (GRID.x + col * (cw + GRID.gap)),
             y = GRID.y + row * (ch + GRID.gap),
             width = cw,
             height = ch,
@@ -529,7 +532,7 @@ function LevelSelectState:drawPanel(mx, my)
     local y = p.y + 18
 
     -- Picture
-    local th = 150
+    local th = 108
     self:drawThumb(level, x, y, w, th, 12, 2.0)
     if not level.unlocked then
         love.graphics.setColor(20 / 255, 14 / 255, 8 / 255, 0.55)
@@ -677,7 +680,7 @@ function LevelSelectState:drawPanel(mx, my)
 
     -- Key hints
     local m = self.marchRect
-    Theme.keyHints({ { "ARROWS", "choose" }, { "ENTER", "marches" }, { "ESC", "camp" } }, x + w / 2, m.y - 30,
+    Theme.keyHints({ { "ARROWS", "choose" }, { "ENTER", "marches" }, { "ESC", "camp" } }, x + w / 2, m.y - 28,
         { font = Theme.font("italic", 14), color = Theme.colors.inkMuted, light = true, gap = 5, spacing = 14 })
 
     -- March

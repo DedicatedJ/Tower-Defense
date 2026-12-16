@@ -1,6 +1,6 @@
 -- War camp hub between battles: champion card on the left; faction,
 -- campaign progress, actions and the faction's Armory on the right.
--- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
+-- Laid out at 1280 x 720 (Theme.designTransform scales it to the window).
 
 local HubState = {}
 HubState.__index = HubState
@@ -14,8 +14,8 @@ local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
 local Save = require 'systems.save'
 
-local LEFT = { x = 64, y = 136, width = 400, height = 540 }
-local RIGHT_X, RIGHT_W = 492, 468
+local LEFT = { x = 104, y = 124, width = 440, height = 528 }
+local RIGHT_X, RIGHT_W = 572, 604
 
 function HubState.new()
     local self = setmetatable({}, HubState)
@@ -51,15 +51,15 @@ end
 
 function HubState:layout()
     self.backRect = { x = 40, y = 30, width = 104, height = 44 }
-    self.factionRect = { x = RIGHT_X, y = 136, width = RIGHT_W, height = 196 }
-    self.battleRect = { x = RIGHT_X, y = 356, width = RIGHT_W, height = 66 }
+    self.factionRect = { x = RIGHT_X, y = 124, width = RIGHT_W, height = 196 }
+    self.battleRect = { x = RIGHT_X, y = 334, width = RIGHT_W, height = 64 }
     local half = (RIGHT_W - 16) / 2
-    self.upgradeRect = { x = RIGHT_X, y = 440, width = half, height = 52 }
-    self.shopRect = { x = RIGHT_X + half + 16, y = 440, width = half, height = 52 }
-    self.armoryRect = { x = RIGHT_X, y = 516, width = RIGHT_W, height = 160 }
+    self.upgradeRect = { x = RIGHT_X, y = 410, width = half, height = 50 }
+    self.shopRect = { x = RIGHT_X + half + 16, y = 410, width = half, height = 50 }
+    self.armoryRect = { x = RIGHT_X, y = 474, width = RIGHT_W, height = 178 }
     -- The PRESTIGE stat on the faction card opens the Prestige screen
     local colW = RIGHT_W / 4
-    self.prestigeRect = { x = RIGHT_X + colW * 3 + 6, y = 136 + 116, width = colW - 12, height = 64 }
+    self.prestigeRect = { x = RIGHT_X + colW * 3 + 6, y = 124 + 116, width = colW - 12, height = 64 }
 
     -- Keyboard / pad focus (March to Battle first)
     self.targets = {
@@ -84,19 +84,19 @@ function HubState:layout()
     self.heroLines = {}
     self.abilities = {}
     if hero then
-        self.heroLines = Theme.wrap(hero.description or "", Theme.font("italic", 15), 186)
+        self.heroLines = Theme.wrap(hero.description or "", Theme.font("italic", 15), 226)
         local descFont = Theme.font("italic", 15)
         for _, ability in ipairs(hero.abilities or {}) do
             table.insert(self.abilities, {
                 name = ability.name or "?",
                 cooldown = ability.cooldown,
-                lines = Theme.wrap(ability.description or "", descFont, 318),
+                lines = Theme.wrap(ability.description or "", descFont, 358),
             })
         end
     end
     local art = self:factionArt()
     self.blurbLines = Theme.wrap(art and art.blurb or (self.selectedFaction and self.selectedFaction.description or ""),
-        Theme.font("italic", 15), 360)
+        Theme.font("italic", 15), 496)
 
     -- Towers this faction builds in battle, cheapest first
     self.towers = {}
@@ -300,7 +300,7 @@ function HubState:drawChampion()
     end
     local nameFont = Theme.font("caps", 22)
     local y = py + 30
-    for _, line in ipairs(Theme.wrap(hero.name or "Champion", nameFont, 186)) do
+    for _, line in ipairs(Theme.wrap(hero.name or "Champion", nameFont, 226)) do
         Theme.setColor(Theme.colors.textBright)
         Theme.print(line, tx, y, nameFont)
         y = y + 28
@@ -311,7 +311,7 @@ function HubState:drawChampion()
     local descFont = Theme.font("italic", 15)
     Theme.setColor(Theme.hex("#D6C4A4"))
     Theme.printLines(self.heroLines, tx, y, descFont,
-        { size = 15, pitch = 19, maxLines = 6, room = r.y + 238 - y, width = 186 })
+        { size = 15, pitch = 19, maxLines = 6, room = r.y + 238 - y, width = 226 })
 
     -- Abilities, cast in battle with their keys
     local cx = r.x + r.width / 2
@@ -337,7 +337,7 @@ function HubState:drawChampion()
         end
         Theme.setColor(Theme.hex("#D6C4A4"))
         Theme.printLines(ability.lines, bx + 38, y + 20, descFont,
-            { size = 15, pitch = 18, maxLines = 2, room = math.min(52, by + bh - 10 - (y + 20)), width = 318 })
+            { size = 15, pitch = 18, maxLines = 2, room = math.min(52, by + bh - 10 - (y + 20)), width = 358 })
         y = y + 74
     end
     love.graphics.setColor(1, 1, 1, 1)
@@ -499,7 +499,7 @@ function HubState:draw()
 
     Theme.setColor(Theme.colors.textMuted)
     Theme.print("Arrows choose  ·  Enter opens  ·  C  champion  ·  U  upgrades  ·  S  shop  ·  P  prestige  ·  Esc  menu",
-        Theme.DESIGN_W / 2, 712, Theme.font("italic", 15), "center")
+        Theme.DESIGN_W / 2, 686, Theme.font("italic", 15), "center")
 
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)

@@ -14,7 +14,7 @@
 -- toggles or activates, Tab cycles every control. On the tab column up/down
 -- switch tabs.
 --
--- Laid out at 1024 x 768 in design space (Theme.designTransform scales it).
+-- Laid out at 1280 x 720 in design space (Theme.designTransform scales it).
 
 local SettingsState = {}
 SettingsState.__index = SettingsState
@@ -30,7 +30,8 @@ local Sfx = require 'systems.sfx'
 -- Layout constants (design space)
 ------------------------------------------------------------------------
 
-local DX, DY, DW, DH = 72, 54, 880, 660      -- dialog
+local DW, DH = 960, 640
+local DX, DY = (Theme.DESIGN_W - DW) / 2, 40 -- dialog
 local NAV_W = 196                              -- tab column
 local FOOT_H = 82
 local FOOT_Y = DY + DH - FOOT_H                -- footer top line
@@ -106,7 +107,7 @@ local function resolutionOptions()
     end
     local seen, list = {}, {}
     local function add(w, h)
-        if not w or not h or w < 800 or h < 600 or w > dw or h > dh then return end
+        if not w or not h or w < 960 or h < 540 or w > dw or h > dh then return end
         local k = w .. "x" .. h
         if seen[k] then return end
         seen[k] = true

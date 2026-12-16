@@ -100,7 +100,9 @@ painted twice. Until then, no map paintings are made.
   lives in Settings > Gameplay); the tower stats card pops up only on hover, above the tower button; notices and deed
   toasts pop up and fade, top left under the status row. The selected tower's card opens beside the tower; the
   training coach card takes the first free field corner, top left first; the Fit chip sits bottom center. Towers are
-  not built under the boxes. The other screens are still laid out at 1024x768 until the every-screen step.
+  not built under the boxes. Every other screen is laid out at 1280x720 too (2026-12-16): grids and lists widen
+  (level select two columns of 16:9 map cards, Hall of Deeds three columns, shop and workshop wider), simple screens
+  stay centered, and the window opens at 1280x720 with a 960x540 minimum.
 - **Always on (owner call 2026-12-16):** status, pause, speed, Call Wave, the champion box, the satchel and the towers
   stay as they are; nothing hides. A round **? button** just left of pause is always on and opens the key help card
   (same as F1); towers are not built under it. The champion on the map is a real figure since 2026-12-16 (section 4).

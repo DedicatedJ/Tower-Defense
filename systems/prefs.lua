@@ -27,7 +27,7 @@ Prefs.groups = {
 Prefs.defaults = {
     -- display
     windowMode = "windowed",      -- windowed | borderless | fullscreen
-    resolution = { 1024, 768 },   -- windowed size
+    resolution = { 1280, 720 },   -- windowed size
     uiScale = 1.5,                -- largest zoom for menus and HUD (they also fit the window)
     frameCap = 144,               -- 60 | 120 | 144 | 0 (off)
     vsync = true,
@@ -130,7 +130,7 @@ end
 function Prefs.applyWindow()
     if not love.window or not love.window.getMode then return end
     local mode = Prefs.get("windowMode")
-    local res = Prefs.get("resolution") or { 1024, 768 }
+    local res = Prefs.get("resolution") or { 1280, 720 }
     local w, h, flags = love.window.getMode()
     local want = {
         fullscreen = mode ~= "windowed",
@@ -138,7 +138,7 @@ function Prefs.applyWindow()
         borderless = mode == "borderless",
         vsync = Prefs.get("vsync") and 1 or 0,
         resizable = true,
-        minwidth = 800, minheight = 600,
+        minwidth = 960, minheight = 540,
         msaa = flags.msaa,
     }
     local tw, th = w, h

@@ -1,5 +1,5 @@
 -- Victory / defeat scroll at the end of a battle (ResultsV2 artboard).
--- Drawn by states/game.lua in design space (1024x768, centered).
+-- Drawn by states/game.lua in design space (1280 x 720, centered).
 -- Shows only what really happened: stars from Save.recordLevelResult,
 -- lives / kills / time, leaks, bounty earned in this battle, and a new
 -- battlefield only when this was a first clear and a next level exists.

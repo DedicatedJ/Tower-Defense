@@ -6,7 +6,7 @@
 --
 -- With reason "focus" a small glass card explains why the battle stopped
 -- ("Battle Paused"); its Pause Menu button opens the regular scroll.
--- Laid out at 1024 x 768 in design space (Theme.pushDesign scales it).
+-- Laid out at 1280 x 720 in design space (Theme.pushDesign scales it).
 
 local PauseState = {}
 PauseState.__index = PauseState

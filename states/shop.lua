@@ -1,5 +1,5 @@
 -- Merchant between battles: pill tabs per category, one glass card per
--- ware, the crowns purse in a capsule top-right. Laid out at 1024 x 768
+-- ware, the crowns purse in a capsule top-right. Laid out at 1280 x 720
 -- (Theme.designTransform scales it to the window).
 --
 -- Wares come from data/wares.lua and are paid in crowns from the profile
@@ -19,7 +19,7 @@ local Sfx = require 'systems.sfx'
 local Treasury = require 'systems.treasury'
 local Wares = require 'data.wares'
 
-local GRID = { x = 56, y = 184, width = 912, height = 404, columns = 3, spacing = 24, itemHeight = 380 }
+local GRID = { x = 136, y = 176, width = 1008, height = 404, columns = 3, spacing = 24, itemHeight = 380 }
 local CARD_FILL = { 30 / 255, 22 / 255, 16 / 255, 0.84 }
 local BODY = Theme.hex("#D6C4A4")
 
@@ -566,28 +566,28 @@ function ShopState:draw()
     local soonReason = SOON_CATEGORIES[self.selectedCategory]
     if self.notice then
         Theme.setColor(Theme.colors.goldPale, math.min(1, self.notice.timer))
-        Theme.printTracked(self.notice.text:upper(), cx, 618, Theme.font("caps", 15), 1.6, "center")
+        Theme.printTracked(self.notice.text:upper(), cx, 602, Theme.font("caps", 15), 1.6, "center")
     elseif soonReason then
         Theme.setColor(BODY)
-        Theme.print(soonReason, cx, 616, Theme.font("italic", 17), "center")
+        Theme.print(soonReason, cx, 600, Theme.font("italic", 17), "center")
     elseif self.selectedItem then
         local item = self.selectedItem
         local held = item.kind == "supply" and ("  ·  in your satchel: " .. (item.stock or 0)) or ""
         local state = item.owned and "Yours, working in every battle" or (self:canBuy(item) and "Enter to buy"
             or (Treasury.hasProfile() and ("Need " .. (item.cost - self.resources) .. " more crowns") or "Start a campaign to buy"))
         Theme.setColor(BODY)
-        Theme.print(item.name .. "  ·  " .. state .. held, cx, 616, Theme.font("italic", 17), "center")
+        Theme.print(item.name .. "  ·  " .. state .. held, cx, 600, Theme.font("italic", 17), "center")
     else
         Theme.setColor(BODY)
-        Theme.print("Choose a ware", cx, 616, Theme.font("italic", 17), "center")
+        Theme.print("Choose a ware", cx, 600, Theme.font("italic", 17), "center")
     end
 
     Theme.setColor(Theme.colors.textMuted)
     Theme.print("Arrows choose   ·   Enter buys or opens a tab   ·   Esc  camp",
-        cx, 690, Theme.font("italic", 15), "center")
+        cx, 664, Theme.font("italic", 15), "center")
     Theme.print("Battles pay crowns: " .. Treasury.VICTORY .. " a victory, " .. Treasury.PER_STAR .. " a star, " ..
         Treasury.FIRST_CLEAR .. " for a first clear, " .. Treasury.PER_WAVE_HELD .. " a wave held in defeat",
-        cx, 712, Theme.font("italic", 14), "center")
+        cx, 688, Theme.font("italic", 14), "center")
 
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)

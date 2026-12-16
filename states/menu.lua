@@ -3,7 +3,7 @@
 -- battlefield) above the prestige card.
 --
 -- Everything is drawn in design space (Theme.pushDesign). The banner keeps
--- its 1024 x 768 geometry and is shifted toward the window's left edge on
+-- its own geometry (sized to the 1280 x 720 frame) and is shifted toward the window's left edge on
 -- wide windows; the right column is anchored to the window's right and
 -- bottom edges (Theme.designBounds), as in the WideMenu artboard.
 
@@ -25,7 +25,7 @@ local VERSION = "v0.1.0"
 
 -- Banner geometry in banner-local design pixels. The whole banner (and its
 -- buttons) is drawn translated by (self.dx, self.dy).
-local BANNER = { x = 72, y = 26, w = 336, h = 690, notch = 50 }
+local BANNER = { x = 72, y = 26, w = 336, h = 636, notch = 50 }
 local BANNER_LEFT, BANNER_RIGHT = 34, 446 -- rod knobs, in banner-local x
 
 -- Width of the design view at which the widescreen layout kicks in.
@@ -207,7 +207,7 @@ function MenuState:layout()
     -- Quit, at the foot of the banner
     local quitW = Theme.trackedWidth("QUIT", font, 2) + 32
     items[#items + 1] = { id = "quit", label = "Quit", style = "quit", radius = 12,
-        x = cx - quitW / 2, y = 562, width = quitW, height = 40,
+        x = cx - quitW / 2, y = 526, width = quitW, height = 40,
         action = function() self:quitGame() end }
 
     for _, item in ipairs(items) do
@@ -408,7 +408,7 @@ function MenuState:drawBannerContent(hovered)
     end
 
     Theme.setColor(Theme.hex("#CBAE98"))
-    Theme.print(VERSION, cx, 606, Theme.font("italic", 13), "center")
+    Theme.print(VERSION, cx, 570, Theme.font("italic", 13), "center")
 end
 
 ------------------------------------------------------------------------

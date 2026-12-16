@@ -2,14 +2,10 @@ local GameState = {}
 GameState.__index = GameState
 GameState.music = "game" -- battle track (systems/music.lua)
 
--- At 1024x768 the map plate sits at this offset (design pixels) from the
--- top-left corner, below the top bar and left of the Armory panel. On other
--- window sizes the map is scaled to fit the field between the HUD panels
--- (see refreshLayout); always convert with screenToWorld / worldToScreen.
-GameState.MAP_OFFSET_X = 8
+-- The map is scaled to fit the window (see refreshLayout); always convert
+-- with screenToWorld / worldToScreen.
 GameState.TAP_AGAIN = 20       -- world px: a second tap this close builds
 GameState.TOWER_PICK = 20      -- world px: a click this close picks a tower
-GameState.MAP_OFFSET_Y = 56
 
 local Gamestate = require 'libs.hump.gamestate'
 local Theme = require 'systems.theme'
@@ -1917,7 +1913,7 @@ function GameState:mousepressed(x, y, button)
 
     if self.isGameOver then
         if button == 1 then
-            -- the results scroll is laid out at 1024 x 768
+            -- the results scroll is laid out in the 1280 x 720 design frame
             local rx, ry = Theme.toDesign(x, y)
             for _, b in ipairs(self:getResultButtons()) do
                 if self:pointInRect(rx, ry, b) then
@@ -3016,7 +3012,7 @@ function GameState:draw()
     if self.guide then self.guide:draw() end
     if self.showKeys then self:drawKeyHelp() end
     love.graphics.pop()
-    -- The results scroll is laid out at 1024 x 768 (systems/battle_results.lua)
+    -- The results scroll is laid out in the 1280 x 720 design frame (systems/battle_results.lua)
     if self.isGameOver then
         Theme.pushDesign()
         self:drawResults()

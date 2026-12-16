@@ -1,6 +1,6 @@
 -- How to Play: a parchment "field manual" scroll over the dimmed main menu.
 -- Pushed from the menu (Gamestate.push), so closing pops back to it.
--- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
+-- Laid out at 1280 x 720 (Theme.designTransform scales it to the window).
 
 local TutorialState = {}
 TutorialState.__index = TutorialState

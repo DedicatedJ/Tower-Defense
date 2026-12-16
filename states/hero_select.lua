@@ -7,7 +7,7 @@
 --            faction and champion and opens the camp.
 --   "change" from the camp's champion card; Back and March both return to
 --            the camp (March saves the new champion).
--- Numbers come straight from data/heroes.lua. Laid out at 1024 x 768.
+-- Numbers come straight from data/heroes.lua. Laid out at 1280 x 720.
 
 local HeroSelectState = {}
 HeroSelectState.__index = HeroSelectState
@@ -19,8 +19,8 @@ local Heroes = require 'data.heroes'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
 
-local LEFT = { x = 40, y = 128, width = 300, height = 524 }
-local RIGHT = { x = 360, y = 128, width = 624, height = 524 }
+local LEFT = { x = 88, y = 120, width = 340, height = 500 }
+local RIGHT = { x = 448, y = 120, width = 744, height = 500 }
 local BODY = Theme.hex("#D6C4A4")
 local GAP = 16
 local CELL = 32 -- one map tile in battle pixels
@@ -79,7 +79,7 @@ function HeroSelectState:layout()
     end
 
     local btnW = 440
-    self.marchRect = { x = (Theme.DESIGN_W - btnW) / 2, y = 668, width = btnW, height = 54 }
+    self.marchRect = { x = (Theme.DESIGN_W - btnW) / 2, y = 634, width = btnW, height = 52 }
 
     local items = {}
     for i, c in ipairs(self.cards) do
@@ -419,7 +419,7 @@ function HeroSelectState:draw()
 
     Theme.setColor(Theme.colors.textMuted)
     Theme.print("Arrows choose   ·   Enter marches   ·   Esc " .. (self.mode == "change" and "camp" or "factions"),
-        Theme.DESIGN_W / 2, 735, Theme.font("italic", 14), "center")
+        Theme.DESIGN_W / 2, 698, Theme.font("italic", 14), "center")
 
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)

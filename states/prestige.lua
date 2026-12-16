@@ -4,7 +4,7 @@
 -- be won) and how tough foes are now and after the next prestige.
 -- Right: the five boons (earned, next, later), what carries over and what
 -- restarts, and the Prestige button (confirmed in a dialog).
--- Rules live in systems/prestige.lua. Laid out at 1024 x 768.
+-- Rules live in systems/prestige.lua. Laid out at 1280 x 720.
 
 local Gamestate = require 'libs.hump.gamestate'
 local Theme = require 'systems.theme'
@@ -19,8 +19,8 @@ local Treasury = require 'systems.treasury'
 local PrestigeState = {}
 PrestigeState.__index = PrestigeState
 
-local LEFT = { x = 40, y = 136, width = 340, height = 540 }
-local RIGHT = { x = 400, y = 136, width = 584, height = 540 }
+local LEFT = { x = 104, y = 124, width = 360, height = 540 }
+local RIGHT = { x = 484, y = 124, width = 692, height = 540 }
 local BODY = Theme.hex("#D6C4A4")
 
 function PrestigeState.new()
@@ -310,7 +310,7 @@ function PrestigeState:draw()
     end
 
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print(self.ready and "Enter prestiges  ·  Esc camp" or "Esc camp", Theme.DESIGN_W / 2, 712, Theme.font("italic", 15), "center")
+    Theme.print(self.ready and "Enter prestiges  ·  Esc camp" or "Esc camp", Theme.DESIGN_W / 2, 690, Theme.font("italic", 15), "center")
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)
 end

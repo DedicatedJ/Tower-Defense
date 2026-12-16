@@ -5,7 +5,7 @@
 -- that campaign, an empty one starts a new chronicle in it (then the
 -- onboarding steps: name, training, faction). A filled slot can also be
 -- deleted or overwritten with a new campaign; both ask first.
--- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
+-- Laid out at 1280 x 720 (Theme.designTransform scales it to the window).
 
 local LoadGameState = {}
 LoadGameState.__index = LoadGameState
@@ -20,7 +20,9 @@ local Sfx = require 'systems.sfx'
 local FactionArt = require 'data.faction_art'
 local Selection = require 'utils.selection'
 
-local CARD_X, CARD_W, CARD_H, CARD_GAP, CARDS_Y = 192, 640, 78, 12, 146
+local CX = Theme.DESIGN_W / 2
+local CARD_W, CARD_H, CARD_GAP, CARDS_Y = 680, 74, 12, 140
+local CARD_X = CX - CARD_W / 2
 local BODY = Theme.hex("#D6C4A4")
 
 function LoadGameState.new()
@@ -159,9 +161,9 @@ function LoadGameState:layout()
         slot.rect = { x = CARD_X, y = CARDS_Y + (i - 1) * (CARD_H + CARD_GAP), width = CARD_W, height = CARD_H }
     end
     local last = self.slots[#self.slots]
-    local by = (last and last.rect.y + last.rect.height or 560) + 30
+    local by = (last and last.rect.y + last.rect.height or 560) + 24
     local sideW, gap = 150, 20
-    self.primaryRect = { x = 512 - 160, y = by, width = 320, height = 60 }
+    self.primaryRect = { x = CX - 160, y = by, width = 320, height = 60 }
     self.deleteRect = { x = self.primaryRect.x - gap - sideW, y = by + 6, width = sideW, height = 48 }
     self.newRect = { x = self.primaryRect.x + self.primaryRect.width + gap, y = by + 6, width = sideW, height = 48 }
 
@@ -385,12 +387,12 @@ function LoadGameState:draw()
         Theme.backButton(self.backRect, "Menu", Theme.hit(self.backRect, mx, my))
     end
 
-    Theme.header(512, "Chronicles", self.title)
+    Theme.header(CX, "Chronicles", self.title)
     local intro = self.filledCount > 0
         and "Pick up a campaign where you left it, or begin a new one in an empty slot."
         or "No chronicle has been written yet. Choose a slot and begin your campaign."
     Theme.setColor(BODY)
-    Theme.print(intro, 512, 112, Theme.font("italic", 17), "center")
+    Theme.print(intro, CX, 110, Theme.font("italic", 17), "center")
 
     for i, slot in ipairs(self.slots) do
         local hover = Theme.hit(slot.rect, mx, my)
@@ -415,7 +417,7 @@ function LoadGameState:draw()
     -- Key hints
     local parts = { { "UP / DOWN", "choose" }, { "ENTER", "confirms" } }
     if self.canGoBack then parts[#parts + 1] = { "ESC", "menu" } end
-    Theme.keyHints(parts, 512, self.primaryRect.y + self.primaryRect.height + 16, { alpha = 0.85 })
+    Theme.keyHints(parts, CX, self.primaryRect.y + self.primaryRect.height + 16, { alpha = 0.85 })
 
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)

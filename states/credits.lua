@@ -1,7 +1,7 @@
 -- Credits: a parchment roll of names over the darkened menu painting. The
 -- list scrolls gently by itself; the mouse wheel or arrow keys take over.
 -- Pushed from the menu (Gamestate.push), so going back pops to it.
--- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
+-- Laid out at 1280 x 720 (Theme.designTransform scales it to the window).
 
 local CreditsState = {}
 CreditsState.__index = CreditsState

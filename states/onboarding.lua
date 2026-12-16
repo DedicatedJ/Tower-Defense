@@ -7,7 +7,7 @@
 --   Gamestate.switch(require('states.onboarding').new({ slot = 2, profile = p }))
 -- Confirming the name writes it into the slot (replacing any old campaign)
 -- and makes it the active one; Back before that leaves the slot untouched.
--- Laid out at 1024 x 768 (Theme.pushDesign scales it to the window).
+-- Laid out at 1280 x 720 (Theme.pushDesign scales it to the window).
 
 local OnboardingState = {}
 OnboardingState.__index = OnboardingState

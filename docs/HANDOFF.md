@@ -175,7 +175,7 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 
 ### 10.3 Conventions for new screens
 
-- Lay out at 1024x768 with `Theme.pushDesign()` / `Theme.toDesign()`; anchor wide-only extras with `Theme.designBounds()` (see `states/menu.lua` wide layout). The battle HUD is the exception: it is laid out at 1280x720, passing `Theme.BATTLE` as the frame to the same functions, in the `Levels.HUD` boxes pinned to the window edges.
+- Lay out at 1280x720 (`Theme.DESIGN_W/H`) with `Theme.pushDesign()` / `Theme.toDesign()`; anchor wide-only extras with `Theme.designBounds()` (see `states/menu.lua` wide layout). The battle HUD uses the same frame (`Theme.BATTLE`) in the `Levels.HUD` boxes pinned to the window edges. The window opens at 1280x720 and can shrink to 960x540; 1024x768 stays in the Settings list.
 - Give every interactive thing a Focus item, play `Sfx` on hover and activate, and support Esc as back.
 - Anything destructive (quit, abandon, delete, overwrite) goes through `states/confirm.lua` with facts from real data.
 - Never show invented numbers. Unbuilt features use the Coming soon treatment (`Theme.hatch` + `Theme.soonSeal` + a one-line reason). Remove each when its feature lands:
@@ -226,7 +226,7 @@ Default keys: Space call wave, F speed, Q/W/E hero abilities, U upgrade, S sell,
 ## UI notes for whoever builds the missing features
 
 - All drawing goes through `systems/theme.lua` (buttons, panels, fonts, colors, scaling). New screens should copy `states/hub.lua` (full screen) or `states/pause.lua` (overlay).
-- Screens are laid out at 1024x768 and scaled with `Theme.pushDesign()` / `Theme.toDesign()`.
+- Screens are laid out at 1280x720 and scaled with `Theme.pushDesign()` / `Theme.toDesign()`.
 - Honest placeholders go in the UI where features are missing. Remove them when the feature lands (Prestige SOON seals are gone).
 - Fonts are SIL OFL 1.1 (`fonts/licenses/`). Cinzel Decorative is shipped unmodified because its license reserves the font name.
 

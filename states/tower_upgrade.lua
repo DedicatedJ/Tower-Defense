@@ -1,6 +1,6 @@
 -- Tower workshop between battles: the faction's towers on the left, the
 -- chosen tower's stats and upgrade tiers on the right. Laid out at
--- 1024 x 768 (Theme.designTransform scales it to the window).
+-- 1280 x 720 (Theme.designTransform scales it to the window).
 --
 -- Ranks II and III (data/tower_tiers.lua) are unlocked here once, for
 -- crowns (systems/treasury.lua keeps them in profile.towerUpgrades). In
@@ -19,8 +19,8 @@ local Sfx = require 'systems.sfx'
 local Treasury = require 'systems.treasury'
 local Tiers = require 'data.tower_tiers'
 
-local LIST = { x = 40, y = 136, width = 300, height = 548 }
-local DETAIL = { x = 364, y = 136, width = 620, height = 548 }
+local LIST = { x = 88, y = 124, width = 340, height = 536 }
+local DETAIL = { x = 452, y = 124, width = 740, height = 536 }
 local ENTRY_H, ENTRY_PITCH, LIST_TOP = 80, 90, 56
 local ROW_TOP, ROW_H, ROW_PITCH = 318, 64, 74
 local CARD_FILL = { 30 / 255, 22 / 255, 16 / 255, 0.84 }
@@ -579,17 +579,17 @@ function TowerUpgradeState:draw()
     local cx = Theme.DESIGN_W / 2
     if self.notice then
         Theme.setColor(Theme.colors.goldPale, math.min(1, self.notice.timer))
-        Theme.printTracked(self.notice.text:upper(), cx, 700, Theme.font("caps", 15), 1.6, "center")
+        Theme.printTracked(self.notice.text:upper(), cx, 676, Theme.font("caps", 15), 1.6, "center")
     else
         Theme.setColor(Theme.colors.textMuted)
         local hint = self:anyTiers() and "Arrows choose   ·   Enter selects   ·   U  unlock   ·   Esc  camp"
             or "Arrows choose a tower   ·   Esc  camp"
-        Theme.print(hint, cx, 700, Theme.font("italic", 15), "center")
+        Theme.print(hint, cx, 676, Theme.font("italic", 15), "center")
     end
     if self:anyTiers() then
         Theme.setColor(Theme.colors.textMuted)
         Theme.print("Towers are built at rank I. In battle, select one and Upgrade it to any unlocked rank for gold.",
-            cx, 722, Theme.font("italic", 14), "center")
+            cx, 697, Theme.font("italic", 14), "center")
     end
 
     love.graphics.pop()

@@ -1,7 +1,7 @@
 -- Splash: the game title over the menu painting. Fades in from black,
 -- waits, fades out and switches to the main menu; any key or click skips.
 -- Shown at launch by main.lua love.load, which passes the screen to open next.
--- Laid out at 1024 x 768 (Theme.designTransform scales it to the window).
+-- Laid out at 1280 x 720 (Theme.designTransform scales it to the window).
 
 local SplashState = {}
 SplashState.__index = SplashState

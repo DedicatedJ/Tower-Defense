@@ -11,8 +11,21 @@
 -- Keys are the ids in data/levels.lua, data/heroes.lua, data/factions.lua,
 -- data/wares.lua and systems/enemy.lua (tests/story.lua checks them).
 --
--- Which screens show which line is not decided yet; nothing reads this file
--- until the owner confirms the placements.
+-- Owner fixes (2026-12-16): Power Core and Rift Sapper lines match what the
+-- code does; the young dragon stays "Dragon" (the bible's "Drake" is not
+-- used); champion world lines will be three per faction (DESIGN.md).
+--
+-- Where each line shows (owner, 2026-12-16):
+--   levels.before      the story card before a map's first attempt (states/story_card.lua)
+--   levels.after       the Victory scroll, under the facts line
+--   factions.select    Choose Your Allegiance (placement still open)
+--   factions.victory / defeat   the Victory or Defeat scroll, above the facts line
+--   heroes.question    Choose Your Champion, above the champion's story
+--   heroes.battle      a notice when a battle starts
+--   heroes.victory / defeat     the scroll, last line, left out when it repeats the faction's
+--   prestige.screen    under the Prestige title; prestige.confirm the confirm body
+--   quartermaster      greeting under the shop title, flavor under each ware's effect
+--   bestiary           data only until the bestiary screen is built
 
 local Story = {}
 
@@ -132,7 +145,7 @@ Story.prestige = {
 Story.quartermaster = {
     greeting = "Crowns of the old kingdom spend the same as ever. What do you need?",
     wares = {
-        power_core = "A heartstone from a Highcrown war engine. Towers built near it hit harder.",
+        power_core = "A heartstone from a Highcrown war engine. Every tower hits harder.",
         tower_crystal = "Ground from the same dawn-crystal as the Light Bringer's lens.",
         agility_shard = "A splinter of an old kingdom's clockwork, still ticking.",
         gold_potion = "The Quartermaster calls it an advance on your wages.",
@@ -164,7 +177,7 @@ Story.bestiary = {
     dragon = "The Elder Dragon's young. Its breath scorches a tower so it cannot fire.",
     -- The Unbound
     wraith = "What is left of a citizen of Highcrown: a shape you see only when a detector's light falls on it.",
-    rift_sapper = "A thing of the Rift that eats wards. It crawls to the nearest tower and gnaws until it goes dark.",
+    rift_sapper = "A thing of the Rift that eats wards. It crawls to a tower beside the road and gnaws until it goes dark.",
 }
 
 return Story

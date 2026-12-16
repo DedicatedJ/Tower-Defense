@@ -17,7 +17,7 @@ return function(T)
     local M = {}
     for _, n in ipairs({ "splash", "menu", "load_game", "onboarding", "faction_select", "hero_select", "hub",
         "level_select", "shop", "tower_upgrade", "prestige", "settings", "tutorial", "achievement", "credits",
-        "confirm", "game", "pause" }) do
+        "confirm", "game", "pause", "story_card" }) do
         M[require('states.' .. n)] = n
     end
     local function name() return M[getmetatable(Gamestate.current())] or "?" end
@@ -111,7 +111,19 @@ return function(T)
     route("  Settings: Escape", nil, function(s) s:keypressed("escape"); tick(30) end, "hub")
     route("Hub: Back", hub, function(s) s:goBack() end, "menu")
     route("Battlefield: Back", new("level_select", fac, "galahad"), function(s) s:goBack() end, "hub")
-    route("Battlefield: start", new("level_select", fac, "galahad"), function(s) s:startLevel() end, "game")
+    -- First attempt: the story card comes first; once seen, straight to battle
+    local function forgetStory()
+        local p = Save.getCurrentProfile()
+        if p then p.storySeen = nil end
+    end
+    route("Battlefield: start (first attempt)", function()
+        forgetStory(); return new("level_select", fac, "galahad")()
+    end, function(s) s:startLevel() end, "story_card")
+    route("  Story card: March", nil, function(s) s:keypressed("return") end, "game")
+    route("Battlefield: start (card seen)", new("level_select", fac, "galahad"), function(s) s:startLevel() end, "game")
+    route("Battlefield: start, Story card: Skip", function()
+        forgetStory(); return new("level_select", fac, "galahad")()
+    end, function(s) s:startLevel(); tick(); Gamestate.current():keypressed("escape") end, "game")
     route("Shop: Back", new("shop", fac, "galahad"), function(s) s:goBack() end, "hub")
     route("Tower Upgrades: Back", new("tower_upgrade", fac, "galahad"), function(s) s:goBack() end, "hub")
     route("Prestige: Back", new("prestige", fac, "galahad"), function(s) s:goBack() end, "hub")
@@ -160,7 +172,7 @@ return function(T)
     for _, p in ipairs({
         "World map (homeland node, faction roads 4 to 6, maps 7 to 15, Back to Hub)",
         "Boss fight (maps 3, 9, 12, 15: Victory, Defeat with Fight again or Hub, Continue resumes it)",
-        "Story card (first attempt only, Skip; also between World map and Battle)",
+        "Story card between World map and Battle (maps 7 and later)",
         "Map 6 Victory -> World map with map 7 highlighted",
         "Abandon on maps 7 and later -> World map",
     }) do

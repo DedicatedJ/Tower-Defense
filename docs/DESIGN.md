@@ -362,8 +362,22 @@ Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the
 - **Approved text (owner, 2026-12-16):** from the lore bible, as written, in `data/story.lua`: faction select lines,
   maps 1 to 3 cards and after lines, the six built champions' questions and lines, victory and defeat lines, prestige
   wording, Quartermaster flavor, and bestiary entries for the 13 home foes plus Wraith and Rift Sapper. Awaiting
-  review: maps 4 to 15, the six new Unbound entries, the biome boss tie-ins and Rowan's story. Which screen shows
-  each line is not decided yet. `tests/story.lua` checks ids and dashes.
+  review: maps 4 to 15, the six new Unbound entries, the biome boss tie-ins and Rowan's story. `tests/story.lua`
+  checks ids, dashes and the placements below.
+- **Fixes (owner, 2026-12-16):** Power Core's flavor says every tower hits harder; the Rift Sapper goes for a tower
+  beside the road; the young dragon stays "Dragon" (no "Drake"); champion world lines are three per faction (this
+  section wins over the bible's open question).
+- **Placements (owner, 2026-12-16):** the story card is its own screen (`states/story_card.lua`) between Choose a
+  Battlefield and the battle: map painting behind a parchment card, area, map name, the card text, Skip and March
+  (both start the battle; Esc skips). It counts as seen once shown, and a prestige does not show it again. The
+  Victory scroll carries the faction's line above the facts line, the map's after line below it, and the champion's
+  line last (left out when it repeats the faction's, as Galahad's "The dawn holds." does); Defeat carries the
+  faction's and the champion's lines. The champion's battle line is a notice when a battle starts; their question
+  sits above their story on Choose Your Champion. The prestige line sits under the Prestige title and the confirm
+  line is the confirm body (title kept). The Quartermaster's greeting sits under the shop title, each ware's flavor
+  under its effect. The bestiary is data only until its screen exists. Still open: the faction select line
+  (replace the card blurb, or add under it), and the bible's unique map 3 lines (Celestia, Morgana, Lyra), not
+  approved.
 
 ## 8. Towers
 

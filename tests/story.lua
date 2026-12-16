@@ -71,6 +71,43 @@ return function(T)
         check(Story.bestiary[id] ~= nil, "foe " .. id .. " has a bestiary entry")
     end
 
+    -- Placements (owner, 2026-12-16)
+    local Gamestate = require 'libs.hump.gamestate'
+    local Save = require 'systems.save'
+    local Selection = require 'utils.selection'
+    local StoryCard = require 'states.story_card'
+    local Results = require 'systems.battle_results'
+    Save.setCurrentSlot(1)
+    Save.updateFactionSelection("radiant")
+    Save.updateHeroSelection("galahad")
+    local p = Save.getCurrentProfile(); p.storySeen = nil
+    check(StoryCard.due("sunlit_meadows"), "story card due on the first attempt")
+    check(not StoryCard.due("training_grounds"), "no card for a map without story text")
+    Save.markStorySeen("sunlit_meadows")
+    check(not StoryCard.due("sunlit_meadows"), "story card not due once seen")
+
+    local function battle(faction, hero, level, victory)
+        local g = require('states.game').new()
+        g:setup(Selection.resolveFaction(faction), hero, level)
+        Gamestate.switch(g)
+        local said
+        for _, m in ipairs(g.errorMessages) do
+            if m.message:find(Story.heroes[hero].battle, 1, true) then said = m end
+        end
+        check(said ~= nil and said.kind == "info", hero .. ": battle line shown as a notice")
+        g:gameOver(victory)
+        Results.prepare(g)
+        return g.resultsData
+    end
+    local d = battle("radiant", "galahad", "sunlit_meadows", true)
+    check(d.factionLine == "The dawn holds.", "Radiant victory line")
+    check(d.afterLine == Story.levels.sunlit_meadows.after, "map after line on a win")
+    check(d.heroLine == nil, "Galahad's victory line left out: same as the Radiant line")
+    d = battle("shadow", "malachi", "haunted_forest", false)
+    check(d.factionLine == Story.factions.shadow.defeat, "Shadow defeat line")
+    check(d.afterLine == nil, "no after line on a defeat")
+    check(d.heroLine ~= nil and d.heroLine:find("So. Now I owe.", 1, true) ~= nil, "Malachi's defeat line on the scroll")
+
     -- No em dash or en dash anywhere (project rule)
     local bad = {}
     local function walk(t, path)

@@ -8,6 +8,7 @@ local Gamestate = require 'libs.hump.gamestate'
 local Theme = require 'systems.theme'
 local Fx = require 'systems.battle_fx'
 local Focus = require 'systems.focus'
+local Story = require 'data.story'
 
 local Results = {}
 
@@ -103,6 +104,19 @@ function Results.prepare(game)
     else
         d.line = "The keep fell at wave " .. game.wave .. " of " .. game.maxWaves .. "."
     end
+    -- Story lines (data/story.lua): the faction's line above the facts; on a
+    -- win the map's after line below them; the champion's line last, left
+    -- out when it says the same as the faction's
+    local fs = Story.factions[game.factionKey and game:factionKey() or ""]
+    d.factionLine = fs and (victory and fs.victory or fs.defeat) or nil
+    local ls = game.level and Story.levels[game.level.id]
+    d.afterLine = (victory and ls) and ls.after or nil
+    local hd = game.hero and game.hero.data
+    local hs = hd and Story.heroes[hd.id]
+    local said = hs and (victory and hs.victory or hs.defeat)
+    if said and said ~= d.factionLine then
+        d.heroLine = "\"" .. said .. "\" · " .. (hd.name or "")
+    end
     d.stars, d.earned, d.newBest, d.unsaved = result.stars or 0, result.earned or {}, result.newBest, result.unsaved
     local fmt = require('states.game').fmtTime
     if victory then
@@ -156,7 +170,16 @@ function Results.prepare(game)
     local y = 34
     d.eyebrowY = y; y = y + 18
     d.headY = y; y = y + 60
+    if d.factionLine then d.factionY = y - 4; y = y + Theme.pitch(28, 19) end
     d.lineY = y; y = y + Theme.pitch(26, 17)
+    if d.afterLine then
+        d.afterLines = Theme.wrap(d.afterLine, Theme.font("italic", 16), CW)
+        d.afterY = y; y = y + #d.afterLines * Theme.pitch(22, 16)
+    end
+    if d.heroLine then
+        d.heroLines = Theme.wrap(d.heroLine, Theme.font("italic", 16), CW)
+        d.heroY = y; y = y + #d.heroLines * Theme.pitch(22, 16)
+    end
     if victory then
         d.starsY = y + 20; y = y + 44
         d.rulesY = y; y = y + Theme.pitch(26, 15)
@@ -249,8 +272,19 @@ function Results.draw(game)
     Theme.printTracked(d.eyebrow, CX, top + d.eyebrowY, Theme.font("caps", 12), 3.6, "center")
     Theme.setColor(d.victory and Theme.hex("#7A5412") or Theme.hex("#8A2219"))
     Theme.print(d.headline, CX, top + d.headY, Theme.font("display", 46), "center")
+    if d.factionLine then
+        Theme.setColor(d.victory and Theme.hex("#7A5412") or Theme.hex("#8A2219"))
+        Theme.print(d.factionLine, CX, top + d.factionY, Theme.font("italic", 19), "center")
+    end
     Theme.setColor(Theme.colors.ink)
     Theme.print(d.line, CX, top + d.lineY, Theme.font("italic", 17), "center")
+    Theme.setColor(Theme.colors.inkMuted)
+    for i, line in ipairs(d.afterLines or {}) do
+        Theme.print(line, CX, top + d.afterY + (i - 1) * Theme.pitch(22, 16), Theme.font("italic", 16), "center")
+    end
+    for i, line in ipairs(d.heroLines or {}) do
+        Theme.print(line, CX, top + d.heroY + (i - 1) * Theme.pitch(22, 16), Theme.font("italic", 16), "center")
+    end
 
     -- Stars and the three rules
     if d.victory then

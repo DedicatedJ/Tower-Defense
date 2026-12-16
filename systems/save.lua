@@ -202,6 +202,21 @@ function Save.isLevelCompleted(levelId)
     return r ~= nil and (r.wins or 0) > 0
 end
 
+-- Story cards (data/story.lua) show once per map: the first attempt only.
+-- Kept through a prestige (systems/prestige.lua resets results, not this).
+function Save.storySeen(levelId)
+    local profile = Save.getCurrentProfile()
+    return profile ~= nil and profile.storySeen ~= nil and profile.storySeen[tostring(levelId)] == true
+end
+
+function Save.markStorySeen(levelId)
+    local profile = Save.getCurrentProfile()
+    if not profile or not levelId then return end
+    profile.storySeen = profile.storySeen or {}
+    profile.storySeen[tostring(levelId)] = true
+    Save.saveProfile(profile, currentSlot)
+end
+
 function Save.totalStars()
     local profile = Save.getCurrentProfile()
     local n = 0

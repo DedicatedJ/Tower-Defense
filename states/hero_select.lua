@@ -13,6 +13,7 @@ local HeroSelectState = {}
 HeroSelectState.__index = HeroSelectState
 
 local Gamestate = require 'libs.hump.gamestate'
+local Story = require 'data.story'
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
 local Heroes = require 'data.heroes'
@@ -107,6 +108,8 @@ function HeroSelectState:prepareText()
     local inner = RIGHT.width - 48
     local t = {
         desc = Theme.wrap(hero.description or "", Theme.font("italic", 17), inner),
+        -- the one question the campaign answers for them (data/story.lua)
+        question = Story.heroes[hero.id] and Theme.wrap(Story.heroes[hero.id].question, Theme.font("italic", 17), inner) or {},
         abilities = {},
     }
     local descFont = Theme.font("italic", 15)
@@ -318,6 +321,12 @@ function HeroSelectState:drawDetails()
 
     local y = r.y + 108
     local descFont = Theme.font("italic", 17)
+    Theme.setColor(Theme.colors.goldLight)
+    for i = 1, math.min(#t.question, 2) do
+        Theme.print(t.question[i], x, y, descFont)
+        y = y + 22
+    end
+    if #t.question > 0 then y = y + 4 end
     Theme.setColor(BODY)
     for i = 1, math.min(#t.desc, 3) do
         Theme.print(t.desc[i], x, y, descFont)

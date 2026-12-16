@@ -10,6 +10,7 @@ GameState.TOWER_PICK = 20      -- world px: a click this close picks a tower
 local Gamestate = require 'libs.hump.gamestate'
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
+local Story = require 'data.story'
 local Prefs = require 'systems.prefs'
 local Input = require 'systems.input'
 local Prestige = require 'systems.prestige'
@@ -198,6 +199,14 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts
                 self:showError(ware.name .. ": +" .. ware.use.gold .. " gold (" .. Treasury.stock(ware.id) .. " left)", "gold")
             end
         end
+    end
+
+    -- The champion's battle line (data/story.lua), as a notice
+    local hd = self.hero and self.hero.data
+    local said = hd and Story.heroes[hd.id]
+    if said and said.battle then
+        local n = self:showError((hd.name or "") .. ": \"" .. said.battle .. "\"", "info")
+        n.timer = 5
     end
 end
 

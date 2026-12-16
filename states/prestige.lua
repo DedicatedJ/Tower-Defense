@@ -7,6 +7,7 @@
 -- Rules live in systems/prestige.lua. Laid out at 1280 x 720.
 
 local Gamestate = require 'libs.hump.gamestate'
+local Story = require 'data.story'
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
 local Focus = require 'systems.focus'
@@ -18,8 +19,8 @@ local Treasury = require 'systems.treasury'
 local PrestigeState = {}
 PrestigeState.__index = PrestigeState
 
-local LEFT = { x = 104, y = 124, width = 360, height = 540 }
-local RIGHT = { x = 484, y = 124, width = 692, height = 540 }
+local LEFT = { x = 104, y = 134, width = 360, height = 530 }
+local RIGHT = { x = 484, y = 134, width = 692, height = 530 }
 local BODY = Theme.hex("#D6C4A4")
 
 function PrestigeState.new()
@@ -101,7 +102,7 @@ function PrestigeState:begin()
     Gamestate.push(require('states.confirm').new({
         eyebrow = "Rite of Renewal",
         title = "Begin Prestige " .. Theme.roman(nextLevel) .. "?",
-        body = "Your battlefields restart, to be won again against tougher foes.",
+        body = Story.prestige.confirm,
         facts = {
             { text = "Boon: " .. boon.name .. ", " .. boon.description:lower(), kind = "keep" },
             { text = "+" .. grant .. " crowns now", kind = "keep" },
@@ -290,6 +291,8 @@ function PrestigeState:draw()
     Theme.backButton(self.backRect, "Camp", Theme.hit(self.backRect, mx, my))
     local title = FactionArt.title(self.selectedFaction)
     Theme.header(Theme.DESIGN_W / 2, (title and (title .. " · ") or "") .. "Rite of Renewal", "Prestige")
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print(Story.prestige.screen, Theme.DESIGN_W / 2, 108, Theme.font("italic", 15), "center")
     Theme.crownPurse(self.crowns)
 
     self:drawLeft()

@@ -318,11 +318,20 @@ function LevelSelectState:startLevel()
         return false
     end
 
-    local gameState = require('states.game').new()
-    gameState:setup(self.selectedFaction, self.selectedHero, level.id, {
-        name = level.name, areaName = self:areaName(), index = level.index,
-    })
-    Gamestate.switch(gameState)
+    local info = { name = level.name, areaName = self:areaName(), index = level.index }
+    local faction, hero = self.selectedFaction, self.selectedHero
+    local function begin()
+        local gameState = require('states.game').new()
+        gameState:setup(faction, hero, level.id, info)
+        Gamestate.switch(gameState)
+    end
+    -- The story card comes first on a map's first attempt (states/story_card.lua)
+    local StoryCard = require('states.story_card')
+    if StoryCard.due(level.id) then
+        Gamestate.switch(StoryCard.new(level, info, begin))
+    else
+        begin()
+    end
     return true
 end
 

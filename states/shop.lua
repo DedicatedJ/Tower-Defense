@@ -12,6 +12,7 @@ ShopState.__index = ShopState
 local Gamestate = require 'libs.hump.gamestate'
 local Timer = require 'libs.hump.timer'
 local Error = require 'utils.error'
+local Story = require 'data.story'
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
 local Focus = require 'systems.focus'
@@ -19,7 +20,7 @@ local Sfx = require 'systems.sfx'
 local Treasury = require 'systems.treasury'
 local Wares = require 'data.wares'
 
-local GRID = { x = 136, y = 176, width = 1008, height = 404, columns = 3, spacing = 24, itemHeight = 380 }
+local GRID = { x = 136, y = 186, width = 1008, height = 394, columns = 3, spacing = 24, itemHeight = 380 }
 local CARD_FILL = { 30 / 255, 22 / 255, 16 / 255, 0.84 }
 local BODY = Theme.hex("#D6C4A4")
 
@@ -115,7 +116,7 @@ function ShopState:createUI()
     for i, category in ipairs(self.categories) do
         table.insert(self.tabs, {
             category = category,
-            x = startX + (i - 1) * (tabW + gap), y = 124, width = tabW, height = tabH,
+            x = startX + (i - 1) * (tabW + gap), y = 136, width = tabW, height = tabH,
         })
     end
 
@@ -133,6 +134,8 @@ function ShopState:createUI()
     local descFont = Theme.font("italic", 16)
     for _, item in ipairs(self.items) do
         item.descLines = Theme.wrap(item.description or "", descFont, self.itemGrid.itemWidth - 48)
+        local flavor = Story.quartermaster.wares[item.id]
+        item.flavorLines = flavor and Theme.wrap(flavor, Theme.font("italic", 14), self.itemGrid.itemWidth - 48) or nil
     end
 
     -- Update the item grid for the current category
@@ -476,16 +479,24 @@ function ShopState:drawCard(item, r, hover, buyHover)
     Theme.setColor(BODY)
     Theme.printLines(item.descLines or {}, cx, r.y + 168, descFont,
         { size = 16, pitch = 20, align = "center", maxLines = 3, room = 72, width = r.width - 40 })
+    -- The Quartermaster's flavor line under the effect (data/story.lua)
+    if item.flavorLines then
+        local fy = r.y + 168 + math.min(3, #(item.descLines or {})) * Theme.pitch(20, 16) + 6
+        Theme.setColor(Theme.colors.textMuted)
+        for i = 1, math.min(2, #item.flavorLines) do
+            Theme.print(item.flavorLines[i], cx, fy + (i - 1) * Theme.pitch(18, 14), Theme.font("italic", 14), "center")
+        end
+    end
 
     -- Price
-    Theme.divider(cx, r.y + 248, 90, { 0.83, 0.67, 0.31, 0.55 })
+    Theme.divider(cx, r.y + 262, 90, { 0.83, 0.67, 0.31, 0.55 })
     local costFont = Theme.font("caps", 20)
     local costText = tostring(item.cost)
     local w = 24 + costFont:getWidth(costText)
     local afford = self.resources >= item.cost
-    Theme.crown(cx - w / 2 + 9, r.y + 280, 9)
+    Theme.crown(cx - w / 2 + 9, r.y + 288, 9)
     Theme.setColor((item.owned or afford) and Theme.colors.goldPale or Theme.colors.danger)
-    Theme.print(costText, cx - w / 2 + 24, r.y + 280 - costFont:getHeight() / 2 - 1, costFont)
+    Theme.print(costText, cx - w / 2 + 24, r.y + 288 - costFont:getHeight() / 2 - 1, costFont)
 
     -- Buy / Owned / Can't afford
     local b = self:buyRect(r)
@@ -514,6 +525,8 @@ function ShopState:draw()
     Theme.backButton(self.backRect, "Camp", Theme.hit(self.backRect, mx, my))
     local title = FactionArt.title(self.selectedFaction)
     Theme.header(Theme.DESIGN_W / 2, (title and (title .. " · ") or "") .. "Merchant", "The Quartermaster")
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print(Story.quartermaster.greeting, Theme.DESIGN_W / 2, 108, Theme.font("italic", 15), "center")
     Theme.crownPurse(self.resources)
 
     -- Category tabs

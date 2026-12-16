@@ -354,41 +354,84 @@ return function(T)
     end
 
 
-    -- Greedy bot: builds on the cells that cover the most road, never upgrades,
-    -- never uses the champion; calls every wave. Same bot for old and new code.
+    -- Balance bot: builds greedily, never upgrades, posts the champion on the
+    -- road and casts whenever it can; calls each wave as soon as the last
+    -- one is over (no early-call gold).
+    --
+    -- Where it builds: the free cell whose tower reach covers the most foe
+    -- health-seconds still to come. Every foe of the remaining waves adds its
+    -- health / speed (time spent per cell) to each cell it will cross:
+    -- walkers to the road cells from their entrance, flyers to their straight
+    -- line from the entrance to the keep (one sample per cell of length).
+    -- Flyers count double: the champion never holds them, so towers alone
+    -- must kill them (tried 1, 1.5, 2 and 3: 1 leaks 12 flyers over the 9
+    -- maps, 2 leaks 1). Only the remaining waves count, as a player who
+    -- knows the map plans for them; nearer horizons (2 or 4 waves) leaked more.
+    -- Maps without flyers put nothing on the flight line.
+    local BOT_AIR_WEIGHT = 2
+    local function botPlan(g, levelId, from)
+      local Enemy = require 'systems.enemy'
+      local Waves = require 'data.waves'
+      local spawns = g.spawns or { { x = g.startX, y = g.startY } }
+      local ground, air = {}, {}
+      for i = 1, #spawns do ground[i], air[i] = 0, 0 end
+      local turn = 0
+      for w = 1, g.maxWaves do
+        local step = 1 + require('states.game').WAVE_HP_STEP * math.max(0, w - 1)
+        for _, e in ipairs(Waves.queue(levelId, w)) do
+          local def = Enemy.types[e.t]
+          local lane = e.l
+          if not lane then turn = turn % #spawns + 1; lane = turn end -- as GameState:spawnEnemy
+          if def and w >= from then
+            local hs = def.health * step / math.max(1, def.speed)
+            if def.flying then air[lane] = air[lane] + hs else ground[lane] = ground[lane] + hs end
+          end
+        end
+      end
+      local samples, totalAir, total = {}, 0, 0
+      for i, sp in ipairs(spawns) do
+        local path = Enemy.findPath(sp.x, sp.y, g.endX, g.endY)
+        for _, c in ipairs(path) do
+          if ground[i] > 0 then samples[#samples + 1] = { x = c.x, y = c.y, w = ground[i] } end
+        end
+        if air[i] > 0 then
+          local len = math.sqrt((g.endX - sp.x) ^ 2 + (g.endY - sp.y) ^ 2)
+          local n = math.max(1, math.ceil(len))
+          for k = 0, n do
+            local f = k / n
+            samples[#samples + 1] = { x = sp.x + (g.endX - sp.x) * f, y = sp.y + (g.endY - sp.y) * f, w = air[i] * BOT_AIR_WEIGHT * len / (n + 1) }
+          end
+        end
+        totalAir, total = totalAir + air[i], total + air[i] + ground[i]
+      end
+      return samples, total > 0 and totalAir / total or 0
+    end
 
-    -- Greedy bot: builds on the cells that cover the most road, never upgrades,
-    -- never uses the champion; calls every wave. Same bot for old and new code.
     local function play()
       setup()
       local Enemy = require 'systems.enemy'
       local Levels = require 'data.levels'
       local Save = require 'systems.save'
       local Selection = require 'utils.selection'
+      local Game = require 'states.game'
       local heroes = { radiant = "galahad", shadow = "malachi", twilight = "zephyr" }
+      local totals = {}
       for _, fac in ipairs({ "radiant", "shadow", "twilight" }) do
         Save.updateFactionSelection(fac); Save.updateHeroSelection(heroes[fac])
         for _, lv in ipairs(Levels.list(fac)) do
          do
-          local game = require('states.game').new()
+          local game = Game.new()
           game:setup(Selection.resolveFaction(fac), heroes[fac], lv.id)
           Gamestate.switch(game)
           g = game
-          -- champion: stands at the road cell nearest the keep side middle, fights, casts when it can
-          -- road cells from every entrance
-          local road = {}
-          for _, sp in ipairs(g.spawns or { { x = g.startX, y = g.startY } }) do
-            for _, c in ipairs(Enemy.findPath(sp.x, sp.y, g.endX, g.endY)) do road[#road + 1] = c end
+          -- The plan for the waves still to come, rebuilt when a wave starts
+          local plan, planFrom
+          local function road()
+            local from = g.wave + (g.waveInProgress and 0 or 1)
+            if planFrom ~= from then plan = botPlan(g, lv.id, from); planFrom = from end
+            return plan
           end
-          -- a player sees the dragon flight line and covers it too
-          do
-            for _, sp in ipairs(g.spawns or { { x = g.startX, y = g.startY } }) do
-              for k = 0, 20 do
-                local f = k / 20
-                road[#road + 1] = { x = sp.x + (g.endX - sp.x) * f, y = sp.y + (g.endY - sp.y) * f }
-              end
-            end
-          end
+          local _, airAll = botPlan(g, lv.id, 1)
           local ids = {}
           for id, t in pairs(g.towerData) do ids[#ids + 1] = { id = id, cost = t.cost, range = t.range } end
           table.sort(ids, function(a, b) return a.cost < b.cost end)
@@ -406,9 +449,9 @@ return function(T)
                 if g:canPlaceTower(x, y) then
                   local cx, cy = (x - 0.5) * g.tileSize, (y - 0.5) * g.tileSize
                   local n = 0
-                  for _, c in ipairs(road) do
+                  for _, c in ipairs(road()) do
                     local rx, ry = (c.x - 0.5) * g.tileSize, (c.y - 0.5) * g.tileSize
-                    if (rx - cx) ^ 2 + (ry - cy) ^ 2 <= pick.range ^ 2 then n = n + 1 end
+                    if (rx - cx) ^ 2 + (ry - cy) ^ 2 <= pick.range ^ 2 then n = n + c.w end
                   end
                   if not bestN or n > bestN then best, bestN = { x, y }, n end
                 end
@@ -417,10 +460,14 @@ return function(T)
               g:placeTower(best[1], best[2], pick.id)
             end
           end
-          -- champion post: the road cell covered by the most towers' worth of road (mid-road)
-          if g.hero and #road > 0 then
-            local c = road[math.floor(#road * 0.6)] or road[1]
-            g.hero:moveTo((c.x - 0.5) * g.tileSize, (c.y - 0.5) * g.tileSize)
+          -- champion post: the road cell 10 cells before the keep on the
+          -- first entrance's road (on every map with two entrances this
+          -- stretch is shared, so the champion meets walkers from both)
+          if g.hero then
+            local sp = (g.spawns or { { x = g.startX, y = g.startY } })[1]
+            local path = Enemy.findPath(sp.x, sp.y, g.endX, g.endY)
+            local c = path[math.max(1, #path - 10)]
+            if c then g.hero:moveTo((c.x - 0.5) * g.tileSize, (c.y - 0.5) * g.tileSize) end
           end
           local guard = 0
           while not g.isGameOver and guard < 60 * 60 * 40 do
@@ -431,6 +478,12 @@ return function(T)
             end
             g:simulate(1 / 60); guard = guard + 1
           end
+          -- Time at normal speed: what the bot played (it calls each wave at
+          -- once), and with the 12 s auto-call wait before every wave after
+          -- the first, as a player who never calls early sees it
+          local secs = guard / 60
+          local waited = secs + Game.AUTO_CALL_DELAY * math.max(0, g.wave - 1)
+          local function mmss(t) return string.format("%d:%02d", math.floor(t / 60), math.floor(t % 60)) end
           local lk = {}
           for t, n in pairs(g.stats.leaks or {}) do lk[#lk + 1] = t .. "=" .. n end
           table.sort(lk)
@@ -438,14 +491,26 @@ return function(T)
           for t, waves in pairs(g.stats.leakWaves or {}) do for w, n in pairs(waves) do lw[#lw + 1] = t .. "@" .. w .. "x" .. n end end
           table.sort(lw)
           print("LEAKS " .. lv.id .. " " .. table.concat(lk, " ") .. " | " .. table.concat(lw, " "))
+          local flyLeaks = 0
+          for t, n in pairs(g.stats.leaks or {}) do if Enemy.types[t] and Enemy.types[t].flying then flyLeaks = flyLeaks + n end end
           print(string.format("PLAY %-8s %-18s %-7s wave %2d/%2d lives %2d towers %2d raised %3d scorched %3d",
             fac, lv.id, g.victory and "WIN" or (g.isGameOver and "LOSS" or "TIMEOUT"), g.wave, g.maxWaves, g.lives, #g.towers,
             g.stats.raised or 0, g.stats.scorched or 0))
+          print(string.format("TIME %-18s played %s, with auto-call waits %s  air %2.0f%% of foe health-seconds, flyers leaked %d",
+            lv.id, mmss(secs), mmss(waited), airAll * 100, flyLeaks))
+          totals[#totals + 1] = { id = lv.id, secs = secs, waited = waited }
           check(g.victory, "bot wins " .. fac .. " " .. lv.id)
           if g.hero then print(string.format("HERO %-18s falls %d level %d xp %d kills %d", lv.id, g.hero.falls or 0, g.hero.level or 1, g.hero.xpGained or 0, g.hero.kills or 0)) end
          end
         end
       end
+      -- Battle lengths, longest first
+      table.sort(totals, function(a, b) return a.waited > b.waited end)
+      local parts = {}
+      for _, t in ipairs(totals) do
+        parts[#parts + 1] = string.format("%s %d:%02d", t.id, math.floor(t.waited / 60), math.floor(t.waited % 60))
+      end
+      print("LENGTHS with auto-call waits, normal speed: " .. table.concat(parts, ", "))
     end
 
     local function run()

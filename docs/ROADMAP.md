@@ -55,7 +55,24 @@ Done so far: batch A and B foe sheets (Banshee, Goblin, Shaman, Troll, Wisp, Gol
 | Earlier work | Done: hand-written waves for all 12 levels (`data/waves.lua`); targeting priority; the healer, shieldbearer, warded, swarm and splitter archetypes; batch A and batch B foes with painted walk sheets; every homeland uses only its own invaders |
 | 1 | Done: audit, ports (af55278, 75b134d, abe7a92, 3709737), PRs closed, branches kept |
 | 2 | Done: this file, `docs/DESIGN.md`, rosters and the 8 campaign checks |
-| 3 | Next |
-| 4 to 14 | Not started |
+| 3 | Done: the bot weighs every cell by the foe health-seconds still to come, flyers on their straight line counted double; champion posted 10 road cells before the keep. Flyers leaked over the 9 maps: 6 before, 1 after. Measured lengths below |
+| 4 | Next |
+| 5 to 14 | Not started |
+
+Measured battle lengths (balance bot, normal speed, with the 12 s auto-call wait before each wave after the first; the bot never upgrades, so a player may be faster):
+
+| Map | Waves | Played | With waits |
+|---|---|---|---|
+| Celestial Citadel | 14 | 21:05 | 23:41 |
+| Nexus of Balance | 15 | 13:53 | 16:41 |
+| Necropolis | 15 | 11:06 | 13:54 |
+| Ethereal Ruins | 12 | 10:44 | 12:56 |
+| Crystal Spires | 12 | 8:27 | 10:39 |
+| Obsidian Caves | 12 | 7:50 | 10:02 |
+| Misty Borderlands | 10 | 7:37 | 9:25 |
+| Haunted Forest | 10 | 7:16 | 9:04 |
+| Sunlit Meadows | 10 | 6:21 | 8:09 |
+
+Celestial Citadel is the outlier: its necromancers raise 180 skeletons in the bot's run, which stretches the late waves.
 
 Open items from the owner: credit names; the questions for step 5 when it starts.

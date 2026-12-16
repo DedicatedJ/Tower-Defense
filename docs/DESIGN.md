@@ -53,8 +53,9 @@ The biome names are working names.
 | Waves | 10 | 12 | 13 | 14 | 15 | 15 | 16 | 16 | 15 | 17 | 17 | 16 | 18 | 18 | 16 |
 
 The three existing map 3s (Celestial Citadel 14, Necropolis 15, Nexus of Balance 15) drop to 13. Battle length is fine
-as it is: a 15-wave map takes up to about 21 to 23 minutes at normal speed (an upper bound; the balance bot will measure
-real times). Pause, mid-battle save and autosave cover long maps.
+as it is: a 15-wave map takes up to about 21 to 23 minutes at normal speed (an upper bound). Measured by the balance bot
+(roadmap step 3): the 15-wave maps take 14 to 17 minutes with auto-call waits; Celestial Citadel (14 waves) takes about
+24, because its necromancers raise skeletons. Pause, mid-battle save and autosave cover long maps.
 
 ### Data checks
 

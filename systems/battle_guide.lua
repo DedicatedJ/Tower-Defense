@@ -311,6 +311,7 @@ function Guide:layout()
     end
     if g.dropShown then avoid[#avoid + 1] = ui.drop end
     if ui.card then avoid[#avoid + 1] = ui.card end
+    if g:infoTowerId() then avoid[#avoid + 1] = ui.info end
     -- The spawn marker and its "They come from here" label
     local first = g.spawns and g.spawns[1]
     if first then

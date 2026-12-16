@@ -1,0 +1,170 @@
+-- Story text (docs/DESIGN.md section 7). Only text the owner approved goes
+-- here, copied as written from the lore bible (approved 2026-12-16):
+-- faction select lines, maps 1 to 3 cards and after lines, the questions and
+-- lines of the six built champions, victory and defeat lines, prestige
+-- wording, Quartermaster flavor and the bestiary entries for the 13 home foes
+-- plus Wraith and Rift Sapper.
+--
+-- Not here until approved: maps 4 to 15, the six new Unbound entries, the
+-- biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
+--
+-- Keys are the ids in data/levels.lua, data/heroes.lua, data/factions.lua,
+-- data/wares.lua and systems/enemy.lua (tests/story.lua checks them).
+--
+-- Which screens show which line is not decided yet; nothing reads this file
+-- until the owner confirms the placements.
+
+local Story = {}
+
+-- before: the card before the battle; after: the one line after it
+Story.levels = {
+    -- Radiant
+    sunlit_meadows = {
+        before = "The dead are walking out of the barrows toward the Dawn Keep. Hold the meadow road.",
+        after = "The barrows are empty. They should not be.",
+    },
+    crystal_spires = {
+        before = "Two columns of the dead come from the west, and they know the old roads. They meet below the spires.",
+        after = "Among the fallen lies a knight in Citadel colors, buried last spring.",
+    },
+    celestial_citadel = {
+        before = "Something huge is climbing out of the catacombs beneath the Citadel. Every bell in the city is ringing.",
+        after = "The Colossus is still. The Rift that woke it is not. North, toward the old kingdom.",
+    },
+    -- Shadow
+    haunted_forest = {
+        before = "Iron drums in the forest: the Warband has turned its spears inward. Hold the trail.",
+        after = "Their banners still carry our covenant's mark, cut through.",
+    },
+    obsidian_caves = {
+        before = "The Warband pushes through the caves, where there is little room to build and less gold. Spend carefully.",
+        after = "A dying goblin said one word in the dark: \"Free.\"",
+    },
+    necropolis = {
+        before = "Warlord Grimtusk marches on the Necropolis, portal to portal around the chasm. The dead here are tougher, and so is he.",
+        after = "Grimtusk has fallen, and the covenant is gone for good. North, to whatever broke it.",
+    },
+    -- Twilight
+    misty_borderlands = {
+        before = "The wisps are leading the wild out of the fog toward the keep. They used to lead travelers home.",
+        after = "The fog is full of silence where songs should be.",
+    },
+    ethereal_ruins = {
+        before = "Stone guardians wake in the ruins and walk. They are ours: we made them to keep these roads.",
+        after = "We sang to a golem to calm it. It did not hear.",
+    },
+    nexus_of_balance = {
+        before = "The Elder Dragon comes down on the Nexus, where the Radiant and Shadow roads meet. It has not left its mountain in a hundred years.",
+        after = "Its last sound was almost a song. North, to find who stole it.",
+    },
+}
+
+-- select: the line on Choose Your Allegiance
+Story.factions = {
+    radiant = {
+        select = "Keepers of the dawn. Their vows hold the line; their dead are rising against them.",
+        victory = "The dawn holds.",
+        defeat = "The light gutters. It is not out.",
+    },
+    shadow = {
+        select = "Keepers of endings. Their covenants bound an army; that army has broken free.",
+        victory = "The debt is paid.",
+        defeat = "The ending came early. Rewrite it.",
+    },
+    twilight = {
+        select = "Keepers of the balance. Their songs calmed the wild; the wild has gone silent and savage.",
+        victory = "The balance holds.",
+        defeat = "The song breaks. Begin again.",
+    },
+}
+
+-- World maps (7 and later): no world map is built yet
+Story.world = {
+    victory = "The line holds.",
+    defeat = "The line breaks. Hold it again.",
+}
+
+-- question: the one the campaign answers for them
+Story.heroes = {
+    galahad = {
+        question = "Is a vow to a place, or to the people it shelters?",
+        battle = "Stand behind me. That is what I am for.",
+        victory = "The dawn holds.",
+        defeat = "I have failed the gate. I will not fail it twice.",
+    },
+    celestia = {
+        question = "How do you honor the dead when the dead come for you?",
+        battle = "Be at rest.",
+        victory = "I remember you. Sleep.",
+        defeat = "Not yet. Light, not yet.",
+    },
+    malachi = {
+        question = "When does collecting what is owed become simple hunger?",
+        battle = "Your debt is due.",
+        victory = "Paid in full.",
+        defeat = "So. Now I owe.",
+    },
+    morgana = {
+        question = "Was the covenant a promise or a chain?",
+        battle = "Be still.",
+        victory = "Bound, and done.",
+        defeat = "The knot slips. Tie it tighter.",
+    },
+    zephyr = {
+        question = "What does keeping a secret cost the people you kept it from?",
+        battle = "Come on, then. Catch me.",
+        victory = "Still standing. Told you.",
+        defeat = "Too slow. Again.",
+    },
+    lyra = {
+        question = "Can a song hold back silence, or only fill it for a while?",
+        battle = "Listen.",
+        victory = "There. Hear it?",
+        defeat = "The song breaks. Breathe, and begin again.",
+    },
+}
+
+Story.prestige = {
+    screen = "The Rift stirs again. Begin a new chronicle, stronger than the last.",
+    confirm = "Start a new chronicle? Your battlefields reset. Your champions remember.",
+}
+
+Story.quartermaster = {
+    greeting = "Crowns of the old kingdom spend the same as ever. What do you need?",
+    wares = {
+        power_core = "A heartstone from a Highcrown war engine. Towers built near it hit harder.",
+        tower_crystal = "Ground from the same dawn-crystal as the Light Bringer's lens.",
+        agility_shard = "A splinter of an old kingdom's clockwork, still ticking.",
+        gold_potion = "The Quartermaster calls it an advance on your wages.",
+        repair_kit = "Mortar, ward-chalk and a prayer. Mends a cracked ward.",
+        freeze_potion = "Bottled Frostmarch air. Do not open indoors.",
+        heroic_sword = "Forged from the blade of a knight who held a gate alone.",
+        sage_amulet = "Worn by the last king's advisors, who warned him and were not heard.",
+        swiftness_boots = "Courier boots from the old roads of Eldreth.",
+    },
+}
+
+-- Keyed by foe type in systems/enemy.lua; the power lines stay the code's
+Story.bestiary = {
+    -- The Restless Dead
+    zombie = "The honored dead of the Dawnreach, pulled from their rest. They walk the road they were carried down.",
+    skeleton = "The long dead, light and quick, with nothing left to slow them but bone.",
+    necromancer = "A Rift-touched grave-tender who thinks it is bringing the dead home. Kill it before the road fills.",
+    banshee = "A mourner who never stopped grieving. Her wail drifts straight over the walls to the keep, and spells slide off her sorrow.",
+    -- The Iron Warband
+    orc = "The covenant's old soldiers, in the iron the Shadow paid for. Wound one and it remembers every year of service.",
+    goblin = "The Warband's camp-runners, fast and spiteful, first through any gap.",
+    shaman = "Keeper of the Warband's war songs. Every few breaths it mends the soldiers around it. Focus it first.",
+    troll = "The Warband's living gate, behind a shield of riveted cart iron. Fast-firing towers wear it down.",
+    -- The Feral Wilds
+    wisp = "Lights of the Veilwood that used to guide lost travelers home. Now they lead the wild to the keep, in great numbers.",
+    golem = "One of the Veilwood's ancient stone guardians, its song gone silent. Break it and it walks on in pieces.",
+    shard = "A fragment of a fallen golem, still marching on habit.",
+    harpy = "Cliff-dwellers that nested above the Ethereal Ruins, now screaming over the walls.",
+    dragon = "The Elder Dragon's young. Its breath scorches a tower so it cannot fire.",
+    -- The Unbound
+    wraith = "What is left of a citizen of Highcrown: a shape you see only when a detector's light falls on it.",
+    rift_sapper = "A thing of the Rift that eats wards. It crawls to the nearest tower and gnaws until it goes dark.",
+}
+
+return Story

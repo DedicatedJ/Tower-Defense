@@ -1,0 +1,87 @@
+-- story: data/story.lua matches the game's ids and the project text rules.
+-- Every home map has its card and after line, every built champion, faction
+-- and ware has its lines, every foe type has a bestiary entry, and no line
+-- holds an em dash or en dash.
+-- Run with: love . --test story
+return function(T)
+    local check = T.check
+    local Story = require 'data.story'
+    local Levels = require 'data.levels'
+    local Heroes = require 'data.heroes'
+    local Factions = require 'data.factions'
+    local Wares = require 'data.wares'
+    local Enemy = require 'systems.enemy'
+    Enemy.init()
+
+    local function said(s) return type(s) == "string" and s:match("%S") ~= nil end
+
+    -- Levels: every key is a real level; every home map (1 to 3) has both
+    for id, text in pairs(Story.levels) do
+        check(Levels.get(id) ~= nil, "story level " .. id .. " is in data/levels.lua")
+        check(said(text.before) and said(text.after), "story level " .. id .. " has a card and an after line")
+    end
+    local home = 0
+    for _, level in ipairs(Levels.all()) do
+        local f = level.faction
+        if f == "radiant" or f == "shadow" or f == "twilight" then
+            home = home + 1
+            check(Story.levels[level.id] ~= nil, "home map " .. level.id .. " has story text")
+        end
+    end
+    check(home == 9, "nine home maps (" .. home .. ")")
+
+    -- Factions
+    for id, text in pairs(Story.factions) do
+        check(Factions[id] ~= nil, "story faction " .. id .. " is in data/factions.lua")
+        check(said(text.select) and said(text.victory) and said(text.defeat),
+            "story faction " .. id .. " has select, victory and defeat lines")
+    end
+    for _, id in ipairs({ "radiant", "shadow", "twilight" }) do
+        check(Story.factions[id] ~= nil, "faction " .. id .. " has story lines")
+    end
+    check(said(Story.world.victory) and said(Story.world.defeat), "world victory and defeat lines")
+
+    -- Champions: every key built, every built champion written
+    local built = {}
+    for _, h in ipairs(Heroes.list) do built[h.id] = true end
+    for id, text in pairs(Story.heroes) do
+        check(built[id], "story champion " .. id .. " is in data/heroes.lua")
+        check(said(text.question) and said(text.battle) and said(text.victory) and said(text.defeat),
+            "story champion " .. id .. " has question, battle, victory and defeat lines")
+    end
+    for id in pairs(built) do
+        check(Story.heroes[id] ~= nil, "champion " .. id .. " has story lines")
+    end
+
+    -- Prestige and Quartermaster
+    check(said(Story.prestige.screen) and said(Story.prestige.confirm), "prestige lines")
+    check(said(Story.quartermaster.greeting), "Quartermaster greeting")
+    for id, line in pairs(Story.quartermaster.wares) do
+        check(Wares.get(id) ~= nil and said(line), "ware flavor " .. id .. " is a real ware")
+    end
+    for _, w in ipairs(Wares.list) do
+        check(Story.quartermaster.wares[w.id] ~= nil, "ware " .. w.id .. " has flavor")
+    end
+
+    -- Bestiary: every key a foe type, every foe type written
+    for id, line in pairs(Story.bestiary) do
+        check(Enemy.types[id] ~= nil and said(line), "bestiary " .. id .. " is a foe type")
+    end
+    for id in pairs(Enemy.types) do
+        check(Story.bestiary[id] ~= nil, "foe " .. id .. " has a bestiary entry")
+    end
+
+    -- No em dash or en dash anywhere (project rule)
+    local bad = {}
+    local function walk(t, path)
+        for k, v in pairs(t) do
+            local p = path .. "." .. tostring(k)
+            if type(v) == "table" then walk(v, p)
+            elseif type(v) == "string" and (v:find("\226\128\148", 1, true) or v:find("\226\128\147", 1, true)) then
+                bad[#bad + 1] = p
+            end
+        end
+    end
+    walk(Story, "story")
+    check(#bad == 0, "no em or en dash in story text " .. table.concat(bad, ", "))
+end

@@ -46,6 +46,7 @@ Run.RUNS = {
     { "unbound", "unbound" },
     { "road_walk", "road_walk" },
     { "flow", "flow" },
+    { "story", "story" },
 }
 -- Only when named
 Run.EXTRA = {

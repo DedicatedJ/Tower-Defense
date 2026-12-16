@@ -356,6 +356,11 @@ Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the
 - **Champion text** is written per role: three versions per faction (one each for tank, damage and support), plus the
   shared world text. Keep it short.
 - **On hold:** whether Shadow is the hero of its own story or a path that wrestles with what it is.
+- **Approved text (owner, 2026-12-16):** from the lore bible, as written, in `data/story.lua`: faction select lines,
+  maps 1 to 3 cards and after lines, the six built champions' questions and lines, victory and defeat lines, prestige
+  wording, Quartermaster flavor, and bestiary entries for the 13 home foes plus Wraith and Rift Sapper. Awaiting
+  review: maps 4 to 15, the six new Unbound entries, the biome boss tie-ins and Rowan's story. Which screen shows
+  each line is not decided yet. `tests/story.lua` checks ids and dashes.
 
 ## 8. Towers
 

@@ -123,9 +123,23 @@ tools/test.sh
 - `--windows --fetch-love` also writes `dist/TowerDefense-win64.zip`: LÖVE 11.5's `love.exe` with the game fused on, its DLLs and license. `--love-dir <folder>` uses a LÖVE folder you already have instead of downloading.
 - Browser build: `python3 tools/web/build.py . <outdir>` (see the header of that script).
 
-## Continuous integration
+## Local check (no hosted CI)
 
-`.github/workflows/tests.yml` runs `tools/test.sh` on every push and pull request (Ubuntu 24.04, LÖVE 11.5, xvfb). The balance bot is a manual job: Actions > Tests > Run workflow, with balance on.
+This project has no hosted CI. Every check runs on your machine with `tools/check.sh`:
+
+```bash
+sudo dnf install love xorg-x11-server-Xvfb lua python3
+```
+
+```bash
+git config core.hooksPath .githooks
+```
+
+- The second command, once per clone, turns on `.githooks/pre-push`: every `git push` runs the check on the tip commit of each pushed branch and stops the push if it fails.
+- `tools/check.sh [commit]` checks HEAD or the given commit in a throwaway clean worktree (uncommitted files never count). Stages: worktree, env (LÖVE must be 11.5), lint (`luac -p` on every Lua file), dash (no em or en dash in owned text files; `Tower Defense assets/`, `libs/`, `fonts/licenses/` and license files are skipped), tests (`tools/test.sh`), build (`tools/build/build.py --verify` and the browser build).
+- `tools/check.sh --balance` adds the bot playthrough of every battlefield (several minutes).
+- The last line is `CHECK PASSED <sha>` or `CHECK FAILED at <stage>`.
+- Pull requests from others are not tested automatically: run the check on their branch before merging.
 
 ## License
 

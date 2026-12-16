@@ -273,4 +273,4 @@ shown to the owner before any batch is painted. The art budget is in `docs/ROADM
 
 - **License:** none chosen yet; the README says so.
 - **Credits:** the names are still to come from the owner.
-- **Releases:** `tools/build/build.py` (desktop) and `tools/web/build.py` (browser). CI runs the tests on every push.
+- **Releases:** `tools/build/build.py` (desktop) and `tools/web/build.py` (browser). No hosted CI: `tools/check.sh` runs lint, tests and both builds, and `.githooks/pre-push` runs it before every push.

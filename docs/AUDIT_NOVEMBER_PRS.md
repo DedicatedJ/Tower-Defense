@@ -41,7 +41,7 @@ Commits were judged by behavior: a commit counts as done only if the same rule o
 | 19 | d8525e4 | First-time hints | Superseded | `systems/battle_guide.lua` guided first battle, `states/onboarding.lua` |
 | 20 | 0d61846 | Restore CRLF in game.lua | Superseded | `states/game.lua` is LF here |
 | 21 | 8ef068e | README matches the game | Ported (75b134d) | MIT claim removed (no license chosen); credits placeholders left as the owner asked |
-| 22 | 9ad9f16 | Tests on GitHub Actions | Ported (af55278) | `.github/workflows/tests.yml`; balance bot as a manual job |
+| 22 | 9ad9f16 | Tests on GitHub Actions | Ported (af55278) | `.github/workflows/tests.yml`; balance bot as a manual job. Removed 2026-12-16 (no hosted CI): replaced by `tools/check.sh` and `.githooks/pre-push` |
 | 23 | 7ef2bfa | Release build script | Ported (75b134d) | `tools/build/build.py` (.love, Windows zip, `--verify`) |
 | 24 | 77365c3 | .gitattributes LF for scripts | Ported (af55278) | `.gitattributes` |
 | 25 | 2ea5911 | save.lua shadows gameState | Superseded | `systems/save.lua` rewritten (44d1d8d) |

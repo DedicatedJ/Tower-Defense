@@ -3,7 +3,7 @@
 #   tools/test.sh               every suite
 #   tools/test.sh guide foes    only those
 #   tools/test.sh balance       bot playthrough of every field
-# Without a display (CI, SSH) it uses xvfb-run and silences audio.
+# Without a display (SSH, a headless box) it uses xvfb-run and silences audio.
 # Exit code 0 when every check passes.
 set -euo pipefail
 cd "$(dirname "$0")/.."

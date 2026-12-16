@@ -1,3 +1,5 @@
-# Shell scripts must keep LF line endings: bash (CI, Linux) cannot run a
-# script with CRLF endings, whatever the checkout settings on Windows.
+# Shell scripts and git hooks must keep LF line endings: bash (Linux, the
+# pre-push hook) cannot run a script with CRLF endings, whatever the
+# checkout settings on Windows.
 *.sh text eol=lf
+.githooks/* text eol=lf

@@ -18,7 +18,7 @@ section 1, `data/campaign.lua`, `tests/campaign.lua`.
 
 | # | Step | Size | Depends on | Contents |
 |---|---|---|---|---|
-| 1 | November PR audit | S | none | `docs/AUDIT_NOVEMBER_PRS.md`; ports (CI, release build, art tools, screen and sound tests); PRs #2 to #4 closed |
+| 1 | November PR audit | S | none | `docs/AUDIT_NOVEMBER_PRS.md`; ports (CI, removed 2026-12-16 for the local `tools/check.sh`; release build, art tools, screen and sound tests); PRs #2 to #4 closed |
 | 2 | Design docs and campaign checks | S | 1 | `docs/DESIGN.md`, this file, `data/campaign.lua` (rosters, rules), `tests/campaign.lua` |
 | 3 | Balance bot learns flying lines | S to M | none | The bot covers straight flying lines, and prints the real time per map |
 | 4 | Batch C: the first Unbound | M | 3 | Wraith (stealth), Rift Sapper (sapper), detection on Light Bringer, Soul Harvester and Balance Keeper. Walk sheets (about 5 credits) |

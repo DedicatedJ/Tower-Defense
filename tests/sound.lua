@@ -1,7 +1,7 @@
 -- sound: the cue caps in systems/sfx.lua. Shots and kills are capped so a
 -- full field of towers does not turn into noise. Stand-in voices that
 -- report "still playing" (or "finished") make the check independent of the
--- audio device: a null or dummy driver, as in CI, ends every sound at once.
+-- audio device: a null or dummy driver, as under xvfb in tools/check.sh, ends every sound at once.
 -- Run with: love . --test sound
 return function(T)
     local check = T.check

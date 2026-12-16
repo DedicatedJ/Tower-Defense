@@ -24,7 +24,7 @@ A.settings = {
     -- Banana Pro next is a guess (it takes image references), not tested.
     map   = { model = "GPT Image 2.6; if it moves the road again, try Nano Banana Pro", aspect = "4:3", background = "opaque",
               draft = "quality low, 1K", final = "quality high, 2K (4K if offered)" },
-    backdrop = { model = "GPT Image 2.6 or Nano Banana Pro", aspect = "4:3", background = "opaque",
+    backdrop = { model = "GPT Image 2.6 or Nano Banana Pro", aspect = "16:9", background = "opaque",
               draft = "quality low, 1K", final = "quality high, 2K" },
     thumb = { model = "GPT Image 2.6", aspect = "4:3", background = "opaque",
               draft = "quality low, 1K", final = "quality medium, 1K" },

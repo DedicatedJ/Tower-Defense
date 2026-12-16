@@ -513,7 +513,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 ### bg_hub
 
 - Save as: `art/incoming/bg_hub_v1.png` (next try `_v2`; never overwrite). Format: png.
-- Model: GPT Image 2.6 or Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Model: GPT Image 2.6 or Nano Banana Pro. Aspect 16:9. Background: opaque.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: nothing
 
@@ -526,7 +526,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 ### bg_level_select
 
 - Save as: `art/incoming/bg_level_select_v1.png` (next try `_v2`; never overwrite). Format: png.
-- Model: GPT Image 2.6 or Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Model: GPT Image 2.6 or Nano Banana Pro. Aspect 16:9. Background: opaque.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: nothing
 
@@ -539,7 +539,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 ### bg_shop
 
 - Save as: `art/incoming/bg_shop_v1.png` (next try `_v2`; never overwrite). Format: png.
-- Model: GPT Image 2.6 or Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Model: GPT Image 2.6 or Nano Banana Pro. Aspect 16:9. Background: opaque.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: nothing
 
@@ -552,7 +552,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 ### bg_tower_upgrade
 
 - Save as: `art/incoming/bg_tower_upgrade_v1.png` (next try `_v2`; never overwrite). Format: png.
-- Model: GPT Image 2.6 or Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Model: GPT Image 2.6 or Nano Banana Pro. Aspect 16:9. Background: opaque.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: nothing
 
@@ -565,7 +565,7 @@ Style: Painterly 2D game art in a clean hand-painted style, top-down three-quart
 ### bg_pause
 
 - Save as: `art/incoming/bg_pause_v1.png` (next try `_v2`; never overwrite). Format: png.
-- Model: GPT Image 2.6 or Nano Banana Pro. Aspect 4:3. Background: opaque.
+- Model: GPT Image 2.6 or Nano Banana Pro. Aspect 16:9. Background: opaque.
 - Draft: quality low, 1K. Final: quality high, 2K.
 - Attach: nothing
 

@@ -116,9 +116,20 @@ tools/test.sh
 3. Update `main.lua` to include new states
 4. Follow the existing code structure and naming conventions
 
+## Building a release
+
+- `python3 tools/build/build.py` writes `dist/TowerDefense.love` (git-tracked game files only; run it with `love dist/TowerDefense.love`).
+- `--verify` runs every test suite on the unpacked package, so a file the game needs but the package lacks fails the build.
+- `--windows --fetch-love` also writes `dist/TowerDefense-win64.zip`: LÖVE 11.5's `love.exe` with the game fused on, its DLLs and license. `--love-dir <folder>` uses a LÖVE folder you already have instead of downloading.
+- Browser build: `python3 tools/web/build.py . <outdir>` (see the header of that script).
+
+## Continuous integration
+
+`.github/workflows/tests.yml` runs `tools/test.sh` on every push and pull request (Ubuntu 24.04, LÖVE 11.5, xvfb). The balance bot is a manual job: Actions > Tests > Run workflow, with balance on.
+
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+No license has been chosen yet. Until one is, the code and assets are not licensed for reuse.
 
 ## Developer handoff
 

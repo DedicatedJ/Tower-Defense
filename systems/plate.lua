@@ -2,7 +2,8 @@
 --
 -- A level with a painted plate (sprites/maps/<plate>.png, see
 -- art/README.md) uses it as is: its painted road is the road. Every other
--- level gets a plate built here from the Sunlit Meadows painting:
+-- level gets a plate built here from the old Sunlit Meadows painting
+-- (sprites/maps/level1.png):
 --   1. grass: road-free patches of the painting, scattered with soft edges
 --   2. road: a straight stretch of the painted road, cut once, laid along
 --      each road of the level (systems/path.lua center lines, rounded
@@ -18,8 +19,16 @@ local Level = require 'systems.level'
 
 local Plate = {}
 
-local SOURCE_ID = "sunlit_meadows"
 local SOURCE_FILE = "sprites/maps/level1.png"
+-- The road painted on level1.png (the old 4:3 Sunlit Meadows, read stretched
+-- over the 32 x 18 field). Kept here since Sunlit Meadows moved to its 16:9
+-- repaint (sprites/maps/sunlit_meadows.jpg, 2026-12-16) with a new road.
+local SOURCE_LEVEL = {
+    id = "level1_source", roadWidth = 40,
+    paths = {
+        { {-1,0.5}, {10,0.5}, {10,7.5}, {18,7.5}, {18,2.5}, {23.33,2.5}, {23.33,11.5}, {4.67,11.5}, {4.67,16.5}, {23.33,16.5} },
+    },
+}
 local CELL = 64                        -- plate pixels per unit
 local PLATE_W, PLATE_H = Levels.COLS * CELL, Levels.ROWS * CELL
 local K = CELL / Levels.UNIT           -- plate pixels per world pixel
@@ -27,8 +36,8 @@ local GRASS_PATCH, GRASS_STEP = 224, 136
 -- Gate crop around the source keep, in source pixels
 local GATE = { x = -160, y = -106, w = 240, h = 160 }
 -- The painted road stretch the strip is cut from: an east-west run of the
--- Sunlit Meadows main road, given as two of its waypoint indices (minus the
--- corners). Update with the Sunlit Meadows road data.
+-- level1.png road (SOURCE_LEVEL), given as two of its waypoint indices
+-- (minus the corners).
 local STRIP_RUN = { 7, 8 }
 local STRIP_EDGE = 18                  -- source px of verge kept each side
 
@@ -88,7 +97,7 @@ end
 -- color, the painted road strip and where the gate sits. The source is
 -- read through its own level data (world px -> source px by its size).
 local function buildCatalog()
-    local level = Levels.get(SOURCE_ID)
+    local level = SOURCE_LEVEL
     local map = Level.build(level)
     local data = love.image.newImageData(SOURCE_FILE)
     local iw, ih = data:getDimensions()

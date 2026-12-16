@@ -61,6 +61,7 @@ traced on them instead (docs/DESIGN.md section 2).
 
 | File | Asset id | Reference | Status | Notes |
 |---|---|---|---|---|
+| `22_125446_e067d4fe` | map_sunlit_meadows | layout guide drawn inside the HUD-free field + `sprites/maps/level1.png` (style) | accepted | 16:9 repaint, GPT Image 2.6 2K, 1.75 credits. Cobbled dirt switchbacks through meadow, stone gatehouse keep. Road traced on the painting, width 46. Runtime: `sprites/maps/sunlit_meadows.jpg` 1920x1080 q90. |
 | `02_064410_3b3c3cf8` | map_haunted_forest | haunted_forest blockout | accepted, warped | Dark forest floor, one dirt trail, no props. Road refit: in and out by the west edge, 81 cells. Runtime: `sprites/maps/haunted_forest.jpg`. |
 | `10_053107_f3b3711f` | map_obsidian_caves | obsidian_caves blockout | accepted, warped | Grey cave floor, thin earth track, six framed rock pits (marked `blocked`). 48 cells. Runtime: `sprites/maps/obsidian_caves.jpg`. |
 | `12_052207_b83cb701` | map_necropolis | none (experiments folder) | accepted, warped | Purple paved road from portal to portal around a chasm (chasm `blocked`); a dead-end side road is kept as a `spur`. Runtime: `sprites/maps/necropolis.jpg`. |

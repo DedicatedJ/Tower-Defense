@@ -158,12 +158,10 @@ return function(T)
           check(Waves.hasScript(lv.id), lv.id .. " has a wave script")
         end
       end
-      -- level data, and roads against the HUD boxes. Sunlit Meadows waits
-      -- on its 16:9 repaint. Crystal Spires and Nexus of Balance
+      -- level data, and roads against the HUD boxes. Crystal Spires and Nexus of Balance
       -- keep their painted roads under the see-through boxes (owner,
       -- 2026-12-16: no repaint).
       local HUD_PENDING = {
-        sunlit_meadows = "hero satchel",
         crystal_spires = "satchel towers",
         nexus_of_balance = "satchel status towers",
       }

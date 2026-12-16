@@ -91,9 +91,9 @@ local LIST = {
         id = "sunlit_meadows", faction = "radiant", name = "Sunlit Meadows",
         description = "A road of switchbacks through open meadow, with room to build on every side.",
         difficulty = 1, waves = 10, startGold = 200, hpScale = 1.0,
-        roadWidth = 40, plate = "level1", grade = "meadow", seed = 11,
+        roadWidth = 46, painted = true, plate = "sunlit_meadows", grade = "meadow", seed = 11,
         paths = {
-            { {-1,0.5}, {10,0.5}, {10,7.5}, {18,7.5}, {18,2.5}, {23.33,2.5}, {23.33,11.5}, {4.67,11.5}, {4.67,16.5}, {23.33,16.5} },
+            { {-1,2.05}, {9.2,2.05}, {9.2,6.82}, {17.2,6.82}, {17.2,2.05}, {25.92,2.05}, {25.92,10.42}, {4.97,10.42}, {4.97,14.72}, {21.1,14.72} },
         },
     },
     {

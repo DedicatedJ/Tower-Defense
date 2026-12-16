@@ -107,13 +107,16 @@ painted twice. Until then, no map paintings are made.
   1920x1080) and their roads, spurs and blocked rectangles were traced on them: each road line measured on the
   painting (mirror symmetry across the road, checked against a patch registration of the old warped plate; Obsidian
   Caves' thin earth track set by eye). Celestial Citadel's generated spiral was pulled in to rows 2.5 to 14.5 so it
-  clears every HUD box. Still waiting: the Sunlit Meadows repaint (credits first).
+  clears every HUD box.
+- **Sunlit Meadows repainted (2026-12-16):** GPT Image 2.6 at 16:9 from a layout guide drawn inside the HUD-free
+  field, the old painting as style (1.75 credits, no retry). Its road was traced on the painting and clears every HUD
+  box (`sprites/maps/sunlit_meadows.jpg`). The old 4:3 painting stays as the source for generated plates, with its old
+  road kept in `systems/plate.lua`.
 - Done so far: the road model (the 12 layouts converted from the 24 x 18 grid by the 4:3 to 16:9 stretch of their
   paintings, `x = (cell - 0.5) * 4/3`, `y = cell - 0.5`).
-- Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 40,
+- Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 44, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
-  Nexus of Balance 32, Ancient Ruins 46. Generated plates keep the 64 px road. Sunlit Meadows is measured again
-  after its repaint.
+  Nexus of Balance 32, Ancient Ruins 46. Generated plates keep the 64 px road.
 - The battle HUD is built (`states/game.lua` Layout): PR #4's boxes (`Levels.HUD`, 1280x720 design px) plus the
   satchel box left of the towers box. Owner calls (2026-12-16): box backgrounds are see-through at 40% and solid under
   the pointer; the next wave is a small chip at the top just left of pause (orbs and counts, names on hover; auto-call
@@ -126,7 +129,7 @@ painted twice. Until then, no map paintings are made.
 - **Always on (owner call 2026-12-16):** status, pause, speed, Call Wave, the champion box, the satchel and the towers
   stay as they are; nothing hides. A round **? button** just left of pause is always on and opens the key help card
   (same as F1); towers are not built under it. The champion on the map is a real figure since 2026-12-16 (section 4).
-- Roads under the HUD boxes today (`Levels.hudConflicts`, tests/foes.lua): Sunlit Meadows (repaint). The painted Crystal Spires and Nexus of Balance keep their roads under the see-through
+- Roads under the HUD boxes today (`Levels.hudConflicts`, tests/foes.lua): only the painted Crystal Spires and Nexus of Balance keep their roads under the see-through
   boxes (owner, 2026-12-16: no repaint).
 
 PR #4's respec commits (31479fe, 805aa91, 751fde0, db2acc2, bc3990b, babc9cc) are the reference; its branch

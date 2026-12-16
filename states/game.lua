@@ -2431,6 +2431,10 @@ function GameState:updateFeedback(dt)
 end
 
 function GameState:simulate(dt)
+    -- Who can be seen and who is wrecking a tower, before anyone aims
+    self:updateStealth(dt)
+    self:updateSappers(dt)
+
     if self.hero then
         self.hero:update(dt)
         self:handleHeroEvents()
@@ -2777,6 +2781,100 @@ function GameState:spawnBeside(enemy, typeId, k, healthMult, value)
 end
 
 -- Raised dead, fire breath and rage, queued by the foes themselves
+-- Stealth: a hidden foe is seen while within reach of a detecting tower
+-- (Light Bringer, Soul Harvester, Balance Keeper; scorched or sapped ones
+-- still see) and for its `linger` seconds after; then it hides again.
+-- Hidden foes cannot be targeted, struck or held (tower.lua, hero.lua).
+function GameState:updateStealth(dt)
+    for _, e in ipairs(self.enemies) do
+        if e.stealth and not e.dead and not e.reachedEnd then
+            local seen = false
+            for _, t in ipairs(self.towers) do
+                if t.detects then
+                    local cx, cy = t:getCenter()
+                    local r = t.currentRange or t.range or 0
+                    if (cx - e.x) ^ 2 + (cy - e.y) ^ 2 <= r * r then seen = true; break end
+                end
+            end
+            if seen then
+                if e.hidden then
+                    e.hidden = nil
+                    self.stats.revealed = (self.stats.revealed or 0) + 1
+                    if self.clock - (self.lastRevealLabel or -10) > 0.6 then
+                        self.lastRevealLabel = self.clock
+                        self.fx:label(e.x, e.y - 34, "REVEALED", Theme.hex("#F2A6E8"))
+                    end
+                end
+                e.revealed = e.stealth.linger
+            elseif not e.hidden then
+                e.revealed = math.max(0, (e.revealed or 0) - dt)
+                if e.revealed <= 0 then e.hidden = true end
+            end
+        end
+    end
+end
+
+-- Sappers: walking past a tower within `reach` cells, a sapper stops and
+-- works on it; when the work is done the tower cannot fire for `disable`
+-- seconds (half in a Holy Guardian's blessing). A champion holding the
+-- sapper, or the tower being sold, ends the work; a stun pauses it.
+function GameState:updateSappers(dt)
+    local ts = self.tileSize
+    -- work under way, drawn on each tower (rebuilt every frame, so a sapper
+    -- that dies at work leaves nothing behind)
+    for _, t in ipairs(self.towers) do t.sapWork = nil end
+    for _, e in ipairs(self.enemies) do
+        local sp = e.sap
+        if sp and not e.dead and not e.reachedEnd and e.state == "walking" then
+            local job = e.sapping
+            if job then
+                local standing = false
+                for _, t in ipairs(self.towers) do if t == job.tower then standing = true; break end end
+                if not standing or e.engagedBy then
+                    e.sapping = nil
+                else
+                    if not e:isHeld() then job.left = job.left - dt end
+                    job.tower.sapWork = math.max(job.tower.sapWork or 0, 1 - job.left / sp.work)
+                    if job.left <= 0 then
+                        local t = job.tower
+                        local d = sp.disable * ((t.isBlessed and t:isBlessed()) and 0.5 or 1)
+                        t.sapped = math.max(t.sapped or 0, d)
+                        t.sappedFor = t.sapped
+                        t.sapWork = nil
+                        e.sapping = nil
+                        e.sapCooldown = sp.cooldown
+                        self.stats.sapped = (self.stats.sapped or 0) + 1
+                        local cx, cy = t:getCenter()
+                        self.fx:label(cx, cy - 46, "SAPPED", Theme.hex("#F2A6E8"))
+                        Sfx.play("shot_heavy")
+                    end
+                end
+            elseif (e.sapCooldown or 0) > 0 then
+                e.sapCooldown = math.max(0, e.sapCooldown - dt)
+            elseif not e.engagedBy and not e:isHeld() then
+                -- the nearest tower in reach that is not already out of action
+                local reach = sp.reach * ts
+                local best, bestD = nil, reach * reach
+                for _, t in ipairs(self.towers) do
+                    if (t.sapped or 0) <= 0 then
+                        local cx, cy = t:getCenter()
+                        local d = (cx - e.x) ^ 2 + (cy - e.y) ^ 2
+                        if d <= bestD then best, bestD = t, d end
+                    end
+                end
+                if best then
+                    e.sapping = { tower = best, left = sp.work }
+                    best.sapWork = math.max(best.sapWork or 0, 0)
+                    local cx, cy = best:getCenter()
+                    local dx, dy = cx - e.x, cy - e.y
+                    if math.abs(dx) > math.abs(dy) then e.direction = dx > 0 and "right" or "left"
+                    else e.direction = dy > 0 and "down" or "up" end
+                end
+            end
+        end
+    end
+end
+
 function GameState:handleFoeEvents(enemy)
     local Enemy = require("systems.enemy")
     while #enemy.events > 0 do
@@ -3190,6 +3288,28 @@ function GameState:drawScorched(tower)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
+-- Sapped tower: a violet ring that runs down until it can fire again; while
+-- a sapper is still at work, the ring fills instead
+GameState.HIDDEN_LOOK = { alpha = 0.45, bare = true }
+function GameState:drawSapped(tower)
+    local cx, cy = tower:getCenter()
+    local working = (tower.sapped or 0) <= 0
+    local f = working and (tower.sapWork or 0) or tower.sapped / math.max(0.01, tower.sappedFor or tower.sapped)
+    if not working then
+        love.graphics.setColor(0.75, 0.3, 0.85, 0.26)
+        love.graphics.ellipse("fill", cx, cy + 2, 21, 10.5, 32)
+    end
+    love.graphics.setColor(0.12, 0.05, 0.14, 0.7)
+    love.graphics.setLineWidth(5)
+    love.graphics.circle("line", cx, cy - 34, 9, 24)
+    love.graphics.setColor(0.95, 0.55, 0.95, 0.95)
+    love.graphics.setLineWidth(3)
+    if f > 0 then love.graphics.arc("line", "open", cx, cy - 34, 9, -math.pi / 2, -math.pi / 2 + 2 * math.pi * f, 24) end
+    love.graphics.setLineWidth(1)
+    Fx.tag(working and "SAPPING" or "SAPPED", cx, cy + (((tower.scorched or 0) > 0) and 28 or 14), Theme.hex("#F2A6E8"))
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 function GameState:drawWorld()
     local ts = self.tileSize
     -- Spawn (every entrance) and keep markers
@@ -3267,8 +3387,10 @@ function GameState:drawWorld()
             end
             d.obj:draw()
             if (d.obj.scorched or 0) > 0 then self:drawScorched(d.obj) end
+            if (d.obj.sapped or 0) > 0 or d.obj.sapWork then self:drawSapped(d.obj) end
         else
-            Fx.drawEnemy(d.obj)
+            -- a hidden foe is only a faint shape: no health bar, no badges
+            Fx.drawEnemy(d.obj, d.obj.hidden and GameState.HIDDEN_LOOK or nil)
         end
     end
     -- Foes throwing themselves at the keep (battle_fx.lua keepAssault)

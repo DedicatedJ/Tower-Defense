@@ -43,7 +43,7 @@ function Tower.init()
         holy_guardian = {
             id = "holy_guardian",
             name = "Holy Guardian",
-            description = "Blesses nearby towers: +15% damage",
+            description = "Blesses nearby towers: +15% damage, and sappers disable them half as long",
             faction = "human",
             cost = 175,
             damage = 14,
@@ -56,7 +56,7 @@ function Tower.init()
         light_bringer = {
             id = "light_bringer",
             name = "Light Bringer",
-            description = "Long sight; every 4th shot smites",
+            description = "Long sight; every 4th shot smites. Sees hidden foes",
             faction = "human",
             cost = 160,
             damage = 18,
@@ -64,7 +64,7 @@ function Tower.init()
             attackSpeed = 1.1,
             projectileType = "light",
             sprite = "sprites/towers/light_bringer.png",
-            special = { smiteEvery = 4, smiteMult = 2.5 }
+            special = { smiteEvery = 4, smiteMult = 2.5, detects = true }
         }
     }
     
@@ -101,7 +101,7 @@ function Tower.init()
         soul_harvester = {
             id = "soul_harvester",
             name = "Soul Harvester",
-            description = "Foes slain in its reach pay +2 gold",
+            description = "Foes slain in its reach pay +2 gold. Sees hidden foes",
             faction = "elf",
             cost = 150,
             damage = 12,
@@ -109,7 +109,7 @@ function Tower.init()
             attackSpeed = 0.9,
             projectileType = "soul",
             sprite = "sprites/towers/soul_harvester.png",
-            special = { soulBounty = 2 }
+            special = { soulBounty = 2, detects = true }
         },
         void_walker = {
             id = "void_walker",
@@ -159,7 +159,7 @@ function Tower.init()
         balance_keeper = {
             id = "balance_keeper",
             name = "Balance Keeper",
-            description = "Double damage to foes above 70% health",
+            description = "Double damage to foes above 70% health. Sees hidden foes",
             faction = "dwarf",
             cost = 190,
             damage = 18,
@@ -167,7 +167,7 @@ function Tower.init()
             attackSpeed = 1.0,
             projectileType = "balance",
             sprite = "sprites/towers/balance_keeper.png",
-            special = { healthyMult = 2, healthyAt = 0.7 }
+            special = { healthyMult = 2, healthyAt = 0.7, detects = true }
         },
         harmony_weaver = {
             id = "harmony_weaver",
@@ -501,14 +501,18 @@ function TowerInstance:update(dt, gameState)
         end
     end
     
+    -- Reach with upgrades and buffs (detection reads it: GameState:updateStealth)
+    self.currentRange = totalRange
+
     -- Pick a target every frame by this tower's aim (Tower.AIMS)
     self.target = self:pickTarget(gameState.enemies, x, y, totalRange)
 
-    -- Scorched by dragon fire: no shots until it passes
-    if (self.scorched or 0) > 0 then
-        self.scorched = math.max(0, self.scorched - dt)
-        return
-    end
+    -- Scorched by dragon fire or sapped by a Rift Sapper: no shots until
+    -- it passes (both clocks run at once)
+    local silenced = (self.scorched or 0) > 0 or (self.sapped or 0) > 0
+    if (self.scorched or 0) > 0 then self.scorched = math.max(0, self.scorched - dt) end
+    if (self.sapped or 0) > 0 then self.sapped = math.max(0, self.sapped - dt) end
+    if silenced then return end
 
     -- Attack if we have a target and the timer is up
     if self.target and self.attackTimer <= 0 then
@@ -634,9 +638,10 @@ function TowerInstance:attack(gameState)
                 end
             end
             
-            -- Check for collision with enemies
+            -- Check for collision with enemies (hidden foes are not there
+            -- for towers: shots, chains and splash pass them by)
             for _, enemy in ipairs(gameState.enemies) do
-                if not enemy.dead and not enemy.reachedEnd then
+                if not enemy.dead and not enemy.reachedEnd and not enemy.hidden then
                     local dist = math.sqrt((self.x - enemy.x)^2 + (self.y - enemy.y)^2)
                     if dist < (enemy.radius or 12) then
                         -- Hit enemy
@@ -742,7 +747,7 @@ function TowerInstance:attack(gameState)
             for _ = 1, self.chain do
                 local best, bestD = nil, reach * reach
                 for _, e in ipairs(gameState.enemies or {}) do
-                    if not hit[e] and not e.dead and not e.reachedEnd then
+                    if not hit[e] and not e.dead and not e.reachedEnd and not e.hidden then
                         local d = (e.x - from.x)^2 + (e.y - from.y)^2
                         if d <= bestD then best, bestD = e, d end
                     end
@@ -777,7 +782,7 @@ function TowerInstance:attack(gameState)
             
             local mult = self.aoeDamageMultiplier or 0.5
             for _, enemy in ipairs(gameState.enemies) do
-                if enemy ~= primary and not enemy.dead and not enemy.reachedEnd then
+                if enemy ~= primary and not enemy.dead and not enemy.reachedEnd and not enemy.hidden then
                     local dist = math.sqrt((centerX - enemy.x)^2 + (centerY - enemy.y)^2)
                     if dist <= totalRadius then
                         local falloff = 1 - 0.5 * (dist / totalRadius)

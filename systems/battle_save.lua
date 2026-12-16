@@ -92,6 +92,8 @@ function BattleSave.snapshot(g)
             invested = t.invested, kills = t.kills or 0,
             aim = (t.aim and t.aim ~= "first") and t.aim or nil,
             scorched = t.scorched and round(t.scorched, 2) or nil,
+            sapped = (t.sapped or 0) > 0 and round(t.sapped, 2) or nil,
+            sappedFor = (t.sapped or 0) > 0 and t.sappedFor and round(t.sappedFor, 2) or nil,
             attackTimer = round(math.max(0, t.attackTimer or 0), 3),
         }
     end
@@ -110,6 +112,10 @@ function BattleSave.snapshot(g)
                 breathTimer = e.breathTimer and round(e.breathTimer, 2),
                 healTimer = e.healTimer and round(e.healTimer, 2),
                 shield = e.shield,
+                revealed = (e.revealed or 0) > 0 and not e.hidden and round(e.revealed, 2) or nil,
+                sapCooldown = (e.sapCooldown or 0) > 0 and round(e.sapCooldown, 2) or nil,
+                sapping = e.sapping and e.sapping.tower and { x = e.sapping.tower.gridX, y = e.sapping.tower.gridY,
+                    left = round(e.sapping.left, 2) } or nil,
             }
         end
     end
@@ -164,6 +170,8 @@ function BattleSave.restore(g, snap)
                 end
                 t.scorched = s.scorched
                 t.scorchedFor = s.scorched
+                t.sapped = s.sapped
+                t.sappedFor = s.sappedFor or s.sapped
                 t.attackTimer = s.attackTimer or 0
                 table.insert(g.towers, t)
                 row[s.x] = 2
@@ -190,6 +198,15 @@ function BattleSave.restore(g, snap)
                 if s.breathTimer then e.breathTimer = s.breathTimer end
                 if s.healTimer then e.healTimer = s.healTimer end
                 if s.shield then e.shield = s.shield end
+                if s.revealed and e.stealth then e.hidden, e.revealed = nil, s.revealed end
+                if s.sapCooldown then e.sapCooldown = s.sapCooldown end
+                if s.sapping then
+                    for _, t in ipairs(g.towers) do
+                        if t.gridX == s.sapping.x and t.gridY == s.sapping.y then
+                            e.sapping = { tower = t, left = s.sapping.left }
+                        end
+                    end
+                end
             end
         end
     end

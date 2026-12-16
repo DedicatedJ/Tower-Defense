@@ -1,0 +1,263 @@
+-- unbound: batch C of the Unbound (docs/ROADMAP.md step 4). Stealth (Wraith)
+-- and detection (Light Bringer, Soul Harvester, Balance Keeper); the sapper
+-- (Rift Sapper), its champion and Holy Guardian answers, and both kept
+-- through a mid-battle save.
+-- Run with: love . --test unbound
+return function(T)
+    local Gamestate = require 'libs.hump.gamestate'
+    local check = T.check
+
+    local Save = require 'systems.save'
+    require('systems.prefs').set("autoCallWaves", false)
+    Save.setCurrentSlot(1)
+    Save.updateFactionSelection("radiant")
+    Save.updateHeroSelection("galahad")
+    local Enemy = require 'systems.enemy'
+    local Tower = require 'systems.tower'
+    Enemy.init()
+    Tower.init()
+
+    local function newGame()
+      local Selection = require 'utils.selection'
+      local g = require('states.game').new()
+      g:setup(Selection.resolveFaction("radiant"), "galahad", "sunlit_meadows")
+      Gamestate.switch(g)
+      g.resources = 100000
+      g.wave = 1
+      -- the champion stays out of the way unless a check brings it in
+      if g.hero then g.hero.x, g.hero.y = -1000, -1000; g.hero.tx, g.hero.ty = nil, nil end
+      return g
+    end
+    local function step(g, secs) for _ = 1, math.floor(secs * 60 + 0.5) do g:simulate(1 / 60) end end
+    local function spawn(g, t) g.waveEnemies = { t }; g:spawnEnemy(); return g.enemies[#g.enemies] end
+    local function center(g, c) return (c.x - 0.5) * g.tileSize, (c.y - 0.5) * g.tileSize end
+    -- a foe standing still on road cell k
+    local function standAt(g, e, k)
+      e.currentPathIndex = k; e.x, e.y = center(g, e.path[k]); e.speed = 0
+    end
+    -- a free build cell next to road cell k (orthogonal), or nil
+    local function besideRoad(g, c)
+      for _, d in ipairs({ { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) do
+        local x, y = c.x + d[1], c.y + d[2]
+        if g:canPlaceTower(x, y) then return x, y end
+      end
+    end
+    local function place(g, id, x, y)
+      check(g:placeTower(x, y, id), "placed " .. id .. " at " .. x .. "," .. y)
+      return g.towers[#g.towers]
+    end
+    -- the first road cell (past the entrance) with a free build cell beside it
+    local function roadSpot(g, path, from)
+      for k = from or 4, #path - 4 do
+        local x, y = besideRoad(g, path[k])
+        if x then return k, x, y end
+      end
+    end
+
+    ------------------------------------------------------------------
+    -- Data
+    ------------------------------------------------------------------
+    check(Enemy.types.wraith and Enemy.types.wraith.stealth, "the Wraith is stealthed")
+    check(Enemy.types.rift_sapper and Enemy.types.rift_sapper.sap, "the Rift Sapper saps")
+    check(Enemy.sheets.wraith ~= nil and Enemy.sheets.rift_sapper ~= nil, "both walk sheets load")
+    check(Enemy.sheets.wraith.meta.anchor == "mass" and Enemy.sheets.rift_sapper.meta.anchor == "feet",
+      "the Wraith glides (mass anchor), the Rift Sapper walks (feet)")
+    check(Enemy.powers("wraith")[1].name == "Stealth", "the Wraith lists Stealth")
+    check(Enemy.powers("rift_sapper")[1].name == "Sapper", "the Rift Sapper lists Sapper")
+    check(not Enemy.types.wraith.flying and not Enemy.types.rift_sapper.flying, "both walk the road")
+    local detects = {}
+    for _, list in ipairs({ Tower.HUMAN, Tower.ELF, Tower.DWARF }) do
+      for id, def in pairs(list) do if def.special and def.special.detects then detects[#detects + 1] = id end end
+    end
+    table.sort(detects)
+    check(table.concat(detects, ",") == "balance_keeper,light_bringer,soul_harvester",
+      "detecting towers: Light Bringer, Soul Harvester, Balance Keeper (" .. table.concat(detects, ",") .. ")")
+
+    ------------------------------------------------------------------
+    -- Stealth
+    ------------------------------------------------------------------
+    local g = newGame()
+    local w = spawn(g, "wraith")
+    local k, bx, by = roadSpot(g, w.path)
+    check(k ~= nil, "a build cell beside the road")
+    standAt(g, w, k)
+    w.health, w.maxHealth = 100000, 100000 -- lives through the whole check
+    check(w.hidden, "a Wraith starts hidden")
+    local archer = place(g, "archer_tower", bx, by)
+    local hp = w.health
+    step(g, 2)
+    check(archer.target == nil and w.health == hp, "an archer next to a hidden Wraith neither aims nor hits")
+    -- a stray shot passes through it
+    check(w.hidden and #g.projectiles == 0, "no shot was fired at it")
+    -- the champion walks past it
+    g.hero.x, g.hero.y = w.x, w.y
+    step(g, 0.5)
+    check(w.engagedBy == nil, "the champion cannot hold a hidden Wraith")
+    local hp2 = w.health
+    check(hp2 == hp, "the champion cannot strike a hidden Wraith")
+    g.hero.x, g.hero.y = -1000, -1000
+    step(g, 0.1)
+
+    -- a Light Bringer in reach reveals it to everyone
+    local k2, lx, ly = roadSpot(g, w.path, k + 1)
+    local lb = place(g, "light_bringer", lx, ly)
+    step(g, 1 / 60)
+    check(not w.hidden, "a Light Bringer in reach reveals the Wraith")
+    check((g.stats.revealed or 0) == 1, "the reveal is counted")
+    step(g, 1.5)
+    check(archer.target == w, "the archer aims at the revealed Wraith")
+    check(w.health < hp, "revealed, it takes hits: " .. hp .. " -> " .. w.health)
+    -- once the detector is gone it lingers 1.5 s, then hides
+    for i, t in ipairs(g.towers) do if t == lb then table.remove(g.towers, i) end end
+    step(g, 1.3)
+    check(not w.hidden, "still seen 1.3 s after the detector is gone")
+    step(g, 0.4)
+    check(w.hidden, "hidden again after 1.5 s")
+    -- every detecting tower sees, and only in its reach
+    for _, id in ipairs({ "soul_harvester", "balance_keeper" }) do
+      local t = Tower.create(id, lx, ly, g.tileSize)
+      g.towers[#g.towers + 1] = t
+      step(g, 1 / 60)
+      check(not w.hidden, id .. " reveals a Wraith in its reach")
+      table.remove(g.towers)
+      step(g, 2)
+      check(w.hidden, "and it hides again once " .. id .. " is gone")
+    end
+    local far = Tower.create("light_bringer", lx, ly, g.tileSize)
+    far.range = 1; far.currentRange = nil
+    g.towers[#g.towers + 1] = far
+    step(g, 1 / 60)
+    far.currentRange = 1
+    step(g, 1 / 60)
+    check(w.hidden, "a detector out of reach sees nothing")
+    table.remove(g.towers)
+
+    -- a hidden foe is drawn faint, with no health bar
+    check(g.HIDDEN_LOOK and g.HIDDEN_LOOK.bare and g.HIDDEN_LOOK.alpha < 0.5, "hidden foes are drawn faint and bare")
+
+    ------------------------------------------------------------------
+    -- Sapper
+    ------------------------------------------------------------------
+    g = newGame()
+    local s = spawn(g, "rift_sapper")
+    local sk, sx, sy = roadSpot(g, s.path)
+    standAt(g, s, sk - 1)
+    s.speed = Enemy.types.rift_sapper.speed
+    local target = place(g, "archer_tower", sx, sy)
+    -- walk it up to the tower
+    local t0 = 0
+    while not s.sapping and t0 < 10 do step(g, 0.1); t0 = t0 + 0.1 end
+    check(s.sapping and s.sapping.tower == target, "the sapper stops at the tower beside the road")
+    local x0, y0 = s.x, s.y
+    step(g, 1)
+    check(s.x == x0 and s.y == y0, "it stands still while it works")
+    check(target.sapWork and target.sapWork > 0.3 and target.sapWork < 0.5, "the work shows on the tower: " .. tostring(target.sapWork))
+    step(g, 1.6)
+    check((target.sapped or 0) > 7 and (target.sapped or 0) <= 8, "after 2.5 s the tower is sapped for 8 s: " .. tostring(target.sapped))
+    check(s.sapping == nil and (s.sapCooldown or 0) > 5, "the sapper walks on and waits before sapping again")
+    check((g.stats.sapped or 0) == 1, "the sap is counted")
+    -- a sapped tower does not fire
+    local z = spawn(g, "zombie"); standAt(g, z, sk)
+    local zh = z.health
+    step(g, 2)
+    check(z.health == zh, "a sapped tower does not fire")
+    step(g, 6.5)
+    check((target.sapped or 0) == 0, "8 s later it works again")
+    step(g, 1.5)
+    check(z.health < zh, "and fires again")
+    z:takeDamage(100000)
+
+    -- held by the champion: the work is lost
+    g = newGame()
+    s = spawn(g, "rift_sapper")
+    sk, sx, sy = roadSpot(g, s.path)
+    standAt(g, s, sk)
+    target = place(g, "archer_tower", sx, sy)
+    step(g, 0.5)
+    check(s.sapping and s.sapping.tower == target, "at work")
+    s.engagedBy = g.hero
+    step(g, 1 / 60)
+    check(s.sapping == nil, "held by the champion, it stops working")
+    step(g, 3)
+    check((target.sapped or 0) == 0, "and the tower is not sapped")
+    s.engagedBy = nil
+
+    -- a stun pauses the work
+    step(g, 0.5)
+    check(s.sapping ~= nil, "released, it starts again")
+    local left = s.sapping.left
+    s:applySlowEffect(1, 1)
+    step(g, 0.5)
+    check(s.sapping and math.abs(s.sapping.left - left) < 0.02, "stunned, the work pauses")
+
+    -- selling the tower ends the work
+    for i, t in ipairs(g.towers) do if t == target then table.remove(g.towers, i) end end
+    step(g, 1 / 60)
+    check(s.sapping == nil, "a sold tower ends the work")
+
+    -- in a Holy Guardian's blessing, half as long
+    g = newGame()
+    s = spawn(g, "rift_sapper")
+    sk, sx, sy = roadSpot(g, s.path)
+    standAt(g, s, sk)
+    target = place(g, "archer_tower", sx, sy)
+    local placedGuardian = false
+    for dy = -2, 2 do for dx = -2, 2 do
+      if not placedGuardian and (dx ~= 0 or dy ~= 0) and g:canPlaceTower(sx + dx, sy + dy) then
+        local tx, ty = target:getCenter()
+        local gx, gy = (sx + dx - 0.5) * g.tileSize, (sy + dy - 0.5) * g.tileSize
+        -- out of the sapper's reach, so it goes for the archer
+        if (gx - s.x) ^ 2 + (gy - s.y) ^ 2 > (1.5 * g.tileSize) ^ 2 and (gx - tx) ^ 2 + (gy - ty) ^ 2 <= 110 ^ 2 then
+          place(g, "holy_guardian", sx + dx, sy + dy); placedGuardian = true
+        end
+      end
+    end end
+    check(placedGuardian, "a Holy Guardian beside the archer")
+    step(g, 3)
+    check(target:isBlessed(), "the archer is blessed")
+    check((target.sapped or 0) > 3 and (target.sapped or 0) <= 4, "blessed: sapped for 4 s: " .. tostring(target.sapped))
+
+    ------------------------------------------------------------------
+    -- Mid-battle save keeps both
+    ------------------------------------------------------------------
+    local BattleSave = require 'systems.battle_save'
+    g = newGame()
+    s = spawn(g, "rift_sapper")
+    sk, sx, sy = roadSpot(g, s.path)
+    standAt(g, s, sk)
+    target = place(g, "archer_tower", sx, sy)
+    step(g, 2.6)
+    check((target.sapped or 0) > 0, "sapped before saving")
+    -- a second sapper half way through work on another tower
+    local fx, fy
+    for y = 1, #g.grid do for x = 1, #g.grid[1] do if not fx and g:canPlaceTower(x, y) then fx, fy = x, y end end end
+    local other = place(g, "archer_tower", fx, fy)
+    local s2 = spawn(g, "rift_sapper")
+    standAt(g, s2, sk)
+    s2.sapping = { tower = other, left = 1.2 }
+    -- a revealed Wraith
+    w = spawn(g, "wraith")
+    local lk, lx2, ly2 = roadSpot(g, w.path, sk + 2)
+    standAt(g, w, lk)
+    w.health, w.maxHealth = 100000, 100000
+    place(g, "light_bringer", lx2, ly2)
+    step(g, 1 / 60)
+    check(not w.hidden, "the Wraith is revealed when saved")
+    local snap = BattleSave.snapshot(g)
+    local worker = s2
+    check(s2.sapping ~= nil, "the second sapper is at work when saved")
+    local wl = s2.sapping.left
+    local h = newGame()
+    BattleSave.restore(h, snap)
+    local rt
+    for _, t in ipairs(h.towers) do if t.gridX == target.gridX and t.gridY == target.gridY then rt = t end end
+    check(rt and math.abs((rt.sapped or 0) - target.sapped) < 0.02, "a sapped tower stays sapped")
+    local busy, revealed
+    for _, e in ipairs(h.enemies) do
+      if e.sapping then busy = e end
+      if e.type == "wraith" and not e.hidden then revealed = true end
+    end
+    check(busy and math.abs(busy.sapping.left - wl) < 0.02, "a sapper at work keeps its progress")
+    check(busy and busy.sapping.tower.gridX == worker.sapping.tower.gridX, "on the same tower")
+    check(revealed, "a revealed Wraith stays revealed")
+end

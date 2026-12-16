@@ -182,6 +182,27 @@ A.enemies = {
                   "level, lowered, instead of footsteps. One dominant color: rust brown.",
       gear = "A ragged feather skirt and a necklace of small bones.",
       notCarried = "No hood, no tunic, no green skin, no human arms." },
+    -- Batch C, the first Unbound (docs/ROADMAP.md step 4), generated
+    -- 2026-12-16 the same way; see art/manifest.md for the jobs.
+    { id = "enemy_wraith", file = "sprites/enemies/wraith.png",
+      name = "wraith",
+      character = "A gaunt, tall wraith that glides low above the road with no legs: a ragged hooded cloak of deep " ..
+                  "ink-black and dark indigo cloth that ends in long torn tatters just above the ground, two long thin " ..
+                  "grey-blue clawed hands, and inside the hood no face, only darkness with two small cold magenta eyes. " ..
+                  "Thin magenta cracks of light run along the hem like fractures. In each row the three frames are cloak " ..
+                  "tatters swept back, level, swept forward, instead of footsteps. Crisp edges with no glow, haze or smoke " ..
+                  "around it. One dominant color: ink black with indigo.",
+      gear = "No weapon. A rusted iron chain loosely wrapped around the waist.",
+      notCarried = "No brown tunic, no green skin, no visible face, no feet, no pale or white ghost body." },
+    { id = "enemy_rift_sapper", file = "sprites/enemies/rift_sapper.png",
+      name = "rift sapper",
+      character = "A stocky, hunched rift creature a little shorter and wider than the zombie, with ash-grey hide covered " ..
+                  "in dark charcoal chitin plates on the back and shoulders, four small glowing magenta eyes, a wide jaw " ..
+                  "and thick clawed hands. Crisp edges with no glow or haze around the figure or the crystals. One " ..
+                  "dominant color: ash grey with charcoal plates.",
+      gear = "A heavy iron pry bar held in both hands, and a lumpy leather sack on its back with a few sharp magenta " ..
+             "crystals poking out of the top.",
+      notCarried = "No hood, no tunic, no green skin, no robe." },
 }
 
 ------------------------------------------------------------------------

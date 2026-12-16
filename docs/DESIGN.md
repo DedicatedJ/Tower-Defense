@@ -106,8 +106,8 @@ The engine knows archetypes; each roster dresses them in its own creatures.
 | Shieldbearer | Blocks the first hits | Fast-firing towers | Yes |
 | Splitter | Breaks into smaller foes on death | Area damage | Yes |
 | Swarm | Many tiny foes | Splash, chain | Yes |
-| Stealth | Unseen until a detector is near | Detection | Batch C |
-| Sapper | Stops to wreck a tower (disabled for a while) | Champion, Holy Guardian | Batch C |
+| Stealth | Unseen until a detector is near | Detection | Yes (batch C) |
+| Sapper | Stops to wreck a tower (disabled for a while) | Champion, Holy Guardian | Yes (batch C) |
 
 **Damage types (decided):** arrow, bolt, cannonball and bomb are physical; every other shot (holy, light, magic, frost,
 soul, void, balance, harmony) is magic. Champion damage ignores both resistances. Radiant and Twilight each have two
@@ -142,6 +142,16 @@ and the faction select screen labels the trait.
   them, and only after a credit count.
 - **Detection:** Light Bringer (Radiant), Soul Harvester (Shadow) and Balance Keeper (Twilight) see stealthed foes in
   their range (batch C). The third champions add more.
+- **Stealth rules (built, batch C):** a hidden foe is revealed to every tower and the champion while it is within a
+  detecting tower's range (a scorched or sapped detector still sees), and stays revealed 1.5 s after leaving it. While
+  hidden, towers cannot aim at it, and shots, chains and splash pass it by; the champion cannot hold, strike or catch it
+  in an ability. It is drawn as a faint shape with no health bar.
+- **Sapper rules (built, batch C):** walking the road, it stops at the nearest tower within 1.5 cells that is not
+  already sapped, works 2.5 s (a ring fills on the tower), then the tower cannot fire for 8 s; it walks on and may sap
+  again 6 s later. A champion holding it ends the work; a stun pauses it; selling the tower ends it. Towers in a Holy
+  Guardian's blessing are sapped for half as long (full immunity stays the Bastion path).
+- **First numbers (tuned when maps use them):** Wraith 120 health, speed 46, 20 gold. Rift Sapper 190 health, speed 34,
+  25 gold.
 
 ## 4. Champions
 
@@ -232,7 +242,7 @@ and III unlocked in the Workshop for crowns and raised in battle for gold. Depth
 - **Targeting priority** per tower: First, Last, Strongest, Closest. Built.
 - **Rank III fork:** at rank III the player picks one of two paths (both unlocked in the Workshop). Switching means
   selling. One Shadow path answers Warded foes (section 3).
-- **Detection:** one tower per armory (batch C).
+- **Detection:** one tower per armory (built in batch C: Light Bringer, Soul Harvester, Balance Keeper).
 
 Rank III paths, from the earlier plan (to be revisited when the step starts):
 

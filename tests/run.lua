@@ -39,6 +39,7 @@ Run.RUNS = {
     { "screens", "screens" },
     { "sound", "sound" },
     { "campaign", "campaign" },
+    { "unbound", "unbound" },
 }
 -- Only when named
 Run.EXTRA = {

@@ -342,6 +342,44 @@ Not carried over: No hood, no tunic, no green skin, no human arms.
 Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
 ```
 
+### enemy_wraith
+
+- Save as: `art/incoming/enemy_wraith_v2.png` (next try `_v3`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different wraith. Keep exactly: the grid, the place of every figure, every pose and facing, the camera, the height of the figures, the proportions, the painting style and the transparent background. Change only the creature and its gear.
+
+Character: A gaunt, tall wraith that glides low above the road with no legs: a ragged hooded cloak of deep ink-black and dark indigo cloth that ends in long torn tatters just above the ground, two long thin grey-blue clawed hands, and inside the hood no face, only darkness with two small cold magenta eyes. Thin magenta cracks of light run along the hem like fractures. In each row the three frames are cloak tatters swept back, level, swept forward, instead of footsteps. Crisp edges with no glow, haze or smoke around it. One dominant color: ink black with indigo.
+
+Gear: No weapon. A rusted iron chain loosely wrapped around the waist. Plain surfaces throughout.
+
+Not carried over: No brown tunic, no green skin, no visible face, no feet, no pale or white ghost body.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### enemy_rift_sapper
+
+- Save as: `art/incoming/enemy_rift_sapper_v2.png` (next try `_v3`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different rift sapper. Keep exactly: the grid, the place of every figure, every pose and facing, the camera, the height of the figures, the proportions, the painting style and the transparent background. Change only the creature and its gear.
+
+Character: A stocky, hunched rift creature a little shorter and wider than the zombie, with ash-grey hide covered in dark charcoal chitin plates on the back and shoulders, four small glowing magenta eyes, a wide jaw and thick clawed hands. Crisp edges with no glow or haze around the figure or the crystals. One dominant color: ash grey with charcoal plates.
+
+Gear: A heavy iron pry bar held in both hands, and a lumpy leather sack on its back with a few sharp magenta crystals poking out of the top. Plain surfaces throughout.
+
+Not carried over: No hood, no tunic, no green skin, no robe.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
 ## 4. Screen backdrops
 
 ### bg_hub

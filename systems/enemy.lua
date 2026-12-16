@@ -76,7 +76,8 @@ Enemy.FOOT_OFFSET = 10                  -- feet sit this far below the cell cent
 Enemy.HOVER_HEIGHT = 22                 -- flyers' body center above their ground point
 -- On-map figure height in pixels, per enemy type (scale is data, per asset)
 Enemy.DRAW_HEIGHT = { default = 40, zombie = 40, skeleton = 40, orc = 46, necromancer = 44, dragon = 56,
-    banshee = 46, goblin = 34, shaman = 44, troll = 54, wisp = 24, golem = 56, shard = 32, harpy = 48 }
+    banshee = 46, goblin = 34, shaman = 44, troll = 54, wisp = 24, golem = 56, shard = 32, harpy = 48,
+    wraith = 46, rift_sapper = 44 }
 
 -- Damage kinds: physical (arrows, bolts, cannon and bombard shot) and magic
 -- (every other tower). Champions' damage ignores both resistances.
@@ -123,6 +124,17 @@ function Enemy.powers(typeId)
     end
     if t.shield then
         out[#out + 1] = { name = "Shield wall", short = "blocks the first " .. t.shield .. " tower hits", text = "Its shield blocks the first " .. t.shield .. " tower hits; fast-firing towers break it sooner" }
+    end
+    if t.stealth then
+        out[#out + 1] = { name = "Stealth", short = "is unseen until a detecting tower is near",
+            text = "Towers and champions cannot see it until it comes within reach of a detecting tower; it stays seen "
+                .. t.stealth.linger .. "s after leaving that reach" }
+    end
+    if t.sap then
+        local sp = t.sap
+        out[#out + 1] = { name = "Sapper", short = "stops to wreck a tower beside the road",
+            text = "Stops beside a tower within " .. sp.reach .. " cells and works " .. sp.work .. "s; the tower then cannot fire for "
+                .. sp.disable .. "s (half as long in a Holy Guardian's blessing). Held by a champion, it cannot work" }
     end
     if t.breath then
         out[#out + 1] = { name = "Fire breath", short = "scorches towers so they cannot fire", text = "Scorches the nearest tower; it cannot fire for " .. t.breath.silence .. "s" }
@@ -373,6 +385,37 @@ function Enemy.init()
             spriteSheet = "sprites/enemies/harpy.png",
             animations = DEFAULT_ANIMS,
         },
+        -- The Unbound (batch C, docs/DESIGN.md section 3). Numbers are first
+        -- drafts; no map uses them until the road out (roadmap step 6).
+        wraith = {
+            id = "wraith",
+            name = "Wraith",
+            health = 120,
+            speed = 46,
+            damage = 1,
+            value = 20,
+            strike = { damage = 7, interval = 0.9 },
+            -- hidden until within reach of a detecting tower; seen for
+            -- `linger` s after leaving it (GameState:updateStealth)
+            stealth = { linger = 1.5 },
+            spriteSheet = "sprites/enemies/wraith.png",
+            animations = DEFAULT_ANIMS,
+        },
+        rift_sapper = {
+            id = "rift_sapper",
+            name = "Rift Sapper",
+            health = 190,
+            speed = 34,
+            damage = 2,
+            value = 25,
+            strike = { damage = 12, interval = 1.1 },
+            -- stops at a tower within `reach` cells, works `work` s, then the
+            -- tower cannot fire for `disable` s; may sap again `cooldown` s
+            -- later (GameState:updateSappers)
+            sap = { reach = 1.5, work = 2.5, disable = 8, cooldown = 6 },
+            spriteSheet = "sprites/enemies/rift_sapper.png",
+            animations = DEFAULT_ANIMS,
+        },
     }
     
     -- Create default enemy sprites
@@ -540,6 +583,12 @@ function Enemy.create(type, path, gridSize)
         heal = template.heal,
         healTimer = template.heal and template.heal.first,
         split = template.split,
+        stealth = template.stealth,
+        hidden = template.stealth and true or nil, -- towers and champions cannot see it
+        revealed = 0,                               -- seconds it stays seen
+        sap = template.sap,
+        sapCooldown = 0,
+        sapping = nil,                              -- { tower = t, left = s } while at work
         shield = template.shield,      -- tower hits it can still block
         shieldMax = template.shield,
         -- Things the battle acts on (raise, scorch, enrage); it empties this
@@ -573,7 +622,7 @@ function Enemy.create(type, path, gridSize)
         self:updateAnimation(dt)
         
         -- Movement logic
-        if self.state == "walking" and not self.engagedBy then
+        if self.state == "walking" and not self.engagedBy and not self.sapping then
             self:move(dt)
         end
     end

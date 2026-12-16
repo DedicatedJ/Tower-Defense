@@ -39,8 +39,10 @@ local function dist(ax, ay, bx, by)
     return math.sqrt(dx * dx + dy * dy)
 end
 
+-- A hidden (stealthed) foe is not there for the champion: it cannot be
+-- held, struck or caught in an ability
 local function alive(e)
-    return e and not e.dead and not e.reachedEnd and e.state ~= "dead"
+    return e and not e.dead and not e.reachedEnd and e.state ~= "dead" and not e.hidden
 end
 
 function Hero.new(game, data, x, y)

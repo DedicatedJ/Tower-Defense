@@ -101,9 +101,9 @@ painted twice. Until then, no map paintings are made.
   toasts pop up and fade, top left under the status row. The selected tower's card opens beside the tower; the
   training coach card takes the first free field corner, top left first; the Fit chip sits bottom center. Towers are
   not built under the boxes. The other screens are still laid out at 1024x768 until the every-screen step.
-- Open (owner): which always-on boxes (status, pause, speed, Call Wave, champion, satchel, towers) hide until hover
-  or a ? mark; once a box hides, towers may be built under its spot (owner: yes). The champion on the map is a real
-  figure since 2026-12-16 (section 4).
+- **Always on (owner call 2026-12-16):** status, pause, speed, Call Wave, the champion box, the satchel and the towers
+  stay as they are; nothing hides. A round **? button** just left of pause is always on and opens the key help card
+  (same as F1); towers are not built under it. The champion on the map is a real figure since 2026-12-16 (section 4).
 - Roads under the HUD boxes today (`Levels.hudConflicts`, tests/foes.lua): Sunlit Meadows (repaint), Celestial Citadel
   (generated plate, retrace). The painted Crystal Spires and Nexus of Balance keep their roads under the see-through
   boxes (owner, 2026-12-16: no repaint).

@@ -328,7 +328,10 @@ function GameState:refreshLayout(force)
     ui.hero = box("hero", b.left + m, b.bottom - m - Levels.HUD.hero[4])
     ui.towerPanel = box("towers", b.right - m - Levels.HUD.towers[3], b.bottom - m - Levels.HUD.towers[4])
     ui.satchel = box("satchel", ui.towerPanel.x - 8 - Levels.HUD.satchel[3], ui.towerPanel.y)
-    ui.boxes = { ui.status, ui.controls, ui.hero, ui.satchel, ui.towerPanel }
+    -- the ? button (key help card), just left of pause
+    local hb = Levels.HUD.help
+    ui.help = { x = ui.controls.x - (Levels.HUD.controls[1] - hb[1]), y = b.top + hb[2], width = hb[3], height = hb[4] }
+    ui.boxes = { ui.status, ui.help, ui.controls, ui.hero, ui.satchel, ui.towerPanel }
 
     -- Controls: pause, speed (cycles), call wave
     local c = ui.controls
@@ -933,6 +936,19 @@ end
 -- Controls box, top right: pause, speed (each click steps up and wraps),
 -- call wave
 function GameState:drawControls()
+    -- ? : the key help card
+    local q = self.ui.help
+    local qhover = self:isMouseOver(q)
+    local qcx, qcy = q.x + q.width / 2, q.y + q.height / 2
+    self:hudGlass(q, q.height / 2)
+    if qhover or self.showKeys then
+        Theme.solid(q.x + 2, q.y + 2, q.width - 4, q.height - 4, (q.height - 4) / 2, { 0.94, 0.82, 0.48, 0.14 })
+    end
+    Theme.setColor((qhover or self.showKeys) and Theme.colors.goldPale or Theme.colors.text)
+    local qf = Theme.font("caps", 18)
+    Theme.print("?", qcx, qcy - qf:getHeight() / 2, qf, "center")
+    Theme.keycap(Input.hint("keyHelp"), q.x + q.width + 2, q.y - 5, { align = "right", size = 9, height = 15, minWidth = 15 })
+
     -- Pause
     local p = self.ui.pause
     local hover = self:isMouseOver(p)
@@ -966,7 +982,7 @@ function GameState:drawControls()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Next wave chip, top, just left of the controls box (pause): the coming
+-- Next wave chip, top, just left of the ? button and pause: the coming
 -- foes as small orbs with their counts; hovering it names them. Auto-call
 -- is in Settings > Gameplay.
 function GameState:nextWaveChip()
@@ -976,13 +992,14 @@ function GameState:nextWaveChip()
     local groups = n <= self.maxWaves and self:waveGroups(n) or {}
     local lf = Theme.font("capsSemi", 10)
     local step = 30
+    local right = self.ui.help.x      -- the chip sits left of the ? button
     local left = self.ui.status.x + self.ui.status.width + 8
-    local room = c.x - 8 - left
+    local room = right - 8 - left
     local base = 12 + Theme.trackedWidth(label, lf, 1.4) + 10
     local fit = math.max(0, math.floor((room - base - 8) / step))
     local shown = math.min(#groups, fit)
     local w = base + shown * step + 6
-    local chip = { x = c.x - 8 - w, y = c.y, width = w, height = c.height,
+    local chip = { x = right - 8 - w, y = c.y, width = w, height = c.height,
         label = label, groups = groups, shown = shown, base = base, step = step }
     self.ui.next = chip
     return chip
@@ -1934,6 +1951,12 @@ function GameState:mousepressed(x, y, button)
     if self:pointInRect(dx, dy, self.ui.pause) then
         Sfx.play("click")
         self:pauseGame()
+        return
+    end
+
+    if self:pointInRect(dx, dy, self.ui.help) then
+        self.showKeys = true
+        Sfx.play("select")
         return
     end
 

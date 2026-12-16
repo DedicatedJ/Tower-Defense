@@ -53,11 +53,12 @@ Levels.DESIGN_SCALE = 1.25                -- design px per world px
 Levels.HUD = {
     status   = { 460, 6, 360, 40 },       -- gold, lives, wave
     controls = { 1004, 6, 270, 44 },      -- pause, speed, call wave
+    help     = { 960, 10, 36, 36 },       -- the ? button left of pause (key help)
     hero     = { 6, 630, 284, 84 },       -- champion and abilities
     towers   = { 1004, 630, 270, 84 },    -- tower buttons
     satchel  = { 880, 630, 116, 84 },     -- Repair Kit, Freeze
 }
-Levels.HUD_ORDER = { "status", "controls", "hero", "satchel", "towers" }
+Levels.HUD_ORDER = { "status", "help", "controls", "hero", "satchel", "towers" }
 
 -- The HUD boxes in world px ({x, y, w, h}).
 function Levels.hudWorld()

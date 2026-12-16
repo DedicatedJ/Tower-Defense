@@ -166,7 +166,7 @@ return function(T)
       local HUD_PENDING = {
         sunlit_meadows = "hero satchel",
         crystal_spires = "satchel towers",
-        celestial_citadel = "controls hero satchel status towers",
+        celestial_citadel = "controls help hero satchel status towers",
         nexus_of_balance = "satchel status towers",
       }
       local Level = require 'systems.level'

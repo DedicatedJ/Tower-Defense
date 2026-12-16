@@ -89,6 +89,14 @@ return function(T)
     g:mousepressed(ox + (r.x + r.width / 2) * s, oy + (r.y + r.height / 2) * s, 1)
     check(not g:zoomed(), "the Fit chip shows the whole map")
 
+    -- the ? button left of pause opens the key help card; a click closes it
+    local q = g.ui.help
+    check(q and q.x + q.width < g.ui.pause.x and q.x + q.width > g.ui.pause.x - 16, "the ? button sits just left of pause")
+    g:mousepressed(ox + (q.x + q.width / 2) * s, oy + (q.y + q.height / 2) * s, 1)
+    check(g.showKeys == true, "the ? button opens the key help card")
+    g:mousepressed(ox + (q.x + q.width / 2) * s, oy + (q.y + q.height / 2) * s, 1)
+    check(not g.showKeys, "a click closes it")
+
     -- the pad cursor pulls the view along
     g:zoomAt(cx, cy, 2.5)
     g:movePadCursor(2, 2)

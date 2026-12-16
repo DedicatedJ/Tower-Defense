@@ -98,7 +98,7 @@ champion rules go into `art/assets.lua` with each new champion.
 | `sheet <in> <out.png> <out.lua> <figureH> [floor] [rows] [cols] [feet\|mass]` | 4x3 walk sheet: find figures by shape, align (feet for walkers, body for flyers), scale | sheet PNG plus frame layout `.lua` |
 | `backdrop <in> <out> <w> <h> [--stretch]` | Opaque image: center crop to aspect (or stretch the whole image), scale | `assets/backgrounds/*.png` at 1280x960 |
 | `mapcheck <map> <blockout> <cols> <rows> [--stretch] [--road=stone\|auto]` | Cell-by-cell road match against the blockout. Near-black blockout cells are rock, not road | report and grid |
-| `mapfix <map> <blockout> <out> <w> <h> [--stretch] [--road=stone\|auto]` | Stretch the painted road onto the grid (runs at most one cell off) | `sprites/maps/*.png` at 1536x1152 |
+| `mapfix <map> <blockout> <out> <w> <h> [--stretch] [--road=stone\|auto]` | Stretch the painted road onto the grid (runs at most one cell off) | `sprites/maps/*.png` at 1536x1152 (4:3 era; 16:9 plates are traced instead, docs/DESIGN.md section 2) |
 
 Map flags: `--stretch` uses the whole painting stretched to the layout's aspect (for a painting made at
 another aspect that kept the layout by stretching); the default crops. `--road=stone` finds a grey stone

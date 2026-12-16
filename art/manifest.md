@@ -54,8 +54,10 @@ Source: Higgsfield project `b0f5552e-6279-4be8-8923-1064fedac42a`, all generated
 2720x1536 (16:9, opaque). Local copies in `art/incoming/higgsfield/`, named `<nn>_<time>_<job id>.png`; the job id
 fetches the original again. The roads were painted from older blockouts, so instead of forcing them onto the old
 roads, each accepted level's road in `data/levels.lua` was refitted to its painting (marked `painted = true`).
-Processing: squashed to 4:3 (x by 0.75, reads fine on top-down ground), road found by color, each straight run
-stretched onto its cell centers (at most 0.6 cell), saved as JPEG q92 at 1536x1152.
+Processing until 2026-12-16: squashed to 4:3 (x by 0.75, reads fine on top-down ground), road found by color, each
+straight run stretched onto its cell centers (at most 0.6 cell), saved as JPEG q92 at 1536x1152. Since the 16:9 switch
+(2026-12-16) the runtime plates are the originals unwarped, resized to 1920x1080 (JPEG q90), and the road data was
+traced on them instead (docs/DESIGN.md section 2).
 
 | File | Asset id | Reference | Status | Notes |
 |---|---|---|---|---|

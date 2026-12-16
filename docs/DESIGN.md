@@ -103,6 +103,11 @@ painted twice. Until then, no map paintings are made.
   map stays whole, painted ground fills the spare strips and the HUD is pinned to the screen edges.
 - The 12 maps get 16:9 layouts traced on the 16:9 originals; Sunlit Meadows is repainted at 16:9 (1 credit, about 2
   with a retry).
+- **Retraced (2026-12-16):** the 8 painted maps now use their 16:9 originals unwarped (`sprites/maps/*.jpg`,
+  1920x1080) and their roads, spurs and blocked rectangles were traced on them: each road line measured on the
+  painting (mirror symmetry across the road, checked against a patch registration of the old warped plate; Obsidian
+  Caves' thin earth track set by eye). Celestial Citadel's generated spiral was pulled in to rows 2.5 to 14.5 so it
+  clears every HUD box. Still waiting: the Sunlit Meadows repaint (credits first).
 - Done so far: the road model (the 12 layouts converted from the 24 x 18 grid by the 4:3 to 16:9 stretch of their
   paintings, `x = (cell - 0.5) * 4/3`, `y = cell - 0.5`).
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 40,
@@ -121,8 +126,7 @@ painted twice. Until then, no map paintings are made.
 - **Always on (owner call 2026-12-16):** status, pause, speed, Call Wave, the champion box, the satchel and the towers
   stay as they are; nothing hides. A round **? button** just left of pause is always on and opens the key help card
   (same as F1); towers are not built under it. The champion on the map is a real figure since 2026-12-16 (section 4).
-- Roads under the HUD boxes today (`Levels.hudConflicts`, tests/foes.lua): Sunlit Meadows (repaint), Celestial Citadel
-  (generated plate, retrace). The painted Crystal Spires and Nexus of Balance keep their roads under the see-through
+- Roads under the HUD boxes today (`Levels.hudConflicts`, tests/foes.lua): Sunlit Meadows (repaint). The painted Crystal Spires and Nexus of Balance keep their roads under the see-through
   boxes (owner, 2026-12-16: no repaint).
 
 PR #4's respec commits (31479fe, 805aa91, 751fde0, db2acc2, bc3990b, babc9cc) are the reference; its branch

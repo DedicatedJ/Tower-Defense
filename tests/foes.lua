@@ -158,15 +158,13 @@ return function(T)
           check(Waves.hasScript(lv.id), lv.id .. " has a wave script")
         end
       end
-      -- level data, and roads against the HUD boxes. Sunlit Meadows and
-      -- Celestial Citadel wait on the map retrace (Sunlit is repainted,
-      -- Celestial's plate is generated). Crystal Spires and Nexus of Balance
+      -- level data, and roads against the HUD boxes. Sunlit Meadows waits
+      -- on its 16:9 repaint. Crystal Spires and Nexus of Balance
       -- keep their painted roads under the see-through boxes (owner,
       -- 2026-12-16: no repaint).
       local HUD_PENDING = {
         sunlit_meadows = "hero satchel",
         crystal_spires = "satchel towers",
-        celestial_citadel = "controls help hero satchel status towers",
         nexus_of_balance = "satchel status towers",
       }
       local Level = require 'systems.level'

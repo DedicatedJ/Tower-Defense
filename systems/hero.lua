@@ -5,7 +5,7 @@
 --   hero:cast(i)             ability 1..3; returns ok, message
 --   hero:moveTo(x, y)        map pixels; the hero walks there
 --   hero:drawGround(sel)     ring and range under the hero (world space)
---   hero:draw()              token (world space, sorted with towers/enemies)
+--   hero:draw()              figure, or the portrait token without a sheet (world space, sorted)
 --   hero:drawEffects()       ability rings, beams and hex marks (world space)
 --   hero:bountyMult()        kill gold multiplier while empowered
 --   hero:damageMult(enemy)   extra damage taken by a hexed foe
@@ -33,6 +33,43 @@ Hero.CONTACT = 22      -- a ground foe this close to a standing hero is held
 Hero.RESPAWN = 15      -- game seconds before a fallen hero returns
 Hero.REGEN = 0.03      -- share of max health healed per second out of combat
 Hero.REGEN_DELAY = 4   -- seconds without a hit before healing starts
+Hero.DRAW_HEIGHT = 46  -- figure height on the map (foes are 40 to 56)
+Hero.FOOT = 9          -- the feet stand this far below the hero's point
+Hero.FRAME_TIME = 0.14 -- seconds per walk frame
+Hero.WALK_CYCLE = { 1, 2, 3, 2 }   -- left foot, standing, right foot, standing
+Hero.FACING_ROW = { down = 1, right = 2, left = 3, up = 4 }
+
+-- Walk sheets cut by tools/artcut (sprites/heroes/<id>.png and .lua). A
+-- champion without one is drawn as the portrait token.
+Hero.sheets = {}
+function Hero.sheet(id)
+    local cached = Hero.sheets[id]
+    if cached ~= nil then return cached or nil end
+    local png, metaPath = "sprites/heroes/" .. id .. ".png", "sprites/heroes/" .. id .. ".lua"
+    local sheet = false
+    if love.filesystem.getInfo(png) and love.filesystem.getInfo(metaPath) then
+        local okMeta, meta = pcall(function() return love.filesystem.load(metaPath)() end)
+        local okImg, img = pcall(love.graphics.newImage, png, { mipmaps = true })
+        if okMeta and okImg and type(meta) == "table" then
+            img:setFilter("linear", "linear")
+            img:setMipmapFilter("linear")
+            local iw, ih = img:getDimensions()
+            local quads = {}
+            for r = 1, meta.rows do
+                quads[r] = {}
+                for c = 1, meta.cols do
+                    quads[r][c] = love.graphics.newQuad((c - 1) * meta.frameW, (r - 1) * meta.frameH,
+                        meta.frameW, meta.frameH, iw, ih)
+                end
+            end
+            sheet = { image = img, quads = quads, meta = meta }
+        else
+            print("WARNING: could not load walk sheet for hero " .. id)
+        end
+    end
+    Hero.sheets[id] = sheet
+    return sheet or nil
+end
 
 local function dist(ax, ay, bx, by)
     local dx, dy = ax - bx, ay - by
@@ -65,6 +102,7 @@ function Hero.new(game, data, x, y)
     self.kills = 0
     self.casts = 0
     self.facing = 1
+    self.dir = "down"              -- sheet row: down (toward camera), right, left, up
     self.walk = 0
     self.target = nil
     -- Gear from the Quartermaster (set by the battle, see GameState:initHero)
@@ -175,6 +213,7 @@ function Hero:update(dt)
             local dx, dy = (self.tx - self.x) / d, (self.ty - self.y) / d
             self.x, self.y = self.x + dx * step, self.y + dy * step
             if math.abs(dx) > 0.2 then self.facing = dx > 0 and 1 or -1 end
+            self:face(dx, dy)
             moving = true
         end
     end
@@ -207,6 +246,17 @@ function Hero:update(dt)
         self:addFx({ kind = "beam", x1 = self.x, y1 = self.y - 6, x2 = e.x, y2 = e.y - 6, life = 0.16 })
         self.attackTimer = self.attack.interval / rate
         if e.x ~= self.x then self.facing = e.x > self.x and 1 or -1 end
+        self:face(e.x - self.x, e.y - self.y)
+    end
+end
+
+-- Turn the figure to the stronger axis of a direction
+function Hero:face(dx, dy)
+    if dx == 0 and dy == 0 then return end
+    if math.abs(dx) >= math.abs(dy) then
+        self.dir = dx > 0 and "right" or "left"
+    else
+        self.dir = dy > 0 and "down" or "up"
     end
 end
 
@@ -328,6 +378,11 @@ end
 
 function Hero:contains(x, y)
     if self.down > 0 then return false end
+    if Hero.sheet(self.id) then
+        -- the standing figure, feet to head
+        local foot = self.y + Hero.FOOT
+        return math.abs(x - self.x) <= 16 and y <= foot + 4 and y >= foot - Hero.DRAW_HEIGHT - 2
+    end
     return dist(x, y, self.x, self.y - 4) <= Hero.PICK_RADIUS
 end
 
@@ -606,11 +661,11 @@ function Hero:drawDown()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Health bar and level badge over the token
-function Hero:drawBar(x, y)
+-- Health bar and level badge over the token (or at barY over the figure)
+function Hero:drawBar(x, y, barY)
     local r = Hero.RADIUS
     local w, h = 34, 5
-    local bx, by = x - w / 2 + 4, y - r - 22
+    local bx, by = x - w / 2 + 4, barY or (y - r - 22)
     love.graphics.setColor(0.08, 0.05, 0.03, 0.85)
     love.graphics.rectangle("fill", bx - 1, by - 1, w + 2, h + 2, 2, 2)
     local frac = math.max(0, math.min(1, self.health / self.maxHealth))
@@ -633,6 +688,8 @@ end
 
 function Hero:draw(selected, clock)
     if self.down > 0 then return self:drawDown() end
+    local sheet = Hero.sheet(self.id)
+    if sheet then return self:drawFigure(sheet, selected, clock) end
     local r = Hero.RADIUS
     local bob = self.walk > 0 and math.abs(math.sin(self.walk * 9)) * 3 or math.sin((clock or 0) * 2) * 0.8
     local x, y = self.x, self.y - 6 - bob
@@ -687,6 +744,43 @@ function Hero:draw(selected, clock)
     love.graphics.line(px, y - r - 10, px, y - r + 3)
     love.graphics.setLineWidth(1)
     self:drawBar(x, y)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- The walking figure from the champion's walk sheet
+function Hero:drawFigure(sheet, selected, clock)
+    local meta = sheet.meta
+    local h = Hero.DRAW_HEIGHT
+    local s = h / meta.figureH
+    local fx, fy = self.x, self.y + Hero.FOOT
+    local c = self.color
+
+    love.graphics.setColor(0, 0, 0, 0.32)
+    love.graphics.ellipse("fill", fx + 2, fy, h * 0.3, h * 0.1, 24)
+    if selected then
+        Theme.setColor(Theme.colors.goldLight)
+        love.graphics.setLineWidth(2)
+        love.graphics.ellipse("line", fx, fy, h * 0.42, h * 0.17, 32)
+        love.graphics.setLineWidth(1)
+    end
+    -- Empowered: a pulsing ring of the champion's color at the feet
+    if self.empower then
+        local k = 0.5 + 0.5 * math.sin((clock or 0) * 8)
+        love.graphics.setColor(c[1], c[2], c[3], 0.3 + 0.25 * k)
+        love.graphics.ellipse("fill", fx, fy, h * 0.36 + k * 2, h * 0.14 + k, 32)
+    end
+
+    local row = Hero.FACING_ROW[self.dir] or 1
+    local col = 2
+    if self.walk > 0 then
+        local step = math.floor(self.walk / Hero.FRAME_TIME) % #Hero.WALK_CYCLE
+        col = Hero.WALK_CYCLE[step + 1]
+    end
+    local hurt = self.hurt or 0
+    love.graphics.setColor(1, 1 - 0.55 * hurt, 1 - 0.55 * hurt, 1)
+    love.graphics.draw(sheet.image, sheet.quads[row][col], fx, fy, 0, s, s, meta.footX, meta.footY)
+    local top = fy - (meta.footY - (meta.topY or 0)) * s
+    self:drawBar(self.x, self.y, top - 9)
     love.graphics.setColor(1, 1, 1, 1)
 end
 

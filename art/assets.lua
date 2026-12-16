@@ -206,6 +206,77 @@ A.enemies = {
 }
 
 ------------------------------------------------------------------------
+-- Champion walk sheets: the same 4x3 layout as the foes. Image 1 is the
+-- approved zombie sheet (for the grid and the painting), image 2 is the
+-- champion's own portrait (assets/heroes/<id>.jpg) for the outfit and
+-- hair. Generated 2026-12-16; see art/manifest.md for the jobs.
+------------------------------------------------------------------------
+A.heroSheet = "Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different character, %s. " ..
+    "Keep exactly: the grid of 4 rows and 3 columns, the place of every figure, every facing (row 1 toward the " ..
+    "camera, row 2 facing right, row 3 facing left, row 4 seen from behind), every stride (left foot forward, " ..
+    "standing, right foot forward), the camera, the height of the figures, the painting style and the transparent " ..
+    "background. Change only the character and their gear. This character stands upright and tall, not hunched " ..
+    "like image 1.\n\nImage 2 is this character's portrait: take the outfit, colors, hair and weapon from it. " ..
+    "Paint the face small and simple in the sheet's own style.\n\nCharacter: %s\n\nGear: %s Plain surfaces " ..
+    "throughout.\n\nNot carried over: %s"
+
+A.heroes = {
+    { id = "hero_galahad", file = "sprites/heroes/galahad.png", portrait = "assets/heroes/galahad.jpg",
+      name = "Sir Galahad, a guardian knight",
+      character = "A broad-shouldered young man with short swept golden-blond hair and a bare head, standing upright " ..
+                  "and tall. One dominant color: white with gold trim.",
+      gear = "White plate armor with gold trim, gold sun-shaped pauldrons, a white cloak hanging straight to the " ..
+             "knees, and a longsword held point-down in his right hand.",
+      notCarried = "No hood, no brown tunic, no green skin. No wings on the back, no staff, no helmet." },
+    { id = "hero_celestia", file = "sprites/heroes/celestia.png", portrait = "assets/heroes/celestia.jpg",
+      name = "Lady Celestia, a healer and light mage",
+      character = "A slender woman with long straight silver-white hair falling past her shoulders, standing upright. " ..
+                  "One dominant color: pale sky blue with white.",
+      gear = "A long white robe with gold trim that reaches the ankles, small gold shoulder plates, a pale " ..
+             "sky-blue cape, and a tall gold staff in her right hand topped with a gold sun disc with short rays. " ..
+             "Crisp edges, no glow or light rays around the sun disc.",
+      notCarried = "No hood, no brown tunic, no green skin. No armor on the legs, no sword, no helmet. The hair is long " ..
+                   "and loose, not short and not blond." },
+    { id = "hero_malachi", file = "sprites/heroes/malachi.png", portrait = "assets/heroes/malachi.jpg",
+      name = "Malachi, a soul reaper",
+      character = "A tall gaunt man with grey-pale skin, a hollow-cheeked stern face and long straight silver hair to " ..
+                  "the shoulders, standing upright. One dominant color: black with dark blood red.",
+      gear = "Spiked black plate armor with sharp curved spikes on the shoulders, thin dark-red rune lines across " ..
+             "the chest, a small bone skull on the chest, and a tall black staff in his right hand topped with a " ..
+             "horned skull holding a red crystal. Crisp edges, no glow, no smoke.",
+      notCarried = "No hood, no brown tunic, no green skin. No long robe, no moon symbols, no gold. The hair is silver, " ..
+                   "not black." },
+    { id = "hero_morgana", file = "sprites/heroes/morgana.png", portrait = "assets/heroes/morgana.jpg",
+      name = "Morgana, a hexer and binder",
+      character = "A pale woman with long straight jet-black hair past her shoulders, standing upright. One dominant " ..
+                  "color: black with silver moon patterns.",
+      gear = "A long black robe to the ankles with wide sleeves and silver-white crescent moon and rune " ..
+             "embroidery, a black mantle at the shoulders, and a tall gold staff in her right hand topped with an " ..
+             "open crescent holding a pale full-moon orb. Crisp edges, no glow.",
+      notCarried = "No hood up, no brown tunic, no green skin. No armor, no spikes, no skulls. The hair is black, not " ..
+                   "silver." },
+    { id = "hero_zephyr", file = "sprites/heroes/zephyr.png", portrait = "assets/heroes/zephyr.jpg",
+      name = "Zephyr, a storm duelist",
+      character = "A weathered man of about thirty with short black hair, a strong jaw and a small scar over one brow, " ..
+                  "standing upright with a fighter's bearing. One dominant color: polished steel silver with crimson " ..
+                  "red.",
+      gear = "Polished steel plate armor over a crimson-red tunic with red sleeves showing at the elbows, steel " ..
+             "gauntlets and boots, and a long straight steel sword in his right hand with a thin pale-blue edge " ..
+             "along the blade. Crisp edges, no lightning, no glow.",
+      notCarried = "No hood, no brown tunic, no green skin. No cloak, no cape, no staff, no wings. The hair is short and " ..
+                   "black." },
+    { id = "hero_lyra", file = "sprites/heroes/lyra.png", portrait = "assets/heroes/lyra.jpg",
+      name = "Lyra, a balance mage",
+      character = "A young woman with chin-length straight silver-white hair cut in a bob, standing upright. One " ..
+                  "dominant color: deep night blue with gold stars.",
+      gear = "A deep night-blue cloak worn with the hood down, reaching the ankles, scattered with small gold " ..
+             "stars, one large gold crescent moon on the back, a round gold brooch at the throat, and a tall gold " ..
+             "staff in her right hand topped with an open gold ring holding a small pale orb. Crisp edges, no " ..
+             "glow.",
+      notCarried = "No hood up, no brown tunic, no green skin. No armor, no sword. The hair is short, not long." },
+}
+
+------------------------------------------------------------------------
 -- Map plate for level 1 (ground only; towers and units are sprites).
 ------------------------------------------------------------------------
 A.map = {

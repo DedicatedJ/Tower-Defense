@@ -380,6 +380,134 @@ Not carried over: No hood, no tunic, no green skin, no robe.
 Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
 ```
 
+## 3b. Champion walk sheets
+
+### hero_galahad
+
+- Save as: `art/incoming/hero_galahad_v2.png` (next try `_v3`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet; image 2 = `assets/heroes/galahad.jpg`
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different character, Sir Galahad, a guardian knight. Keep exactly: the grid of 4 rows and 3 columns, the place of every figure, every facing (row 1 toward the camera, row 2 facing right, row 3 facing left, row 4 seen from behind), every stride (left foot forward, standing, right foot forward), the camera, the height of the figures, the painting style and the transparent background. Change only the character and their gear. This character stands upright and tall, not hunched like image 1.
+
+Image 2 is this character's portrait: take the outfit, colors, hair and weapon from it. Paint the face small and simple in the sheet's own style.
+
+Character: A broad-shouldered young man with short swept golden-blond hair and a bare head, standing upright and tall. One dominant color: white with gold trim.
+
+Gear: White plate armor with gold trim, gold sun-shaped pauldrons, a white cloak hanging straight to the knees, and a longsword held point-down in his right hand. Plain surfaces throughout.
+
+Not carried over: No hood, no brown tunic, no green skin. No wings on the back, no staff, no helmet.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### hero_celestia
+
+- Save as: `art/incoming/hero_celestia_v2.png` (next try `_v3`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet; image 2 = `assets/heroes/celestia.jpg`
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different character, Lady Celestia, a healer and light mage. Keep exactly: the grid of 4 rows and 3 columns, the place of every figure, every facing (row 1 toward the camera, row 2 facing right, row 3 facing left, row 4 seen from behind), every stride (left foot forward, standing, right foot forward), the camera, the height of the figures, the painting style and the transparent background. Change only the character and their gear. This character stands upright and tall, not hunched like image 1.
+
+Image 2 is this character's portrait: take the outfit, colors, hair and weapon from it. Paint the face small and simple in the sheet's own style.
+
+Character: A slender woman with long straight silver-white hair falling past her shoulders, standing upright. One dominant color: pale sky blue with white.
+
+Gear: A long white robe with gold trim that reaches the ankles, small gold shoulder plates, a pale sky-blue cape, and a tall gold staff in her right hand topped with a gold sun disc with short rays. Crisp edges, no glow or light rays around the sun disc. Plain surfaces throughout.
+
+Not carried over: No hood, no brown tunic, no green skin. No armor on the legs, no sword, no helmet. The hair is long and loose, not short and not blond.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### hero_malachi
+
+- Save as: `art/incoming/hero_malachi_v2.png` (next try `_v3`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet; image 2 = `assets/heroes/malachi.jpg`
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different character, Malachi, a soul reaper. Keep exactly: the grid of 4 rows and 3 columns, the place of every figure, every facing (row 1 toward the camera, row 2 facing right, row 3 facing left, row 4 seen from behind), every stride (left foot forward, standing, right foot forward), the camera, the height of the figures, the painting style and the transparent background. Change only the character and their gear. This character stands upright and tall, not hunched like image 1.
+
+Image 2 is this character's portrait: take the outfit, colors, hair and weapon from it. Paint the face small and simple in the sheet's own style.
+
+Character: A tall gaunt man with grey-pale skin, a hollow-cheeked stern face and long straight silver hair to the shoulders, standing upright. One dominant color: black with dark blood red.
+
+Gear: Spiked black plate armor with sharp curved spikes on the shoulders, thin dark-red rune lines across the chest, a small bone skull on the chest, and a tall black staff in his right hand topped with a horned skull holding a red crystal. Crisp edges, no glow, no smoke. Plain surfaces throughout.
+
+Not carried over: No hood, no brown tunic, no green skin. No long robe, no moon symbols, no gold. The hair is silver, not black.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### hero_morgana
+
+- Save as: `art/incoming/hero_morgana_v2.png` (next try `_v3`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet; image 2 = `assets/heroes/morgana.jpg`
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different character, Morgana, a hexer and binder. Keep exactly: the grid of 4 rows and 3 columns, the place of every figure, every facing (row 1 toward the camera, row 2 facing right, row 3 facing left, row 4 seen from behind), every stride (left foot forward, standing, right foot forward), the camera, the height of the figures, the painting style and the transparent background. Change only the character and their gear. This character stands upright and tall, not hunched like image 1.
+
+Image 2 is this character's portrait: take the outfit, colors, hair and weapon from it. Paint the face small and simple in the sheet's own style.
+
+Character: A pale woman with long straight jet-black hair past her shoulders, standing upright. One dominant color: black with silver moon patterns.
+
+Gear: A long black robe to the ankles with wide sleeves and silver-white crescent moon and rune embroidery, a black mantle at the shoulders, and a tall gold staff in her right hand topped with an open crescent holding a pale full-moon orb. Crisp edges, no glow. Plain surfaces throughout.
+
+Not carried over: No hood up, no brown tunic, no green skin. No armor, no spikes, no skulls. The hair is black, not silver.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### hero_zephyr
+
+- Save as: `art/incoming/hero_zephyr_v2.png` (next try `_v3`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet; image 2 = `assets/heroes/zephyr.jpg`
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different character, Zephyr, a storm duelist. Keep exactly: the grid of 4 rows and 3 columns, the place of every figure, every facing (row 1 toward the camera, row 2 facing right, row 3 facing left, row 4 seen from behind), every stride (left foot forward, standing, right foot forward), the camera, the height of the figures, the painting style and the transparent background. Change only the character and their gear. This character stands upright and tall, not hunched like image 1.
+
+Image 2 is this character's portrait: take the outfit, colors, hair and weapon from it. Paint the face small and simple in the sheet's own style.
+
+Character: A weathered man of about thirty with short black hair, a strong jaw and a small scar over one brow, standing upright with a fighter's bearing. One dominant color: polished steel silver with crimson red.
+
+Gear: Polished steel plate armor over a crimson-red tunic with red sleeves showing at the elbows, steel gauntlets and boots, and a long straight steel sword in his right hand with a thin pale-blue edge along the blade. Crisp edges, no lightning, no glow. Plain surfaces throughout.
+
+Not carried over: No hood, no brown tunic, no green skin. No cloak, no cape, no staff, no wings. The hair is short and black.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
+### hero_lyra
+
+- Save as: `art/incoming/hero_lyra_v2.png` (next try `_v3`; never overwrite). Format: png.
+- Model: GPT Image 2.6. Aspect 3:4. Background: transparent.
+- Draft: quality low, 1K. Final: quality high, 2K.
+- Attach: image 1 = the approved `enemy_zombie` sheet; image 2 = `assets/heroes/lyra.jpg`
+
+```text
+Scene: Image 1 is an approved walk sheet. Redraw the whole sheet as a different character, Lyra, a balance mage. Keep exactly: the grid of 4 rows and 3 columns, the place of every figure, every facing (row 1 toward the camera, row 2 facing right, row 3 facing left, row 4 seen from behind), every stride (left foot forward, standing, right foot forward), the camera, the height of the figures, the painting style and the transparent background. Change only the character and their gear. This character stands upright and tall, not hunched like image 1.
+
+Image 2 is this character's portrait: take the outfit, colors, hair and weapon from it. Paint the face small and simple in the sheet's own style.
+
+Character: A young woman with chin-length straight silver-white hair cut in a bob, standing upright. One dominant color: deep night blue with gold stars.
+
+Gear: A deep night-blue cloak worn with the hood down, reaching the ankles, scattered with small gold stars, one large gold crescent moon on the back, a round gold brooch at the throat, and a tall gold staff in her right hand topped with an open gold ring holding a small pale orb. Crisp edges, no glow. Plain surfaces throughout.
+
+Not carried over: No hood up, no brown tunic, no green skin. No armor, no sword. The hair is short, not long.
+
+Style: Painterly 2D game art in a clean hand-painted style, top-down three-quarter view, warm light from the upper left. A dark-fantasy borderland of mossy grass, packed earth roads, grey stone and weathered timber. The defenders' towers are grey stone and warm wood with gold trim; the invaders are undead and monsters in sickly green, bone white, rust red, violet and ember orange. Muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no logos.
+```
+
 ## 4. Screen backdrops
 
 ### bg_hub

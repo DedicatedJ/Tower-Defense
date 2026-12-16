@@ -339,6 +339,13 @@ local function buildPrompts(root)
         end
     end
 
+    w("## 3b. Champion walk sheets")
+    w("")
+    for _, h in ipairs(A.heroes or {}) do
+        entry(h.id, "sheet", "image 1 = the approved `" .. masterEnemy.id .. "` sheet; image 2 = `" .. h.portrait .. "`",
+            styled(string.format(A.heroSheet, h.name, h.character, h.gear, h.notCarried)))
+    end
+
     w("## 4. Screen backdrops")
     w("")
     for _, b in ipairs(A.backdrops) do

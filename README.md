@@ -131,6 +131,10 @@ tools/test.sh
 
 No license has been chosen yet. Until one is, the code and assets are not licensed for reuse.
 
+## Design and roadmap
+
+What the game is meant to be: [docs/DESIGN.md](docs/DESIGN.md). Order of work and status: [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Developer handoff
 
 What is broken or missing, with file references and suggested order of work: [docs/HANDOFF.md](docs/HANDOFF.md).

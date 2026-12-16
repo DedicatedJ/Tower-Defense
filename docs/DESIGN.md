@@ -1,0 +1,265 @@
+# Game design
+
+Agreed 2026-12-15 and 2026-12-16 between the owner and Claude, from the design proposal, two rounds of answers and the
+November PR audit (`docs/AUDIT_NOVEMBER_PRS.md`). This file says what the game is meant to be. `docs/ROADMAP.md` says
+in what order it gets built and what is done; `docs/HANDOFF.md` describes what exists in the code.
+
+Labels: **Decided** is settled. **Open** is for the owner to decide; do not build around either answer. **On hold**
+waits for the owner.
+
+## 1. Campaign
+
+**Decided.** Each faction's campaign is 15 battles in three groups.
+
+| Group | Maps | Look | Foes |
+|---|---|---|---|
+| 1. Home | 1 to 3 (the three each faction has now) | The faction's own terrain | That faction's invaders only. Map 3 ends with a mini boss fight |
+| 2. The road out | 4 to 6, each faction its own three (9 in all) | The biome where that faction's road arrives (table below), so the road previews the world | Map 4: mostly the faction's invaders, Unbound only in the later waves (about a quarter of foes). Map 5: about half and half. Map 6: Unbound only. The Unbound share rises within each map, not just between maps |
+| 3. The world | 7 to 15: one fixed path, 3 biomes of 3 maps | Biome looks | A chosen mix of Unbound per map (not all archetypes on every map). Every world map has both Armored and Warded foes |
+
+- **Totals:** 27 campaign maps (9 home, 9 road, 9 world) plus Training Grounds, which stays as the tutorial and fallback map.
+- **World progress is per faction.** Clearing a world map with one faction does not clear it for the others: results on
+  world maps are keyed by faction.
+- **Map 7** is where the three roads meet: a story beat, not a boss.
+
+### World layout
+
+**Decided.**
+
+- The three homelands sit on the south edge of the world: Radiant southwest, Twilight south, Shadow southeast.
+- Their roads meet at a crossroads where the three biomes touch: Emberwaste to the northwest, Frostmarch to the north,
+  Mirefen to the northeast. From there one fixed path climbs north to the Rift.
+
+| Faction | Leaves by | Maps 4 to 6 look like |
+|---|---|---|
+| Twilight | North gate | Frostmarch |
+| Radiant | North-east gate | Emberwaste |
+| Shadow | North-west gate | Mirefen |
+
+| Maps | Biome | Notes |
+|---|---|---|
+| 7 to 9 | Frostmarch | 7 is Ancient Ruins and 8 is Wilderness, both re-graded to Frostmarch. 9 ends with the Veil Matron |
+| 10 to 12 | Emberwaste | 12 ends with the Riftbreaker |
+| 13 to 15 | Mirefen | 15 ends with the Hollow King, at the Rift |
+
+The biome names are working names.
+
+### Waves
+
+**Decided.** Battles are capped at 18 waves. Boss maps get one or two fewer, since the boss fight follows.
+
+| Map | 1 | 2 | 3 (boss) | 4 | 5 | 6 | 7 | 8 | 9 (boss) | 10 | 11 | 12 (boss) | 13 | 14 | 15 (boss) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Waves | 10 | 12 | 13 | 14 | 15 | 15 | 16 | 16 | 15 | 17 | 17 | 16 | 18 | 18 | 16 |
+
+The three existing map 3s (Celestial Citadel 14, Necropolis 15, Nexus of Balance 15) drop to 13. Battle length is fine
+as it is: a 15-wave map takes up to about 21 to 23 minutes at normal speed (an upper bound; the balance bot will measure
+real times). Pause, mid-battle save and autosave cover long maps.
+
+### Data checks
+
+**Decided.** `data/campaign.lua` holds the rosters and the rules; `tests/campaign.lua` runs them on every level and
+proves each rule catches a bad map.
+
+1. Maps 1 to 3: only the faction's invaders.
+2. Map 4: the faction's invaders plus at least one Unbound.
+3. Map 6: no faction invaders.
+4. Maps 7 and up: one shared level per map (`faction = "world"`), so identical for every faction.
+5. Each map 4 to 6 belongs to exactly one level of one faction.
+6. Map 4: Unbound are 15 to 35% of foes, and none appear in the first third of the waves.
+7. Map 5: Unbound are 35 to 65% of foes.
+8. Maps 4 and 5: the Unbound share in the second half of the waves is higher than in the first half.
+
+Also checked: every foe the game knows, and every foe a script names, belongs to a roster.
+
+## 2. Screen: 16:9
+
+**Decided.** The game switches from 4:3 (1024x768) to 16:9 before any group 2 map is made, so no new map is laid out or
+painted twice. Until then, no map paintings are made.
+
+**Open, to ask when that step starts:**
+- The design size (1280x720 as in PR #4, or another) and the battle grid (cell count and size).
+- The battle HUD: over the map (as PR #4 did) or beside it.
+- The 12 existing maps: refit their layouts and plates, or adopt PR #4's 16:9 layouts and paintings for the 9 home maps
+  (they follow #4's own road model, so the cost of each option is measured first). Any repaint gets a credit count
+  before it is made.
+
+PR #4's respec commits (31479fe, 805aa91, 751fde0, db2acc2, bc3990b, babc9cc) are the reference; its branch
+`feature/game-polish` is kept.
+
+## 3. Foes
+
+### Archetypes
+
+The engine knows archetypes; each roster dresses them in its own creatures.
+
+| Archetype | What it does | What it asks of the player | Built |
+|---|---|---|---|
+| Grunt | Plain walker | Nothing special | Yes |
+| Runner | Fast, frail | Slows, spread coverage | Yes |
+| Armored | Physical hits deal less | Magic damage | Yes |
+| Warded | Magic hits deal less | Physical damage | Yes |
+| Flyer | Ignores the road | Towers that reach its line | Yes |
+| Healer | Heals foes near it | Focus fire, targeting | Yes |
+| Summoner | Raises foes as it walks | Kill it early | Yes |
+| Shieldbearer | Blocks the first hits | Fast-firing towers | Yes |
+| Splitter | Breaks into smaller foes on death | Area damage | Yes |
+| Swarm | Many tiny foes | Splash, chain | Yes |
+| Stealth | Unseen until a detector is near | Detection | Batch C |
+| Sapper | Stops to wreck a tower (disabled for a while) | Champion, Holy Guardian | Batch C |
+
+**Damage types (decided):** arrow, bolt, cannonball and bomb are physical; every other shot (holy, light, magic, frost,
+soul, void, balance, harmony) is magic. Champion damage ignores both resistances. Radiant and Twilight each have two
+physical and two magic towers. **Shadow stays all magic** as its identity: Warded foes are hard for it and Armored foes
+easy. Shadow gets an answer in the rank III fork (for example one path that ignores resistance; which tower is open),
+and the faction select screen labels the trait.
+
+### Rosters
+
+**Decided.**
+
+| Roster | Where | Foes | Boss |
+|---|---|---|---|
+| The Restless Dead | Radiant home | Zombie (grunt), Skeleton (runner), Necromancer (summoner), Banshee (flyer, warded) | Bone Colossus (map 3) |
+| The Iron Warband | Shadow home | Orc (armored), Goblin Skirmisher (runner), Orc Shaman (healer), Troll Bulwark (shieldbearer) | Warlord Grimtusk (map 3) |
+| The Feral Wilds | Twilight home | Wisp (swarm), Stone Golem (splitter, warded; splits into 2 Shards), Harpy (flyer), Drake (flyer, the `dragon` type) | Elder Dragon (map 3) |
+| The Unbound | Road out and world | 8 creatures, below | Veil Matron (9), Riftbreaker (12), Hollow King (15) |
+
+| # | Unbound | Archetypes | Notes |
+|---|---|---|---|
+| 1 | Wraith | Stealth | Batch C |
+| 2 | Rift Sapper | Sapper | Batch C |
+| 3 | Husk | Grunt | |
+| 4 | Rift Hound | Runner | |
+| 5 | Voidplate | Armored and shieldbearer | |
+| 6 | Shardwing | Flyer and warded | Watch it against Shadow when balancing world maps |
+| 7 | Brood Mother | Splitter and swarm | Bursts into Mites, which reuse her sheet drawn small (like the Shard) |
+| 8 | Hollow Priest | Healer and summoner | Heals nearby foes and raises Husks |
+
+- **Biome looks for foes:** a color grade per biome on each Unbound sheet (reusing `Levels.GRADES`), at no art cost.
+  Biome looks change how a foe looks, never its stats. Painted biome variants come later, only for foes that need
+  them, and only after a credit count.
+- **Detection:** Light Bringer (Radiant), Soul Harvester (Shadow) and Balance Keeper (Twilight) see stealthed foes in
+  their range (batch C). The third champions add more.
+
+## 4. Champions
+
+**Decided.** Every faction offers three champions, one per role.
+
+| Faction | Tank | Damage | Support |
+|---|---|---|---|
+| Radiant | Galahad | Seraphiel (new) | Celestia |
+| Shadow | Ossian (new) | Malachi | Morgana |
+| Twilight | Zephyr (small boost to hold and health) | Rowan (new) | Lyra |
+
+- **Only tanks hold foes** (decided in the audit). Galahad, Ossian and Zephyr hold ground foes on the road; damage and
+  support champions hold none. This is rewritten against `systems/hero.lua` in the third champions step, together with
+  Zephyr's boost, followed by a balance pass. It is not part of batch C.
+- **Morgana** plays as control (slows and binds) more than support; that is fine.
+- Role matters in three places: holding the road (tank), boss fights (section 6) and bonus objectives (section 5).
+- **Experience** stays campaign-wide (per champion, levels 1 to 10, kept through prestige). No run-only bonus.
+- **Third champion drafts** (from the earlier plan; abilities are reworked to fit the role when the step starts):
+  Seraphiel, the winged lancer (the earlier plan lists a portrait as already generated; it is not in the repo, so
+  confirm it in the Higgsfield project when the step starts); Ossian, the Gravecaller, whose thralls and Bone Wall hold the
+  road; Rowan, the Wildwarden, ranger and trapper. Each third champion gives its faction a way to see stealthed foes.
+- Hero walk sheets wait; a credit estimate for 6 (later 9) comes with the third champions step.
+
+## 5. Role bonus objectives
+
+**Decided.** Some maps carry one optional objective that a role is best at. It is shown on the level card and the HUD,
+pays an **extra star plus crowns** (no new currency), and never blocks a win.
+
+| Role | Objective | Towers can earn it by |
+|---|---|---|
+| Tank | Hold a gate or bridge cell for N seconds while a wave passes | Holding the line some other way (slower) |
+| Support | Keep an ally unit alive | Killing the ally's attackers before it falls; healing makes it easier |
+| Damage | Kill a marked target before it reaches the keep | Focus fire |
+
+Support needs two new pieces: a **champion heal effect** (nothing heals a unit today; `mend` restores keep lives) and an
+**ally unit that foes attack**. The heal effect is also used in the boss fight.
+
+## 6. Boss fights
+
+**Decided.** On boss maps, once the last wave is cleared, the battle turns into a turn-based fight in the style of a
+90s console RPG, in a new `states/boss_fight.lua`. Boss maps: 3 (each faction's mini boss), 9, 12 and 15.
+
+- **Menu:** Attack, Q, W, E, Item (Satchel supplies), Guard (halves the next hit). Keyboard, gamepad and touch through
+  the existing focus navigation; text size applies.
+- **Turns:** champion, then boss, with speed giving an occasional extra turn. Ability cooldowns become turns: seconds
+  divided by 10, rounded (so 1 to 5 turns).
+- **Effects** reuse `data/heroes.lua`: nova, strike and smite deal damage (strike also hits adds); stun skips the
+  boss's next turn (diminishing when repeated); slow delays the boss; burn deals damage each turn; hex raises damage
+  taken; mend and the new heal effect heal the champion; rally and empower boost the champion's next hits and the
+  tower volley.
+- **Carry-over:** lives left become a shield for the champion. Each standing tower adds a support volley every turn,
+  scaled by count and rank, with its faction's flavor (Radiant auras raise damage, Shadow slows the boss, Twilight
+  chains to adds). A strong defense can carry a weak champion and the reverse.
+- **Bosses** have 2 or 3 phases. The big move is telegraphed one turn ahead, so Guard and stun are real choices. Tanks
+  guard and soak, support heals and buffs the volley, damage races.
+  - Veil Matron (map 9): vanishes for a turn; only standing detecting towers reveal her.
+  - Riftbreaker (map 12): each phase shuts off part of the tower volley.
+- **Randomness** comes from the fight's own seeded generator, so fights are repeatable and testable.
+- **Losing** restarts the boss fight only, with the same carry-over; the tower defense result is kept. Abandon stays.
+- **Rewards:** crowns, a large chunk of champion experience and the map's stars.
+- **Saving:** the fight saves mid-fight the same way as a battle (`systems/battle_save.lua`): boss health and phase,
+  cooldowns, effects and whose turn it is. Resume puts the player back on the same turn.
+- **Tests:** deterministic fights. A mid-level champion with average carry-over wins in a reasonable number of turns; a
+  level 1 champion with a strong defense can win; a high-level champion with a weak defense can win; a save in the
+  middle of a fight resumes exactly.
+- **Art:** one battle image per boss; the champion portraits; a backdrop from the map plate.
+
+## 7. Story
+
+**Decided as a direction.**
+
+- **The Rift** opens at the top of the world. Its creatures are the **Unbound**. It turns each land's own darkness
+  against it: the Restless Dead rise in the Radiant lands, the Iron Warband marches on the Shadow lands, the Feral Wilds
+  turn on Twilight. The map 3 bosses are the first things the Rift corrupted in each land.
+- **Map 7:** the three factions meet and do not trust each other. The world maps are them learning to hold one line.
+- **Finale:** the Hollow King, behind the Rift.
+- **Delivery:** a short card before each battle and one line after it; no cutscenes. Text lives in `data/story.lua`.
+  Maps 1 to 6 have faction text; maps 7 and up have shared world text plus a line from the champion.
+- **Champion text** is written per role: three versions per faction (one each for tank, damage and support), plus the
+  shared world text. Keep it short.
+- **On hold:** whether Shadow is the hero of its own story or a path that wrestles with what it is.
+
+## 8. Towers
+
+**Decided.** Four towers per faction armory (two basic, two faction towers with their own mechanics), with ranks II
+and III unlocked in the Workshop for crowns and raised in battle for gold. Depth instead of more towers:
+
+- **Targeting priority** per tower: First, Last, Strongest, Closest. Built.
+- **Rank III fork:** at rank III the player picks one of two paths (both unlocked in the Workshop). Switching means
+  selling. One Shadow path answers Warded foes (section 3).
+- **Detection:** one tower per armory (batch C).
+
+Rank III paths, from the earlier plan (to be revisited when the step starts):
+
+| Armory | Tower | Path A | Path B |
+|---|---|---|---|
+| Radiant | Archer | Marksmen: long range, targets strongest | Ranger Volley: 3 arrows per shot |
+| Radiant | Cannon | Siege Mortar: huge range and splash, slow | Grapeshot: short cone, strips 20% armor |
+| Radiant | Holy Guardian | Sanctuary: aura also slows foes 20% | Bastion: towers in its aura cannot be sapped or silenced |
+| Radiant | Light Bringer (detects) | Sunspear: smite pierces a line | Beacon: detection range doubled, +15% range nearby |
+| Shadow | Magic | Arcane Lance: big single-target burst | Hex Orb: hit foes take +25% damage for 3 s |
+| Shadow | Frost | Glacier: 15% chance to freeze 1.5 s | Blizzard: lasting slow field on the road |
+| Shadow | Soul Harvester (detects) | Reaper: executes foes under 12% health | Soul Bank: +4 gold bounty and 5% interest each wave |
+| Shadow | Void Walker | Plague: blight spreads when a foe dies | Rift: 10% chance to send a foe back 3 cells |
+| Twilight | Crossbow | Repeater: fires twice as fast | Ballista: bolts pierce the line |
+| Twilight | Bombard | Firestorm: burning ground | Concussion: stuns 0.6 s on hit |
+| Twilight | Balance Keeper (detects) | Equalizer: 3x damage to bosses and shieldbearers | Tipping Point: foes under 50% are slowed 30% |
+| Twilight | Harmony Weaver | Resonance: chains to 4 foes | Discord: chained foes take +20% damage |
+
+Not adopted from PR #4: the tower range cut and enemy health x0.75, and overlapping early wave calls.
+
+## 9. Art rules
+
+Prompt rules are in `art/README.md` ("Prompt rules"): next free version number; do not copy the reference person;
+same-faction champions visibly distinct; per-level rock material; no open ground in road colors. Credits are counted and
+shown to the owner before any batch is painted. The art budget is in `docs/ROADMAP.md`.
+
+## 10. Project
+
+- **License:** none chosen yet; the README says so.
+- **Credits:** the names are still to come from the owner.
+- **Releases:** `tools/build/build.py` (desktop) and `tools/web/build.py` (browser). CI runs the tests on every push.

@@ -1,139 +1,61 @@
-# Roadmap: campaign, heroes, foes, towers
+# Roadmap
 
-Plan agreed on 2026-12-15. Status per step at the bottom. Counts in this
-file are targets; `docs/HANDOFF.md` describes what is built.
+Order of work for the design in `docs/DESIGN.md`, agreed 2026-12-16. Status per step is at the bottom. Counts here are
+targets; `docs/HANDOFF.md` describes what is built.
 
-## 1. Campaign: home, borderlands, world
+## 1. Campaign at a glance
 
-Each faction's campaign has three acts. Every faction ends up on the same
-world maps, so the world is shared content and the home acts are the
-faction's own story.
-
-| Act | Maps | Where | Foes |
+| Group | Maps per faction | Exists | To build |
 |---|---|---|---|
-| I. Home | 1 to 4 | The faction's own land (3 exist per faction, 1 new each) | That faction's invaders only (section 3) |
-| II. Borderlands | 5 and 6 | Where two homelands meet the world. Three border maps, each shared by the two factions it touches | The two neighbors' invaders, then the first world foes |
-| III. World | 7 to 15 | The world map screen: three biomes, three maps each, the same for every faction | Every invader roster plus the world-only foes |
+| 1. Home | 1 to 3 | All 9 (3 per faction) | Map 3s drop to 13 waves; three mini boss fights |
+| 2. The road out | 4 to 6 | None | 9 maps (3 per faction) |
+| 3. The world | 7 to 15, shared | Ancient Ruins (becomes 7) and Wilderness (becomes 8), to re-grade | 7 maps, the world map screen, per-faction world results, three boss fights |
 
-Borderlands (each faction plays the two that touch its land):
+27 campaign maps plus Training Grounds; 15 battles per faction; 6 boss fights. Rules and checks: `docs/DESIGN.md`
+section 1, `data/campaign.lua`, `tests/campaign.lua`.
 
-| Border | Between | Look |
-|---|---|---|
-| Duskmarch | Radiant and Shadow | Meadow fading into dead forest |
-| Hollow Fen | Shadow and Twilight | Black water, ruined causeways |
-| Gilded Steppe | Twilight and Radiant | Dry gold grass, standing stones |
+## 2. Steps, in order
 
-World biomes (looks only; the foe types are the shared roster):
-
-| Biome | Look | Plates |
-|---|---|---|
-| Frostmarch | Snow, pine, frozen rivers | Generated from the plate builder with a cold grade until painted |
-| Emberwaste | Ash, lava cracks, black rock | Warm dark grade |
-| Mirefen | Swamp, reeds, fog | Green-grey grade |
-
-The world map screen opens after map 6. Biome 1 opens first; each biome's
-third map is a boss map and opens the next biome. The last world map holds
-the world boss; winning it completes the campaign (prestige then restarts
-the run stronger, as now).
-
-Totals: 12 home maps + 3 borderlands + 9 world maps = 24 maps; 15 battles
-per faction campaign. Existing levels Training Grounds, Wilderness and
-Ancient Ruins become the first map of each biome.
-
-## 2. Heroes: a third champion per faction
-
-Each faction gets a front-liner, a caster and a specialist. The third
-champion also gives each faction a way to see stealthed foes.
-
-| Faction | Have | New third champion | Role | Abilities (Q, W, E) |
+| # | Step | Size | Depends on | Contents |
 |---|---|---|---|---|
-| Radiant | Galahad (guardian), Celestia (healer) | **Seraphiel, the Archangel** (portrait already generated) | Winged lancer: flies over the road and walls | Lance of Dawn: piercing line, 90 magic damage. Wings of Mercy: dash anywhere and shield nearby towers from sappers for 6 s. Choir of Heaven: reveals stealthed foes on the whole field and +20% tower range for 8 s |
-| Shadow | Malachi (reaper), Morgana (hexer) | **Ossian, the Gravecaller** | Summoner and road blocker | Raise Thralls: two skeleton thralls hold the road. Bone Wall: blocks a road cell for 3 s. Grave Tide: foes slain in 10 s rise as thralls. Thralls sense stealthed foes near them |
-| Twilight | Zephyr (duelist), Lyra (support) | **Rowan, the Wildwarden** | Ranger and trapper | Snare Trap: roots the first 4 foes on a cell. Volley: arrows over an area, 60 damage. Spirit Hawk: marks the toughest foe (+30% damage taken) and reveals stealth near it |
+| 1 | November PR audit | S | none | `docs/AUDIT_NOVEMBER_PRS.md`; ports (CI, release build, art tools, screen and sound tests); PRs #2 to #4 closed |
+| 2 | Design docs and campaign checks | S | 1 | `docs/DESIGN.md`, this file, `data/campaign.lua` (rosters, rules), `tests/campaign.lua` |
+| 3 | Balance bot learns flying lines | S to M | none | The bot covers straight flying lines, and prints the real time per map |
+| 4 | Batch C: the first Unbound | M | 3 | Wraith (stealth), Rift Sapper (sapper), detection on Light Bringer, Soul Harvester and Balance Keeper. Walk sheets (about 5 credits) |
+| 5 | 16:9 switch | L | none | Before any group 2 map. Design size, battle grid, HUD, every screen, the web page, the 12 existing maps (refit, or adopt PR #4's 16:9 layouts and paintings; measured first). Questions in `docs/DESIGN.md` section 2 are asked when it starts |
+| 6 | Map 4 for each faction | M | 4, 5 | Three road maps in their arrival biome's look; Shadow's all-magic trait labelled on the faction select screen |
+| 7 | Boss fight pilot: Bone Colossus | L | 6 | `states/boss_fight.lua`, turns, menu, carry-over, phases, seeded generator, mid-fight save, tests. Radiant's map 3 drops to 13 waves. Boss image (count before painting) |
+| 8 | Rest of group 2 | L | 7 | Maps 5 and 6 for each faction; Unbound needed there (from Husk, Rift Hound, Voidplate, Shardwing, Brood Mother, Hollow Priest); Grimtusk and Elder Dragon fights, with their map 3s dropping to 13 waves |
+| 9 | The world | L | 8 | World map screen (M), per-faction world results (S), maps 7 to 15 (Ancient Ruins and Wilderness re-graded as 7 and 8), the remaining Unbound, biome tints (S), Veil Matron, Riftbreaker, Hollow King |
+| 10 | Third champions | M each | 9 | Seraphiel, Ossian, Rowan; tank-only blocking rewritten against `systems/hero.lua`, Zephyr's hold and health boost, then a balance pass; credit estimate for 6 (later 9) champion walk sheets |
+| 11 | Role bonus objectives | M to L | 10 | Champion heal effect, ally unit that foes attack, tank hold and damage mark objectives; extra star plus crowns |
+| 12 | Story | S to M | 9 | `data/story.lua`, cards before and after battles, three role versions per faction plus world text. Shadow's direction on hold |
+| 13 | Rank III fork | M | none | Both paths in the Workshop; one Shadow path answers Warded foes |
+| 14 | Challenges, bestiary, endless | M | 9 | Heroic and Iron challenges per map; the bestiary reads the archetype text in `systems/enemy.lua` |
 
-## 3. Foes: rosters and archetypes
+## 3. Art budget
 
-Mechanics are archetypes the engine knows; each roster dresses them in its
-own creatures. Totals: 14 regular foes (5 exist), 1 split-off, 4 bosses.
+Credits are estimates at about 2.5 per image; each batch gets a count before it is painted.
 
-| Archetype | What it does | What it asks of the player |
-|---|---|---|
-| Grunt | Plain walker | Nothing special |
-| Runner | Fast, frail | Slows, spread coverage |
-| Armored | Physical hits deal less (exists: orc) | Magic damage |
-| Warded | Magic hits deal less | Physical damage |
-| Flyer | Ignores the road (exists: dragon) | Towers that can hit air |
-| Healer | Heals foes near it | Focus fire, targeting priority |
-| Summoner | Raises foes as it walks (exists: necromancer) | Kill it early |
-| Shieldbearer | Blocks the first few hits | Fast-firing towers |
-| Splitter | Breaks into smaller foes on death | Area damage |
-| Swarm | Many tiny foes | Splash, chain |
-| Stealth | Unseen until a detector is near | Detection (Light Bringer, Soul Harvester, Balance Keeper, third heroes) |
-| Sapper | Stops to wreck a tower (disabled 4 s) | Champion, Holy Guardian Bastion |
-
-Rosters (who invades which homeland):
-
-| Roster | Foes | Boss (home map 4) |
-|---|---|---|
-| **The Restless Dead** (Radiant home) | Zombie (grunt, exists), Skeleton (runner, exists), Necromancer (summoner, exists), **Banshee** (flyer, warded) | **Bone Colossus**: crumbles into skeletons at 66% and 33% health |
-| **The Iron Warband** (Shadow home) | Orc (armored, exists), **Goblin Skirmisher** (runner), **Orc Shaman** (healer), **Troll Bulwark** (shieldbearer) | **Warlord Grimtusk**: war cry speeds nearby foes, calls goblins |
-| **The Feral Wilds** (Twilight home) | **Wisp** (swarm), **Stone Golem** (splitter, warded; splits into 2 Shards), **Harpy** (flying runner), Drake (the current dragon, as a regular flyer) | **Elder Dragon**: breath silences towers in a cone, lands and takes off |
-| **The Unbound** (world only) | **Wraith** (stealth), **Rift Sapper** (sapper) | **The Hollow King** (last world map): phases that summon each roster |
-
-Borderlands mix the two neighboring rosters; world biomes use all four.
-
-## 4. Towers
-
-Keep four per armory (genre norm, and every slot already has art). Add
-depth instead of new towers:
-
-- **Targeting priority** per tower: First (default), Last, Strongest,
-  Closest.
-- **Rank III fork**: ranks I and II stay a line; at rank III the player
-  picks one of two paths (both unlocked in the Workshop with crowns).
-  Switching means selling.
-- **Detection**: one tower per armory sees stealthed foes in its range.
-
-| Armory | Tower | Rank III path A | Rank III path B |
+| Item | Count | Credits | When |
 |---|---|---|---|
-| Radiant | Archer | Marksmen: long range, targets strongest, 2x damage on armored-free foes | Ranger Volley: 3 arrows per shot |
-| Radiant | Cannon | Siege Mortar: huge range and splash, slow | Grapeshot: short cone, strips 20% armor |
-| Radiant | Holy Guardian | Sanctuary: aura also slows foes 20% | Bastion: towers in its aura cannot be sapped or silenced |
-| Radiant | Light Bringer (detects) | Sunspear: smite pierces a line | Beacon: detection range doubled, +15% range to towers near it |
-| Shadow | Magic | Arcane Lance: big single-target magic burst | Hex Orb: hit foes take +25% damage for 3 s |
-| Shadow | Frost | Glacier: 15% chance to freeze 1.5 s | Blizzard: lasting slow field on the road |
-| Shadow | Soul Harvester (detects) | Reaper: executes foes under 12% health | Soul Bank: +4 gold bounty, and 5% interest on gold each wave |
-| Shadow | Void Walker | Plague: blight spreads when a foe dies | Rift: 10% chance to send a foe back 3 cells |
-| Twilight | Crossbow | Repeater: fires twice as fast | Ballista: bolts pierce through the line |
-| Twilight | Bombard | Firestorm: burning ground | Concussion: stuns 0.6 s on hit |
-| Twilight | Balance Keeper (detects) | Equalizer: 3x damage to bosses and shieldbearers | Tipping Point: foes under 50% health are slowed 30% |
-| Twilight | Harmony Weaver | Resonance: chains to 4 foes | Discord: chained foes take +20% damage |
+| Unbound walk sheets | 8 (Mites reuse the Brood Mother sheet) | About 20, about 25 with retries | Batch C first (2), the rest in steps 8 and 9 |
+| Boss battle images | 6 | About 15 plus retries; confirmed before the pilot | Steps 7 to 9 |
+| Champion portraits | 2 (Ossian, Rowan); Seraphiel to confirm | Counted at step 10 | Step 10 |
+| Champion walk sheets | 6, later 9 | Estimate at step 10 | Not now |
+| Map plates | 16 new layouts, plus the 12 existing maps refitted to 16:9 | 0 while generated by `systems/plate.lua`; any painting gets a count first | No paintings before step 5 |
+| Biome looks for foes | Grades on existing sheets | 0 | Step 9 |
 
-## 5. Systems, in build order
+Done so far: batch A and B foe sheets (Banshee, Goblin, Shaman, Troll, Wisp, Golem, Harpy).
 
-| Step | System | Depends on | Notes |
-|---|---|---|---|
-| 1 | Hand-written waves (`data/waves.lua`): groups, gaps, lanes, per map | none | Replaces the one-formula generator; the generator stays as the fallback for maps without a script |
-| 2 | Foe archetype engine + new foes in batches; targeting priority | 1 | Batch A: Banshee, Goblin, Shaman, Troll. Batch B: Wisp, Golem and Shard, Harpy. Batch C: Wraith, Sapper (with detection). Each foe needs a walk sheet |
-| 3 | Boss fights: health bar, phases, boss moves | 1, 2 | Bone Colossus, Grimtusk, Elder Dragon, Hollow King |
-| 4 | Campaign acts and the world map screen; 4th home maps, borderlands, 9 world maps with biome grades | 1, 2 | Plates are generated until painted |
-| 5 | Rank III fork | none | Workshop shows both paths; the upgrade card asks which |
-| 6 | Third champions | 2 (stealth) | Seraphiel, Ossian (thralls), Rowan (traps) |
-| 7 | Heroic and Iron challenges per map, bestiary, endless mode | 1 to 4 | Bestiary reads the archetype text already in `systems/enemy.lua` |
-
-## 6. Art budget
-
-| Item | Count | Source |
-|---|---|---|
-| Foe walk sheets | 10 (9 new foes, Shard reuses Golem) | Higgsfield, about 2.5 credits each plus retries |
-| Boss sheets | 3 (Elder Dragon reuses the dragon sheet, larger and recolored) | Higgsfield |
-| Champion portraits | 2 (Seraphiel exists) | Higgsfield |
-| Map plates | 15 new maps | Generated by `systems/plate.lua` now; painted later, optional |
-
-## 7. Status
+## 4. Status
 
 | Step | Status |
 |---|---|
-| 1 | Done: `data/waves.lua` scripts all 12 levels with the current foes (Radiant undead, Shadow orc-led, Twilight drake-heavy); rosters fill in as step 2 adds foes |
-| 2 | In progress. Done: targeting priority (First, Last, Strongest, Closest) on every tower; the healer, shieldbearer, warded, swarm and splitter archetypes; batch A (Banshee, Goblin Skirmisher, Orc Shaman, Troll Bulwark) and batch B (Wisp, Stone Golem and Shard, Harpy) with painted walk sheets; every homeland's scripts now use only its own invaders; the level card lists foes from the scripts. Next: batch C (Wraith, Rift Sapper: stealth with detection, sapper) |
-| 3 to 7 | Not started |
+| Earlier work | Done: hand-written waves for all 12 levels (`data/waves.lua`); targeting priority; the healer, shieldbearer, warded, swarm and splitter archetypes; batch A and batch B foes with painted walk sheets; every homeland uses only its own invaders |
+| 1 | Done: audit, ports (af55278, 75b134d, abe7a92, 3709737), PRs closed, branches kept |
+| 2 | Done: this file, `docs/DESIGN.md`, rosters and the 8 campaign checks |
+| 3 | Next |
+| 4 to 14 | Not started |
+
+Open items from the owner: credit names; the questions for step 5 when it starts.

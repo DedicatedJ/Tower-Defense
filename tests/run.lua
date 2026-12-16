@@ -38,6 +38,7 @@ Run.RUNS = {
     { "zoom", "zoom" },
     { "screens", "screens" },
     { "sound", "sound" },
+    { "campaign", "campaign" },
 }
 -- Only when named
 Run.EXTRA = {

@@ -12,7 +12,7 @@
 -- level's hpScale, so a script sets the mix and the pacing, not the toughness.
 -- Levels without a script use Waves.generated (the old formula).
 --
--- Rosters (docs/ROADMAP.md): Radiant lands are raided by the Restless Dead
+-- Rosters (data/campaign.lua, docs/DESIGN.md): Radiant lands are raided by the Restless Dead
 -- (zombie, skeleton, necromancer, banshee), Shadow lands by the Iron Warband
 -- (orc, goblin, shaman, troll), Twilight lands by the Feral Wilds (wisp,
 -- stone golem, harpy and the drake, still the "dragon" type).

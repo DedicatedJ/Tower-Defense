@@ -65,6 +65,24 @@ Waves.SCRIPTS = {
         "12 skeleton @0.6; 6 zombie +2; 5 necromancer @2.5 +2; 5 banshee @2 +5",
     },
 
+    -- Map 4, the road out: the Unbound join from wave 6 (docs/DESIGN.md)
+    dawnward_pass = {
+        "5 zombie; 3 skeleton",
+        "6 zombie; 4 skeleton +3",
+        "7 skeleton @0.9; 4 zombie +3",
+        "7 zombie; 2 necromancer @2.5; 4 skeleton @1.0 +2",
+        "8 skeleton @0.8; 5 zombie +2; 1 banshee +3",
+        "6 zombie; 2 necromancer @2.5; 6 skeleton @0.9 +2; 2 wraith @2.0 +4",
+        "8 zombie; 6 skeleton @0.8 +2; 2 rift_sapper @3.0 +4",
+        "10 skeleton @0.7; 4 zombie +3; 2 necromancer @2.5; 2 banshee @2.5 +3; 3 wraith @2.0 +4",
+        "8 zombie; 3 necromancer @2.5 +2; 6 skeleton @0.8; 3 rift_sapper @2.5 +3; 3 wraith @1.8 +3",
+        "6 skeleton @0.6; 6 skeleton @0.6 +2; 4 zombie +2; 3 banshee @2.5 +3; 5 wraith @1.6 +3",
+        "8 zombie; 4 necromancer @2.5; 6 skeleton @0.8 +3; 4 rift_sapper @2.2 +3; 4 wraith @1.6 +3",
+        "10 skeleton @0.6; 6 zombie +2; 3 necromancer @2.5; 6 wraith @1.5 +3; 3 rift_sapper @2.5 +2",
+        "8 zombie; 4 necromancer @2.5 +2; 8 skeleton @0.7 +3; 4 banshee @2.0 +3; 6 wraith @1.5 +3; 4 rift_sapper @2.2 +2",
+        "12 skeleton @0.6; 6 zombie +2; 5 necromancer @2.5 +2; 5 banshee @2.0 +4; 8 wraith @1.4 +3; 5 rift_sapper @2.0 +2",
+    },
+
     -- Shadow: the Iron Warband ---------------------------------------
     haunted_forest = {
         "3 orc @2.0; 4 goblin @0.9",
@@ -110,6 +128,24 @@ Waves.SCRIPTS = {
         "16 orc @0.9; 4 shaman @2.5 +3; 8 goblin @0.5; 4 troll @2.5 +4",
     },
 
+    -- Map 4, the road out: two roads; the Unbound join from wave 6
+    ossuary_road = {
+        "4 orc @2.0 >1; 4 goblin @0.9 >2",
+        "5 orc @1.8 >1; 5 goblin @0.9 +3 >2",
+        "6 orc @1.6; 6 goblin @0.8 +3",
+        "6 orc @1.6 >1; 1 shaman >1; 6 goblin @0.8 +2 >2",
+        "7 orc @1.5; 1 troll +2; 7 goblin @0.7 +2",
+        "8 orc @1.4 >1; 1 shaman >1; 6 goblin @0.7 +3 >2; 2 wraith @2.0 +4 >2",
+        "7 orc @1.4; 2 shaman @2.5 +2; 1 troll +2; 6 goblin @0.7; 2 rift_sapper @3.0 +4",
+        "10 orc @1.3 >1; 8 goblin @0.7 +3 >2; 2 troll @3 +3; 3 wraith @1.8 +3 >2",
+        "8 orc @1.2; 3 shaman @2.5 +2; 6 goblin @0.6; 2 troll @3 +3; 3 rift_sapper @2.5 +3; 3 wraith @1.8 +3",
+        "6 orc @1.0 >1; 6 orc @1.0 +4 >2; 8 goblin @0.6 +2; 2 troll @3 +3; 5 wraith @1.6 +3",
+        "10 orc @1.2; 3 shaman @2.5 +2; 6 goblin @0.6; 2 troll @3 +3; 4 rift_sapper @2.2 +3; 4 wraith @1.6 +3",
+        "12 orc @1.1 >1; 8 goblin @0.5 +3 >2; 2 shaman @2.5; 6 wraith @1.5 +3 >2; 3 rift_sapper @2.5 +2 >1",
+        "10 orc @1.0; 4 shaman @2.5 +2; 8 goblin @0.5; 3 troll @3 +4; 6 wraith @1.5 +3; 4 rift_sapper @2.2 +2",
+        "14 orc @1.0 >1; 10 goblin @0.5 +3 >2; 3 shaman @2.5; 3 troll @3 +4; 8 wraith @1.4 +3; 5 rift_sapper @2.0 +2",
+    },
+
     -- Twilight: the Feral Wilds --------------------------------------
     misty_borderlands = {
         "8 wisp @0.4; 2 harpy @2 +3",
@@ -153,6 +189,23 @@ Waves.SCRIPTS = {
         "6 golem @2.2 >1; 6 golem @2.2 >2; 10 harpy @0.7 +2; 3 dragon @4 +5",
         "14 wisp @0.2 >1; 14 wisp @0.2 >2; 6 golem @2.2 +2; 10 harpy @0.7; 3 dragon @4 +5",
         "24 wisp @0.2; 8 golem @2.0 +2; 10 harpy @0.7; 4 dragon @3.5 +5",
+    },
+    -- Map 4, the road out: from the north; the Unbound join from wave 6
+    thornveil_hollow = {
+        "12 wisp @0.35",
+        "1 golem; 10 wisp @0.35 +2; 1 harpy +2",
+        "2 golem @3; 12 wisp @0.3 +2; 2 harpy @1.5",
+        "14 wisp @0.3; 2 golem @3 +2; 3 harpy @1.5",
+        "3 golem @3; 12 wisp @0.3 +2; 3 harpy @1.5; 1 dragon +4",
+        "6 harpy @1.0; 3 golem @3 +2; 12 wisp @0.3 +2; 4 wraith @1.8 +4",
+        "16 wisp @0.25; 4 golem @2.5 +2; 4 harpy @1.0; 3 rift_sapper @3.0 +4; 1 dragon +4",
+        "4 golem @2.5; 8 harpy @0.9 +2; 14 wisp @0.25; 6 wraith @1.6 +3",
+        "16 wisp @0.25; 4 golem @2.5 +2; 6 harpy @0.9; 4 rift_sapper @2.5 +3; 5 wraith @1.6 +3; 1 dragon +4",
+        "5 golem @2.5; 8 harpy @0.8 +2; 16 wisp @0.25; 8 wraith @1.5 +3; 2 dragon @4 +4",
+        "18 wisp @0.2; 5 golem @2.5 +2; 6 harpy @0.8; 5 rift_sapper @2.2 +3; 6 wraith @1.5 +3; 2 dragon @4 +5",
+        "6 golem @2.2; 10 harpy @0.7 +2; 16 wisp @0.2; 9 wraith @1.4 +3; 4 rift_sapper @2.5 +2; 2 dragon @4 +5",
+        "20 wisp @0.2; 6 golem @2.2 +2; 10 harpy @0.7; 9 wraith @1.4 +3; 5 rift_sapper @2.2 +2; 3 dragon @4 +5",
+        "22 wisp @0.2; 8 golem @2.0 +2; 10 harpy @0.7; 12 wraith @1.3 +3; 6 rift_sapper @2.0 +2; 3 dragon @3.5 +5",
     },
 }
 

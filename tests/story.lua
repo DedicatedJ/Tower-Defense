@@ -25,10 +25,10 @@ return function(T)
         local f = level.faction
         if f == "radiant" or f == "shadow" or f == "twilight" then
             home = home + 1
-            check(Story.levels[level.id] ~= nil, "home map " .. level.id .. " has story text")
+            check(Story.levels[level.id] ~= nil, "faction map " .. level.id .. " has story text")
         end
     end
-    check(home == 9, "nine home maps (" .. home .. ")")
+    check(home == 12, "every faction map has story text: 9 home maps and 3 map 4s (" .. home .. ")")
 
     -- Factions
     for id, text in pairs(Story.factions) do

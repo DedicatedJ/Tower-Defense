@@ -5,7 +5,9 @@
 -- wording, Quartermaster flavor and the bestiary entries for the 13 home foes
 -- plus Wraith and Rift Sapper.
 --
--- Not here until approved: maps 4 to 15, the six new Unbound entries, the
+-- Map 4 names, cards and after lines approved as written (owner, 2026-12-17).
+--
+-- Not here until approved: maps 5 to 15, the six new Unbound entries, the
 -- biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
 --
 -- Keys are the ids in data/levels.lua, data/heroes.lua, data/factions.lua,
@@ -45,6 +47,10 @@ Story.levels = {
         before = "Something huge is climbing out of the catacombs beneath the Citadel. Every bell in the city is ringing.",
         after = "The Colossus is still. The Rift that woke it is not. North, toward the old kingdom.",
     },
+    dawnward_pass = {
+        before = "For the first time in thirty years, a Radiant company marches out. The dead follow, and with them come shapes that never lived.",
+        after = "Some of today's foes had no faces at all.",
+    },
     -- Shadow
     haunted_forest = {
         before = "Iron drums in the forest: the Warband has turned its spears inward. Hold the trail.",
@@ -58,6 +64,10 @@ Story.levels = {
         before = "Warlord Grimtusk marches on the Necropolis, portal to portal around the chasm. The dead here are tougher, and so is he.",
         after = "Grimtusk has fallen, and the covenant is gone for good. North, to whatever broke it.",
     },
+    ossuary_road = {
+        before = "The road north runs past our oldest tombs. The Warband follows us out, and with it come shapes that belong to no army.",
+        after = "The covenant-keepers count the fallen and come up short. Some were never alive.",
+    },
     -- Twilight
     misty_borderlands = {
         before = "The wisps are leading the wild out of the fog toward the keep. They used to lead travelers home.",
@@ -70,6 +80,10 @@ Story.levels = {
     nexus_of_balance = {
         before = "The Elder Dragon comes down on the Nexus, where the Radiant and Shadow roads meet. It has not left its mountain in a hundred years.",
         after = "Its last sound was almost a song. North, to find who stole it.",
+    },
+    thornveil_hollow = {
+        before = "The Veilwood thins into frosted thorn on the road north. The wild still follows, and now the Rift's own come too.",
+        after = "A warden found tracks in the frost that leave no prints.",
     },
 }
 

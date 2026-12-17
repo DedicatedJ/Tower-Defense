@@ -58,21 +58,25 @@ Done so far: batch A, B and C foe sheets (Banshee, Goblin, Shaman, Troll, Wisp, 
 | 3 | Done: the bot weighs every cell by the foe health-seconds still to come, flyers on their straight line counted double; champion posted 10 road cells before the keep. Flyers leaked over the 9 maps: 6 before, 1 after. Measured lengths below |
 | 4 | Done: Wraith (stealth) and Rift Sapper (sapper) with painted walk sheets; Light Bringer, Soul Harvester and Balance Keeper detect; `tests/unbound.lua`. No map uses them until step 6 |
 | 5 | Done: road model done (pixel roads, free tower placement, the 12 layouts converted); painted maps use their painted road width; the battle HUD over the map in PR #4's boxes; champions walk the map as painted figures and keep to the road; a ? button opens the key help; every screen laid out at 1280x720 with 16:9 backdrops, window 1280x720 (minimum 960x540); the web page frames the game at 16:9; the 8 painted maps retraced on their 16:9 originals, Celestial Citadel clear of the HUD; Sunlit Meadows, Crystal Spires and Nexus of Balance repainted at 16:9, so every road clears the HUD |
-| 6 to 14 | Not started |
+| 6 | Done: The Dawnward Pass, The Ossuary Road and Thornveil Hollow, each after its faction's map 3, painted in the arrival biome's look (14 waves; Unbound about a fifth of foes, none in the first third, more in the second half); story card and after line from the lore bible; faction select labels Shadow "All magic: easy on Armored foes, hard on Warded" from its towers' damage types. The balance bot now plays stealth by the rule a player reads: one detector on every road stealth foes walk plus one per 8 towers, saving up for it when one is due; other towers count a stealth foe only where a detector sees it. All 12 maps won |
+| 7 to 14 | Not started |
 
-Measured battle lengths (balance bot, normal speed, with the 12 s auto-call wait before each wave after the first; the bot never upgrades, so a player may be faster):
+Measured battle lengths (balance bot run of 2026-12-17, normal speed, with the 12 s auto-call wait before each wave after the first; the bot never upgrades, so a player may be faster):
 
 | Map | Waves | Played | With waits |
 |---|---|---|---|
-| Celestial Citadel | 14 | 21:05 | 23:41 |
-| Nexus of Balance | 15 | 13:53 | 16:41 |
-| Necropolis | 15 | 11:06 | 13:54 |
-| Ethereal Ruins | 12 | 10:44 | 12:56 |
-| Crystal Spires | 12 | 8:27 | 10:39 |
-| Obsidian Caves | 12 | 7:50 | 10:02 |
-| Misty Borderlands | 10 | 7:37 | 9:25 |
-| Haunted Forest | 10 | 7:16 | 9:04 |
-| Sunlit Meadows | 10 | 6:21 | 8:09 |
+| Thornveil Hollow | 14 | 20:07 | 22:43 |
+| Celestial Citadel | 14 | 17:57 | 20:33 |
+| Nexus of Balance | 15 | 17:16 | 20:04 |
+| The Dawnward Pass | 14 | 14:10 | 16:46 |
+| The Ossuary Road | 14 | 13:35 | 16:11 |
+| Ethereal Ruins | 12 | 12:39 | 14:51 |
+| Necropolis | 15 | 11:10 | 13:58 |
+| Sunlit Meadows | 10 | 11:07 | 12:55 |
+| Misty Borderlands | 10 | 10:08 | 11:56 |
+| Obsidian Caves | 12 | 9:06 | 11:18 |
+| Crystal Spires | 12 | 9:05 | 11:17 |
+| Haunted Forest | 10 | 8:49 | 10:37 |
 
 Celestial Citadel is the outlier: its necromancers raise 180 skeletons in the bot's run, which stretches the late waves.
 

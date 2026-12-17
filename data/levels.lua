@@ -116,6 +116,18 @@ local LIST = {
             { {-1,2.5}, {28.67,2.5}, {28.67,14.5}, {3.33,14.5}, {3.33,6}, {23.33,6}, {23.33,11}, {10,11}, {10,8.5}, {16.67,8.5} },
         },
     },
+    {
+        -- Map 4, the road out: the Emberwaste (docs/DESIGN.md section 1)
+        id = "dawnward_pass", faction = "radiant", name = "The Dawnward Pass",
+        description = "Two roads cross the ash: one switches back past a smouldering crater, one runs straight. They meet before the keep.",
+        difficulty = 3, waves = 14, startGold = 260, hpScale = 1.5,
+        roadWidth = 44, painted = true, plate = "dawnward_pass", grade = "ember", seed = 131,
+        paths = {
+            { {-1,2.03}, {9.15,2.03}, {9.15,10.44}, {17.19,10.44}, {17.19,2.03}, {25.88,2.03}, {25.88,6.96}, {31.4,6.96} },
+            { {-1,13.7}, {25.88,13.7}, {25.88,6.96}, {31.4,6.96} },
+        },
+        blocked = { {10.0,6.0,12.3,9.5} },
+    },
 
     -- Shadow Covenant -------------------------------------------------
     {
@@ -147,6 +159,18 @@ local LIST = {
         },
         spurs = { { {11.04,8.97}, {6.9,8.97}, {6.9,13.04}, {3.15,13.04} } },
         blocked = { {18.39,0,23.62,8.37} },
+    },
+    {
+        -- Map 4, the road out: the Mirefen
+        id = "ossuary_road", faction = "shadow", name = "The Ossuary Road",
+        description = "Two causeways cross the fen, join above a black pool and run on to the keep.",
+        difficulty = 3, waves = 14, startGold = 270, hpScale = 1.5,
+        roadWidth = 44, painted = true, plate = "ossuary_road", grade = "grave", seed = 137,
+        paths = {
+            { {-1,2.28}, {9.28,2.28}, {9.28,8.92}, {17.21,8.92}, {17.21,13.75}, {23.91,13.75}, {23.91,3.85}, {31.4,3.85} },
+            { {-1,13.75}, {5.97,13.75}, {5.97,8.92}, {9.28,8.92}, {17.21,8.92}, {17.21,13.75}, {23.91,13.75}, {23.91,3.85}, {31.4,3.85} },
+        },
+        blocked = { {11.2,10.8,15.3,15.0} },
     },
 
     -- Twilight Balance ------------------------------------------------
@@ -180,6 +204,17 @@ local LIST = {
             { {22.18,-1}, {22.18,3.49}, {24.82,3.49}, {24.82,7.47}, {16.2,7.47}, {16.2,10.38}, {20.98,10.38}, {20.98,15.22}, {31.34,15.22} },
         },
         blocked = { {11.12,9.87,15.6,12.83}, {21.5,10.8,25.33,13.87} },
+    },
+    {
+        -- Map 4, the road out: the Frostmarch
+        id = "thornveil_hollow", faction = "twilight", name = "Thornveil Hollow",
+        description = "A road comes down from the north, around a frozen pond, and winds east to the keep.",
+        difficulty = 3, waves = 14, startGold = 260, hpScale = 1.5,
+        roadWidth = 48, painted = true, plate = "thornveil_hollow", grade = "mist", seed = 139,
+        paths = {
+            { {8.52,-1}, {8.52,5.95}, {3.5,5.95}, {3.5,12.43}, {14.04,12.43}, {14.04,4.9}, {21.04,4.9}, {21.04,12.43}, {27.02,12.43}, {27.02,8.47}, {31.4,8.47} },
+        },
+        blocked = { {5.9,7.4,11.75,11.0} },
     },
 
     -- Fallback territory (a faction id the game does not know) --------

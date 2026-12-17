@@ -288,9 +288,21 @@ return function(T)
       end
     end
 
+    -- Faction select labels Shadow's all-magic trait (docs/DESIGN.md,
+    -- damage types) and no mixed faction
+    local function trait()
+      local FS = require 'states.faction_select'
+      local Selection = require 'utils.selection'
+      check(FS.traitLine(Selection.resolveFaction("shadow")) == "All magic: easy on Armored foes, hard on Warded",
+        "Shadow is labelled all magic")
+      check(FS.traitLine(Selection.resolveFaction("radiant")) == nil, "Radiant (mixed) has no trait label")
+      check(FS.traitLine(Selection.resolveFaction("twilight")) == nil, "Twilight (mixed) has no trait label")
+    end
+
     local function run()
       test()
       art()
+      trait()
     end
 
     run()

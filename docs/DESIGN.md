@@ -117,11 +117,18 @@ painted twice. Until then, no map paintings are made.
   Crystal Spires needed one retry). Crystal Spires' bottom run moved up; Nexus of Balance's north entrance moved east of
   the status bar and its last run up. Roads traced on the paintings; every map now clears every HUD box. A spawn
   marker on the top edge is drawn just below the top HUD row (the next wave chip is not a HUD box).
+- **Map 4s painted (2026-12-17, roadmap step 6):** The Dawnward Pass (Emberwaste), The Ossuary Road (Mirefen) and
+  Thornveil Hollow (Frostmarch), painted from layout guides inside the HUD-free field with the Sunlit Meadows repaint as
+  style (GPT Image 2.6, 5.25 credits, no retry). Ossuary Road and Thornveil Hollow follow their guides. The Dawnward
+  Pass came back with a second road whose last leg turned south through the hero panel; that leg was cut and the road
+  carried straight to the west edge by a copy of its own straight stretch, so the map has two west entrances that meet
+  before the keep (no extra credits). Roads traced on the paintings; all three clear every HUD box.
 - Done so far: the road model (the 12 layouts converted from the 24 x 18 grid by the 4:3 to 16:9 stretch of their
   paintings, `x = (cell - 0.5) * 4/3`, `y = cell - 0.5`).
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
-  Nexus of Balance 31, Ancient Ruins 46. Generated plates keep the 64 px road.
+  Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated
+  plates keep the 64 px road.
 - The battle HUD is built (`states/game.lua` Layout): PR #4's boxes (`Levels.HUD`, 1280x720 design px) plus the
   satchel box left of the towers box. Owner calls (2026-12-16): box backgrounds are see-through at 40% and solid under
   the pointer; the next wave is a small chip at the top just left of pause (orbs and counts, names on hover; auto-call
@@ -366,8 +373,9 @@ Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the
 - **On hold:** whether Shadow is the hero of its own story or a path that wrestles with what it is.
 - **Approved text (owner, 2026-12-16):** from the lore bible, as written, in `data/story.lua`: faction select lines,
   maps 1 to 3 cards and after lines, the six built champions' questions and lines, victory and defeat lines, prestige
-  wording, Quartermaster flavor, and bestiary entries for the 13 home foes plus Wraith and Rift Sapper. Awaiting
-  review: maps 4 to 15, the six new Unbound entries, the biome boss tie-ins and Rowan's story. `tests/story.lua`
+  wording, Quartermaster flavor, and bestiary entries for the 13 home foes plus Wraith and Rift Sapper. Map 4 names,
+  cards and after lines approved as written (owner, 2026-12-17). Awaiting review: maps 5 to 15, the six new Unbound
+  entries, the biome boss tie-ins and Rowan's story. `tests/story.lua`
   checks ids, dashes and the placements below.
 - **Fixes (owner, 2026-12-16):** Power Core's flavor says every tower hits harder; the Rift Sapper goes for a tower
   beside the road; the young dragon stays "Dragon" (no "Drake"); champion world lines are three per faction (this

@@ -94,6 +94,22 @@ local function towerLine(faction)
     return parts
 end
 
+-- Damage trait, from the towers' real shots (docs/DESIGN.md, damage types):
+-- a faction whose every tower deals magic damage is labelled, since Warded
+-- foes resist all of it and Armored foes none. Nil for a mixed faction.
+local function traitLine(faction)
+    local ok, set = pcall(function() return require('states.game').towersFor(faction.id) end)
+    local Enemy = require 'systems.enemy'
+    local n = 0
+    for _, t in pairs(ok and set or {}) do
+        if Enemy.damageKind(t.projectileType) ~= "magic" then return nil end
+        n = n + 1
+    end
+    if n == 0 then return nil end
+    return "All magic: easy on Armored foes, hard on Warded"
+end
+FactionSelectState.traitLine = traitLine
+
 -- Wrap whole names only, so "Holy Guardian" never splits across lines
 local function wrapNames(names, font, width)
     local lines, cur = {}, nil
@@ -115,15 +131,20 @@ function FactionSelectState:layout()
     local blurbFont, towerFont = Theme.font("italic", 15), Theme.font("body", 14)
 
     -- Equal card heights: size to the longest blurb and tower list
-    local blurbLines, towerLines = 1, 1
+    local blurbLines, towerLines, traitLines = 1, 1, 0
+    local traitFont = Theme.font("italic", 14)
     for _, f in ipairs(self.factions) do
         f.blurbLines = Theme.wrap(f.art.blurb, blurbFont, inner)
         f.towerLines = wrapNames(towerLine(f), towerFont, inner)
+        local trait = traitLine(f)
+        f.traitLines = trait and Theme.wrap(trait, traitFont, inner) or {}
         blurbLines = math.max(blurbLines, #f.blurbLines)
         towerLines = math.max(towerLines, #f.towerLines)
+        traitLines = math.max(traitLines, #f.traitLines)
     end
     self.blurbLH, self.towerLH = 20, 18
     local cardH = 20 + 46 + 8 + 24 + 4 + blurbLines * self.blurbLH + 10 + towerLines * self.towerLH
+        + (traitLines > 0 and 4 + traitLines * self.towerLH or 0)
         + 16 + CARD.portraitH + CARD.nameH + 18
 
     local totalW = #self.factions * CARD.width + (#self.factions - 1) * CARD.gap
@@ -282,6 +303,14 @@ function FactionSelectState:drawCard(i, f, hoverX, hoverY)
     for _, line in ipairs(f.towerLines) do
         Theme.print(line, cx, y, towerFont, "center")
         y = y + self.towerLH
+    end
+    if #f.traitLines > 0 then
+        y = y + 4
+        Theme.setColor(accent)
+        for _, line in ipairs(f.traitLines) do
+            Theme.print(line, cx, y, Theme.font("italic", 14), "center")
+            y = y + self.towerLH
+        end
     end
 
     for h, hr in ipairs(f.heroRects) do

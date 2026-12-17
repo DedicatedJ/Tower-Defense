@@ -247,7 +247,7 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
   binds, a 50% hex), so she plays as a controller in a DPS slot **(mine: kit unchanged until the owner asks)**.
 - Role matters in three places: holding the road (tank), boss fights (section 6) and bonus objectives (section 5).
 - **Experience** stays campaign-wide (per champion, levels 1 to 10, kept through prestige). No run-only bonus.
-- **Vesper, Shadow's Bard (draft, not approved, not in the game).** Lore and abilities in section 11.
+- **Vesper, Shadow's Bard (approved 2026-12-17, not built yet).** Lore and abilities in section 11.
 - **Third champion drafts** (from the earlier plan; abilities are reworked to fit the role when the step starts):
   Seraphiel, the winged lancer (the earlier plan lists a portrait as already generated; it is not in the repo, so
   confirm it in the Higgsfield project when the step starts); Ossian, the Gravecaller, whose thralls and Bone Wall hold the
@@ -564,7 +564,7 @@ Mana and mana regen are left out **(mine)**: champions run on cooldowns, so Hast
 Tank, Healer and DPS per faction; two healer types (Healer, Bard); DPS split Melee or Ranged by lore; casters are
 Ranged DPS on INT. No Support class.
 
-| Class | Main stat | Mastery bonus **(mine)** | Strong | Weak | Champions |
+| Class | Main stat | Mastery bonus (approved 2026-12-17) | Strong | Weak | Champions |
 |---|---|---|---|---|---|
 | Tank | STR | Block: chance to take no damage from a hit; holds +1 foe at 25 points | high Armor, Stamina | low Ward, low damage | Galahad, Ossian (new), Zephyr |
 | Healer | INT | healing and mend +1% each | high Ward, big heals | low Armor, low Stamina, low damage | Celestia |
@@ -572,9 +572,9 @@ Ranged DPS on INT. No Support class.
 | Melee DPS | STR or AGI by lore | +1% damage to foes within 100 of the champion | Crit, Haste | short range, takes hits | Seraphiel (new, AGI **(mine)**) |
 | Ranged DPS | AGI (archers, physical) or INT (casters, magic) | +1% range | range, Crit | low Armor, low Stamina | Malachi (INT), Morgana (INT), Rowan (new, AGI) |
 
-### Vesper, Shadow's Bard (draft, not approved)
+### Vesper, Shadow's Bard (approved by the owner, 2026-12-17)
 
-All of this is **(mine)** and waits for the owner. Nothing goes in the game until approved.
+Approved as written. Built with the third champions (portrait and walk sheet counted in credits first).
 
 - Name and role: **Vesper, the Dirge-singer.** "A singer of last rites whose dirges steady the living and weigh
   down the foe."
@@ -645,4 +645,5 @@ shows the boss's Armor and Ward before the fight.
 1. Answered 2026-12-17: tank, healer and DPS per faction; Healer and Bard; Melee or Ranged DPS by lore, casters
    Ranged on INT; no Support class; Morgana kept as Shadow's fourth.
 2. Answered 2026-12-17: the stats table, points rules and boss Armor and Ward approved.
-3. Open: the Mastery bonus per class, the main stat for Seraphiel, Morgana's kit unchanged, and the Vesper draft.
+3. Answered 2026-12-17: Mastery bonuses and Vesper approved; build stats now.
+4. Open: Seraphiel's main stat (AGI, mine) and Morgana's kit unchanged (mine).

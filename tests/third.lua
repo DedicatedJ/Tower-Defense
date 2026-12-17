@@ -122,22 +122,30 @@ return function(T)
         end
     end
 
-    -- Boss fight versions (mine, 2026-12-17; drafts in docs/DESIGN.md)
+    -- Boss fight versions (approved by the owner 2026-12-17; Raise Thralls
+    -- raises 1 thrall there, and a thrall blocks half of one hit)
     local function bf(hero, partner, faction)
         return BossFight.new({ boss = "bone_colossus", hero = hero, level = 1, spent = {},
             partner = partner and { hero = partner, level = 1, spent = {} } or nil,
             towers = {}, lives = 0, faction = faction, seed = 4 })
     end
     local f = bf("ossian", "vesper", "shadow")
-    f:act({ [1] = { kind = "ability", slot = 1 }, [2] = { kind = "guard" } })
-    -- the boss acted this round after Ossian: one thrall may already be gone
-    check(f.thralls >= 1 and f.thralls <= 2, "Raise Thralls: thralls stand with the party: " .. f.thralls)
-    f.thralls = 2
-    local hps = { f.party[1].hp, f.party[2].hp }
-    f.boss.force = "slam"
-    f:act({ [1] = { kind = "guard" }, [2] = { kind = "guard" } })
-    check(f.thralls == 1 and f.party[1].hp == hps[1] and f.party[2].hp == hps[2],
-        "a thrall takes the boss's hit in a member's place, then falls")
+    local ev0 = f:act({ [1] = { kind = "ability", slot = 1 }, [2] = { kind = "guard" } })
+    local rose
+    for _, x in ipairs(ev0) do if x.text and x.text:find("1 thrall rises", 1, true) then rose = true end end
+    check(rose and f.thralls <= 1, "Raise Thralls in a boss fight: 1 thrall rises: " .. f.thralls)
+    -- the same slam with a thrall standing and without: half of it lands
+    local function slam(thralls)
+        local x = bf("ossian", "vesper", "shadow")
+        x.thralls = thralls
+        x.boss.force = "slam"
+        local ev = x:act({ [1] = { kind = "attack", target = 0 }, [2] = { kind = "attack", target = 0 } })
+        for _, e in ipairs(ev) do if e.kind == "struck" and e.actor == "boss" then return e.amount, x end end
+    end
+    local full = slam(0)
+    local half, x1 = slam(1)
+    check(full and half and math.abs(half - full / 2) <= 1 and x1.thralls == 0,
+        "a thrall blocks half of one boss hit, then falls: " .. tostring(full) .. " -> " .. tostring(half))
     -- Bone Wall: the boss and every add lose their next turn
     local f2 = bf("ossian", "vesper", "shadow")
     f2.boss.force = "raise"
@@ -158,7 +166,15 @@ return function(T)
         for _, x in ipairs(ev) do if x.kind == "struck" then hits = hits + 1 end end
     end
     check(after and hits == 0, "Bone Wall: the boss and every add lose their next turn: " .. hits .. " hits")
-    check(f2.party[1].buffs.ward == nil, "the damage cut lasts the round it is raised")
+    -- the cut covers the next round too (owner, 2026-12-17), and a ward
+    -- (no damage multiplier) in force does not break the damage sums
+    check(f2.party[1].buffs.ward ~= nil, "the damage cut is still up the round after")
+    local okNext, errNext = pcall(function()
+        f2.boss.force = "slam"
+        f2:act({ [1] = { kind = "attack", target = 0 }, [2] = { kind = "attack", target = 0 } })
+    end)
+    check(okNext, "Ossian attacks with the ward up: " .. tostring(errNext))
+    check(f2.party[1].buffs.ward == nil, "and it is gone after that round")
     -- Open Graves: adds it fells become thralls (at most 4)
     local f3 = bf("ossian", "vesper", "shadow")
     f3.boss.force = "raise"
@@ -170,6 +186,17 @@ return function(T)
     check(f3.thralls >= math.min(n, BossFight.MAX_THRALLS) - 1, "Open Graves: each add it fells becomes a thrall: "
         .. n .. " adds, " .. f3.thralls .. " thralls")
     check(f3.thralls <= BossFight.MAX_THRALLS, "never more than 4")
+    -- Open Graves thralls block half too
+    if f3.thralls > 0 then
+        local hpBefore = {}
+        for k, m in ipairs(f3.party) do hpBefore[k] = m.hp end
+        local t0 = f3.thralls
+        f3.boss.force = "slam"
+        local ev3 = f3:act({ [1] = { kind = "guard" }, [2] = { kind = "guard" } })
+        local blocked
+        for _, x in ipairs(ev3) do if x.thrall then blocked = true end end
+        check(blocked and f3.thralls == t0 - 1, "an Open Graves thrall blocks half of a hit too")
+    end
     -- thralls survive a save
     local snap = BossFight.restore(f3:snapshot())
     check(snap.thralls == f3.thralls, "the save keeps the thralls")
@@ -181,4 +208,59 @@ return function(T)
     f4:act({ [1] = { kind = "ability", slot = 3, target = 0 }, [2] = { kind = "guard" } })
     check(addHp and f4.adds[1] and f4.adds[1].hp < addHp or (f4.adds[1] == nil),
         "Sunfall on the boss: the blast reaches the adds")
+
+    -- Rowan in battle: the snare binds and strikes the first 3 foes to
+    -- cross it and keeps a stealthed one seen (Tracker); Hunter's Mark
+    g, h = battle("rowan")
+    foes = ground(g)
+    check(#foes >= 2, "foes for the snare: " .. #foes)
+    if #foes >= 2 then
+        local a, b = foes[1], foes[2]
+        h.x, h.y = a.x, a.y
+        h.cooldowns = { 0, 0, 0 }
+        b.stealth, b.hidden, b.revealed = { linger = 0.2 }, true, 0
+        b.x, b.y = a.x + 5, a.y
+        local hpA = a.health
+        local ok1 = h:cast(1)
+        check(ok1 and #h.snares == 1, "Snare: a snare lies on the road")
+        h.x, h.y = a.x + 600, a.y
+        step(g, 0.05)
+        check(a.health < hpA and a.effects.slowed and a.effects.slowed.amount >= 1, "the first foe across it is bound and struck")
+        check(not b.hidden and (b.revealed or 0) > 3.5, "Tracker: a stealthed foe caught stays seen for 4 seconds")
+        check(h.snares[1] and h.snares[1].left == 1, "one catch left of 3")
+        b.stealth = nil
+        local c = foes[1]
+        c.health, c.maxHealth = 3000, 3000
+        h.x, h.y = c.x + 100, c.y
+        h.cooldowns = { 0, 0, 0 }
+        local ok2 = h:cast(2)
+        check(ok2 and c.hexUntil and c.hexUntil > h.time and math.abs(c.hexMult - 1.4) < 1e-6,
+            "Hunter's Mark: the toughest foe takes 40% more for 8 seconds")
+        local hexed = 0
+        for _, o in ipairs(g.enemies) do if o ~= c and o.hexUntil and o.hexUntil > h.time then hexed = hexed + 1 end end
+        check(hexed == 0, "and only that foe")
+    end
+
+    -- Rowan in a boss fight: Snare strikes the boss and up to 2 adds, the
+    -- adds lose their next turn, the boss is 30% slower next round
+    local f5 = bf("rowan", "zephyr", "twilight")
+    f5.boss.force = "raise"
+    f5:act({ [1] = { kind = "guard" }, [2] = { kind = "guard" } })
+    local nAdds = f5:aliveAdds()
+    local bossHp = f5.boss.hp
+    local sp0 = f5:bossSpeed()
+    local ev5 = f5:act({ [1] = { kind = "ability", slot = 1 }, [2] = { kind = "guard" } })
+    check(f5.boss.hp < bossHp, "Snare strikes the boss")
+    local lost, addHits = false, 0
+    for _, x in ipairs(ev5) do
+        if x.text and (x.text:find("lose their next turn", 1, true) or x.text:find("loses its next turn", 1, true)) then lost = true end
+    end
+    check(nAdds > 0 and lost, "adds caught lose their next turn (" .. nAdds .. " adds)")
+    check(f5.boss.slow and math.abs(f5:bossSpeed() - sp0 * 0.7) < 1e-6, "the boss is 30% slower next round: "
+        .. sp0 .. " -> " .. f5:bossSpeed())
+    local f6 = bf("rowan", "zephyr", "twilight")
+    local ev6 = f6:act({ [1] = { kind = "ability", slot = 2 }, [2] = { kind = "guard" } })
+    local marked
+    for _, x in ipairs(ev6) do if x.text and x.text:find("Hunter's Mark: Bone Colossus takes 40% more", 1, true) then marked = true end end
+    check(marked, "Hunter's Mark: the boss takes 40% more")
 end

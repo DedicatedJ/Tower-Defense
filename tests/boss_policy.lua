@@ -40,7 +40,15 @@ function Policy.choose(f)
             elseif e.kind == "mend" then
                 if c.hp < c.maxHp * 0.7 then v = v + e.lives * BossFight.MEND_PER_LIFE * c.maxHp * 1.5 end
             elseif e.kind == "stun" then stun = true
-            elseif e.kind == "slow" then v = v + e.amount * 100 end
+                if e.adds then v = v + f.hit end
+            elseif e.kind == "slow" then v = v + e.amount * 100
+            elseif e.kind == "snare" then v = v + e.damage * m * math.min(e.count, 1 + adds)
+            elseif e.kind == "mark" then v = v + (e.mult - 1) * (atk + f:volley()) * 2
+            elseif e.kind == "thralls" then
+                local room = BossFight.MAX_THRALLS - (f.thralls or 0)
+                v = v + f.hit * BossFight.THRALL_BLOCK * math.max(0, math.min(e.bossCount or e.count, room))
+            elseif e.kind == "ward" and not c.buffs.ward then v = v + f.hit * e.cut * 2 end
+            if e.kind == "smite" and e.splash then v = v + e.splash * m * adds end
         end
         return v, stun
     end

@@ -119,7 +119,8 @@ BossFight.TOWER_HP_BASE, BossFight.TOWER_HP_RANK = 100, 100
 -- A hit is a share of the champions' level 5 health; this is what level 5
 -- added before stats (8% a level), kept so the bosses' numbers stand
 BossFight.MID_HEALTH = 1.32
-BossFight.MAX_THRALLS = 4     -- Ossian's thralls standing at once (each takes one boss hit)
+BossFight.MAX_THRALLS = 4     -- Ossian's thralls standing at once
+BossFight.THRALL_BLOCK = 0.5  -- a thrall takes this share of one boss hit, then falls (owner, 2026-12-17)
 
 ------------------------------------------------------------------------
 -- Generator: Park-Miller, exact in doubles (LuaJIT and Lua 5.1 alike)
@@ -339,8 +340,9 @@ end
 
 local function buffMult(self, m)
     local v = 1
-    for _, b in pairs(self.buffs) do v = v * b.mult end
-    for _, b in pairs(m and m.buffs or {}) do v = v * b.mult end
+    -- buffs with no damage multiplier (Bone Wall's ward) count as 1
+    for _, b in pairs(self.buffs) do v = v * (b.mult or 1) end
+    for _, b in pairs(m and m.buffs or {}) do v = v * (b.mult or 1) end
     return v
 end
 
@@ -594,8 +596,14 @@ function BossFight:abilityText(slot, i)
         elseif e.kind == "empower" then parts[#parts + 1] = "own hits x" .. string.format("%.2g", (e.damage or 1) * (e.rate or 1))
         elseif e.kind == "mend" then parts[#parts + 1] = "heals the party " .. math.floor(e.lives * BossFight.MEND_PER_LIFE * 100 * st.heal + 0.5) .. "% each"
         elseif e.kind == "heal" then parts[#parts + 1] = "heals the most hurt " .. math.floor(e.fraction * 100 * st.heal + 0.5) .. "%"
-        elseif e.kind == "thralls" then parts[#parts + 1] = e.count .. " thralls, each takes a boss hit"
-        elseif e.kind == "ward" then parts[#parts + 1] = "takes " .. math.floor(e.cut * 100 + 0.5) .. "% less this round"
+        elseif e.kind == "thralls" then
+            local n = e.bossCount or e.count
+            parts[#parts + 1] = n .. (n == 1 and " thrall: it blocks half of a boss hit" or " thralls: each blocks half of a boss hit")
+        elseif e.kind == "ward" then parts[#parts + 1] = "takes " .. math.floor(e.cut * 100 + 0.5) .. "% less this round and the next"
+        elseif e.kind == "snare" then
+            parts[#parts + 1] = math.floor(e.damage * dmg + 0.5) .. " to the boss and up to " .. (e.count - 1)
+                .. " adds, which lose their next turn; the boss is 30% slower next round"
+        elseif e.kind == "mark" then parts[#parts + 1] = "boss takes " .. math.floor((Stats.boost(st, e.mult) - 1) * 100 + 0.5) .. "% more"
         end
         if e.kind == "stun" and e.adds then parts[#parts + 1] = "every add loses its next turn" end
         if e.kind == "nova" and e.raise then parts[#parts + 1] = "adds it fells become thralls" end
@@ -769,11 +777,32 @@ local function applyEffects(self, ab, target, ev, i)
                 if n > 0 then event(ev, name .. ": " .. (n == 1 and "the add loses" or ("all " .. n .. " adds lose")) .. " their next turn", "stun") end
             end
         elseif e.kind == "thralls" then
-            addThralls(self, e.count or 1, ev, name, i)
+            addThralls(self, e.bossCount or e.count or 1, ev, name, i)
         elseif e.kind == "ward" then
-            -- this round (counted down at the round's end)
-            m.buffs.ward = { cut = e.cut, turns = 1 }
-            event(ev, name .. ": " .. m.name .. " takes " .. math.floor(e.cut * 100 + 0.5) .. "% less this round", "effect")
+            -- this round and the next (owner, 2026-12-17; counted down at
+            -- each round's end); no damage multiplier
+            m.buffs.ward = { cut = e.cut, turns = 2 }
+            event(ev, name .. ": " .. m.name .. " takes " .. math.floor(e.cut * 100 + 0.5) .. "% less this round and the next", "effect")
+        elseif e.kind == "snare" then
+            -- the boss and up to count - 1 adds; the adds lose their next
+            -- turn, the boss is too big to bind and is slowed next round
+            self:champHit(0, e.damage * mult, ev, name, kind, i)
+            local left, n = (e.count or 1) - 1, 0
+            for a, add in ipairs(self.adds) do
+                if left <= 0 then break end
+                if add.hp > 0 then
+                    self:champHit(a, e.damage * mult, ev, name, kind, i)
+                    left = left - 1
+                    if add.hp > 0 then add.skip = true; n = n + 1 end
+                end
+            end
+            if n > 0 then event(ev, name .. ": " .. n .. (n == 1 and " add loses its" or " adds lose their") .. " next turn", "stun") end
+            if not self.boss.slow or self.boss.slow.amount <= 0.3 then self.boss.slow = { amount = 0.3, turns = 2 } end
+            event(ev, name .. ": " .. self:bossDef().name .. " is 30% slower next round", "effect")
+        elseif e.kind == "mark" then
+            local hx = Stats.boost(st, e.mult)
+            self.boss.hex = { mult = hx, turns = turnsOf(Stats.lengthen(st, e.time)) }
+            event(ev, name .. ": " .. self:bossDef().name .. " takes " .. math.floor((hx - 1) * 100 + 0.5) .. "% more", "effect")
         elseif e.kind == "hex" then
             local hx = Stats.boost(st, e.mult)
             self.boss.hex = { mult = hx, turns = turnsOf(Stats.lengthen(st, e.time)) }
@@ -915,9 +944,12 @@ function BossFight:autoAction(i)
                 elseif (e.kind == "mend" or e.kind == "heal") and hurt then v = v + 1e6
                 elseif e.kind == "hex" or e.kind == "rally" then v = v + self:attackOn(0, i) * 1.2
                 elseif e.kind == "thralls" then
-                    v = v + self.hit * math.max(0, math.min(e.count or 1, BossFight.MAX_THRALLS - (self.thralls or 0)))
+                    v = v + self.hit * BossFight.THRALL_BLOCK
+                        * math.max(0, math.min(e.bossCount or e.count or 1, BossFight.MAX_THRALLS - (self.thralls or 0)))
                 elseif e.kind == "ward" then v = v + self.hit * e.cut * 2
                 elseif e.kind == "stun" and e.adds then v = v + self.hit
+                elseif e.kind == "snare" then v = v + e.damage * d * math.min(e.count or 1, 1 + self:aliveAdds())
+                elseif e.kind == "mark" then v = v + self:attackOn(0, i) * 1.2
                 end
             end
             if v > bestV then best, bestV = slot, v end
@@ -1051,11 +1083,11 @@ local function strike(self, ev, amount, name, kind, target)
         end
         return hit
     end
-    -- a thrall takes the hit in a member's place, then falls
+    -- a thrall blocks half of the hit, then falls (owner, 2026-12-17)
     if (self.thralls or 0) > 0 then
         self.thralls = self.thralls - 1
-        event(ev, "A thrall takes " .. name .. " and falls", "guard", { thrall = true, thralls = self.thralls })
-        return hit
+        amount = amount * (1 - BossFight.THRALL_BLOCK)
+        event(ev, "A thrall blocks half of " .. name .. " and falls", "guard", { thrall = true, thralls = self.thralls })
     end
     local j = self:bossTarget(ev, name)
     if j then

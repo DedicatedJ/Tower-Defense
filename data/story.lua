@@ -173,6 +173,12 @@ Story.heroes = {
         defeat = "The song breaks. Breathe, and begin again.",
         unique = { nexus_of_balance = "At the end, it sang. Who took its song?" },
     },
+    rowan = {
+        question = "Who keeps the wild when the wardens are gone?",
+        battle = "Quiet now. Let them come.",
+        victory = "Tracks end here.",
+        defeat = "Back to the trees. We go again.",
+    },
 }
 
 Story.prestige = {

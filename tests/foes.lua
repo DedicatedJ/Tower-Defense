@@ -432,6 +432,8 @@ return function(T)
       local heroes = { radiant = "galahad", shadow = "malachi", twilight = "zephyr" }
       local totals = {}
       for _, fac in ipairs({ "radiant", "shadow", "twilight" }) do
+       -- BOT_FACTION=<id> plays that faction's fields only
+       if not os.getenv("BOT_FACTION") or os.getenv("BOT_FACTION") == fac then
         Save.updateFactionSelection(fac); Save.updateHeroSelection(heroes[fac])
         for _, lv in ipairs(Levels.list(fac)) do
          -- BOT_LEVEL=<id> plays that one field only (tools/test.sh balance)
@@ -576,6 +578,7 @@ return function(T)
           if g.hero then print(string.format("HERO %-18s falls %d level %d xp %d kills %d", lv.id, g.hero.falls or 0, g.hero.level or 1, g.hero.xpGained or 0, g.hero.kills or 0)) end
          end
         end
+       end
       end
       -- Battle lengths, longest first
       table.sort(totals, function(a, b) return a.waited > b.waited end)

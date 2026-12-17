@@ -39,6 +39,14 @@
 -- nova raise = { time, max }: foes it fells rise as thralls; smite splash,
 -- splashRadius: damage to foes around the struck one; stun adds = true:
 -- in a boss fight every add also loses its next turn.
+--   snare    { count, bind, damage, track, time, radius }  a trap on the
+--                                            road at the hero's feet: the first
+--                                            `count` ground foes to cross it are
+--                                            bound and struck; stealthed ones
+--                                            stay seen `track` s; gone after `time`
+--   mark     { mult, time, range }          the toughest foe in range takes
+--                                            `mult` times damage (one foe)
+-- thralls bossCount: thralls raised in a boss fight (default count).
 -- sense     stealthed foes this close to the standing hero are seen
 
 local Heroes = {}
@@ -238,7 +246,8 @@ Heroes.list = {
             {
                 id = "raise_thralls", name = "Raise Thralls", cooldown = 22,
                 description = "Two thralls rise beside him for 10 seconds; each holds a foe and strikes for 8 a second.",
-                effects = { { kind = "thralls", count = 2, time = 10, hold = 1, dps = 8 } },
+                -- boss fight: 1 thrall (owner, 2026-12-17)
+                effects = { { kind = "thralls", count = 2, time = 10, hold = 1, dps = 8, bossCount = 1 } },
             },
             {
                 id = "bone_wall", name = "Bone Wall", cooldown = 26,
@@ -263,7 +272,8 @@ Heroes.list = {
         role = "Storm duelist",
         description = "A wanderer of dusk who switches between fire and frost faster than foes can follow.",
         health = 400, hold = 2,
-        attack = { damage = 18, range = 110, interval = 0.5 },
+        -- 15 every 0.5 s, 30 a second, level with Galahad (owner, 2026-12-17)
+        attack = { damage = 15, range = 110, interval = 0.5 },
         color = { 0.55, 0.85, 1.0 },
         abilities = {
             {
@@ -308,6 +318,37 @@ Heroes.list = {
                 id = "perfect_harmony", name = "Perfect Harmony", cooldown = 50,
                 description = "Every tower on the field fires 50% faster for 10 seconds; restores 1 life.",
                 effects = { { kind = "rally", all = true, rate = 1.5, time = 10 }, { kind = "mend", lives = 1 } },
+            },
+        },
+    },
+    {
+        -- approved by the owner, 2026-12-17, strike 20 every 0.6 s
+        -- (docs/DESIGN.md section 2). No art yet: his token in battle.
+        id = "rowan",
+        class = "ranged", main = "agi",
+        faction = "twilight",
+        name = "Rowan",
+        role = "Wildwarden",
+        description = "A ranger of the borderwood who reads the ground and sets it against the enemy.",
+        health = 300, hold = 0,
+        attack = { damage = 20, range = 190, interval = 0.6 },
+        color = { 0.62, 0.9, 0.5 },
+        abilities = {
+            {
+                id = "snare", name = "Snare", cooldown = 16,
+                description = "Sets a snare on the road: the first 3 foes to cross it are bound 2 seconds and take 30.",
+                -- Tracker: stealthed foes caught stay revealed for 4 s
+                effects = { { kind = "snare", count = 3, bind = 2, damage = 30, track = 4, time = 20, radius = 24 } },
+            },
+            {
+                id = "hunters_mark", name = "Hunter's Mark", cooldown = 22,
+                description = "The toughest foe in reach takes 40% more damage for 8 seconds.",
+                effects = { { kind = "mark", mult = 1.4, time = 8, range = 260 } },
+            },
+            {
+                id = "wild_hunt", name = "Wild Hunt", cooldown = 45,
+                description = "His strikes hit 50% harder and twice as fast for 8 seconds.",
+                effects = { { kind = "empower", damage = 1.5, rate = 2, time = 8 } },
             },
         },
     },

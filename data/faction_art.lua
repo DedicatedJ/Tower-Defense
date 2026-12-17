@@ -56,6 +56,7 @@ FactionArt.artPending = {
     vesper = true,
     seraphiel = true,
     ossian = true,
+    rowan = true,
 }
 
 -- Display title for a faction id or table ("radiant" -> "Radiant Order").

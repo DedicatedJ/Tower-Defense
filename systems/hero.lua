@@ -118,6 +118,7 @@ function Hero.new(game, data, x, y)
     self.empower = nil             -- { damage, rate, bounty, t }
     self.ward = nil                -- { cut, t }: takes `cut` less damage
     self.thralls = {}              -- raised dead: { x, y, t, hold, dps, held, timer }
+    self.snares = {}               -- traps on the road: { x, y, t, left, fx, caught }
     self.vfx = {}
     self.kills = 0
     self.casts = 0
@@ -226,6 +227,7 @@ function Hero:update(dt)
     end
     self:updateVfx(dt)
     self:updateThralls(dt)
+    self:updateSnares(dt)
     if self.down > 0 then
         self.down = math.max(0, self.down - dt)
         if self.down == 0 then
@@ -426,6 +428,34 @@ function Hero:updateThralls(dt)
                     color = { 0.7, 0.95, 0.75 } })
             end
         end
+    end
+end
+
+-- Snares: the first `count` ground foes to cross one are bound and struck;
+-- a stealthed one is seen for `track` seconds (Tracker). Gone after `time`.
+function Hero:updateSnares(dt)
+    for k = #self.snares, 1, -1 do
+        local sn = self.snares[k]
+        sn.t = sn.t - dt
+        local fx = sn.fx
+        for _, e in ipairs(self.game.enemies) do
+            if sn.left <= 0 then break end
+            if not e.dead and not e.reachedEnd and e.state ~= "dead" and not e.flying and not sn.caught[e]
+                and dist(sn.x, sn.y, e.x, e.y) <= (fx.radius or 24) then
+                sn.caught[e] = true
+                sn.left = sn.left - 1
+                if e.stealth and fx.track then
+                    if e.hidden then self.game.stats.revealed = (self.game.stats.revealed or 0) + 1 end
+                    e.hidden = nil
+                    e.revealed = math.max(e.revealed or 0, fx.track)
+                end
+                e:applySlowEffect(1, fx.bind)
+                self:mark(e, fx.bind)
+                self:addFx({ kind = "bind", x = e.x, y = e.y, life = fx.bind, target = e })
+                self:hit(e, fx.damage, fx.dmg)
+            end
+        end
+        if sn.t <= 0 or sn.left <= 0 then table.remove(self.snares, k) end
     end
 end
 
@@ -636,8 +666,10 @@ function Hero:reach(ability)
             towers = math.max(towers, #self:towersWithin(not fx.all and fx.radius or nil))
         elseif k == "mend" then
             mend = mend or (self.game.lives < (self.game.maxLives or self.game.lives))
-        elseif k == "empower" or k == "ward" or k == "thralls" then
+        elseif k == "empower" or k == "ward" or k == "thralls" or k == "snare" then
             selfBuff = true
+        elseif k == "mark" then
+            if self:toughest(fx.range or 0) then foes = math.max(foes, 1) end
         elseif k == "reveal" then
             foes = math.max(foes, #self:hiddenWithin(fx.radius or 0))
         end
@@ -767,6 +799,17 @@ function Hero:cast(i)
         elseif k == "empower" then
             self.empower = { damage = fx.damage, rate = fx.rate, bounty = fx.bounty, t = fx.time, time = fx.time }
             self.attackTimer = 0
+        elseif k == "snare" then
+            self.snares[#self.snares + 1] = { x = self.x, y = self.y, t = fx.time, time = fx.time, left = fx.count,
+                fx = fx, caught = {} }
+        elseif k == "mark" then
+            local e = self:toughest(fx.range)
+            if e then
+                local mult, t = Stats.boost(self.stats, fx.mult), Stats.lengthen(self.stats, fx.time)
+                e.hexMult = math.max(e.hexUntil and e.hexUntil > self.time and e.hexMult or 1, mult)
+                e.hexUntil = self.time + t
+                self:addFx({ kind = "smite", x = e.x, y = e.y, life = 0.5, color = { 0.62, 0.9, 0.5 } })
+            end
         elseif k == "ward" then
             self.ward = { cut = fx.cut, t = fx.time, time = fx.time }
             self:addFx({ kind = "ring", x = self.x, y = self.y, r = 30, life = 0.6, soft = true, color = { 0.9, 0.88, 0.78 } })
@@ -1013,7 +1056,23 @@ end
 
 -- Thralls: the skeleton foe's figure, pale green and fading as time runs out
 function Hero:drawThralls()
-    if #self.thralls == 0 then return end
+    -- snares first: a ring of teeth on the road
+    for _, sn in ipairs(self.snares) do
+        local a = math.min(1, sn.t / 0.6)
+        local r = (sn.fx.radius or 24) * 0.7
+        love.graphics.setColor(0.25, 0.18, 0.1, 0.55 * a)
+        love.graphics.circle("fill", sn.x, sn.y + 4, r, 24)
+        love.graphics.setColor(0.85, 0.78, 0.6, 0.9 * a)
+        love.graphics.setLineWidth(2)
+        love.graphics.circle("line", sn.x, sn.y + 4, r, 24)
+        for k = 0, 7 do
+            local ang = k * math.pi / 4
+            love.graphics.line(sn.x + math.cos(ang) * r, sn.y + 4 + math.sin(ang) * r * 0.6,
+                sn.x + math.cos(ang) * r * 0.55, sn.y + 4 + math.sin(ang) * r * 0.35)
+        end
+        love.graphics.setLineWidth(1)
+    end
+    if #self.thralls == 0 then love.graphics.setColor(1, 1, 1, 1); return end
     local Fx = require 'systems.battle_fx'
     for _, th in ipairs(self.thralls) do
         local a = math.min(1, th.t / 0.6) * 0.85

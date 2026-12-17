@@ -252,6 +252,40 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
   Seraphiel, the winged lancer (the earlier plan lists a portrait as already generated; it is not in the repo, so
   confirm it in the Higgsfield project when the step starts); Ossian, the Gravecaller, whose thralls and Bone Wall hold the
   road; Rowan, the Wildwarden, ranger and trapper. Each third champion gives its faction a way to see stealthed foes.
+- **Third champions: drafts for the owner's approval (mine, 2026-12-17).** Numbers sit beside the champions built
+  today; new effects are marked *new* and need engine work. No art until a credit count is approved.
+
+  **Ossian, the Gravecaller** (Shadow, Tank, STR, physical strike). "A gravedigger of the covenant who calls the
+  buried back for one more night of work." Health 460, holds 3. Strike 22, reach 80, every 0.9 s.
+  - Passive **Grave Sense** *new*: stealthed foes within 120 of him are revealed (Shadow's way to see stealth).
+  - Q **Raise Thralls** (22 s) *new*: two thralls rise on the road beside him for 10 s; each holds 1 foe and strikes
+    for 8 a second. Boss fight: the thralls take the boss's next single-target hit.
+  - W **Bone Wall** (26 s): binds up to 6 foes near him for 2.5 s and he takes 30% less damage for 6 s (stun radius
+    140, count 6; *new*: self damage cut).
+  - E **Dirt Nap** (45 s): 60 damage to foes near him; each foe it fells rises as a thrall for 8 s (nova radius 130;
+    *new*: thralls from the fallen, at most 4).
+  - Lines: question "Do the dead owe us their rest, or do we owe them ours?"; battle "Up. All of you. One more
+    night."; victory "Lie down. You've earned it."; defeat "Even the dead tire."
+
+  **Seraphiel, the Winged Lancer** (Radiant, Melee DPS, AGI per the open question, physical strike). "A lancer of the
+  dawn host who falls on the enemy from above." Health 340, holds none. Strike 20, reach 70, every 0.6 s.
+  - Q **Lance Charge** (14 s): 55 damage to up to 4 foes in front of her (strike radius 150, count 4).
+  - W **Wings of Dawn** (22 s): her strikes hit 50% harder and 50% faster for 6 s (empower).
+  - E **Sunfall** (45 s): 260 damage to the toughest foe in reach and 60 to foes around it; stealthed foes within 200
+    are revealed for 6 s (smite, nova; *new*: reveal). Radiant's way to see stealth.
+  - Lines: question "If the light chooses whom to save, who chooses for the light?"; battle "Wings up. Lances
+    down."; victory "Dawn, as promised."; defeat "I fell. Light, let me rise."
+
+  **Rowan, the Wildwarden** (Twilight, Ranged DPS, AGI, physical strike). "A ranger of the borderwood who reads the
+  ground and sets it against the enemy." Health 300, holds none. Strike 13, reach 190, every 0.6 s.
+  - Passive **Tracker** *new*: stealthed foes that cross one of his snares stay revealed for 4 s.
+  - Q **Snare** (16 s) *new*: sets a snare on the road; the first 3 foes to cross it are bound 2 s and take 30.
+  - W **Hunter's Mark** (22 s): the toughest foe in reach takes 40% more damage for 8 s (hex on one foe; *new*:
+    single target).
+  - E **Wild Hunt** (45 s): his strikes hit 50% harder and twice as fast for 8 s (empower). Twilight's way to see
+    stealth is the snare.
+  - Lines: question "Who keeps the wild when the wardens are gone?"; battle "Quiet now. Let them come."; victory
+    "Tracks end here."; defeat "Back to the trees. We go again." Rowan's story is still open (section 9).
 - **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four
   facings and a walk cycle; the portrait token stays as the fallback. The three new champions get sheets in their step.
 - **Champions keep to the road (owner call 2026-12-16, built):** a click off the road walks to the nearest road point;
@@ -325,6 +359,24 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
     faction earns `HeroLevel.FACTION_SHARE`, 25% of the lead's experience from it (boss experience included), into
     its own levels. Points: a champion on Auto (`Stats.isAuto`, the default **(mine)**) fights as a partner with a
     plain build for its level; how points are earned is an open question for the owner before the stat screen.
+- **Tower specials: drafts for the owner's approval (mine, 2026-12-17).** A tower in the party gets a third command
+  beside Fire and Shield, from its battle special. "Fire" is 3x the tower's battle damage per second, cut by Armor or
+  Ward by its kind. Cooldowns in rounds.
+
+  | Armory | Tower | Special | Effect | Cooldown |
+  |---|---|---|---|---|
+  | Radiant | Archer Tower | Arrow Storm | Fire at the boss and at every add | 3 |
+  | Radiant | Cannon Tower | Breaching Shot | 2x Fire on the boss; counts as a big hit for the Shield Wall | 3 |
+  | Radiant | Holy Guardian | Sanctuary | the party takes 20% less damage this round and the next | 4 |
+  | Radiant | Light Bringer | Smite | 2.5x Fire on the boss (its battle smite); reveals a hidden boss | 3 |
+  | Shadow | Magic Tower | Arcane Lance | 2x Fire that ignores half the boss's Ward | 3 |
+  | Shadow | Frost Tower | Deep Frost | the boss is 30% slower for 2 rounds | 4 |
+  | Shadow | Soul Harvester | Soul Siphon | Fire on the boss; the most hurt member heals half of what lands | 3 |
+  | Shadow | Void Walker | Void Rot | the boss burns for half a Fire each round for 3 rounds | 4 |
+  | Twilight | Crossbow Tower | Rapid Bolts | 3 hits of 0.8x Fire, adds first | 3 |
+  | Twilight | Bombard Tower | Shrapnel Shell | Fire on the boss and half a Fire on every add | 3 |
+  | Twilight | Balance Keeper | Even the Scales | 3x Fire while the boss is above 70% health, else 1.5x | 3 |
+  | Twilight | Harmony Weaver | Resonance | the party's hits deal 15% more this round and the next | 4 |
 - **Effects** reuse `data/heroes.lua`: nova, strike and smite deal damage (strike also hits adds); stun skips the
   boss's next turn (diminishing when repeated); slow delays the boss; burn deals damage each turn; hex raises damage
   taken; mend and the new heal effect heal the champion; rally and empower boost the champion's next hits and the

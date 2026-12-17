@@ -329,7 +329,7 @@ takes the place of the 14th.
   second - 0.75) and a full meter is an extra turn (Zephyr about every 4th round, Galahad about every 10th); a slowed
   boss fills it faster. A boss win pays 100 crowns and 150 champion experience on top of the map's victory payout;
   the stars come from the tower defense result.
-- **First-draft rules, to confirm:**
+- **Rules approved by the owner (2026-12-17):**
   - Normal hit: 12% of the fighting champion's health at level 5, per champion (at 15%, Lady Celestia with an average
     carry-over won 0 of 20 test fights). The big move is 2.5x that.
   - Stun and freeze: the boss and its adds skip their next turn; after a skip the boss shrugs off stuns for 2 turns.

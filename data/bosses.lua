@@ -2,8 +2,8 @@
 -- boss's numbers. systems/boss_fight.lua runs the fight from this table;
 -- states/boss_fight.lua draws it.
 --
--- Numbers are first drafts (owner, 2026-12-16: "the deterministic tests
--- tune them"). A turn is about 10 seconds of battle.
+-- The Bone Colossus numbers were tuned by the tests and approved by the
+-- owner (2026-12-17). A turn is about 10 seconds of battle.
 --
 --   level       data/levels.lua id the boss ends
 --   health      boss health

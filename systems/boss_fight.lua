@@ -40,7 +40,7 @@
 -- (Zephyr about every 4th round, Galahad about every 10th); a slowed boss
 -- fills it faster (half the slow amount each round).
 --
--- First-draft rules this file sets (the tests tune the numbers):
+-- Rules this file sets (approved by the owner, 2026-12-17; the tests tune the numbers):
 --   stun or freeze  the boss and its adds skip their next turn; after a
 --                   skip the boss shrugs off stuns for its next 2 turns
 --   mend            heals 8% of the champion's health per life

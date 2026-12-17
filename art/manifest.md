@@ -61,6 +61,8 @@ traced on them instead (docs/DESIGN.md section 2).
 
 | File | Asset id | Reference | Status | Notes |
 |---|---|---|---|---|
+| `23_crystal2_5ecf2109` | map_crystal_spires | layout guide (bottom run moved up to clear the HUD) + the first try `23_crystal_02445949` (style) | accepted | 16:9 repaint, GPT Image 2.6 2K, 1.75 credits. Retry: the first try `23_crystal_02445949` (1.75 credits, rejected) put the bottom run 1.2 units low, under the satchel box. Road traced on the painting, width 42. Runtime: `sprites/maps/crystal_spires.jpg` 1920x1080 q90. |
+| `23_nexus_f5205d53` | map_nexus_of_balance | layout guide (north entrance moved east of the status bar, last run moved up) + the old `sprites/maps/nexus_of_balance.jpg` (style) | accepted | 16:9 repaint, GPT Image 2.6 2K, 1.75 credits. Shifted up 5 px (bottom 5 rows mirrored) so the last run clears the HUD. Road traced on the painting, width 31. Runtime: `sprites/maps/nexus_of_balance.jpg` 1920x1080 q90. |
 | `22_125446_e067d4fe` | map_sunlit_meadows | layout guide drawn inside the HUD-free field + `sprites/maps/level1.png` (style) | accepted | 16:9 repaint, GPT Image 2.6 2K, 1.75 credits. Cobbled dirt switchbacks through meadow, stone gatehouse keep. Road traced on the painting, width 46. Runtime: `sprites/maps/sunlit_meadows.jpg` 1920x1080 q90. |
 | `02_064410_3b3c3cf8` | map_haunted_forest | haunted_forest blockout | accepted, warped | Dark forest floor, one dirt trail, no props. Road refit: in and out by the west edge, 81 cells. Runtime: `sprites/maps/haunted_forest.jpg`. |
 | `10_053107_f3b3711f` | map_obsidian_caves | obsidian_caves blockout | accepted, warped | Grey cave floor, thin earth track, six framed rock pits (marked `blocked`). 48 cells. Runtime: `sprites/maps/obsidian_caves.jpg`. |

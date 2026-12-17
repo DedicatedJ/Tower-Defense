@@ -112,11 +112,16 @@ painted twice. Until then, no map paintings are made.
   field, the old painting as style (1.75 credits, no retry). Its road was traced on the painting and clears every HUD
   box (`sprites/maps/sunlit_meadows.jpg`). The old 4:3 painting stays as the source for generated plates, with its old
   road kept in `systems/plate.lua`.
+- **Crystal Spires and Nexus of Balance repainted (2026-12-17):** their painted roads ran under the HUD boxes, so
+  both were repainted at 16:9 from layout guides with the old paintings as style (GPT Image 2.6; 5.25 credits in all,
+  Crystal Spires needed one retry). Crystal Spires' bottom run moved up; Nexus of Balance's north entrance moved east of
+  the status bar and its last run up. Roads traced on the paintings; every map now clears every HUD box. A spawn
+  marker on the top edge is drawn just below the top HUD row (the next wave chip is not a HUD box).
 - Done so far: the road model (the 12 layouts converted from the 24 x 18 grid by the 4:3 to 16:9 stretch of their
   paintings, `x = (cell - 0.5) * 4/3`, `y = cell - 0.5`).
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
-  Crystal Spires 44, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
-  Nexus of Balance 32, Ancient Ruins 46. Generated plates keep the 64 px road.
+  Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
+  Nexus of Balance 31, Ancient Ruins 46. Generated plates keep the 64 px road.
 - The battle HUD is built (`states/game.lua` Layout): PR #4's boxes (`Levels.HUD`, 1280x720 design px) plus the
   satchel box left of the towers box. Owner calls (2026-12-16): box backgrounds are see-through at 40% and solid under
   the pointer; the next wave is a small chip at the top just left of pause (orbs and counts, names on hover; auto-call

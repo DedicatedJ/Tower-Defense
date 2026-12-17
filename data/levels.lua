@@ -100,12 +100,12 @@ local LIST = {
         id = "crystal_spires", faction = "radiant", name = "Crystal Spires",
         description = "Two roads enter from the west, join at a crossing and run on to the keep.",
         difficulty = 2, waves = 12, startGold = 220, hpScale = 1.15,
-        roadWidth = 44, painted = true, plate = "crystal_spires", grade = "highland", seed = 23,
+        roadWidth = 42, painted = true, plate = "crystal_spires", grade = "highland", seed = 23,
         paths = {
-            { {-1,14.5}, {6.16,14.5}, {6.16,8.45}, {16.69,8.45}, {16.69,15.58}, {25.89,15.58}, {25.89,9.62}, {31.33,9.62} },
-            { {-1,2.72}, {11.37,2.72}, {11.37,8.45}, {16.69,8.45}, {16.69,15.58}, {25.89,15.58}, {25.89,9.62}, {31.33,9.62} },
+            { {-1,14.42}, {6.15,14.42}, {6.15,8.48}, {16.67,8.48}, {16.67,13.93}, {25.86,13.93}, {25.86,9.5}, {31.33,9.5} },
+            { {-1,2.72}, {11.34,2.72}, {11.34,8.48}, {16.67,8.48}, {16.67,13.93}, {25.86,13.93}, {25.86,9.5}, {31.33,9.5} },
         },
-        blocked = { {24.02,1.09,30.67,6.14}, {18.68,11.06,24.02,14.05} },
+        blocked = { {23.7,0.93,30.75,6.33}, {18.7,10.0,23.95,12.95} },
     },
     {
         id = "celestial_citadel", faction = "radiant", name = "Celestial Citadel",
@@ -174,12 +174,12 @@ local LIST = {
         id = "nexus_of_balance", faction = "twilight", name = "Nexus of Balance",
         description = "Roads from the shadow side and the radiant side meet in the middle, then run east together.",
         difficulty = 3, waves = 15, startGold = 250, hpScale = 1.4,
-        roadWidth = 32, painted = true, plate = "nexus_of_balance", grade = "nexus", seed = 97,
+        roadWidth = 31, painted = true, plate = "nexus_of_balance", grade = "nexus", seed = 97,
         paths = {
-            { {-1,2.57}, {10.95,2.57}, {10.95,8.5}, {7.01,8.5}, {7.01,14.35}, {16.24,14.35}, {16.24,10.46}, {20.96,10.46}, {20.96,15.39}, {31.34,15.39} },
-            { {19.2,-1}, {19.2,3.61}, {24.86,3.61}, {24.86,7.54}, {16.24,7.54}, {16.24,10.46}, {20.96,10.46}, {20.96,15.39}, {31.34,15.39} },
+            { {-1,2.54}, {10.93,2.54}, {10.93,8.44}, {7.0,8.44}, {7.0,14.29}, {16.2,14.29}, {16.2,10.38}, {20.98,10.38}, {20.98,15.22}, {31.34,15.22} },
+            { {22.18,-1}, {22.18,3.49}, {24.82,3.49}, {24.82,7.47}, {16.2,7.47}, {16.2,10.38}, {20.98,10.38}, {20.98,15.22}, {31.34,15.22} },
         },
-        blocked = { {11.65,9.94,15.66,12.88}, {21.62,10.93,25.43,13.85} },
+        blocked = { {11.12,9.87,15.6,12.83}, {21.5,10.8,25.33,13.87} },
     },
 
     -- Fallback territory (a faction id the game does not know) --------

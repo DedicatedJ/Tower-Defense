@@ -161,10 +161,7 @@ return function(T)
       -- level data, and roads against the HUD boxes. Crystal Spires and Nexus of Balance
       -- keep their painted roads under the see-through boxes (owner,
       -- 2026-12-16: no repaint).
-      local HUD_PENDING = {
-        crystal_spires = "satchel towers",
-        nexus_of_balance = "satchel status towers",
-      }
+      local HUD_PENDING = {}
       local Level = require 'systems.level'
       for _, lv in ipairs(Levels.all()) do
         local ok, why = Levels.validate(lv)

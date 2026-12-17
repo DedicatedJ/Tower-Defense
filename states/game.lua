@@ -3365,7 +3365,7 @@ function GameState:drawWorld()
     -- Spawn (every entrance) and keep markers
     local kx, ky = self.map.keep.x, self.map.keep.y
     for _, sp in ipairs(self.spawns) do
-        local sx, sy = sp.x, sp.y
+        local sx, sy = sp.x, sp.markY or sp.y
         Fx.spawnMarker(sx, sy, self.clock)
         Fx.tag("SPAWN", sx + 30, sy + 26, Theme.hex("#E8CCFA"))
     end
@@ -3485,7 +3485,7 @@ function GameState:drawWorld()
         local w = f:getWidth(text) + 40
         local mapW, mapH = self.map.width, self.map.height
         for _, sp in ipairs(self.spawns) do
-            local sx, sy = sp.x, sp.y
+            local sx, sy = sp.x, sp.markY or sp.y
             -- below the spawn tag, clear of the wave ribbon; above it when
             -- the spawn is near the bottom edge
             local below = sy + 104 + 26 <= mapH
@@ -3743,9 +3743,12 @@ function GameState:loadMap(level)
     self.map = Level.build(level)
     -- Every entrance (painted maps can have more than one); waves take turns
     self.spawns = {}
+    -- The marker of an entrance on the top edge is drawn just below the top
+    -- HUD row (status, next wave chip, controls), not under it
+    local topRow = (Levels.HUD.controls[2] + Levels.HUD.controls[4]) / Levels.DESIGN_SCALE + 22
     for i in ipairs(self.map.roads) do
         local x, y = Level.entrance(self.map, i)
-        self.spawns[i] = { x = x, y = y }
+        self.spawns[i] = { x = x, y = y, markY = math.max(y, topRow) }
     end
     self.spawnTurn = 0
     self.grassRGB = nil

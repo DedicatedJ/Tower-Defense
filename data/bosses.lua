@@ -12,13 +12,17 @@
 --               health"; read per champion, so a level 1 champion feels it
 --               more and a level 10 one less)
 --   bigMult     the big move, times a normal hit (Guard halves it)
+--   speed       acts before a champion with fewer strikes per second
+--               (ties to the champion; a slow cuts it)
 --   armor, ward share of physical and of magic damage the boss shrugs off
 --               (owner, 2026-12-17: Colossus and Grimtusk armored, the
 --               Dragon warded; pick the towers to suit)
 --   phases      list, from full health down: { below = fraction, ... }
 --               the phase starts when health drops under `below` of max
 --               health (phase 1 is 1.0)
---     cycle     the boss's turns in order, repeated: move ids
+--     pool      the moves the boss picks from in secret each turn, a weighted
+--               roll: a move listed twice is twice as likely (turn rules A,
+--               owner 2026-12-17)
 --     takenMult damage the boss takes, times
 --     hitMult   the boss's hits, times
 --     attackTaken the champion's Attack on the boss, times (Airborne)
@@ -34,7 +38,7 @@
 --               alsoHit: the boss also strikes with move `hit`
 --     warn      a normal hit (none with noHit), and the big move is shown
 --               for next turn (warnText: what the log says he does);
---               the boss's next turn is that big move, whatever its cycle
+--               the boss's next turn is that big move, whatever its pool
 --               or phase (a stun or freeze only puts it off)
 --     dmg       "magic" for a magic move (default physical): the
 --               champion's Ward cuts it, else its Armor
@@ -59,16 +63,17 @@ Bosses.list = {
         health = 3000,
         hitShare = 0.12,
         bigMult = 2.5,
+        speed = 0.9,
         armor = 0.4, ward = 0.1,
         reward = { crowns = 100, xp = 150 },
         phases = {
-            { below = 1.0, cycle = { "slam", "raise", "slam", "warn" } },
+            { below = 1.0, pool = { "slam", "raise", "slam", "warn" } },
             -- Sheds bone plating: takes 25% more damage, two hits every third turn
-            { below = 0.6, takenMult = 1.25, cycle = { "slam", "slam", "double", "raise", "warn" },
+            { below = 0.6, takenMult = 1.25, pool = { "slam", "slam", "double", "raise", "warn" },
               enter = "sheds its bone plating" },
             -- Reassemble while a Zombie lives (no new ones: it feeds on the
             -- adds left standing); Grave Quake every 3 turns
-            { below = 0.25, takenMult = 1.25, reassemble = 0.10, cycle = { "slam", "warn" },
+            { below = 0.25, takenMult = 1.25, reassemble = 0.10, pool = { "slam", "warn" },
               enter = "starts to reassemble" },
         },
         moves = {
@@ -89,14 +94,15 @@ Bosses.list = {
         health = 2600,
         hitShare = 0.12,
         bigMult = 2,
+        speed = 1.35,
         armor = 0.35, ward = 0.1,
         wallBreak = 150,
         reward = { crowns = 100, xp = 150 },
         phases = {
             -- Shield Wall up; War Cry every third turn
-            { below = 1.0, wall = true, cycle = { "axe", "axe", "warcry" } },
+            { below = 1.0, wall = true, pool = { "axe", "axe", "warcry" } },
             -- Berserk: no shield, harder hits, calls a Shaman who mends him
-            { below = 0.5, hitMult = 1.3, chip = "BERSERK", cycle = { "call", "axe", "axe", "warcry" },
+            { below = 0.5, hitMult = 1.3, chip = "BERSERK", pool = { "call", "axe", "axe", "warcry" },
               enter = "goes berserk and throws down his shield" },
         },
         moves = {
@@ -118,14 +124,15 @@ Bosses.list = {
         health = 3000,
         hitShare = 0.12,
         bigMult = 2.5,
+        speed = 1.6,
         armor = 0.1, ward = 0.4,
         reward = { crowns = 100, xp = 150 },
         phases = {
-            { below = 1.0, cycle = { "claw", "claw", "sweep" } },
+            { below = 1.0, pool = { "claw", "claw", "sweep" } },
             -- Airborne: Attack deals half; Firestorm every third turn
-            { below = 0.65, attackTaken = 0.5, chip = "AIRBORNE", cycle = { "claw", "breath" }, enter = "takes to the air" },
+            { below = 0.65, attackTaken = 0.5, chip = "AIRBORNE", pool = { "claw", "breath" }, enter = "takes to the air" },
             -- Lands, enraged: harder hits; Wisps swarm in every 2 turns
-            { below = 0.30, hitMult = 1.25, chip = "ENRAGED", cycle = { "swarm", "claw" }, enter = "lands, enraged" },
+            { below = 0.30, hitMult = 1.25, chip = "ENRAGED", pool = { "swarm", "claw" }, enter = "lands, enraged" },
         },
         moves = {
             claw = { name = "Claw", kind = "hit", mult = 1 },

@@ -148,7 +148,7 @@ function HeroSelectState:prepareText()
     if hero.health then t.tiles[#t.tiles + 1] = { num(math.floor(hero.health * hpMult + 0.5)), "Health" } end
     if atk.damage then t.tiles[#t.tiles + 1] = { num(atk.damage * dmgMult), "Strike damage" } end
     if atk.damage and atk.interval and atk.interval > 0 then
-        t.tiles[#t.tiles + 1] = { num(atk.damage * dmgMult * (1 + fx.haste) / atk.interval), "Damage a second" }
+        t.tiles[#t.tiles + 1] = { num(atk.damage * dmgMult * fx.speed / atk.interval), "Damage a second" }
     end
     if atk.range then t.tiles[#t.tiles + 1] = { num(atk.range * fx.range / CELL), "Reach in tiles" } end
     if hero.hold then

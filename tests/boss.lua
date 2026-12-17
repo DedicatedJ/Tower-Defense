@@ -11,9 +11,28 @@ return function(T)
     local Policy = require 'tests.boss_policy'
     local json = require 'utils.json'
 
-    local function towers(n, dps, rank)
+    -- A faction's armory, cheapest first: the damage kind of each tower's
+    -- shots (systems/enemy.lua), as the battle carries them into the fight
+    local function armoryKinds(faction)
+        local Enemy = require 'systems.enemy'
+        local list = {}
+        for id, t in pairs(require('states.game').towersFor(faction)) do
+            list[#list + 1] = { id = id, cost = t.cost or 0, kind = Enemy.damageKind(t.projectileType) or "magic" }
+        end
+        table.sort(list, function(a, b)
+            if a.cost ~= b.cost then return a.cost < b.cost end
+            return a.id < b.id
+        end)
+        local kinds = {}
+        for i, t in ipairs(list) do kinds[i] = t.kind end
+        return kinds
+    end
+    -- n towers; with a faction, built evenly across its armory (so their
+    -- shots match what that faction really builds), else all magic
+    local function towers(n, dps, rank, faction)
+        local kinds = faction and armoryKinds(faction) or { "magic" }
         local out = {}
-        for i = 1, n do out[i] = { dps = dps, rank = rank } end
+        for i = 1, n do out[i] = { dps = dps, rank = rank, kind = kinds[(i - 1) % #kinds + 1] } end
         return out
     end
     local function fight(hero, opts)
@@ -37,6 +56,7 @@ return function(T)
 
         -- Guard halves the next boss hit; a second Guard is refused
         local a, b = fight("galahad", { seed = 4, lives = 0 }), fight("galahad", { seed = 4, lives = 0 })
+        a.boss.force, b.boss.force = "slam", "slam"
         a:act({ kind = "attack", target = 0 })
         b:act({ kind = "guard" })
         local lostA, lostB = a.champ.maxHp - a.champ.hp, b.champ.maxHp - b.champ.hp
@@ -67,7 +87,7 @@ return function(T)
 
         -- A warned Grave Quake comes next turn even through a stun and a phase change
         local q = fight("galahad", { towers = {}, lives = 0 })
-        q.boss.step = 4 -- the warn
+        q.boss.force = "warn"
         q:act({ kind = "attack", target = 0 })
         check(q.boss.telegraph == "quake", "Bone Slam warns of the Grave Quake")
         q.boss.hp = math.floor(q.boss.maxHp * 0.59) -- into phase 2 on the next check
@@ -78,7 +98,7 @@ return function(T)
 
         -- Raise Dead brings Zombies; adds take hits and fall
         local d = fight("galahad", { towers = {} })
-        d.boss.step = 2
+        d.boss.force = "raise"
         d:act({ kind = "attack", target = 0 })
         check(d:aliveAdds() == 2, "Raise Dead: two Zombies rise: " .. d:aliveAdds())
         check(#d:targets() == 3, "targets: the boss and two Zombies")
@@ -86,23 +106,71 @@ return function(T)
         d:act({ kind = "attack", target = 1 })
         check(d:aliveAdds() <= 1, "an attacked Zombie falls")
 
-        -- Speed: Zephyr gets an extra turn about every 4th round
-        local zp = BossFight.new({ boss = "bone_colossus", hero = "zephyr", level = 5, lives = 15, towers = {},
-            faction = "twilight", seed = 2 })
-        local extra = 0
-        for _ = 1, 12 do
-            for _, e in ipairs(zp:act({ kind = "attack", target = 0 })) do if e.kind == "extra" then extra = extra + 1 end end
-            if zp.result then break end
+        -- Turn rules A: the boss picks in secret from a weighted pool
+        local pf = fight("galahad", { towers = {}, seed = 11 })
+        local seen = {}
+        for _ = 1, 400 do
+            local id = pf:chooseMove()
+            seen[id] = (seen[id] or 0) + 1
         end
-        check(extra >= 2 and extra <= 4, "Zephyr: an extra turn about every 4th round (" .. extra .. " in 12)")
+        check(seen.slam >= 160 and seen.slam <= 240 and seen.raise >= 70 and seen.warn >= 70 and seen.raise <= 130,
+            "Colossus phase 1 picks Bone Slam about half the time: slam " .. seen.slam .. ", raise " .. tostring(seen.raise)
+            .. ", warn " .. tostring(seen.warn))
+        check(pf:nextMove() == nil, "an unwarned move stays secret")
 
-        -- Warlord Grimtusk: the Shield Wall. meter = -99 keeps extra
-        -- turns out of the count
+        -- Speed order: the faster side acts first, ties to the champion
+        local function firstText(ev)
+            for _, e in ipairs(ev) do
+                if e.kind == "order" then return "boss" end
+                if e.kind == "hurt" then return "champion" end
+                if e.kind == "struck" then return "boss" end
+            end
+        end
+        local s1 = fight("galahad", { towers = {}, lives = 0, seed = 3 })
+        s1.boss.force = "slam"
+        check(s1:speed() > s1:bossSpeed() and firstText(s1:act({ kind = "attack", target = 0 })) == "champion",
+            "Galahad (1.25) acts before the Bone Colossus (0.9)")
+        local s2 = fight("morgana", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0, seed = 3 })
+        s2.boss.force = "axe"
+        check(s2:speed() < s2:bossSpeed() and firstText(s2:act({ kind = "attack", target = 0 })) == "boss",
+            "Grimtusk (1.35) acts before Morgana (1.25)")
+        check(s2:firstFor({ kind = "guard" }) == "champion" and s2:firstFor({ kind = "item", id = "repair_kit" }) == "champion",
+            "Guard and items always act first")
+        s2.boss.slow = { amount = 0.3, turns = 2 }
+        check(s2:firstFor({ kind = "attack" }) == "champion", "a slowed Grimtusk falls behind Morgana")
+        s2.boss.slow = nil
+        s2.bossSpeed = function(self) return self:speed() end
+        check(s2:firstFor({ kind = "attack" }) == "champion", "a tie goes to the champion")
+        s2.bossSpeed = nil
+
+        -- A stun before the boss acts cancels this round's move; after, the next
+        local st1 = fight("galahad", { towers = {}, lives = 0, seed = 5 })
+        local hp1 = st1.champ.hp
+        st1.boss.force = "slam"
+        st1:act({ kind = "ability", slot = 3, target = 0 }) -- Judgment stuns
+        check(st1.champ.hp == hp1 and st1.boss.immune == BossFight.STUN_IMMUNE, "Galahad first: Judgment cancels this round's Bone Slam")
+        local st2 = fight("morgana", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0, seed = 5 })
+        st2.boss.wallDown = 9 -- keep the wall out of it
+        local hp2 = st2.champ.hp
+        st2.boss.force = "axe"
+        st2:act({ kind = "ability", slot = 2, target = 0 }) -- Dark Binding stuns
+        check(st2.champ.hp < hp2 and st2.boss.skip, "Grimtusk first: his Axe Blow lands, he loses the next turn")
+
+        -- Shadow's volley weakens the boss's next hit by 15%
+        local sv = fight("malachi", { boss = "grimtusk", faction = "shadow", towers = towers(4, 18, 1), lives = 0, seed = 7 })
+        local plain = fight("malachi", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0, seed = 7 })
+        sv:act({ kind = "guard" }); plain:act({ kind = "guard" })
+        check(sv.boss.weakened == BossFight.SHADOW_WEAKEN, "the Shadow volley marks the next hit")
+        sv.boss.force, plain.boss.force = "axe", "axe"
+        local h1, h2 = sv.champ.hp, plain.champ.hp
+        sv:act({ kind = "attack", target = 0 }); plain:act({ kind = "attack", target = 0 })
+        local l1, l2 = h1 - sv.champ.hp, h2 - plain.champ.hp
+        check(l1 < l2 and l1 >= l2 * 0.7, "a weakened Axe Blow hits softer: " .. l1 .. " vs " .. l2)
+
+        -- Warlord Grimtusk: the Shield Wall
         local function grim(seed, hero, supplies)
-            local f = fight(hero or "malachi", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0,
+            return fight(hero or "malachi", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0,
                 seed = seed or 1, supplies = supplies })
-            f.meter = -99
-            return f
         end
         check(Bosses.forLevel("necropolis").id == "grimtusk", "Necropolis ends in Warlord Grimtusk")
         check(Bosses.forLevel("nexus_of_balance").id == "elder_dragon", "Nexus of Balance ends in the Elder Dragon")
@@ -129,6 +197,7 @@ return function(T)
 
         local g2 = grim(3)
         g2.boss.hp = math.floor(g2.boss.maxHp * 0.49)
+        g2.boss.force = "call"
         g2:act({ kind = "guard" })
         check(g2.boss.phase == 2 and not g2:wallUp(), "under half health he goes berserk without the wall")
         check(g2:aliveAdds() == 1 and g2.adds[1].id == "shaman", "the Orc Shaman answers")
@@ -138,7 +207,7 @@ return function(T)
         check(g2.boss.hp == 1000 + math.floor(0.03 * g2.boss.maxHp + 0.5), "the Shaman mends him 3% a turn: " .. g2.boss.hp)
 
         local wc = grim(4)
-        wc.boss.step = 3
+        wc.boss.force = "warcry"
         local hpA = wc.champ.hp
         wc:act({ kind = "guard" })
         check(wc.champ.hp == hpA and wc.boss.telegraph == "cleave", "War Cry: no hit, Cleave shown for next turn")
@@ -148,9 +217,7 @@ return function(T)
 
         -- Elder Dragon: Airborne halves Attack; Firestorm burns; Wisps swarm
         local function drag(seed)
-            local f = fight("zephyr", { boss = "elder_dragon", faction = "twilight", towers = {}, lives = 0, seed = seed or 1 })
-            f.meter = -99
-            return f
+            return fight("zephyr", { boss = "elder_dragon", faction = "twilight", towers = {}, lives = 0, seed = seed or 1 })
         end
         local d1 = drag()
         local ground = d1:attackOn(0)
@@ -158,13 +225,13 @@ return function(T)
         check(math.abs(d1:attackOn(0) - ground / 2) < 0.01, "Airborne: Attack on the dragon deals half")
         check(d1:attackOn(1) == d1:attackDamage(), "Airborne: Attack on an add is not halved")
         local d2 = drag(5)
-        d2.boss.hp = math.floor(d2.boss.maxHp * 0.6); d2.boss.phase = 2; d2.boss.step = 2
+        d2.boss.hp = math.floor(d2.boss.maxHp * 0.6); d2.boss.phase = 2; d2.boss.force = "breath"
         d2:act({ kind = "guard" })
         check(d2.boss.telegraph == "firestorm", "the dragon draws breath: Firestorm next")
         d2:act({ kind = "attack", target = 0 })
         check(d2.champ.burn ~= nil, "Firestorm leaves the champion burning")
         local d3 = drag(6)
-        d3.boss.hp = math.floor(d3.boss.maxHp * 0.29); d3.boss.phase = 3; d3.boss.step = 1
+        d3.boss.hp = math.floor(d3.boss.maxHp * 0.29); d3.boss.phase = 3; d3.boss.force = "swarm"
         local hpD = d3.champ.hp
         d3:act({ kind = "guard" })
         check(d3:aliveAdds() == 3 and d3.champ.hp < hpD, "enraged: Wisps swarm in and the dragon claws too")
@@ -190,13 +257,16 @@ return function(T)
             { "elder_dragon", "twilight", "zephyr", { { "avg", 18 }, { "strong1", 18 }, { "weak10", 16 } } },
             { "elder_dragon", "twilight", "lyra", { { "strong1", 16 }, { "strong10", 18 } } },
         }
+        for _, id in ipairs({ "radiant", "shadow", "twilight" }) do
+            print("ARMORY " .. id .. ": " .. table.concat(armoryKinds(id), ", "))
+        end
         for _, p in ipairs(plan) do
             for _, need in ipairs(p[4]) do
                 local sc = S[need[1]]
                 local wins, rounds = 0, 0
                 for seed = 1, 20 do
                     local f = fight(p[3], { boss = p[1], faction = p[2], level = sc[2], lives = sc[3],
-                        towers = towers(sc[4], sc[5], sc[6]), seed = seed })
+                        towers = towers(sc[4], sc[5], sc[6], p[2]), seed = seed })
                     if Policy.play(f, 300) == "win" then wins = wins + 1 end
                     rounds = rounds + f.round - 1
                 end

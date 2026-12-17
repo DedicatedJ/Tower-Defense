@@ -20,9 +20,10 @@
 --   fight:options()              the menu: { id, label, ok, reason, turns } ...
 --   fight:targets()              what a single-target action can pick:
 --                                { index = 0 (boss) or add i, name, hp, maxHp }
---   fight:act(action)            plays the champion's action and, unless the
---                                champion gets an extra turn, the boss's turn;
---                                returns the events (a list of { text, kind, ... })
+--   fight:act(action)            plays one round: the champion's action and
+--                                the boss's move in Speed order, then the
+--                                volley and burns; returns the events in the
+--                                order they happened (a list of { text, kind, ... })
 --     action { kind = "attack", target = i } | { kind = "ability", slot = 1..3,
 --            target = i } | { kind = "item", id = ware id } | { kind = "guard" }
 --   fight.result                 nil, "win" or "loss"
@@ -41,10 +42,15 @@
 --
 -- Owner calls (2026-12-17): Repair Kit gives 50 shield (5 lives x 10);
 -- Freeze Potion makes the boss lose its next turn, with the stun rule.
--- Extra turns come from a strike-speed meter: each round it fills by
--- 0.2 x (strikes per second - 0.75), and a full meter is an extra turn
--- (Zephyr about every 4th round, Galahad about every 10th); a slowed boss
--- fills it faster (half the slow amount each round).
+--
+-- Turn rules A (owner, 2026-12-17): the player picks a move and the boss
+-- picks one in secret, a weighted roll from its phase's pool (data/bosses.lua)
+-- on the fight's generator. The faster side acts first, ties to the
+-- champion: the champion's Speed is its strikes per second (Haste raises
+-- it), the boss's is its data speed, cut by a slow. Guard and items always
+-- act first. Then the volley and burns, then the round ends. A warned big
+-- move is shown a turn ahead and is the boss's next move. A stun that lands
+-- before the boss acts cancels this round's move, after it the next one.
 --
 -- Rules this file sets (approved by the owner, 2026-12-17; the tests tune the numbers):
 --   stun or freeze  the boss and its adds skip their next turn; after a
@@ -53,9 +59,9 @@
 --   rally, empower  times the champion's hits and the volley, this round
 --                   and the next
 --   faction volley  Radiant: the champion's hits deal 15% more while any
---                   tower stands; Shadow: the volley also fills the meter by
---                   0.1 a round; Twilight: the volley also hits each add for
---                   a quarter of its damage
+--                   tower stands; Shadow: the volley also weakens the boss's
+--                   next hit by 15%; Twilight: the volley also hits each add
+--                   for a quarter of its damage
 --   damage rolls    90% to 110%
 
 local Heroes = require 'data.heroes'
@@ -74,9 +80,8 @@ BossFight.MEND_PER_LIFE = 0.08
 BossFight.STUN_IMMUNE = 2
 BossFight.WALL_DOWN = 2
 BossFight.RADIANT_AURA = 1.15
-BossFight.SHADOW_METER = 0.1
+BossFight.SHADOW_WEAKEN = 0.85   -- the boss's next hit, after a Shadow volley
 BossFight.TWILIGHT_CHAIN = 0.25
-BossFight.METER_RATE, BossFight.METER_BASE = 0.2, 0.75
 -- A hit is a share of the champion's level 5 health; this is what level 5
 -- added before stats (8% a level), kept so the bosses' numbers stand
 BossFight.MID_HEALTH = 1.32
@@ -136,7 +141,7 @@ function BossFight.new(opts)
         cooldowns = { 0, 0, 0 }, guard = false, buffs = {}, critAcc = 0, blockAcc = 0,
     }
     self.boss = {
-        hp = boss.health, maxHp = boss.health, phase = 1, step = 1,
+        hp = boss.health, maxHp = boss.health, phase = 1,
         immune = 0, skip = false, telegraph = nil,
         hex = nil, burn = nil, slow = nil,
     }
@@ -148,7 +153,6 @@ function BossFight.new(opts)
         self.addHits[id] = math.floor((add.hitShare or 0) * mid + 0.5)
     end
     self.adds = {}
-    self.meter = 0
     self.round = 1
     self.result = nil
     self.history = {}
@@ -160,7 +164,7 @@ function BossFight:heroDef() return Heroes.get(self.heroId) end
 function BossFight:phaseDef() return self:bossDef().phases[self.boss.phase] end
 
 local SNAP = { "bossId", "heroId", "level", "spent", "faction", "towers", "supplies", "rng", "lives", "hit", "addHits",
-    "champ", "boss", "adds", "meter", "round", "result" }
+    "champ", "boss", "adds", "round", "result" }
 
 local function copy(v)
     if type(v) ~= "table" then return v end
@@ -195,14 +199,21 @@ end
 
 function BossFight:speed()
     local a = self:heroDef().attack
-    return (1 + self.stats.haste) / math.max(0.1, a.interval or 1)
+    return self.stats.speed / math.max(0.1, a.interval or 1)
 end
 
-function BossFight:meterGain()
-    local g = BossFight.METER_RATE * (self:speed() - BossFight.METER_BASE)
-    if self.boss.slow then g = g + self.boss.slow.amount * 0.5 end
-    if self.faction == "shadow" and #self.towers > 0 then g = g + BossFight.SHADOW_METER end
-    return math.max(0, g)
+-- The boss's Speed: its data speed, cut by a slow
+function BossFight:bossSpeed()
+    local v = self:bossDef().speed or 1
+    if self.boss.slow then v = v * (1 - self.boss.slow.amount) end
+    return v
+end
+
+-- Who acts first this round with this action: "champion" or "boss"
+function BossFight:firstFor(action)
+    local k = action and action.kind
+    if k == "guard" or k == "item" then return "champion" end
+    return self:speed() >= self:bossSpeed() and "champion" or "boss"
 end
 
 local function buffMult(self)
@@ -282,11 +293,25 @@ function BossFight:aliveAdds()
     return n
 end
 
--- What the next boss turn will do (move id), for the telegraph and tests
+-- The boss's next move when it is known ahead (a warned big move), else nil:
+-- other moves are picked in secret when the round is played
 function BossFight:nextMove()
-    if self.boss.telegraph then return self.boss.telegraph end
-    local cycle = self:phaseDef().cycle
-    return cycle[(self.boss.step - 1) % #cycle + 1]
+    return self.boss.telegraph
+end
+
+-- The boss's move for this round: the warned big move, else a weighted roll
+-- from the phase's pool (a move listed twice is twice as likely). boss.force
+-- (tests) picks the move once.
+function BossFight:chooseMove()
+    local b = self.boss
+    if b.telegraph then return b.telegraph end
+    if b.force then
+        local id = b.force
+        b.force = nil
+        return id
+    end
+    local pool = self:phaseDef().pool
+    return pool[math.min(#pool, math.floor(nextRoll(self) * #pool) + 1)]
 end
 
 ------------------------------------------------------------------------
@@ -533,6 +558,29 @@ local function applyEffects(self, ab, target, ev)
     end
 end
 
+-- Can the champion do this now: true, or false and why (changes nothing)
+function BossFight:allowed(action)
+    local c = self.champ
+    local kind = action and action.kind
+    if kind == "attack" then return true end
+    if kind == "ability" then
+        local ab = self:heroDef().abilities[action.slot or 0]
+        if not ab or (c.cooldowns[action.slot] or 0) > 0 then return false, "not ready" end
+        return true
+    end
+    if kind == "item" then
+        for _, it in ipairs(self:items()) do
+            if it.id == action.id then return it.ok, it.reason end
+        end
+        return false, "no such supply"
+    end
+    if kind == "guard" then
+        if c.guard then return false, "already on guard" end
+        return true
+    end
+    return false, "unknown action"
+end
+
 function BossFight:championTurn(action, ev)
     local c = self.champ
     local kind = action.kind
@@ -578,7 +626,6 @@ function BossFight:checkPhase(ev)
     local b = self.boss
     while def.phases[b.phase + 1] and b.hp > 0 and b.hp < def.phases[b.phase + 1].below * b.maxHp do
         b.phase = b.phase + 1
-        b.step = 1
         local p = def.phases[b.phase]
         event(ev, def.name .. " " .. (p.enter or "changes"), "phase", { phase = b.phase })
     end
@@ -605,6 +652,10 @@ local function volleyPhase(self, ev)
     local v = self:volley()
     if v <= 0 then return end
     self:hurt(0, v, ev, "Tower volley")
+    if self.faction == "shadow" and self.boss.hp > 0 then
+        self.boss.weakened = BossFight.SHADOW_WEAKEN
+        event(ev, "The volley weakens " .. self:bossDef().name .. "'s next hit", "effect", { weaken = true })
+    end
     if self.faction == "twilight" then
         for i, a in ipairs(self.adds) do
             if a.hp > 0 then self:hurt(i, v * BossFight.TWILIGHT_CHAIN, ev, "Chain") end
@@ -660,7 +711,7 @@ end
 ------------------------------------------------------------------------
 -- Boss turn
 
-function BossFight:bossTurn(ev)
+function BossFight:bossTurn(ev, id)
     local def = self:bossDef()
     local b = self.boss
     local c = self.champ
@@ -681,9 +732,14 @@ function BossFight:bossTurn(ev)
     if b.immune > 0 then b.immune = b.immune - 1 end
     local p = self:phaseDef()
     local hit = self.hit * (p.hitMult or 1)
-    local id = self:nextMove()
+    -- a Shadow volley weakened this hit
+    if b.weakened then
+        hit = hit * b.weakened
+        b.weakened = nil
+    end
+    -- the move picked at the round's start (a phase change since keeps it)
+    if not def.moves[id or ""] then id = self:chooseMove() end
     local move = def.moves[id]
-    if not b.telegraph then b.step = b.step + 1 end
     local kind = move.dmg or "physical"
     if move.kind == "hit" then
         self:hurtChampion(hit * (move.mult or 1), ev, move.name, true, kind)
@@ -741,32 +797,32 @@ function BossFight:bossTurn(ev)
 end
 
 ------------------------------------------------------------------------
--- A full step: the champion's action, the volley, and the boss's turn
+-- A round: the champion's action and the boss's move in Speed order, then
+-- the volley and burns
 
 function BossFight:act(action)
     local ev = {}
     if self.result then return ev end
-    local ok, why = self:championTurn(action, ev)
+    local ok, why = self:allowed(action)
     if not ok then
         event(ev, why or "cannot do that", "refused")
         return ev, false
     end
     self.history[#self.history + 1] = action
-    self:checkPhase(ev)
-    if self:checkEnd(ev) then return ev, true end
+    -- the boss picks in secret before either side moves
+    local move = self:chooseMove()
+    local order = { "champion", "boss" }
+    if self:firstFor(action) == "boss" then
+        order = { "boss", "champion" }
+        event(ev, self:bossDef().name .. " is faster and moves first", "order", { first = "boss" })
+    end
+    for _, side in ipairs(order) do
+        if side == "boss" then self:bossTurn(ev, move) else self:championTurn(action, ev) end
+        self:checkPhase(ev)
+        if self:checkEnd(ev) then return ev, true end
+    end
     volleyPhase(self, ev)
     tickEffects(self, ev)
-    self:checkPhase(ev)
-    if self:checkEnd(ev) then return ev, true end
-    -- Speed: a full meter is an extra turn before the boss moves
-    self.meter = self.meter + self:meterGain()
-    if self.meter >= 1 then
-        self.meter = self.meter - 1
-        event(ev, self:heroDef().name .. " is quicker: another turn", "extra")
-        endRound(self)
-        return ev, true
-    end
-    self:bossTurn(ev)
     self:checkPhase(ev)
     self:checkEnd(ev)
     endRound(self)

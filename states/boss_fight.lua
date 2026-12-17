@@ -474,7 +474,10 @@ function BossFightState:drawChampion()
     row("Health", c.hp .. " / " .. c.maxHp, p.y + 64, c.hp / c.maxHp, Theme.hex("#C8433A"))
     local shieldMax = math.max(c.shield, f.lives * BossFight.SHIELD_PER_LIFE, 1)
     row("Shield", tostring(c.shield), p.y + 98, c.shield / shieldMax, Theme.hex("#5DA6D8"))
-    row("Speed", f.meter >= 0.995 and "full" or (math.floor(f.meter * 100) .. "%"), p.y + 132, f.meter, Theme.colors.gold)
+    -- Speed against the boss's: the faster side acts first (Guard and items always do)
+    local sp, bsp = f:speed(), f:bossSpeed()
+    row("Speed", string.format("%.2f", sp) .. (sp >= bsp and " · moves first" or " · moves second"), p.y + 132,
+        sp / math.max(sp, bsp, 0.01), Theme.colors.gold)
 
     -- status chips under the portrait
     local cx, cy = px, p.y + p.h - 34
@@ -584,10 +587,9 @@ function BossFightState:drawTelegraph()
     local f = self.fight
     if f.result then return end
     local id = f:nextMove()
-    local move = self.def.moves[id]
-    if not move then return end
+    local move = self.def.moves[id or ""]
     local x, y, w = 690, 420, 210
-    if f.boss.telegraph then
+    if move then
         local pulse = Theme.reduceMotion() and 1 or (0.75 + 0.25 * math.sin(self.t * 6))
         local bw, bh = 520, 46
         local bx, by = (Theme.DESIGN_W - bw) / 2 - 40, 340
@@ -599,16 +601,9 @@ function BossFightState:drawTelegraph()
         Theme.printTracked(text, bx + bw / 2, by + (bh - font:getHeight()) / 2, font, 2, "center")
         return
     end
-    local label
-    if f.boss.skip then
-        label = "Next: loses its turn"
-    elseif move.kind == "raise" then
-        label = "Next: " .. move.name
-    elseif move.kind == "double" then
-        label = "Next: " .. move.name .. " twice"
-    else
-        label = "Next: " .. move.name
-    end
+    -- other moves are picked in secret (turn rules A)
+    local label = f.boss.skip and "Next: loses its turn"
+        or ("Speed " .. string.format("%.2f", f:bossSpeed()) .. (f.boss.slow and " (slowed)" or ""))
     Theme.solid(x, y, w, 34, 17, { 0, 0, 0, 0.45 })
     Theme.setColor(Theme.colors.textMuted)
     Theme.print(label, x + 16, y + 8, Theme.font("body", 15), "left")

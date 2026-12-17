@@ -12,15 +12,19 @@
 --   Stats.spent(heroId) / Stats.save(heroId, spent)   profile storage
 --   Stats.autoSpend(hero, level) a plain build (tests, the balance bot)
 --
--- Main stats count above the class base, so a level 1 champion hits as
--- hard as before stats; the class's Armor, Ward and secondaries are its
--- strengths from the start.
+-- Layers (owner, 2026-12-17): champion (data/heroes.lua) -> class base ->
+-- points spent. The champion's health, damage, strike speed and cooldowns
+-- in data/heroes.lua are its level 1 values: the class base's main stat,
+-- Stamina, Crit and Haste are counted inside them (the champion's own
+-- base is those values divided by what the class base gives), so a level 1
+-- champion plays as it does without stats. The class's Mastery, Armor and
+-- Ward are its strengths from level 1. Faction bonuses are on hold.
 
 local Stats = {}
 
 Stats.POINTS_PER_LEVEL = 5
 Stats.SECONDARY_CAP = 20       -- points one secondary can take
-Stats.CRIT_MULT = 1.5
+Stats.CRIT_MULT = 2            -- owner, 2026-12-17
 Stats.DEFENSE_CAP = 0.6        -- Armor and Ward never cut more than this
 Stats.HASTE_CAP = 0.5          -- cooldowns never shrink past half
 Stats.HOLD_AT = 25             -- Tank Mastery: holds one more foe at this
@@ -28,11 +32,11 @@ Stats.HOLD_AT = 25             -- Tank Mastery: holds one more foe at this
 Stats.order = { "str", "agi", "int", "sta", "crit", "haste", "mastery", "vers", "armor", "ward", "pen" }
 
 Stats.info = {
-    str = { name = "Strength", short = "STR", kind = "main", text = "+1% physical damage" },
-    agi = { name = "Agility", short = "AGI", kind = "main", text = "+1% physical damage, +0.2% Crit chance" },
-    int = { name = "Intellect", short = "INT", kind = "main", text = "+1% magic damage and +1% healing" },
+    str = { name = "Strength", short = "STR", kind = "main", text = "+1% damage (main stat)" },
+    agi = { name = "Agility", short = "AGI", kind = "main", text = "+1% damage (main stat), +0.2% Crit chance" },
+    int = { name = "Intellect", short = "INT", kind = "main", text = "+1% damage (main stat), +1% healing" },
     sta = { name = "Stamina", short = "STA", kind = "health", text = "+2% max health" },
-    crit = { name = "Crit", short = "CRIT", kind = "secondary", text = "+1% chance a hit deals 1.5x" },
+    crit = { name = "Crit", short = "CRIT", kind = "secondary", text = "+1% chance a hit deals double" },
     haste = { name = "Haste", short = "HASTE", kind = "secondary", text = "+1% strike speed, 1% shorter cooldowns" },
     mastery = { name = "Mastery", short = "MAST", kind = "secondary", text = "+1% of the class bonus" },
     vers = { name = "Versatility", short = "VERS", kind = "secondary", text = "+1% damage dealt, 0.5% less taken" },
@@ -41,24 +45,26 @@ Stats.info = {
     pen = { name = "Penetration", short = "PEN", kind = "secondary", text = "ignores 1% of Armor and Ward" },
 }
 
--- Classes (owner, 2026-12-17). base: the level 1 sheet; main: the stat a
--- champion of this class grows from (Melee and Ranged DPS name it per hero).
+-- Classes (owner, 2026-12-17). base: the level 1 sheet, 20 points of
+-- main / Stamina / Crit / Haste / Mastery each, then Armor and Ward. main:
+-- the stat a champion of this class grows from (Melee and Ranged DPS name
+-- it per hero). The main stat raises all of the champion's damage.
 Stats.classes = {
     tank = { name = "Tank", main = "str",
         mastery = "Block: chance to take no damage from a hit; holds 1 more foe at 25 Mastery",
-        base = { str = 10, sta = 10, armor = 20, ward = 5 } },
+        base = { main = 5, sta = 10, crit = 0, haste = 0, mastery = 5, armor = 20, ward = 5 } },
     healer = { name = "Healer", main = "int",
         mastery = "Healing and mending +1% each",
-        base = { int = 10, sta = 10, armor = 5, ward = 20 } },
+        base = { main = 8, sta = 4, crit = 0, haste = 4, mastery = 4, armor = 5, ward = 20 } },
     bard = { name = "Bard", main = "int",
         mastery = "+1% to tower buffs and foe weakening: strength and length",
-        base = { int = 10, sta = 10, armor = 5, ward = 15 } },
+        base = { main = 6, sta = 4, crit = 0, haste = 4, mastery = 6, armor = 5, ward = 15 } },
     melee = { name = "Melee DPS", main = "agi",
         mastery = "+1% damage to foes within 100 of the champion",
-        base = { sta = 10, armor = 10, ward = 5, crit = 5, haste = 5 } },
+        base = { main = 8, sta = 4, crit = 4, haste = 4, mastery = 0, armor = 10, ward = 5 } },
     ranged = { name = "Ranged DPS", main = "agi",
         mastery = "+1% range",
-        base = { sta = 10, armor = 5, ward = 10, crit = 5 } },
+        base = { main = 10, sta = 2, crit = 8, haste = 0, mastery = 0, armor = 5, ward = 10 } },
 }
 
 local SECONDARY = { crit = true, haste = true, mastery = true, vers = true, pen = true }
@@ -83,8 +89,18 @@ function Stats.base(hero)
     local c = Stats.class(hero)
     local out = {}
     for _, k in ipairs(Stats.order) do out[k] = c.base[k] or 0 end
-    local main = Stats.main(hero)
-    if out[main] == 0 then out[main] = 10 end
+    out[Stats.main(hero)] = c.base.main or 0
+    return out
+end
+
+-- Where a stat's level 1 value comes from, for the sheet: { { "Tank", 10 } }
+function Stats.sources(hero, spent, stat)
+    local c = Stats.class(hero)
+    local out = {}
+    local b = Stats.base(hero)[stat] or 0
+    if b > 0 then out[#out + 1] = { c.name, b } end
+    local n = math.max(0, math.floor(tonumber(spent and spent[stat]) or 0))
+    if n > 0 then out[#out + 1] = { "Points", n } end
     return out
 end
 
@@ -118,21 +134,35 @@ function Stats.canAdd(hero, level, spent, stat)
     return nil
 end
 
--- A sheet's effects. Every multiplier is 1 and every chance 0 at a bare
--- level 1 sheet, apart from the class strengths.
+-- Per point (owner, 2026-12-17)
+Stats.MAIN_PER = 0.01      -- damage
+Stats.INT_HEAL = 0.01      -- healing, Intellect
+Stats.STA_PER = 0.02       -- max health
+Stats.CRIT_PER = 0.01      -- chance
+Stats.AGI_CRIT = 0.002     -- chance, Agility
+
+local function critChance(sheet) return Stats.CRIT_PER * sheet.crit + Stats.AGI_CRIT * sheet.agi end
+
+-- A sheet's effects. Damage, health, healing, strike speed and cooldowns
+-- are relative to the class base (see the header): 1 at a bare level 1
+-- sheet. Chances (Crit, Block) and Armor and Ward are the sheet's own.
 function Stats.effects(hero, spent)
     local s = Stats.sheet(hero, spent)
     local b = Stats.base(hero)
-    local function above(k) return math.max(0, s[k] - b[k]) end
+    local m = Stats.main(hero)
     local e = {}
     e.sheet = s
     e.class = hero and hero.class or "tank"
-    e.physical = 1 + 0.01 * above("str") + 0.01 * above("agi")
-    e.magic = 1 + 0.01 * above("int")
-    e.heal = 1 + 0.01 * above("int")
-    e.health = 1 + 0.02 * above("sta")
-    e.crit = 0.01 * s.crit + 0.002 * above("agi")
+    e.crit = critChance(s)
+    -- the level 1 damage already holds the base crits on average
+    local baseCrit = 1 + critChance(b) * (Stats.CRIT_MULT - 1)
+    e.damage = (1 + Stats.MAIN_PER * s[m]) / (1 + Stats.MAIN_PER * b[m]) / baseCrit
+    e.physical, e.magic = e.damage, e.damage
+    e.heal = (1 + Stats.INT_HEAL * s.int) / (1 + Stats.INT_HEAL * b.int)
+    e.health = (1 + Stats.STA_PER * s.sta) / (1 + Stats.STA_PER * b.sta)
     e.haste = 0.01 * s.haste
+    e.speed = (1 + e.haste) / (1 + 0.01 * b.haste)
+    e.cooldown = math.max(Stats.HASTE_CAP, 1 - e.haste) / (1 - 0.01 * b.haste)
     e.mastery = 0.01 * s.mastery
     e.vers = 0.01 * s.vers
     e.armor = math.min(Stats.DEFENSE_CAP, 0.01 * s.armor)
@@ -148,9 +178,10 @@ function Stats.effects(hero, spent)
     return e
 end
 
--- Damage dealt by kind, before crits and Mastery
+-- Damage dealt, before crits and Mastery. The main stat raises every
+-- kind; the kind only picks the target's Armor or Ward.
 function Stats.dealt(e, kind)
-    return (kind == "physical" and e.physical or e.magic) * (1 + e.vers)
+    return e.damage * (1 + e.vers)
 end
 
 -- Share of a hit that gets through: Armor or Ward by kind, then Versatility
@@ -160,8 +191,8 @@ function Stats.taken(e, kind)
 end
 
 -- Strike interval and cooldown factors
-function Stats.strikeFactor(e) return 1 / (1 + e.haste) end
-function Stats.cooldownFactor(e) return math.max(Stats.HASTE_CAP, 1 - e.haste) end
+function Stats.strikeFactor(e) return 1 / e.speed end
+function Stats.cooldownFactor(e) return e.cooldown end
 
 -- Bard Mastery on a buff or a weakening: strength above 1, and length
 function Stats.boost(e, mult) return 1 + (mult - 1) * (1 + (e.support or 0)) end

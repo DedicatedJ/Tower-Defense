@@ -283,15 +283,25 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
 
 - **Menu:** Attack, Q, W, E, Item (Satchel supplies), Guard (halves the next hit). Keyboard, gamepad and touch through
   the existing focus navigation; text size applies.
-- **Turns:** champion, then boss, with speed giving an occasional extra turn. Ability cooldowns become turns: seconds
-  divided by 10, rounded (so 1 to 5 turns).
+- **Turns (turn rules A, owner 2026-12-17, replacing "champion, then boss" and the extra-turn meter):**
+  1. The player picks a move; the boss picks one in secret, a weighted roll from its phase's pool on the fight's
+     generator (a move listed twice is twice as likely).
+  2. The higher Speed acts first; ties go to the champion. The champion's Speed is its strikes per second, raised by
+     Haste; the boss's is its data speed (first drafts: Bone Colossus 0.9, Grimtusk 1.35, Elder Dragon 1.6), cut by
+     a slow.
+  3. Guard and items always act first, whatever the Speed.
+  4. Then the tower volley, burns, and the round ends.
+  5. The big move is still warned one turn ahead; phase rules and adds are unchanged.
+  6. A stun that lands before the boss acts cancels this round's move; after it, the next one.
+  7. No extra turns: Haste already raises strike speed and shortens cooldowns.
+  Ability cooldowns become turns: seconds divided by 10, rounded (so 1 to 5 turns).
 - **Effects** reuse `data/heroes.lua`: nova, strike and smite deal damage (strike also hits adds); stun skips the
   boss's next turn (diminishing when repeated); slow delays the boss; burn deals damage each turn; hex raises damage
   taken; mend and the new heal effect heal the champion; rally and empower boost the champion's next hits and the
   tower volley.
 - **Carry-over:** lives left become a shield for the champion. Each standing tower adds a support volley every turn,
-  scaled by count and rank, with its faction's flavor (Radiant auras raise damage, Shadow slows the boss, Twilight
-  chains to adds). A strong defense can carry a weak champion and the reverse.
+  scaled by count and rank, with its faction's flavor (Radiant auras raise damage, Shadow weakens the boss's next
+  hit by 15% (owner, 2026-12-17; first draft), Twilight chains to adds). A strong defense can carry a weak champion and the reverse.
 - **Bosses** have 2 or 3 phases. The big move is telegraphed one turn ahead, so Guard and stun are real choices. Tanks
   guard and soak, support heals and buffs the volley, damage races.
   - Veil Matron (map 9): vanishes for a turn; only standing detecting towers reveal her.
@@ -529,7 +539,33 @@ shown to the owner before any batch is painted. The art budget is in `docs/ROADM
 Owner, 2026-12-17: real stats for the whole game, base stats by class, stats from points spent on each level, XP
 by damage share and killing blow, physical and magic damage mattering for every unit, and towers picked for a boss
 fight should matter. **Approved by the owner, 2026-12-17:** the stats table, the points rules and the boss Armor and
-Ward. Nothing is built yet. Lines still marked **(mine)** are my choices awaiting a yes.
+Ward. The engine is built (`systems/stats.lua`); see "Second round" below for what changed. Lines still marked
+**(mine)** are my choices awaiting a yes.
+
+### Second round (owner, 2026-12-17)
+
+- **Approved:** Tank base 5 Mastery (so 25 Mastery is reachable under the 20-point cap on spent points); the main
+  stat raises all of a champion's damage, physical and magic alike (the damage type only picks the target's Armor
+  or Ward); crits deal x2; typed champion hits against foe Armor and Ward; the class layer below with these Armor
+  and Ward numbers; boss turn rules A (section 6); Shadow's volley weakens the boss's next hit.
+- **Not approved:** main stat 2% and Stamina 4% per point; halving Versatility; Shadow +10 Penetration. **All
+  faction bonuses are on hold** until the stat weights are fixed.
+- **Order:** turn rules, then level 1 balance with zero points, then stat weights, then points per level, then the
+  Bone Colossus pilot with dialog and animation. Stat values and points per level are not raised before that.
+
+Class base sheets, 20 points each of main / Stamina / Crit / Haste / Mastery, then Armor / Ward:
+
+| Class | Main | STA | Crit | Haste | Mastery | Armor | Ward |
+|---|---|---|---|---|---|---|---|
+| Tank | 5 | 10 | 0 | 0 | 5 | 20 | 5 |
+| Healer | 8 | 4 | 0 | 4 | 4 | 5 | 20 |
+| Bard | 6 | 4 | 0 | 4 | 6 | 5 | 15 |
+| Melee DPS | 8 | 4 | 4 | 4 | 0 | 10 | 5 |
+| Ranged DPS | 10 | 2 | 8 | 0 | 0 | 5 | 10 |
+
+A champion's numbers in `data/heroes.lua` are its level 1 values: the base main stat, Stamina, Crit and Haste are
+counted inside them, so a bare level 1 sheet changes nothing there. Mastery, Armor and Ward are the class's
+strengths from level 1. The sheet shows where each value comes from ("Stamina 10: Tank 10").
 
 ### What exists today
 
@@ -545,11 +581,11 @@ Ward. Nothing is built yet. Lines still marked **(mine)** are my choices awaitin
 
 | Stat | Kind | Effect per point (approved) |
 |---|---|---|
-| Strength (STR) | main | +1% physical damage |
-| Agility (AGI) | main | +1% physical damage, +0.2% Crit chance |
-| Intellect (INT) | main | +1% magic damage and +1% healing |
+| Strength (STR) | main | +1% damage (all kinds, as the main stat) |
+| Agility (AGI) | main | +1% damage (all kinds, as the main stat), +0.2% Crit chance |
+| Intellect (INT) | main | +1% damage (all kinds, as the main stat) and +1% healing |
 | Stamina (STA) | health | +2% max health |
-| Crit | secondary | +1% chance a hit deals 1.5x |
+| Crit | secondary | +1% chance a hit deals 2x (owner, 2026-12-17) |
 | Haste | secondary | +1% strike speed and 1% shorter cooldowns |
 | Mastery | secondary | +1% of the class bonus below |
 | Versatility | secondary | +1% damage dealt, 0.5% less damage taken |
@@ -589,7 +625,8 @@ Approved as written. Built with the third champions (portrait and walk sheet cou
 - Against Lyra (Twilight's Bard): Lyra leans on tower buffs, Vesper on weakening foes.
 - Art: a portrait and a walk sheet, counted in credits and shown before painting.
 
-Each champion's level 1 stats are set so level 1 plays as it does now **(mine)**.
+Each champion's level 1 stats are set so level 1 plays as it does now, apart from the class's Mastery, Armor and Ward
+and typed hits (see "Second round").
 
 ### Damage types for every unit **(mine)**
 

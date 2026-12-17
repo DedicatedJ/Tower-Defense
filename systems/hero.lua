@@ -17,6 +17,10 @@
 --   hero:damageMult(enemy)   extra damage taken by a hexed foe
 --   hero:gainXp(n)           experience earned this battle (levels up live)
 --   hero:isDown()            fallen; back at the keep after RESPAWN seconds
+--   hero:setStats(spent)     points placed on the champion screen
+--                            (systems/stats.lua); the battle calls it
+--   hero:marked(enemy)       hexed, slowed or bound by the champion: tower
+--                            damage on it counts half as the champion's
 --
 -- The hero strikes the nearest foe in range when standing still, and its
 -- abilities act around where it stands. Ground foes that walk into a
@@ -31,6 +35,7 @@
 local Theme = require 'systems.theme'
 local FactionArt = require 'data.faction_art'
 local HeroLevel = require 'systems.hero_level'
+local Stats = require 'systems.stats'
 local RoadWalk = require 'systems.road_walk'
 
 local Hero = {}
@@ -98,7 +103,10 @@ function Hero.new(game, data, x, y)
     self.data = data
     self.id = data.id
     self.name = data.name
-    self.attack = data.attack or { damage = 10, range = 120, interval = 1 }
+    self.baseAttack = data.attack or { damage = 10, range = 120, interval = 1 }
+    self.attack = {}
+    for k, v in pairs(self.baseAttack) do self.attack[k] = v end
+    self.strikeKind = Stats.strikeKind(data)
     self.color = data.color or { 0.94, 0.82, 0.48 }
     self.x, self.y = x, y
     self.homeX, self.homeY = x, y
@@ -128,9 +136,22 @@ function Hero.new(game, data, x, y)
     self.xpBase, self.xpGained = 0, 0
     self.events = {}
     self.level, self.levelMult = 1, 1
-    self.maxHealth = self.baseHealth
+    self.critAcc, self.blockAcc, self.mendFrac, self.xpFrac = 0, 0, 0, 0
+    self:setStats({})
     self.health = self.maxHealth
     return self
+end
+
+-- Points placed on the champion screen. Health keeps its share of max.
+function Hero:setStats(spent)
+    local share = self.maxHealth and self.maxHealth > 0 and self.health / self.maxHealth or 1
+    self.spent = spent or {}
+    self.stats = Stats.effects(self.data, self.spent)
+    self.maxHealth = math.floor(self.baseHealth * self.stats.health + 0.5)
+    self.health = math.max(0, math.min(self.maxHealth, self.maxHealth * share))
+    if self.down > 0 then self.health = 0 end
+    self.hold = (self.data.hold or 1) + (self.stats.extraHold or 0)
+    self.attack.range = self.baseAttack.range * self.stats.range
 end
 
 -- Banked experience from the profile plus what this battle earned so far
@@ -140,23 +161,19 @@ function Hero:setXp(banked, gained)
     self:setLevel((HeroLevel.fromXp(self.xpBase + self.xpGained)), true)
 end
 
--- Level multipliers; a level gained mid-battle adds its health as healing
+-- Levels grant stat points (systems/stats.lua), placed outside a battle;
+-- a level gained mid-battle is banked with its points for after.
 function Hero:setLevel(level, fresh)
-    local hm, dm = HeroLevel.mults(level)
-    local oldMax = self.maxHealth
     self.level = level
-    self.levelMult = dm
-    self.maxHealth = math.floor(self.baseHealth * hm + 0.5)
-    if fresh then
-        self.health = self.maxHealth
-    elseif self.down <= 0 then
-        self.health = math.min(self.maxHealth, self.health + (self.maxHealth - oldMax))
-    end
+    if fresh then self.health = self.maxHealth end
 end
 
+-- Experience may come in fractions (a share of a foe); whole points bank
 function Hero:gainXp(n)
-    n = math.floor(n or 0)
+    self.xpFrac = (self.xpFrac or 0) + math.max(0, n or 0)
+    n = math.floor(self.xpFrac + 1e-9)
     if n <= 0 then return end
+    self.xpFrac = self.xpFrac - n
     self.xpGained = self.xpGained + n
     local level = HeroLevel.fromXp(self.xpBase + self.xpGained)
     if level > self.level then
@@ -171,9 +188,19 @@ function Hero:xpProgress()
     return into, need
 end
 
--- Gear and level together: every point of damage the hero deals
+-- Gear: every point of damage the hero deals (stats come in Hero:hit)
 function Hero:power()
-    return (self.dmgMult or 1) * (self.levelMult or 1)
+    return self.dmgMult or 1
+end
+
+-- Hexed, slowed or bound by the champion
+function Hero:marked(e)
+    return (e.hexUntil and e.hexUntil > self.time) or (e.heroMarkUntil and e.heroMarkUntil > self.time) or false
+end
+
+-- Mark a foe the champion weakened, for `t` seconds
+function Hero:mark(e, t)
+    e.heroMarkUntil = math.max(e.heroMarkUntil or -1, self.time + (t or 0))
 end
 
 function Hero:isDown()
@@ -255,15 +282,18 @@ function Hero:update(dt)
         local mult, rate = 1, 1
         if self.empower then mult, rate = self.empower.damage or 1, self.empower.rate or 1 end
         local e = self.target
-        self:hit(e, self.attack.damage * mult)
+        self:hit(e, self.attack.damage * mult, self.strikeKind)
         if self.attack.slow and alive(e) and e.applySlowEffect then
+            local amount = math.min(0.9, self.attack.slow * (1 + self.stats.support))
+            local t = Stats.lengthen(self.stats, self.attack.slowTime or 1)
             local cur = e.effects and e.effects.slowed
-            if not cur or cur.amount <= self.attack.slow then
-                e:applySlowEffect(self.attack.slow, self.attack.slowTime or 1)
+            if not cur or cur.amount <= amount then
+                e:applySlowEffect(amount, t)
+                self:mark(e, t)
             end
         end
         self:addFx({ kind = "beam", x1 = self.x, y1 = self.y - 6, x2 = e.x, y2 = e.y - 6, life = 0.16 })
-        self.attackTimer = self.attack.interval / rate
+        self.attackTimer = self.attack.interval / rate * Stats.strikeFactor(self.stats)
         if e.x ~= self.x then self.facing = e.x > self.x and 1 or -1 end
         self:face(e.x - self.x, e.y - self.y)
     end
@@ -336,15 +366,27 @@ function Hero:updateHold(dt, moving)
                 e.strikeTimer = e.strike.interval
                 self:addFx({ kind = "clash", x = (e.x + self.x) / 2, y = (e.y + self.y) / 2 - 8, life = 0.25,
                     color = { 1, 0.45, 0.35 } })
-                self:takeHit(e.strike.damage)
+                self:takeHit(e.strike.damage, e.strike.kind or "physical")
                 if self.down > 0 then return end
             end
         end
     end
 end
 
-function Hero:takeHit(amount)
+-- kind: "physical" or "magic"; Armor or Ward, Versatility and a Tank's
+-- Block (Mastery: every 1/chance-th hit, so the share is exact) apply
+function Hero:takeHit(amount, kind)
     if self.down > 0 or amount <= 0 then return end
+    local st = self.stats
+    if st and st.block > 0 then
+        self.blockAcc = (self.blockAcc or 0) + st.block
+        if self.blockAcc >= 1 then
+            self.blockAcc = self.blockAcc - 1
+            self.blocks = (self.blocks or 0) + 1
+            return
+        end
+    end
+    if st then amount = amount * Stats.taken(st, kind) end
     self.health = self.health - amount
     self.lastHurt = self.time
     self.hurt = 1
@@ -472,13 +514,26 @@ function Hero:towersWithin(radius)
     return out
 end
 
-function Hero:hit(e, amount)
+-- A champion's hit: gear, main stat by kind, Versatility, Crit (every
+-- 1/chance-th hit, so the share is exact) and Melee Mastery up close.
+-- Experience for the foe is paid when it dies (GameState, killing blow
+-- and damage share).
+function Hero:hit(e, amount, kind)
     if not alive(e) then return end
-    e:takeDamage(amount * self:power())
+    kind = kind or "magic"
+    local st = self.stats
+    amount = amount * self:power() * Stats.dealt(st, kind)
+    self.critAcc = (self.critAcc or 0) + st.crit
+    if self.critAcc >= 1 then
+        self.critAcc = self.critAcc - 1
+        amount = amount * Stats.CRIT_MULT
+        self.crits = (self.crits or 0) + 1
+    end
+    if st.close > 0 and dist(self.x, self.y, e.x, e.y) <= 100 then amount = amount * (1 + st.close) end
+    e:takeDamage(amount, kind, { hero = true, pen = st.pen, credit = 1 })
     if e.dead then
         self.kills = self.kills + 1
         e._heroKill = true
-        self:gainXp(HeroLevel.killXp(e))
     end
 end
 
@@ -557,13 +612,13 @@ function Hero:cast(i)
     for _, fx in ipairs(ability.effects) do
         local k = fx.kind
         if k == "nova" then
-            for _, e in ipairs(self:foesWithin(fx.radius)) do self:hit(e, fx.damage) end
+            for _, e in ipairs(self:foesWithin(fx.radius)) do self:hit(e, fx.damage, fx.dmg) end
             self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.55 })
         elseif k == "strike" then
             local gold = 0
             for _, e in ipairs(self:nearest(fx.radius, fx.count or 99)) do
                 self:addFx({ kind = "beam", x1 = self.x, y1 = self.y - 6, x2 = e.x, y2 = e.y - 6, life = 0.35, wide = true })
-                self:hit(e, fx.damage)
+                self:hit(e, fx.damage, fx.dmg)
                 if fx.gold then
                     gold = gold + fx.gold
                     game.fx:bounty(e.x, e.y - 10, fx.gold)
@@ -578,36 +633,43 @@ function Hero:cast(i)
             local e = self:toughest(fx.range)
             if e then
                 self:addFx({ kind = "smite", x = e.x, y = e.y, life = 0.6 })
-                self:hit(e, fx.damage)
-                if fx.stun and alive(e) then e:applySlowEffect(1, fx.stun) end
+                self:hit(e, fx.damage, fx.dmg)
+                if fx.stun and alive(e) then e:applySlowEffect(1, fx.stun); self:mark(e, fx.stun) end
             end
         elseif k == "slow" then
+            local amount = math.min(0.9, fx.amount * (1 + self.stats.support))
+            local t = Stats.lengthen(self.stats, fx.time)
             for _, e in ipairs(self:foesWithin(fx.radius)) do
                 local cur = e.effects and e.effects.slowed
-                if not cur or cur.amount <= fx.amount then e:applySlowEffect(fx.amount, fx.time) end
+                if not cur or cur.amount <= amount then e:applySlowEffect(amount, t) end
+                self:mark(e, t)
             end
             self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.7, soft = true, color = { 0.6, 0.78, 1 } })
         elseif k == "stun" then
             local list = fx.count and self:nearest(fx.radius, fx.count) or self:foesWithin(fx.radius)
             for _, e in ipairs(list) do
                 e:applySlowEffect(1, fx.time)
+                self:mark(e, fx.time)
                 self:addFx({ kind = "bind", x = e.x, y = e.y, life = fx.time, target = e })
             end
         elseif k == "burn" then
             for _, e in ipairs(self:foesWithin(fx.radius)) do
-                e:applyDotEffect(fx.dps * self:power() * 0.5, fx.time, 0.5)
+                e:applyDotEffect(fx.dps * self:power() * Stats.dealt(self.stats, fx.dmg or "magic") * 0.5, fx.time, 0.5, 1)
             end
             self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.7, soft = true, color = { 1, 0.55, 0.25 } })
         elseif k == "hex" then
+            local mult, t = Stats.boost(self.stats, fx.mult), Stats.lengthen(self.stats, fx.time)
             for _, e in ipairs(self:foesWithin(fx.radius)) do
-                e.hexMult = math.max(e.hexUntil and e.hexUntil > self.time and e.hexMult or 1, fx.mult)
-                e.hexUntil = self.time + fx.time
+                e.hexMult = math.max(e.hexUntil and e.hexUntil > self.time and e.hexMult or 1, mult)
+                e.hexUntil = self.time + t
             end
             self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.7, soft = true, color = { 0.78, 0.5, 1 } })
         elseif k == "rally" then
             for _, t in ipairs(self:towersWithin(not fx.all and fx.radius or nil)) do
                 t.buffs = t.buffs or {}
-                t.buffs.hero = { damageMod = fx.damage, attackSpeedMod = fx.rate, duration = fx.time, hero = true }
+                t.buffs.hero = { damageMod = fx.damage and Stats.boost(self.stats, fx.damage),
+                    attackSpeedMod = fx.rate and Stats.boost(self.stats, fx.rate),
+                    duration = Stats.lengthen(self.stats, fx.time), hero = true }
             end
             if fx.all then
                 notes[#notes + 1] = "every tower rallied"
@@ -619,14 +681,18 @@ function Hero:cast(i)
             self.attackTimer = 0
         elseif k == "mend" then
             local before = game.lives
-            game.lives = math.min(game.maxLives or game.lives, game.lives + fx.lives)
+            -- Healing (INT, Healer Mastery) mends fractions that add up
+            self.mendFrac = (self.mendFrac or 0) + fx.lives * self.stats.heal
+            local whole = math.floor(self.mendFrac + 1e-9)
+            self.mendFrac = self.mendFrac - whole
+            game.lives = math.min(game.maxLives or game.lives, game.lives + whole)
             local got = game.lives - before
             if got > 0 then
                 notes[#notes + 1] = "+" .. got .. (got == 1 and " life" or " lives")
             end
         end
     end
-    self.cooldowns[i] = (ability.cooldown or 10) * (self.cdMult or 1)
+    self.cooldowns[i] = (ability.cooldown or 10) * (self.cdMult or 1) * Stats.cooldownFactor(self.stats)
     self.flash[i] = 1
     self.casts = self.casts + 1
     return true, #notes > 0 and (ability.name .. ": " .. table.concat(notes, ", ")) or nil

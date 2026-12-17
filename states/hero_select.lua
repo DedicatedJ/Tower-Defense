@@ -130,7 +130,17 @@ function HeroSelectState:prepareText()
     local HeroLevel = require 'systems.hero_level'
     local okXp, xp = pcall(HeroLevel.xp, hero.id)
     local level, into, need = HeroLevel.fromXp(okXp and xp or 0)
-    local hpMult, dmgMult = HeroLevel.mults(level)
+    -- Stats from the points placed (systems/stats.lua)
+    local Stats = require 'systems.stats'
+    local spent = Stats.spent(hero.id)
+    if Stats.total(spent) > Stats.points(level) then spent = {} end
+    local fx = Stats.effects(hero, spent)
+    local kind = Stats.strikeKind(hero)
+    local hpMult, dmgMult = fx.health, Stats.dealt(fx, kind)
+    t.stats, t.spent, t.fx = Stats.sheet(hero, spent), spent, fx
+    t.unspent = Stats.unspent(hero, level, spent)
+    t.className = Stats.class(hero).name
+    t.strikeKind = kind
     t.level, t.into, t.need = level, into, need
     t.levelText = need > 0 and ("Level " .. level .. " · " .. into .. " / " .. need .. " experience")
         or ("Level " .. level .. " · highest level")
@@ -138,17 +148,19 @@ function HeroSelectState:prepareText()
     if hero.health then t.tiles[#t.tiles + 1] = { num(math.floor(hero.health * hpMult + 0.5)), "Health" } end
     if atk.damage then t.tiles[#t.tiles + 1] = { num(atk.damage * dmgMult), "Strike damage" } end
     if atk.damage and atk.interval and atk.interval > 0 then
-        t.tiles[#t.tiles + 1] = { num(atk.damage * dmgMult / atk.interval), "Damage a second" }
+        t.tiles[#t.tiles + 1] = { num(atk.damage * dmgMult * (1 + fx.haste) / atk.interval), "Damage a second" }
     end
-    if atk.range then t.tiles[#t.tiles + 1] = { num(atk.range / CELL), "Reach in tiles" } end
-    if hero.hold then t.tiles[#t.tiles + 1] = { num(hero.hold), hero.hold == 1 and "Foe held" or "Foes held" } end
+    if atk.range then t.tiles[#t.tiles + 1] = { num(atk.range * fx.range / CELL), "Reach in tiles" } end
+    if hero.hold then
+        local held = hero.hold + (fx.extraHold or 0)
+        t.tiles[#t.tiles + 1] = { num(held), held == 1 and "Foe held" or "Foes held" }
+    end
     if atk.slow then
         t.strikeNote = "Each strike slows the foe " .. math.floor(atk.slow * 100 + 0.5) .. "% for "
             .. num(atk.slowTime or 1) .. " seconds."
     end
-    if level > 1 then
-        local lvNote = "Level " .. level .. ": +" .. math.floor((hpMult - 1) * 100 + 0.5) .. "% health, +"
-            .. math.floor((dmgMult - 1) * 100 + 0.5) .. "% damage."
+    if t.unspent > 0 then
+        local lvNote = t.unspent .. " stat point" .. (t.unspent == 1 and "" or "s") .. " to place."
         t.strikeNote = t.strikeNote and (t.strikeNote .. " " .. lvNote) or lvNote
     end
     self.text = t

@@ -4,7 +4,6 @@
 --   HeroLevel.level(heroId)         1..MAX from the banked experience
 --   HeroLevel.fromXp(xp)            level, xp into it, xp the level needs
 --                                   (need is 0 at MAX)
---   HeroLevel.mults(level)          health and damage multipliers
 --   HeroLevel.killXp(enemy)         experience for a foe the champion fells
 --   HeroLevel.bank(heroId, amount)  adds experience; returns before, after
 --                                   levels (nil without a profile)
@@ -19,11 +18,12 @@ local HeroLevel = {}
 
 HeroLevel.MAX = 10
 HeroLevel.STEP = 60            -- level L needs STEP * L to reach L + 1
-HeroLevel.HEALTH_PER = 0.08    -- health per level past the first
-HeroLevel.DAMAGE_PER = 0.06    -- strike and ability damage per level
+-- A level grants stat points (systems/stats.lua); it no longer adds
+-- health or damage by itself (owner, 2026-12-17)
 HeroLevel.WAVE_XP = 10         -- each wave held with the champion on the field
 HeroLevel.VICTORY_XP = 40
-HeroLevel.ASSIST_XP = 1        -- a foe felled by towers inside the champion's reach
+HeroLevel.KILL_SHARE = 0.5     -- of a foe's worth for the killing blow; the rest
+                               -- is shared by damage dealt (GameState.killXp)
 HeroLevel.KILL_XP = { zombie = 3, skeleton = 3, orc = 6, necromancer = 8, dragon = 25,
     banshee = 7, goblin = 2, shaman = 7, troll = 10,
     wisp = 1, golem = 9, shard = 2, harpy = 4 }
@@ -52,10 +52,6 @@ function HeroLevel.fromXp(xp)
     return level, xp, HeroLevel.need(level)
 end
 
-function HeroLevel.mults(level)
-    local l = math.max(1, math.min(HeroLevel.MAX, level or 1)) - 1
-    return 1 + HeroLevel.HEALTH_PER * l, 1 + HeroLevel.DAMAGE_PER * l
-end
 
 function HeroLevel.killXp(enemy)
     if not enemy then return 0 end

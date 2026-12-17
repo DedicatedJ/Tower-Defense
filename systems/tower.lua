@@ -592,6 +592,7 @@ function TowerInstance:attack(gameState)
         type = self.projectileType,
         source = self,
         target = self.target,
+        rallied = self.buffs and self.buffs.hero ~= nil,
         destroyed = false,
         
         -- Special properties
@@ -689,7 +690,12 @@ function TowerInstance:attack(gameState)
             end
 
             -- Apply damage (armor and magic resistance read the kind)
-            enemy:takeDamage(totalDamage, require('systems.enemy').damageKind(self.type))
+            -- A shot from a tower the champion rallied, or at a foe it
+            -- weakened, counts half as the champion's (experience)
+            local hero = gameState and gameState.hero
+            local credit = (hero and (self.rallied or (hero.marked and hero:marked(enemy)))) and 0.5 or 0
+            self.credit = credit
+            enemy:takeDamage(totalDamage, require('systems.enemy').damageKind(self.type), { credit = credit })
 
             -- Harmony Weaver: the shot leaps on to nearby foes, weaker
             -- each time (only the first hit chains)
@@ -712,7 +718,7 @@ function TowerInstance:attack(gameState)
                     end
                 end
                 
-                enemy:applyDot(dotDamage, dotDuration)
+                enemy:applyDot(dotDamage, dotDuration, nil, self.credit)
             end
             
             -- Apply slow effect

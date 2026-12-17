@@ -38,6 +38,7 @@ return function(T)
       setup()
       local HL = require 'systems.hero_level'
       local Save = require 'systems.save'
+      local Stats = require 'systems.stats'
       -- 1. curve
       check(HL.fromXp(0) == 1 and select(3, HL.fromXp(0)) == 60, "level 1 at 0 xp, needs 60")
       local l, into, need = HL.fromXp(200)
@@ -140,12 +141,18 @@ return function(T)
       local s5 = spawn(g5, "skeleton"); s5.x, s5.y = h5.x + 30, h5.y
       s5:takeDamage(9999)
       sim(g5, 0.05)
-      check(h5.xpGained == 4, "tower kill in reach gives 1 xp: " .. h5.xpGained)
-      h5:gainXp(56)
-      check(h5.level == 2 and h5.maxHealth == math.floor(480 * 1.08 + 0.5), "level 2 at 60 xp, health " .. h5.maxHealth)
+      check(h5.xpGained == 3, "a tower kill the champion had no part in gives nothing: " .. h5.xpGained)
+      -- the split: half the worth for the killing blow, half by damage share
+      local GS = require 'states.game'
+      check(near(GS.killXp({ type = "orc", dmgTotal = 100, dmgHero = 50 }), 1.5), "orc, half the damage, no blow: 1.5")
+      check(near(GS.killXp({ type = "orc", dmgTotal = 100, dmgHero = 50, _heroKill = true }), 4.5), "orc, half the damage and the blow: 4.5")
+      check(near(GS.killXp({ type = "orc", dmgTotal = 100, dmgHero = 0 }), 0), "orc felled by towers alone: 0")
+      h5:gainXp(57)
+      check(h5.level == 2 and h5.maxHealth == 480, "level 2 at 60 xp, health stays 480: " .. h5.maxHealth)
+      check(Stats.unspent(h5, h5.level, h5.spent) == 5, "level 2 brings 5 stat points")
       sim(g5, 0.05)
       check(notices(g5):find("reached level 2") ~= nil, "level up notice: " .. notices(g5))
-      check(near(h5:power(), 1.06), "level 2 hits 6% harder")
+      check(near(h5:power(), 1), "levels alone do not raise damage")
       g5.waveInProgress = true; g5.wave = 1; g5.waveEnemies = {}
       for _, e in ipairs(g5.enemies) do e.dead = true; e.removed = true end
       g5:waveCleared()
@@ -193,8 +200,9 @@ return function(T)
 
       -- 13. hero select shows level and health
       local hs = require('states.hero_select').new(); hs:setup("radiant", "galahad", "change")
-      check(hs.text.level == 2 and hs.text.tiles[1][2] == "Health" and hs.text.tiles[1][1] == tostring(math.floor(480 * 1.08 + 0.5)),
+      check(hs.text.level == 2 and hs.text.tiles[1][2] == "Health" and hs.text.tiles[1][1] == "480",
         "hero select: level 2, health " .. tostring(hs.text.tiles[1][1]))
+      check(hs.text.unspent == 5, "hero select: 5 points to place: " .. tostring(hs.text.unspent))
     end
 
 

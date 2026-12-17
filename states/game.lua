@@ -22,6 +22,7 @@ local Plate = require 'systems.plate'
 local Hero = require 'systems.hero'
 local Heroes = require 'data.heroes'
 local HeroLevel = require 'systems.hero_level'
+local Stats = require 'systems.stats'
 local Selection = require 'utils.selection'
 local Treasury = require 'systems.treasury'
 local Wares = require 'data.wares'
@@ -239,9 +240,14 @@ function GameState:initHero(selectedHero)
     self.hero.dmgMult = 1 + (b.heroDamage or 0)
     self.hero.cdMult = math.max(0.3, 1 - (b.heroCooldown or 0))
     self.hero.speedMult = 1 + (b.heroSpeed or 0)
-    -- Level from the experience banked in the profile
+    -- Level from the experience banked in the profile, stats from the
+    -- points placed on the champion screen (systems/stats.lua)
     local okXp, banked = pcall(HeroLevel.xp, data.id)
     self.hero:setXp(okXp and banked or 0, 0)
+    local spent = self.heroSpent or Stats.spent(data.id)
+    if Stats.total(spent) > Stats.points(self.hero.level) then spent = {} end
+    self.hero:setStats(spent)
+    self.hero.health = self.hero.maxHealth
 end
 
 -- Level ups, falls and returns reported by the champion
@@ -253,10 +259,8 @@ function GameState:handleHeroEvents()
     for _, ev in ipairs(events) do
         if ev.kind == "levelup" then
             self.fx:label(hero.x, hero.y - 44, "LEVEL " .. ev.level, Theme.colors.goldLight)
-            local hp = math.floor(HeroLevel.HEALTH_PER * 100 + 0.5)
-            local dmg = math.floor(HeroLevel.DAMAGE_PER * 100 + 0.5)
-            local n = self:showError(hero.name .. " reached level " .. ev.level .. ": +" .. hp .. "% health, +"
-                .. dmg .. "% damage", "gold")
+            local n = self:showError(hero.name .. " reached level " .. ev.level .. ": +" .. Stats.POINTS_PER_LEVEL
+                .. " stat points to place after the battle", "gold")
             n.timer = 4
             Sfx.play("upgrade")
         elseif ev.kind == "fall" then
@@ -2581,14 +2585,13 @@ function GameState:enemyKilled(enemy)
         self.stats.soulGold = (self.stats.soulGold or 0) + soul
     end
     self.fx:bounty(enemy.x, enemy.y, value)
-    -- Champion experience: its own kills pay in Hero:hit; towers' kills
-    -- inside its reach pay a little
+    -- Champion experience (owner, 2026-12-17): half the foe's worth for the
+    -- killing blow, half shared by the damage dealt to it. Tower damage
+    -- the champion rallied or set up counts half as its own.
     local hero = self.hero
-    if hero and not enemy._heroKill and not hero:isDown() then
-        local r = (hero.attack.range or 0) + 40
-        if (hero.x - enemy.x)^2 + (hero.y - enemy.y)^2 <= r * r then
-            hero:gainXp(HeroLevel.ASSIST_XP)
-        end
+    if hero then
+        local xp = GameState.killXp(enemy)
+        if xp > 0 then hero:gainXp(xp) end
     end
     if self.resources >= 1000 and not Achievement.isEarned("resource_king") then self:noteDeed("gold") end
     Sfx.play("kill")
@@ -2755,11 +2758,11 @@ function GameState:addEnemy(enemy, healthMult)
     -- Floating damage numbers: watch the real damage taken
     local game = self
     local takeDamage = enemy.takeDamage
-    enemy.takeDamage = function(e, amount, kind)
+    enemy.takeDamage = function(e, amount, kind, opts)
         local before = e.health
         -- Hexed foes take extra damage from everything
         if game.hero then amount = amount * game.hero:damageMult(e) end
-        takeDamage(e, amount, kind)
+        takeDamage(e, amount, kind, opts)
         if e.health < before then
             game.fx:damage(e, math.min(before, before - e.health))
         end
@@ -2767,6 +2770,13 @@ function GameState:addEnemy(enemy, healthMult)
     table.insert(self.enemies, enemy)
     self:noteFoe(enemy.type)
     return enemy
+end
+
+-- The champion's experience for a felled foe
+function GameState.killXp(enemy)
+    local worth = HeroLevel.killXp(enemy)
+    local share = (enemy.dmgTotal or 0) > 0 and math.min(1, (enemy.dmgHero or 0) / enemy.dmgTotal) or 0
+    return worth * (HeroLevel.KILL_SHARE * (enemy._heroKill and 1 or 0) + (1 - HeroLevel.KILL_SHARE) * share)
 end
 
 -- First time a foe with powers shows up in this battle: say what it does
@@ -3782,13 +3792,15 @@ function GameState:bossCarry(boss)
     local BossFight = require 'systems.boss_fight'
     local towers = {}
     for _, t in ipairs(self.towers or {}) do
-        towers[#towers + 1] = { dps = BossFight.towerDps(t), rank = t.level or 1 }
+        towers[#towers + 1] = { dps = BossFight.towerDps(t), rank = t.level or 1,
+            kind = require('systems.enemy').damageKind(t.projectileType) or "magic" }
     end
     local faction = self.selectedFaction
     return {
         boss = boss.id,
         hero = self.heroData and self.heroData.id,
         level = self.hero and self.hero.level or 1,
+        spent = self.hero and self.hero.spent or {},
         lives = math.max(0, self.lives),
         towers = towers,
         faction = type(faction) == "table" and faction.id or faction,

@@ -19,7 +19,7 @@ function Policy.choose(f)
     local adds = f:aliveAdds()
     local atk = f:attackOn(0)
     if f:wallUp() then atk = atk * 0.5 end
-    local _, lv = HeroLevel.mults(f.level)
+    local lv = f:kindMult("magic")
     local m = f:damageMult()
     -- each ability's worth right now, in damage
     local function value(slot)

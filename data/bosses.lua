@@ -12,6 +12,9 @@
 --               health"; read per champion, so a level 1 champion feels it
 --               more and a level 10 one less)
 --   bigMult     the big move, times a normal hit (Guard halves it)
+--   armor, ward share of physical and of magic damage the boss shrugs off
+--               (owner, 2026-12-17: Colossus and Grimtusk armored, the
+--               Dragon warded; pick the towers to suit)
 --   phases      list, from full health down: { below = fraction, ... }
 --               the phase starts when health drops under `below` of max
 --               health (phase 1 is 1.0)
@@ -33,10 +36,12 @@
 --               for next turn (warnText: what the log says he does);
 --               the boss's next turn is that big move, whatever its cycle
 --               or phase (a stun or freeze only puts it off)
+--     dmg       "magic" for a magic move (default physical): the
+--               champion's Ward cuts it, else its Armor
 --     big       the big move (mult, else bigMult, times a hit; Guard
 --               halves it); burn: { share of a hit each turn, turns } on
 --               the champion after it
---   adds        id = { name, sprite, health, hitShare (as above), heal:
+--   adds        id = { name, sprite, health, hitShare (as above), dmg, heal:
 --               a share of the boss's max health it mends each boss turn }
 --   reward      on top of the map's normal victory payout (owner,
 --               2026-12-17): { crowns, xp }; the stars come from the
@@ -54,6 +59,7 @@ Bosses.list = {
         health = 3000,
         hitShare = 0.12,
         bigMult = 2.5,
+        armor = 0.4, ward = 0.1,
         reward = { crowns = 100, xp = 150 },
         phases = {
             { below = 1.0, cycle = { "slam", "raise", "slam", "warn" } },
@@ -83,6 +89,7 @@ Bosses.list = {
         health = 2600,
         hitShare = 0.12,
         bigMult = 2,
+        armor = 0.35, ward = 0.1,
         wallBreak = 150,
         reward = { crowns = 100, xp = 150 },
         phases = {
@@ -99,7 +106,7 @@ Bosses.list = {
             call = { name = "Call the Shaman", kind = "raise", add = "shaman", count = 1, cap = 1, alsoHit = true,
                      hit = "axe", verb = "answers" },
         },
-        adds = { shaman = { name = "Orc Shaman", sprite = "sprites/enemies/shaman.png", health = 80, hitShare = 0.02,
+        adds = { shaman = { name = "Orc Shaman", sprite = "sprites/enemies/shaman.png", health = 80, hitShare = 0.02, dmg = "magic",
                             heal = 0.03 } },
     },
     {
@@ -111,6 +118,7 @@ Bosses.list = {
         health = 3000,
         hitShare = 0.12,
         bigMult = 2.5,
+        armor = 0.1, ward = 0.4,
         reward = { crowns = 100, xp = 150 },
         phases = {
             { below = 1.0, cycle = { "claw", "claw", "sweep" } },
@@ -123,11 +131,11 @@ Bosses.list = {
             claw = { name = "Claw", kind = "hit", mult = 1 },
             sweep = { name = "Tail Sweep", kind = "hit", mult = 1.4 },
             breath = { name = "Draws Breath", kind = "warn", noHit = true, big = "firestorm", warnText = "draws breath" },
-            firestorm = { name = "Firestorm", kind = "big", burn = { share = 0.25, turns = 2 } },
+            firestorm = { name = "Firestorm", kind = "big", dmg = "magic", burn = { share = 0.25, turns = 2 } },
             swarm = { name = "Wisp Swarm", kind = "raise", add = "wisp", count = 3, cap = 6, alsoHit = true,
                       hit = "claw", verb = "swarm in" },
         },
-        adds = { wisp = { name = "Wisp", sprite = "sprites/enemies/wisp.png", health = 30, hitShare = 0.012 } },
+        adds = { wisp = { name = "Wisp", sprite = "sprites/enemies/wisp.png", health = 30, hitShare = 0.012, dmg = "magic" } },
     },
 }
 

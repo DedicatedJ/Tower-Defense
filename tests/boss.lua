@@ -156,7 +156,7 @@ return function(T)
         local ground = d1:attackOn(0)
         d1.boss.hp = math.floor(d1.boss.maxHp * 0.6); d1.boss.phase = 2
         check(math.abs(d1:attackOn(0) - ground / 2) < 0.01, "Airborne: Attack on the dragon deals half")
-        check(d1:attackOn(1) == ground, "Airborne: Attack on an add is not halved")
+        check(d1:attackOn(1) == d1:attackDamage(), "Airborne: Attack on an add is not halved")
         local d2 = drag(5)
         d2.boss.hp = math.floor(d2.boss.maxHp * 0.6); d2.boss.phase = 2; d2.boss.step = 2
         d2:act({ kind = "guard" })

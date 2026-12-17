@@ -7,9 +7,12 @@
 --     opts.boss      data/bosses.lua id
 --     opts.hero      data/heroes.lua id
 --     opts.level     champion level (1..10)
+--     opts.spent     the champion's stat points (systems/stats.lua); nil
+--                    means a plain build for the level (Stats.autoSpend)
 --     opts.lives     lives left after the last wave (10 shield each)
---     opts.towers    standing towers: { dps, rank, faction } each, dps the
---                    tower's battle damage per second (BossFight.towerDps)
+--     opts.towers    standing towers: { dps, rank, kind } each, dps the
+--                    tower's battle damage per second (BossFight.towerDps),
+--                    kind "physical" or "magic" (its shots)
 --     opts.faction   the player's faction id (volley flavor)
 --     opts.supplies  { repair_kit = n, freeze_potion = n }
 --     opts.seed      the generator's seed
@@ -27,7 +30,10 @@
 --
 -- Scale (owner, 2026-12-16): one turn is about 10 seconds of battle. Attack
 -- deals 3x the champion's strike damage per second; abilities deal what
--- data/heroes.lua lists; levels scale both (systems/hero_level.lua).
+-- data/heroes.lua lists; the champion's stats scale both (systems/stats.lua:
+-- main stat by damage kind, Versatility, Crit, Haste, Mastery, and Armor,
+-- Ward and Block against the boss's hits). The boss's Armor and Ward cut
+-- physical and magic damage, the volley's included (owner, 2026-12-17).
 -- Cooldowns and effect times become turns: seconds / 10, rounded (cooldowns
 -- 1 to 5, effects at least 1). Each life left is 10 shield. Each standing
 -- tower adds 10% of its battle damage per second, times its rank, every
@@ -55,6 +61,7 @@
 local Heroes = require 'data.heroes'
 local Bosses = require 'data.bosses'
 local HeroLevel = require 'systems.hero_level'
+local Stats = require 'systems.stats'
 
 local BossFight = {}
 BossFight.__index = BossFight
@@ -70,6 +77,9 @@ BossFight.RADIANT_AURA = 1.15
 BossFight.SHADOW_METER = 0.1
 BossFight.TWILIGHT_CHAIN = 0.25
 BossFight.METER_RATE, BossFight.METER_BASE = 0.2, 0.75
+-- A hit is a share of the champion's level 5 health; this is what level 5
+-- added before stats (8% a level), kept so the bosses' numbers stand
+BossFight.MID_HEALTH = 1.32
 
 ------------------------------------------------------------------------
 -- Generator: Park-Miller, exact in doubles (LuaJIT and Lua 5.1 alike)
@@ -111,18 +121,19 @@ function BossFight.new(opts)
     self.faction = opts.faction or hero.faction
     self.towers = {}
     for _, t in ipairs(opts.towers or {}) do
-        self.towers[#self.towers + 1] = { dps = t.dps or 0, rank = t.rank or 1 }
+        self.towers[#self.towers + 1] = { dps = t.dps or 0, rank = t.rank or 1, kind = t.kind or "magic" }
     end
     self.supplies = {}
     for k, v in pairs(opts.supplies or {}) do self.supplies[k] = v end
     self.rng = math.max(1, math.floor(opts.seed or 1) % 2147483646 + 1)
     self.lives = math.max(0, opts.lives or 0)
 
-    local hpMult = HeroLevel.mults(self.level)
-    local maxHp = math.floor(hero.health * hpMult + 0.5)
+    self.spent = opts.spent or Stats.autoSpend(hero, self.level)
+    self.stats = Stats.effects(hero, self.spent)
+    local maxHp = math.floor(hero.health * self.stats.health + 0.5)
     self.champ = {
         hp = maxHp, maxHp = maxHp, shield = self.lives * BossFight.SHIELD_PER_LIFE,
-        cooldowns = { 0, 0, 0 }, guard = false, buffs = {},
+        cooldowns = { 0, 0, 0 }, guard = false, buffs = {}, critAcc = 0, blockAcc = 0,
     }
     self.boss = {
         hp = boss.health, maxHp = boss.health, phase = 1, step = 1,
@@ -130,7 +141,7 @@ function BossFight.new(opts)
         hex = nil, burn = nil, slow = nil,
     }
     -- a normal hit: hitShare of this champion's health at level 5
-    local mid = hero.health * (HeroLevel.mults(5))
+    local mid = hero.health * BossFight.MID_HEALTH
     self.hit = math.floor(boss.hitShare * mid + 0.5)
     self.addHits = {}
     for id, add in pairs(boss.adds or {}) do
@@ -148,7 +159,7 @@ function BossFight:bossDef() return Bosses.byId[self.bossId] end
 function BossFight:heroDef() return Heroes.get(self.heroId) end
 function BossFight:phaseDef() return self:bossDef().phases[self.boss.phase] end
 
-local SNAP = { "bossId", "heroId", "level", "faction", "towers", "supplies", "rng", "lives", "hit", "addHits",
+local SNAP = { "bossId", "heroId", "level", "spent", "faction", "towers", "supplies", "rng", "lives", "hit", "addHits",
     "champ", "boss", "adds", "meter", "round", "result" }
 
 local function copy(v)
@@ -171,6 +182,10 @@ function BossFight.restore(s)
     self.champ.buffs = self.champ.buffs or {}
     -- saves from before add types: one Zombie hit
     if not self.addHits then self.addHits = { zombie = s.addHit or 0 } end
+    -- saves from before stats: a plain build for the level
+    local hero = Heroes.get(self.heroId)
+    self.spent = self.spent or Stats.autoSpend(hero, self.level)
+    self.stats = Stats.effects(hero, self.spent)
     self.history = {}
     return self
 end
@@ -180,7 +195,7 @@ end
 
 function BossFight:speed()
     local a = self:heroDef().attack
-    return 1 / math.max(0.1, a.interval or 1)
+    return (1 + self.stats.haste) / math.max(0.1, a.interval or 1)
 end
 
 function BossFight:meterGain()
@@ -197,21 +212,37 @@ local function buffMult(self)
 end
 
 function BossFight:damageMult()
-    local _, dmg = HeroLevel.mults(self.level)
-    local m = dmg * buffMult(self)
+    local m = buffMult(self)
     if self.faction == "radiant" and #self.towers > 0 then m = m * BossFight.RADIANT_AURA end
     return m
 end
 
+-- The champion's stats on damage of a kind (Melee Mastery: always close)
+function BossFight:kindMult(kind)
+    return Stats.dealt(self.stats, kind or "magic") * (1 + (self.stats.close or 0))
+end
+
+function BossFight:strikeKind() return Stats.strikeKind(self:heroDef()) end
+
 function BossFight:attackDamage()
     local a = self:heroDef().attack
     return BossFight.ATTACK_MULT * (a.damage / math.max(0.1, a.interval or 1)) * self:damageMult()
+        * self:kindMult(self:strikeKind())
+end
+
+-- Share of a hit of `kind` that gets through the boss's Armor or Ward
+function BossFight:resist(kind, pen)
+    local def = self:bossDef()
+    local r = kind == "physical" and (def.armor or 0) or (kind == "magic" and (def.ward or 0) or 0)
+    return 1 - r * (1 - math.min(1, pen or 0))
 end
 
 -- Attack on the boss (0) or add i: the phase can blunt it (Airborne)
 function BossFight:attackOn(index)
     local d = self:attackDamage()
-    if (index or 0) == 0 then d = d * (self:phaseDef().attackTaken or 1) end
+    if (index or 0) == 0 then
+        d = d * (self:phaseDef().attackTaken or 1) * self:resist(self:strikeKind(), self.stats.pen)
+    end
     return d
 end
 
@@ -233,9 +264,15 @@ function BossFight:wallUp()
     return self:phaseDef().wall and (self.boss.wallDown or 0) <= 0 and self.boss.hp > 0
 end
 
-function BossFight:volley()
+-- The volley on the boss: each tower's share, cut by the boss's Armor or
+-- Ward by the tower's kind. kind = "physical" or "magic" for that part only.
+function BossFight:volley(kind)
     local v = 0
-    for _, t in ipairs(self.towers) do v = v + BossFight.VOLLEY_SHARE * t.dps * t.rank end
+    for _, t in ipairs(self.towers) do
+        if not kind or t.kind == kind then
+            v = v + BossFight.VOLLEY_SHARE * t.dps * t.rank * self:resist(t.kind or "magic")
+        end
+    end
     return v * buffMult(self)
 end
 
@@ -267,11 +304,14 @@ local function event(list, text, kind, extra)
 end
 
 -- Damage to the boss (index 0) or add i; returns what landed
-function BossFight:hurt(index, amount, ev, source)
+-- kind and pen: a champion's hit on the boss meets its Armor or Ward
+-- (the volley comes in already cut)
+function BossFight:hurt(index, amount, ev, source, kind, pen)
     amount = roll(self, amount)
     if index == 0 then
         local b = self.boss
         if b.hp <= 0 then return 0 end
+        if kind then amount = amount * self:resist(kind, pen) end
         -- Shield Wall: half damage, unless this hit is big enough to break it
         if self:wallUp() then
             if amount >= (self:bossDef().wallBreak or math.huge) then
@@ -299,10 +339,32 @@ function BossFight:hurt(index, amount, ev, source)
     return amount
 end
 
--- Damage to the champion; shield first, Guard halves the boss's next hit
-function BossFight:hurtChampion(amount, ev, name, fromBoss)
+-- A champion's hit: Crit on every 1/chance-th hit (the share is exact)
+function BossFight:champHit(index, amount, ev, source, kind)
     local c = self.champ
-    amount = roll(self, amount)
+    c.critAcc = (c.critAcc or 0) + self.stats.crit
+    if c.critAcc >= 1 then
+        c.critAcc = c.critAcc - 1
+        amount = amount * Stats.CRIT_MULT
+        source = (source or "Hit") .. " (critical)"
+    end
+    return self:hurt(index, amount, ev, source, kind, self.stats.pen)
+end
+
+-- Damage to the champion; a Tank's Block first, shield next, Guard halves
+-- the boss's next hit, Armor or Ward by kind and Versatility cut the rest
+function BossFight:hurtChampion(amount, ev, name, fromBoss, kind)
+    local c = self.champ
+    if (self.stats.block or 0) > 0 then
+        c.blockAcc = (c.blockAcc or 0) + self.stats.block
+        if c.blockAcc >= 1 then
+            c.blockAcc = c.blockAcc - 1
+            event(ev, self:heroDef().name .. " blocks " .. name, "guard", { blocked = true })
+            if fromBoss then c.guard = false end
+            return
+        end
+    end
+    amount = roll(self, amount) * Stats.taken(self.stats, kind or "physical")
     if fromBoss and c.guard then
         amount = amount / 2
         c.guard = false
@@ -322,27 +384,27 @@ end
 
 function BossFight:abilityTurns(slot)
     local ab = self:heroDef().abilities[slot]
-    return ab and turnsOf(ab.cooldown, 1, 5) or 0
+    return ab and turnsOf(ab.cooldown * Stats.cooldownFactor(self.stats), 1, 5) or 0
 end
 
 -- One plain line per ability: what it does in this fight
 function BossFight:abilityText(slot)
     local ab = self:heroDef().abilities[slot]
     if not ab then return "" end
-    local _, dmg = HeroLevel.mults(self.level)
     local parts = {}
     for _, e in ipairs(ab.effects) do
+        local dmg = self:kindMult(e.dmg)
         if e.kind == "nova" then parts[#parts + 1] = math.floor(e.damage * dmg + 0.5) .. " to the boss and every add"
         elseif e.kind == "smite" then parts[#parts + 1] = math.floor(e.damage * dmg + 0.5) .. " to one foe" .. (e.stun and ", stuns the boss" or "")
         elseif e.kind == "strike" then parts[#parts + 1] = math.floor(e.damage * dmg + 0.5) .. " to the boss and " .. (e.count - 1) .. " adds"
         elseif e.kind == "burn" then parts[#parts + 1] = math.floor(e.dps * 10 * dmg + 0.5) .. " burn a turn for " .. turnsOf(e.time) .. (turnsOf(e.time) == 1 and " turn" or " turns")
         elseif e.kind == "slow" then parts[#parts + 1] = "slows the boss"
         elseif e.kind == "stun" then parts[#parts + 1] = "the boss skips its next turn"
-        elseif e.kind == "hex" then parts[#parts + 1] = "boss takes " .. math.floor((e.mult - 1) * 100 + 0.5) .. "% more"
-        elseif e.kind == "rally" then parts[#parts + 1] = "hits and volley x" .. string.format("%.2g", (e.damage or 1) * (e.rate or 1))
+        elseif e.kind == "hex" then parts[#parts + 1] = "boss takes " .. math.floor((Stats.boost(self.stats, e.mult) - 1) * 100 + 0.5) .. "% more"
+        elseif e.kind == "rally" then parts[#parts + 1] = "hits and volley x" .. string.format("%.2g", Stats.boost(self.stats, e.damage or 1) * Stats.boost(self.stats, e.rate or 1))
         elseif e.kind == "empower" then parts[#parts + 1] = "hits and volley x" .. string.format("%.2g", (e.damage or 1) * (e.rate or 1))
-        elseif e.kind == "mend" then parts[#parts + 1] = "heals " .. math.floor(e.lives * BossFight.MEND_PER_LIFE * self.champ.maxHp + 0.5)
-        elseif e.kind == "heal" then parts[#parts + 1] = "heals " .. math.floor(e.fraction * self.champ.maxHp + 0.5)
+        elseif e.kind == "mend" then parts[#parts + 1] = "heals " .. math.floor(e.lives * BossFight.MEND_PER_LIFE * self.champ.maxHp * self.stats.heal + 0.5)
+        elseif e.kind == "heal" then parts[#parts + 1] = "heals " .. math.floor(e.fraction * self.champ.maxHp * self.stats.heal + 0.5)
         end
     end
     return table.concat(parts, "; ")
@@ -421,43 +483,49 @@ local function stunBoss(self, ev, what)
 end
 
 local function applyEffects(self, ab, target, ev)
-    local _, dmg = HeroLevel.mults(self.level)
-    local m = self:damageMult()
     local name = ab.name
+    local st = self.stats
     for _, e in ipairs(ab.effects) do
+        local kind = e.dmg or "magic"
+        local m = self:damageMult() * self:kindMult(kind)
         if e.kind == "nova" then
-            self:hurt(0, e.damage * m, ev, name)
-            for i in ipairs(self.adds) do self:hurt(i, e.damage * m, ev, name) end
+            self:champHit(0, e.damage * m, ev, name, kind)
+            for i in ipairs(self.adds) do self:champHit(i, e.damage * m, ev, name, kind) end
         elseif e.kind == "smite" then
-            self:hurt(target or 0, e.damage * m, ev, name)
+            self:champHit(target or 0, e.damage * m, ev, name, kind)
             if e.stun and (target or 0) == 0 then stunBoss(self, ev, "stun") end
         elseif e.kind == "strike" then
-            self:hurt(0, e.damage * m, ev, name)
+            self:champHit(0, e.damage * m, ev, name, kind)
             local left = (e.count or 1) - 1
             for i, a in ipairs(self.adds) do
                 if left <= 0 then break end
-                if a.hp > 0 then self:hurt(i, e.damage * m, ev, name); left = left - 1 end
+                if a.hp > 0 then self:champHit(i, e.damage * m, ev, name, kind); left = left - 1 end
             end
         elseif e.kind == "burn" then
-            local per = e.dps * 10 * dmg
+            local per = e.dps * 10 * self:kindMult(kind) * self:resist(kind, st.pen)
             self.boss.burn = { dmg = per, turns = turnsOf(e.time) }
             for _, a in ipairs(self.adds) do if a.hp > 0 then a.burn = { dmg = per, turns = turnsOf(e.time) } end end
             event(ev, name .. ": " .. self:bossDef().name .. " burns", "effect")
         elseif e.kind == "slow" then
-            self.boss.slow = { amount = e.amount, turns = turnsOf(e.time) }
+            self.boss.slow = { amount = math.min(0.9, e.amount * (1 + st.support)), turns = turnsOf(Stats.lengthen(st, e.time)) }
             event(ev, name .. ": " .. self:bossDef().name .. " is slowed", "effect")
         elseif e.kind == "stun" then
             stunBoss(self, ev, "stun")
         elseif e.kind == "hex" then
-            self.boss.hex = { mult = e.mult, turns = turnsOf(e.time) }
-            event(ev, name .. ": " .. self:bossDef().name .. " takes " .. math.floor((e.mult - 1) * 100 + 0.5) .. "% more", "effect")
+            local mult = Stats.boost(st, e.mult)
+            self.boss.hex = { mult = mult, turns = turnsOf(Stats.lengthen(st, e.time)) }
+            event(ev, name .. ": " .. self:bossDef().name .. " takes " .. math.floor((mult - 1) * 100 + 0.5) .. "% more", "effect")
         elseif e.kind == "rally" or e.kind == "empower" then
             -- this round and the next (counted down at each round's end)
-            self.champ.buffs[e.kind] = { mult = (e.damage or 1) * (e.rate or 1), turns = turnsOf(e.time) + 1 }
-            event(ev, name .. ": hits and volley x" .. string.format("%.2g", (e.damage or 1) * (e.rate or 1)), "effect")
+            -- a Bard's Mastery strengthens a rally (not the champion's own empower)
+            local mult = (e.damage or 1) * (e.rate or 1)
+            if e.kind == "rally" then mult = Stats.boost(st, e.damage or 1) * Stats.boost(st, e.rate or 1) end
+            local t = e.kind == "rally" and Stats.lengthen(st, e.time) or e.time
+            self.champ.buffs[e.kind] = { mult = mult, turns = turnsOf(t) + 1 }
+            event(ev, name .. ": hits and volley x" .. string.format("%.2g", mult), "effect")
         elseif e.kind == "mend" or e.kind == "heal" then
             local c = self.champ
-            local amount = e.kind == "mend" and e.lives * BossFight.MEND_PER_LIFE * c.maxHp or e.fraction * c.maxHp
+            local amount = (e.kind == "mend" and e.lives * BossFight.MEND_PER_LIFE * c.maxHp or e.fraction * c.maxHp) * st.heal
             local before = c.hp
             c.hp = math.min(c.maxHp, c.hp + math.floor(amount + 0.5))
             event(ev, name .. ": " .. self:heroDef().name .. " heals " .. (c.hp - before), "heal", { amount = c.hp - before })
@@ -471,7 +539,8 @@ function BossFight:championTurn(action, ev)
     if kind == "attack" then
         local t = action.target or 0
         if t ~= 0 and not (self.adds[t] and self.adds[t].hp > 0) then t = 0 end
-        self:hurt(t, self:attackOn(t), ev, "Attack")
+        -- attackOn already holds the boss's Armor or Ward
+        self:champHit(t, self:attackOn(t), ev, "Attack", nil)
     elseif kind == "ability" then
         local ab = self:heroDef().abilities[action.slot or 0]
         if not ab or (c.cooldowns[action.slot] or 0) > 0 then return false, "not ready" end
@@ -547,7 +616,7 @@ local function tickEffects(self, ev)
     local b = self.boss
     local c = self.champ
     if c.burn and c.hp > 0 then
-        self:hurtChampion(c.burn.dmg, ev, "Burning", false)
+        self:hurtChampion(c.burn.dmg, ev, "Burning", false, "magic")
         c.burn.turns = c.burn.turns - 1
         if c.burn.turns <= 0 then c.burn = nil end
     end
@@ -615,20 +684,21 @@ function BossFight:bossTurn(ev)
     local id = self:nextMove()
     local move = def.moves[id]
     if not b.telegraph then b.step = b.step + 1 end
+    local kind = move.dmg or "physical"
     if move.kind == "hit" then
-        self:hurtChampion(hit * (move.mult or 1), ev, move.name, true)
+        self:hurtChampion(hit * (move.mult or 1), ev, move.name, true, kind)
     elseif move.kind == "double" then
-        self:hurtChampion(hit, ev, move.name, true)
-        if c.hp > 0 then self:hurtChampion(hit, ev, move.name, true) end
+        self:hurtChampion(hit, ev, move.name, true, kind)
+        if c.hp > 0 then self:hurtChampion(hit, ev, move.name, true, kind) end
     elseif move.kind == "warn" then
-        if not move.noHit then self:hurtChampion(hit, ev, move.name, true) end
+        if not move.noHit then self:hurtChampion(hit, ev, move.name, true, kind) end
         b.telegraph = move.big
         local big = def.moves[move.big].name
         event(ev, def.name .. " " .. (move.warnText or "gathers itself") .. ": " .. big .. " next turn. Guard!", "warn",
             { move = move.big })
     elseif move.kind == "big" then
         b.telegraph = nil
-        self:hurtChampion(hit * (move.mult or def.bigMult), ev, move.name, true)
+        self:hurtChampion(hit * (move.mult or def.bigMult), ev, move.name, true, kind)
         if move.burn and c.hp > 0 then
             c.burn = { dmg = math.floor(self.hit * move.burn.share + 0.5), turns = move.burn.turns }
             event(ev, self:heroDef().name .. " is burning", "struck", { burn = true })
@@ -646,7 +716,7 @@ function BossFight:bossTurn(ev)
         -- a raise that also attacks, or one with no room left, strikes instead
         if move.alsoHit or n <= 0 then
             local other = def.moves[move.hit or "slam"]
-            self:hurtChampion(hit, ev, other and other.name or move.name, true)
+            self:hurtChampion(hit, ev, other and other.name or move.name, true, other and other.dmg or "physical")
         end
     end
     c.guard = false
@@ -654,7 +724,7 @@ function BossFight:bossTurn(ev)
     for _, a in ipairs(self.adds) do
         local ad = def.adds[a.id] or {}
         if a.hp > 0 and c.hp > 0 and (self.addHits[a.id] or 0) > 0 then
-            self:hurtChampion(self.addHits[a.id], ev, a.name, false)
+            self:hurtChampion(self.addHits[a.id], ev, a.name, false, ad.dmg or "physical")
         end
         if a.hp > 0 and ad.heal and b.hp > 0 and b.hp < b.maxHp then
             local before = b.hp

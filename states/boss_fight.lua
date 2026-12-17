@@ -82,7 +82,7 @@ function BossFightState:newFight()
     local c = self.carry
     self.attempt = self.attempt + 1
     self.fight = BossFight.new({
-        boss = c.boss, hero = c.hero, level = c.level, lives = c.lives, towers = c.towers,
+        boss = c.boss, hero = c.hero, level = c.level, spent = c.spent or {}, lives = c.lives, towers = c.towers,
         faction = c.faction, supplies = supplies(), seed = (c.seed or 1) + self.attempt - 1,
     })
 end

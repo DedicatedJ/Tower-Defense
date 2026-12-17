@@ -6,11 +6,15 @@
 -- Units are battle units: distances in map pixels (one grid cell is 32),
 -- times in game seconds (they run faster at 2x and 3x speed).
 --
--- health    hit points at level 1 (levels add more, systems/hero_level.lua)
+-- class     tank, healer, bard, melee or ranged (systems/stats.lua); main
+--           names the main stat for Melee and Ranged DPS (agi or int)
+-- health    hit points at level 1 (Stamina adds more, systems/stats.lua)
 -- hold      how many ground foes the hero stops at once when they walk into
 --           it; held foes fight the hero instead of walking on
 -- attack    the hero's own strike at the nearest foe in range
---           { damage, range, interval [, slow, slowTime] }
+--           { damage, range, interval [, slow, slowTime] }; physical for
+--           STR and AGI champions, magic for INT (Stats.strikeKind)
+-- Ability damage is magic unless an effect says dmg = "physical".
 -- abilities three, on Q / W / E. Each has a cooldown and a list of
 --           effects applied around the hero when cast:
 --   nova     { damage, radius }             hit every foe in the radius
@@ -33,6 +37,7 @@ Heroes.list = {
     -- Radiant Order
     {
         id = "galahad",
+        class = "tank",
         faction = "radiant",
         name = "Sir Galahad",
         role = "Guardian knight",
@@ -54,12 +59,13 @@ Heroes.list = {
             {
                 id = "judgment", name = "Judgment", cooldown = 45,
                 description = "Strikes the toughest foe in reach for 320 damage and stuns it.",
-                effects = { { kind = "smite", damage = 320, range = 260, stun = 2 } },
+                effects = { { kind = "smite", damage = 320, range = 260, stun = 2, dmg = "physical" } },
             },
         },
     },
     {
         id = "celestia",
+        class = "healer",
         faction = "radiant",
         name = "Lady Celestia",
         role = "Healer and light mage",
@@ -89,6 +95,7 @@ Heroes.list = {
     -- Shadow Covenant
     {
         id = "malachi",
+        class = "ranged", main = "int",
         faction = "shadow",
         name = "Malachi",
         role = "Soul reaper",
@@ -116,6 +123,7 @@ Heroes.list = {
     },
     {
         id = "morgana",
+        class = "ranged", main = "int",
         faction = "shadow",
         name = "Morgana",
         role = "Hexer and binder",
@@ -145,6 +153,7 @@ Heroes.list = {
     -- Twilight Balance
     {
         id = "zephyr",
+        class = "tank",
         faction = "twilight",
         name = "Zephyr",
         role = "Storm duelist",
@@ -172,6 +181,7 @@ Heroes.list = {
     },
     {
         id = "lyra",
+        class = "bard",
         faction = "twilight",
         name = "Lyra",
         role = "Harmony weaver",

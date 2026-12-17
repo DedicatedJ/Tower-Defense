@@ -187,7 +187,7 @@ function Enemy.init()
             speed = 25,
             damage = 3,
             value = 30,
-            strike = { damage = 10, interval = 1.0 }, -- against a champion holding it
+            strike = { kind = "magic", damage = 10, interval = 1.0 }, -- against a champion holding it
             -- raises `count` zombies every `every` seconds while walking, up
             -- to `max`; they have `health` of a zombie's and pay `value`
             summon = { type = "zombie", first = 3, every = 6, count = 2, max = 6, health = 0.6, value = 2 },
@@ -267,7 +267,7 @@ function Enemy.init()
             speed = 28,
             damage = 2,
             value = 25,
-            strike = { damage = 9, interval = 1.1 },
+            strike = { kind = "magic", damage = 9, interval = 1.1 },
             -- every `every` s heals foes within `radius` px by `amount` of
             -- their full health (not itself)
             heal = { first = 2, every = 3.5, radius = 80, amount = 0.12 },
@@ -295,7 +295,7 @@ function Enemy.init()
             damage = 1,
             value = 4,
             swarm = true,          -- comes in big, tight groups (data/waves.lua)
-            strike = { damage = 3, interval = 0.8 },
+            strike = { kind = "magic", damage = 3, interval = 0.8 },
             spriteSheet = "sprites/enemies/wisp.png",
             animations = DEFAULT_ANIMS,
         },
@@ -344,7 +344,7 @@ function Enemy.init()
             speed = 46,
             damage = 1,
             value = 20,
-            strike = { damage = 7, interval = 0.9 },
+            strike = { kind = "magic", damage = 7, interval = 0.9 },
             -- hidden until within reach of a detecting tower; seen for
             -- `linger` s after leaving it (GameState:updateStealth)
             stealth = { linger = 1.5 },
@@ -358,7 +358,7 @@ function Enemy.init()
             speed = 34,
             damage = 2,
             value = 25,
-            strike = { damage = 12, interval = 1.1 },
+            strike = { kind = "magic", damage = 12, interval = 1.1 },
             -- stops at a tower within `reach` units (Levels.UNIT) of it:
             -- the first row of towers beside the road. Works `work` s, then
             -- the tower cannot fire for `disable` s; may sap again
@@ -376,7 +376,7 @@ function Enemy.init()
             speed = 38,
             damage = 1,
             value = 10,
-            strike = { damage = 8, interval = 1.0 },
+            strike = { kind = "magic", damage = 8, interval = 1.0 },
             spriteSheet = "sprites/enemies/husk.png",
             animations = DEFAULT_ANIMS,
         },
@@ -387,7 +387,7 @@ function Enemy.init()
             speed = 76,
             damage = 1,
             value = 12,
-            strike = { damage = 6, interval = 0.6 },
+            strike = { kind = "magic", damage = 6, interval = 0.6 },
             spriteSheet = "sprites/enemies/rift_hound.png",
             animations = DEFAULT_ANIMS,
         },
@@ -398,7 +398,7 @@ function Enemy.init()
             speed = 22,
             damage = 3,
             value = 40,
-            strike = { damage = 20, interval = 1.4 },
+            strike = { kind = "magic", damage = 20, interval = 1.4 },
             armor = 0.4,           -- physical hits lose 40%
             shield = 6,            -- the first 6 tower hits do nothing
             spriteSheet = "sprites/enemies/voidplate.png",
@@ -423,7 +423,7 @@ function Enemy.init()
             speed = 24,
             damage = 2,
             value = 30,
-            strike = { damage = 14, interval = 1.3 },
+            strike = { kind = "magic", damage = 14, interval = 1.3 },
             split = { type = "mite", count = 6 },
             spriteSheet = "sprites/enemies/brood_mother.png",
             animations = DEFAULT_ANIMS,
@@ -436,7 +436,7 @@ function Enemy.init()
             damage = 1,
             value = 2,
             swarm = true,
-            strike = { damage = 3, interval = 0.8 },
+            strike = { kind = "magic", damage = 3, interval = 0.8 },
             spriteSheet = "sprites/enemies/brood_mother.png", -- the Brood Mother, drawn small
             animations = DEFAULT_ANIMS,
         },
@@ -447,7 +447,7 @@ function Enemy.init()
             speed = 26,
             damage = 2,
             value = 35,
-            strike = { damage = 9, interval = 1.1 },
+            strike = { kind = "magic", damage = 9, interval = 1.1 },
             heal = { first = 2, every = 4, radius = 80, amount = 0.10 },
             summon = { type = "husk", first = 4, every = 7, count = 1, max = 4, health = 0.6, value = 2 },
             spriteSheet = "sprites/enemies/hollow_priest.png",
@@ -736,7 +736,7 @@ function Enemy.create(type, road, opts)
         if self.effects.dot then
             self.effects.dot.tick = self.effects.dot.tick - dt
             if self.effects.dot.tick <= 0 then
-                self:takeDamage(self.effects.dot.damage)
+                self:takeDamage(self.effects.dot.damage, nil, { credit = self.effects.dot.credit })
                 -- takeDamage may have killed us, which clears effects
                 if self.effects.dot then
                     self.effects.dot.tick = self.effects.dot.interval
@@ -787,21 +787,31 @@ function Enemy.create(type, road, opts)
     end
     
     -- Take damage
-    -- kind: "physical", "magic" or nil (champions, burns: no resistance)
-    enemy.takeDamage = function(self, amount, kind)
+    -- kind: "physical", "magic" or nil (burns: no resistance)
+    -- opts: hero = true for a champion's hit (it passes the shield wall),
+    --       pen = 0..1 of Armor or Ward it ignores, credit = 0..1 of the
+    --       damage that counts as the champion's (experience, Stats)
+    enemy.takeDamage = function(self, amount, kind, opts)
         if self.state == "dead" then return end
+        opts = opts or {}
         -- Shield wall: a tower hit (it has a kind) is spent on the shield
-        if kind and (self.shield or 0) > 0 then
+        if kind and not opts.hero and (self.shield or 0) > 0 then
             self.shield = self.shield - 1
             self.blocked = (self.blocked or 0) + 1
             if self.shield == 0 then table.insert(self.events, { kind = "shieldBroken" }) end
             return
         end
+        local pen = 1 - math.min(1, math.max(0, opts.pen or 0))
         if kind == "physical" and self.armor then
-            amount = amount * (1 - self.armor)
+            amount = amount * (1 - self.armor * pen)
         elseif kind == "magic" and self.magicResist then
-            amount = amount * (1 - self.magicResist)
+            amount = amount * (1 - self.magicResist * pen)
         end
+
+        -- Who dealt it: the champion's share pays its experience
+        local dealt = math.max(0, math.min(amount, self.health))
+        self.dmgTotal = (self.dmgTotal or 0) + dealt
+        self.dmgHero = (self.dmgHero or 0) + dealt * math.max(0, math.min(1, opts.credit or 0))
 
         self.health = self.health - amount
         
@@ -849,7 +859,8 @@ function Enemy.create(type, road, opts)
     end
     
     -- Apply damage over time effect
-    enemy.applyDotEffect = function(self, damage, duration, interval)
+    -- credit: share of the burn that counts as the champion's (see takeDamage)
+    enemy.applyDotEffect = function(self, damage, duration, interval, credit)
         if self.dotImmune then
             self.resisted = (self.resisted or 0) + 1
             return
@@ -858,7 +869,8 @@ function Enemy.create(type, road, opts)
             damage = damage,
             duration = duration,
             interval = interval or 1,
-            tick = interval or 1
+            tick = interval or 1,
+            credit = credit
         }
         
         -- Clear existing dot timer

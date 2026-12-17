@@ -229,20 +229,25 @@ and the faction select screen labels the trait.
 
 ## 4. Champions
 
-**Decided.** Every faction offers three champions, one per role.
+**Decided.** Every faction offers a tank, a healer and a damage champion (owner, 2026-12-17, replacing tank,
+damage, support). Healers come in two types: a normal **Healer** and a **Bard** (songs buff towers and weaken foes,
+and heal a little). Damage champions are **Melee DPS** or **Ranged DPS** by their lore; casters are Ranged DPS on
+INT with magic damage. There is no Support class. Shadow also keeps Morgana as a fourth champion.
 
-| Faction | Tank | Damage | Support |
-|---|---|---|---|
-| Radiant | Galahad | Seraphiel (new) | Celestia |
-| Shadow | Ossian (new) | Malachi | Morgana |
-| Twilight | Zephyr (small boost to hold and health) | Rowan (new) | Lyra |
+| Faction | Tank | Healer | DPS | Fourth |
+|---|---|---|---|---|
+| Radiant | Galahad | Celestia (Healer) | Seraphiel (new, winged lancer): Melee DPS | |
+| Shadow | Ossian (new) | Vesper (new, draft below): Bard | Malachi: Ranged DPS, INT | Morgana: Ranged DPS, INT |
+| Twilight | Zephyr (small boost to hold and health) | Lyra: Bard | Rowan (new, ranger): Ranged DPS, AGI | |
 
 - **Only tanks hold foes** (decided in the audit). Galahad, Ossian and Zephyr hold ground foes on the road; damage and
   support champions hold none. This is rewritten against `systems/hero.lua` in the third champions step, together with
   Zephyr's boost, followed by a balance pass. It is not part of batch C.
-- **Morgana** plays as control (slows and binds) more than support; that is fine.
+- **Morgana** is Shadow's fourth champion, Ranged DPS on INT (owner, 2026-12-17). Her kit stays as built (slows,
+  binds, a 50% hex), so she plays as a controller in a DPS slot **(mine: kit unchanged until the owner asks)**.
 - Role matters in three places: holding the road (tank), boss fights (section 6) and bonus objectives (section 5).
 - **Experience** stays campaign-wide (per champion, levels 1 to 10, kept through prestige). No run-only bonus.
+- **Vesper, Shadow's Bard (draft, not approved, not in the game).** Lore and abilities in section 11.
 - **Third champion drafts** (from the earlier plan; abilities are reworked to fit the role when the step starts):
   Seraphiel, the winged lancer (the earlier plan lists a portrait as already generated; it is not in the repo, so
   confirm it in the Higgsfield project when the step starts); Ossian, the Gravecaller, whose thralls and Bone Wall hold the
@@ -265,10 +270,10 @@ persistent line under the HUD status row (fading notices stack below it) and a l
 | Role | Objective | Towers can earn it by |
 |---|---|---|
 | Tank | Hold a gate or bridge cell for N seconds while a wave passes | Holding the line some other way (slower) |
-| Support | Keep an ally unit alive | Killing the ally's attackers before it falls; healing makes it easier |
+| Healer (Healer or Bard; was Support until 2026-12-17) | Keep an ally unit alive | Killing the ally's attackers before it falls; healing makes it easier |
 | Damage | Kill a marked target before it reaches the keep | Focus fire |
 
-Support needs two new pieces: a **champion heal effect** (nothing heals a unit today; `mend` restores keep lives) and an
+The healer objective needs two new pieces: a **champion heal effect** (nothing heals a unit today; `mend` restores keep lives) and an
 **ally unit that foes attack**. The heal effect is also used in the boss fight.
 
 ## 6. Boss fights
@@ -514,11 +519,12 @@ shown to the owner before any batch is painted. The art budget is in `docs/ROADM
 - **Credits:** the names are still to come from the owner.
 - **Releases:** `tools/build/build.py` (desktop) and `tools/web/build.py` (browser). No hosted CI: `tools/check.sh` runs lint, tests and both builds, and `.githooks/pre-push` runs it before every push.
 
-## 11. Stats (proposal, not approved)
+## 11. Stats
 
 Owner, 2026-12-17: real stats for the whole game, base stats by class, stats from points spent on each level, XP
 by damage share and killing blow, physical and magic damage mattering for every unit, and towers picked for a boss
-fight should matter. Nothing here is built. Every line marked **(mine)** is my choice and needs the owner's yes.
+fight should matter. **Approved by the owner, 2026-12-17:** the stats table, the points rules and the boss Armor and
+Ward. Nothing is built yet. Lines still marked **(mine)** are my choices awaiting a yes.
 
 ### What exists today
 
@@ -532,7 +538,7 @@ fight should matter. Nothing here is built. Every line marked **(mine)** is my c
 
 ### Stats (the owner's list)
 
-| Stat | Kind | Effect per point **(mine)** |
+| Stat | Kind | Effect per point (approved) |
 |---|---|---|
 | Strength (STR) | main | +1% physical damage |
 | Agility (AGI) | main | +1% physical damage, +0.2% Crit chance |
@@ -548,26 +554,42 @@ fight should matter. Nothing here is built. Every line marked **(mine)** is my c
 
 Mana and mana regen are left out **(mine)**: champions run on cooldowns, so Haste covers that role.
 
-### Classes (the owner's table, plus Support) and the champions in them
+### Classes (owner, 2026-12-17)
 
-Support added by the owner, 2026-12-17, for Morgana and Lyra. The champion column follows section 4 (three
-champions per faction: tank, damage, support); the class for each third champion is **(mine)**.
+Tank, Healer and DPS per faction; two healer types (Healer, Bard); DPS split Melee or Ranged by lore; casters are
+Ranged DPS on INT. No Support class.
 
 | Class | Main stat | Mastery bonus **(mine)** | Strong | Weak | Champions |
 |---|---|---|---|---|---|
-| Tank | STR | Block: chance to take no damage from a hit; holds +1 foe at 25 points | high Armor, Stamina | low Ward, low damage | Galahad (Radiant), Ossian (Shadow, new), Zephyr (Twilight, per section 4) |
-| Healer | INT | healing and mend +1% each | high Ward | low Armor, low Stamina | Celestia (Radiant) |
-| Support | INT | +1% to hex, rally and slow strength and length | buffs towers, weakens foes, Ward | low damage, low Armor, low Stamina | Morgana (Shadow), Lyra (Twilight) |
-| Melee DPS | AGI | +1% damage to foes in strike range under 100 | Crit, Haste | short range, takes hits | Seraphiel (Radiant, new, winged lancer) |
-| Ranged DPS | AGI | +1% range | range, Crit | low Armor | Rowan (Twilight, new, ranger) |
-| Caster DPS | INT | +1% to burn, hex and slow strength | magic damage | low Armor, low Stamina | Malachi (Shadow) |
+| Tank | STR | Block: chance to take no damage from a hit; holds +1 foe at 25 points | high Armor, Stamina | low Ward, low damage | Galahad, Ossian (new), Zephyr |
+| Healer | INT | healing and mend +1% each | high Ward, big heals | low Armor, low Stamina, low damage | Celestia |
+| Bard | INT | +1% to tower buffs (rally) and foe weakening (hex, slow), strength and length | buffs towers, weakens foes, Ward | small heals, low Armor | Lyra, Vesper (new) |
+| Melee DPS | STR or AGI by lore | +1% damage to foes within 100 of the champion | Crit, Haste | short range, takes hits | Seraphiel (new, AGI **(mine)**) |
+| Ranged DPS | AGI (archers, physical) or INT (casters, magic) | +1% range | range, Crit | low Armor, low Stamina | Malachi (INT), Morgana (INT), Rowan (new, AGI) |
+
+### Vesper, Shadow's Bard (draft, not approved)
+
+All of this is **(mine)** and waits for the owner. Nothing goes in the game until approved.
+
+- Name and role: **Vesper, the Dirge-singer.** "A singer of last rites whose dirges steady the living and weigh
+  down the foe."
+- Story lines (same shape as the others): question "Who sings for the ones the covenant forgot?"; battle "Listen.
+  This is your ending."; victory "The last verse is sung."; defeat "The song is not finished."
+- Strike: magic, 10 damage, range 150, every 0.8 s. Health 290, holds none.
+- Q **Lament** (18 s): foes near her take 30% more damage and walk 20% slower for 6 seconds (hex 1.3, slow 0.2,
+  radius 150).
+- W **Wake Song** (24 s): towers near her fire 35% faster for 8 seconds (rally rate 1.35, radius 170).
+- E **Last Rites** (50 s): restores 2 lives; every foe in reach takes 25% more damage for 6 seconds (mend 2, hex
+  1.25, radius 220).
+- Against Lyra (Twilight's Bard): Lyra leans on tower buffs, Vesper on weakening foes.
+- Art: a portrait and a walk sheet, counted in credits and shown before painting.
 
 Each champion's level 1 stats are set so level 1 plays as it does now **(mine)**.
 
 ### Damage types for every unit **(mine)**
 
 - Every champion strike and ability gets a type: Galahad's and Zephyr's strikes: physical. Celestia, Malachi, Morgana,
-  Lyra, Holy Light, Elemental Burst, Primal Storm: magic.
+  Lyra, Vesper, Holy Light, Elemental Burst, Primal Storm: magic.
 - Every foe strike gets a type (Orcs, Trolls, Skeletons physical; Banshees, Shamans, Wraiths, Unbound magic), so a
   champion's Armor and Ward both matter.
 - Bosses get Armor and Ward, and each move a type. Proposed: Bone Colossus high Armor, low Ward (bring magic
@@ -585,7 +607,7 @@ shows the boss's Armor and Ward before the fight.
 ### XP (the owner's rule, with numbers **(mine)**)
 
 - Each foe's XP value splits: 50% to the killing blow, 50% shared by damage dealt to it.
-- Support counts as damage: tower damage dealt while the champion's rally is on those towers, or to a foe the
+- Buffs and weakening count as damage (owner: "Yes, counts as damage"): tower damage dealt while the champion's rally is on those towers, or to a foe the
   champion has hexed, slowed or stunned, counts as the champion's damage at half.
 - Towers earn no XP; the share a tower takes is simply not given out.
 - Wave XP (10) and victory XP (40) stay. The flat 1 XP tower-kill assist goes.
@@ -602,8 +624,8 @@ shows the boss's Armor and Ward before the fight.
 ### Balance targets **(mine)**
 
 - Damage champions keep the current boss test results.
-- Morgana and Lyra ("just a little balance"): at level 5 with an average battle and towers picked for the boss,
-  win at least 8 of 20; with towers that do not suit the boss they may lose.
+- Morgana, Lyra and the Bards ("just a little balance"): at level 5 with an average battle and towers picked for the
+  boss, win at least 8 of 20; with towers that do not suit the boss they may lose.
 - All 12 maps still won by the balance bot.
 
 ### Screens
@@ -615,8 +637,7 @@ shows the boss's Armor and Ward before the fight.
 
 ### Questions for the owner
 
-1. Answered 2026-12-17: a Support class for Morgana and Lyra.
-2. The effect per point table: yes, or change any row?
-3. 5 points a level, cap 20 per secondary, free respec: yes?
-4. Boss Armor and Ward as proposed (Colossus and Grimtusk armored, Dragon warded)?
-5. Answered by section 4: Rowan fills Ranged DPS and Seraphiel Melee DPS when the third champions are built.
+1. Answered 2026-12-17: tank, healer and DPS per faction; Healer and Bard; Melee or Ranged DPS by lore, casters
+   Ranged on INT; no Support class; Morgana kept as Shadow's fourth.
+2. Answered 2026-12-17: the stats table, points rules and boss Armor and Ward approved.
+3. Open: the Mastery bonus per class, the main stat for Seraphiel, Morgana's kit unchanged, and the Vesper draft.

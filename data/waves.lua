@@ -62,7 +62,7 @@ Waves.SCRIPTS = {
         "8 zombie; 4 necromancer @2.5; 7 skeleton @0.8 +3; 4 banshee @2 +4",
         "10 skeleton @0.6; 6 zombie +2; 4 necromancer @2.5; 2 zombie; 2 banshee @2.5 +4",
         "8 zombie; 5 necromancer @2.5 +2; 8 skeleton @0.7 +3; 5 banshee @2 +5",
-        "12 skeleton @0.6; 6 zombie +2; 5 necromancer @2.5 +2; 5 banshee @2 +5",
+        -- 13 waves: the Bone Colossus fight comes after the last (data/bosses.lua)
     },
 
     -- Map 4, the road out: the Unbound join from wave 6 (docs/DESIGN.md)

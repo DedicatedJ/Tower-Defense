@@ -47,6 +47,7 @@ Run.RUNS = {
     { "road_walk", "road_walk" },
     { "flow", "flow" },
     { "story", "story" },
+    { "boss", "boss" },
 }
 -- Only when named
 Run.EXTRA = {

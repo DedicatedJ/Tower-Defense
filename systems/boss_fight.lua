@@ -1,0 +1,629 @@
+-- The boss fight rules (docs/DESIGN.md section 6): a turn-based fight after
+-- the last wave of a boss map. No drawing here: states/boss_fight.lua draws
+-- it and tests/boss.lua plays it. Every roll comes from the fight's own
+-- seeded generator, so a fight is repeatable and a snapshot resumes exactly.
+--
+--   BossFight.new(opts)          a fresh fight
+--     opts.boss      data/bosses.lua id
+--     opts.hero      data/heroes.lua id
+--     opts.level     champion level (1..10)
+--     opts.lives     lives left after the last wave (10 shield each)
+--     opts.towers    standing towers: { dps, rank, faction } each, dps the
+--                    tower's battle damage per second (BossFight.towerDps)
+--     opts.faction   the player's faction id (volley flavor)
+--     opts.supplies  { repair_kit = n, freeze_potion = n }
+--     opts.seed      the generator's seed
+--   BossFight.restore(snapshot)  a fight from fight:snapshot()
+--   fight:options()              the menu: { id, label, ok, reason, turns } ...
+--   fight:targets()              what a single-target action can pick:
+--                                { index = 0 (boss) or add i, name, hp, maxHp }
+--   fight:act(action)            plays the champion's action and, unless the
+--                                champion gets an extra turn, the boss's turn;
+--                                returns the events (a list of { text, kind, ... })
+--     action { kind = "attack", target = i } | { kind = "ability", slot = 1..3,
+--            target = i } | { kind = "item", id = ware id } | { kind = "guard" }
+--   fight.result                 nil, "win" or "loss"
+--   fight:snapshot()             plain table for systems/battle_save.lua
+--
+-- Scale (owner, 2026-12-16): one turn is about 10 seconds of battle. Attack
+-- deals 3x the champion's strike damage per second; abilities deal what
+-- data/heroes.lua lists; levels scale both (systems/hero_level.lua).
+-- Cooldowns and effect times become turns: seconds / 10, rounded (cooldowns
+-- 1 to 5, effects at least 1). Each life left is 10 shield. Each standing
+-- tower adds 10% of its battle damage per second, times its rank, every
+-- turn (the volley).
+--
+-- Owner calls (2026-12-17): Repair Kit gives 50 shield (5 lives x 10);
+-- Freeze Potion makes the boss lose its next turn, with the stun rule.
+-- Extra turns come from a strike-speed meter: each round it fills by
+-- 0.2 x (strikes per second - 0.75), and a full meter is an extra turn
+-- (Zephyr about every 4th round, Galahad about every 10th); a slowed boss
+-- fills it faster (half the slow amount each round).
+--
+-- First-draft rules this file sets (the tests tune the numbers):
+--   stun or freeze  the boss and its adds skip their next turn; after a
+--                   skip the boss shrugs off stuns for its next 2 turns
+--   mend            heals 8% of the champion's health per life
+--   rally, empower  times the champion's hits and the volley, this round
+--                   and the next
+--   faction volley  Radiant: the champion's hits deal 15% more while any
+--                   tower stands; Shadow: the volley also fills the meter by
+--                   0.1 a round; Twilight: the volley also hits each add for
+--                   a quarter of its damage
+--   damage rolls    90% to 110%
+
+local Heroes = require 'data.heroes'
+local Bosses = require 'data.bosses'
+local HeroLevel = require 'systems.hero_level'
+
+local BossFight = {}
+BossFight.__index = BossFight
+
+BossFight.SHIELD_PER_LIFE = 10
+BossFight.VOLLEY_SHARE = 0.10
+BossFight.ATTACK_MULT = 3
+BossFight.REPAIR_SHIELD = 50
+BossFight.MEND_PER_LIFE = 0.08
+BossFight.STUN_IMMUNE = 2
+BossFight.RADIANT_AURA = 1.15
+BossFight.SHADOW_METER = 0.1
+BossFight.TWILIGHT_CHAIN = 0.25
+BossFight.METER_RATE, BossFight.METER_BASE = 0.2, 0.75
+
+------------------------------------------------------------------------
+-- Generator: Park-Miller, exact in doubles (LuaJIT and Lua 5.1 alike)
+
+local function nextRoll(self)
+    self.rng = (self.rng * 16807) % 2147483647
+    return self.rng / 2147483647
+end
+
+local function turnsOf(seconds, lo, hi)
+    local t = math.floor((seconds or 0) / 10 + 0.5)
+    return math.max(lo or 1, math.min(hi or 99, t))
+end
+BossFight.turnsOf = turnsOf
+
+-- A tower's battle damage per second from its instance (upgrades applied,
+-- buffs not): systems/tower.lua divides the interval by attackSpeedMod
+function BossFight.towerDps(t)
+    local dmg, interval = t.damage or 0, t.attackSpeed or 1
+    for _, u in ipairs(t.appliedUpgrades or {}) do
+        if u.damageMod then dmg = dmg * u.damageMod end
+        if u.attackSpeedMod then interval = interval / u.attackSpeedMod end
+    end
+    if interval <= 0 then return 0 end
+    return dmg / interval
+end
+
+------------------------------------------------------------------------
+-- Setup
+
+function BossFight.new(opts)
+    local boss = Bosses.byId[opts.boss]
+    local hero = Heroes.get(opts.hero)
+    assert(boss, "no boss " .. tostring(opts.boss))
+    assert(hero, "no hero " .. tostring(opts.hero))
+    local self = setmetatable({}, BossFight)
+    self.bossId, self.heroId = boss.id, hero.id
+    self.level = math.max(1, math.min(HeroLevel.MAX, opts.level or 1))
+    self.faction = opts.faction or hero.faction
+    self.towers = {}
+    for _, t in ipairs(opts.towers or {}) do
+        self.towers[#self.towers + 1] = { dps = t.dps or 0, rank = t.rank or 1 }
+    end
+    self.supplies = {}
+    for k, v in pairs(opts.supplies or {}) do self.supplies[k] = v end
+    self.rng = math.max(1, math.floor(opts.seed or 1) % 2147483646 + 1)
+    self.lives = math.max(0, opts.lives or 0)
+
+    local hpMult = HeroLevel.mults(self.level)
+    local maxHp = math.floor(hero.health * hpMult + 0.5)
+    self.champ = {
+        hp = maxHp, maxHp = maxHp, shield = self.lives * BossFight.SHIELD_PER_LIFE,
+        cooldowns = { 0, 0, 0 }, guard = false, buffs = {},
+    }
+    self.boss = {
+        hp = boss.health, maxHp = boss.health, phase = 1, step = 1,
+        immune = 0, skip = false, telegraph = nil,
+        hex = nil, burn = nil, slow = nil,
+    }
+    -- a normal hit: hitShare of this champion's health at level 5
+    local mid = hero.health * (HeroLevel.mults(5))
+    self.hit = math.floor(boss.hitShare * mid + 0.5)
+    self.addHit = math.floor((boss.add.hitShare or 0) * mid + 0.5)
+    self.adds = {}
+    self.meter = 0
+    self.round = 1
+    self.result = nil
+    self.history = {}
+    return self
+end
+
+function BossFight:bossDef() return Bosses.byId[self.bossId] end
+function BossFight:heroDef() return Heroes.get(self.heroId) end
+function BossFight:phaseDef() return self:bossDef().phases[self.boss.phase] end
+
+local SNAP = { "bossId", "heroId", "level", "faction", "towers", "supplies", "rng", "lives", "hit", "addHit",
+    "champ", "boss", "adds", "meter", "round", "result" }
+
+local function copy(v)
+    if type(v) ~= "table" then return v end
+    local out = {}
+    for k, x in pairs(v) do out[k] = copy(x) end
+    return out
+end
+
+function BossFight:snapshot()
+    local s = {}
+    for _, k in ipairs(SNAP) do s[k] = copy(self[k]) end
+    return s
+end
+
+function BossFight.restore(s)
+    local self = setmetatable({}, BossFight)
+    for _, k in ipairs(SNAP) do self[k] = copy(s[k]) end
+    self.adds = self.adds or {}
+    self.champ.buffs = self.champ.buffs or {}
+    self.history = {}
+    return self
+end
+
+------------------------------------------------------------------------
+-- Numbers the menu and the tests read
+
+function BossFight:speed()
+    local a = self:heroDef().attack
+    return 1 / math.max(0.1, a.interval or 1)
+end
+
+function BossFight:meterGain()
+    local g = BossFight.METER_RATE * (self:speed() - BossFight.METER_BASE)
+    if self.boss.slow then g = g + self.boss.slow.amount * 0.5 end
+    if self.faction == "shadow" and #self.towers > 0 then g = g + BossFight.SHADOW_METER end
+    return math.max(0, g)
+end
+
+local function buffMult(self)
+    local m = 1
+    for _, b in pairs(self.champ.buffs) do m = m * b.mult end
+    return m
+end
+
+function BossFight:damageMult()
+    local _, dmg = HeroLevel.mults(self.level)
+    local m = dmg * buffMult(self)
+    if self.faction == "radiant" and #self.towers > 0 then m = m * BossFight.RADIANT_AURA end
+    return m
+end
+
+function BossFight:attackDamage()
+    local a = self:heroDef().attack
+    return BossFight.ATTACK_MULT * (a.damage / math.max(0.1, a.interval or 1)) * self:damageMult()
+end
+
+function BossFight:volley()
+    local v = 0
+    for _, t in ipairs(self.towers) do v = v + BossFight.VOLLEY_SHARE * t.dps * t.rank end
+    return v * buffMult(self)
+end
+
+function BossFight:aliveAdds()
+    local n = 0
+    for _, a in ipairs(self.adds) do if a.hp > 0 then n = n + 1 end end
+    return n
+end
+
+-- What the next boss turn will do (move id), for the telegraph and tests
+function BossFight:nextMove()
+    if self.boss.telegraph then return self.boss.telegraph end
+    local cycle = self:phaseDef().cycle
+    return cycle[(self.boss.step - 1) % #cycle + 1]
+end
+
+------------------------------------------------------------------------
+-- Damage
+
+local function roll(self, amount)
+    return amount * (0.9 + 0.2 * nextRoll(self))
+end
+
+local function event(list, text, kind, extra)
+    local e = extra or {}
+    e.text, e.kind = text, kind or "info"
+    list[#list + 1] = e
+    return e
+end
+
+-- Damage to the boss (index 0) or add i; returns what landed
+function BossFight:hurt(index, amount, ev, source)
+    amount = roll(self, amount)
+    if index == 0 then
+        local b = self.boss
+        if b.hp <= 0 then return 0 end
+        amount = amount * (self:phaseDef().takenMult or 1)
+        if b.hex then amount = amount * b.hex.mult end
+        amount = math.max(1, math.floor(amount + 0.5))
+        b.hp = math.max(0, b.hp - amount)
+        event(ev, (source or "Hit") .. ": " .. amount .. " to " .. self:bossDef().name, "hurt",
+            { target = 0, amount = amount })
+    else
+        local a = self.adds[index]
+        if not a or a.hp <= 0 then return 0 end
+        amount = math.max(1, math.floor(amount + 0.5))
+        a.hp = math.max(0, a.hp - amount)
+        event(ev, (source or "Hit") .. ": " .. amount .. " to the " .. a.name, "hurt",
+            { target = index, amount = amount })
+        if a.hp <= 0 then event(ev, "The " .. a.name .. " falls", "fall", { target = index }) end
+    end
+    return amount
+end
+
+-- Damage to the champion; shield first, Guard halves the boss's next hit
+function BossFight:hurtChampion(amount, ev, name, fromBoss)
+    local c = self.champ
+    amount = roll(self, amount)
+    if fromBoss and c.guard then
+        amount = amount / 2
+        c.guard = false
+        name = name .. " (guarded)"
+    end
+    amount = math.max(1, math.floor(amount + 0.5))
+    local soaked = math.min(c.shield, amount)
+    c.shield = c.shield - soaked
+    c.hp = math.max(0, c.hp - (amount - soaked))
+    local hero = self:heroDef().name
+    event(ev, name .. ": " .. amount .. " to " .. hero .. (soaked > 0 and (" (" .. soaked .. " on the shield)") or ""),
+        "struck", { amount = amount, soaked = soaked })
+end
+
+------------------------------------------------------------------------
+-- The menu
+
+function BossFight:abilityTurns(slot)
+    local ab = self:heroDef().abilities[slot]
+    return ab and turnsOf(ab.cooldown, 1, 5) or 0
+end
+
+-- One plain line per ability: what it does in this fight
+function BossFight:abilityText(slot)
+    local ab = self:heroDef().abilities[slot]
+    if not ab then return "" end
+    local _, dmg = HeroLevel.mults(self.level)
+    local parts = {}
+    for _, e in ipairs(ab.effects) do
+        if e.kind == "nova" then parts[#parts + 1] = math.floor(e.damage * dmg + 0.5) .. " to the boss and every add"
+        elseif e.kind == "smite" then parts[#parts + 1] = math.floor(e.damage * dmg + 0.5) .. " to one foe" .. (e.stun and ", stuns the boss" or "")
+        elseif e.kind == "strike" then parts[#parts + 1] = math.floor(e.damage * dmg + 0.5) .. " to the boss and " .. (e.count - 1) .. " adds"
+        elseif e.kind == "burn" then parts[#parts + 1] = math.floor(e.dps * 10 * dmg + 0.5) .. " burn a turn for " .. turnsOf(e.time) .. (turnsOf(e.time) == 1 and " turn" or " turns")
+        elseif e.kind == "slow" then parts[#parts + 1] = "slows the boss"
+        elseif e.kind == "stun" then parts[#parts + 1] = "the boss skips its next turn"
+        elseif e.kind == "hex" then parts[#parts + 1] = "boss takes " .. math.floor((e.mult - 1) * 100 + 0.5) .. "% more"
+        elseif e.kind == "rally" then parts[#parts + 1] = "hits and volley x" .. string.format("%.2g", (e.damage or 1) * (e.rate or 1))
+        elseif e.kind == "empower" then parts[#parts + 1] = "hits and volley x" .. string.format("%.2g", (e.damage or 1) * (e.rate or 1))
+        elseif e.kind == "mend" then parts[#parts + 1] = "heals " .. math.floor(e.lives * BossFight.MEND_PER_LIFE * self.champ.maxHp + 0.5)
+        elseif e.kind == "heal" then parts[#parts + 1] = "heals " .. math.floor(e.fraction * self.champ.maxHp + 0.5)
+        end
+    end
+    return table.concat(parts, "; ")
+end
+
+local function needsTarget(effects)
+    for _, e in ipairs(effects) do if e.kind == "smite" then return true end end
+    return false
+end
+BossFight.needsTarget = needsTarget
+
+function BossFight:options()
+    local hero = self:heroDef()
+    local out = {}
+    out[#out + 1] = { id = "attack", kind = "attack", label = "Attack", ok = true, target = true,
+        text = math.floor(self:attackDamage() + 0.5) .. " to one foe" }
+    for slot = 1, 3 do
+        local ab = hero.abilities[slot]
+        if ab then
+            local cd = self.champ.cooldowns[slot] or 0
+            out[#out + 1] = { id = "ability" .. slot, kind = "ability", slot = slot, label = ab.name,
+                key = ({ "Q", "W", "E" })[slot], ok = cd <= 0, turns = cd,
+                reason = cd > 0 and ("ready in " .. cd .. (cd == 1 and " turn" or " turns")) or nil,
+                target = needsTarget(ab.effects), text = self:abilityText(slot),
+                cooldown = self:abilityTurns(slot) }
+        end
+    end
+    out[#out + 1] = { id = "item", kind = "item", label = "Item", ok = true, text = "Satchel supplies" }
+    out[#out + 1] = { id = "guard", kind = "guard", label = "Guard", ok = not self.champ.guard,
+        reason = self.champ.guard and "already on guard" or nil, text = "halves the boss's next hit" }
+    return out
+end
+
+-- Satchel choices: { id, name, stock, ok, reason, text }
+function BossFight:items()
+    local b = self.boss
+    return {
+        { id = "repair_kit", name = "Repair Kit", stock = self.supplies.repair_kit or 0,
+          ok = (self.supplies.repair_kit or 0) > 0, text = "+" .. BossFight.REPAIR_SHIELD .. " shield",
+          reason = (self.supplies.repair_kit or 0) <= 0 and "none in your satchel" or nil },
+        { id = "freeze_potion", name = "Freeze Potion", stock = self.supplies.freeze_potion or 0,
+          ok = (self.supplies.freeze_potion or 0) > 0 and b.immune <= 0 and not b.skip,
+          text = "the boss loses its next turn",
+          reason = (self.supplies.freeze_potion or 0) <= 0 and "none in your satchel"
+              or (b.skip and "the boss already loses its next turn")
+              or (b.immune > 0 and ("the boss shrugs off frost for " .. b.immune .. (b.immune == 1 and " more turn" or " more turns")))
+              or nil },
+    }
+end
+
+function BossFight:targets()
+    local out = { { index = 0, name = self:bossDef().name, hp = self.boss.hp, maxHp = self.boss.maxHp } }
+    for i, a in ipairs(self.adds) do
+        if a.hp > 0 then out[#out + 1] = { index = i, name = a.name, hp = a.hp, maxHp = a.maxHp } end
+    end
+    return out
+end
+
+------------------------------------------------------------------------
+-- Champion turn
+
+local function stunBoss(self, ev, what)
+    local b = self.boss
+    if b.skip then return end
+    if b.immune > 0 then
+        event(ev, self:bossDef().name .. " shrugs off the " .. what, "info")
+        return
+    end
+    b.skip = true
+    event(ev, self:bossDef().name .. " will lose its next turn", "stun")
+end
+
+local function applyEffects(self, ab, target, ev)
+    local _, dmg = HeroLevel.mults(self.level)
+    local m = self:damageMult()
+    local name = ab.name
+    for _, e in ipairs(ab.effects) do
+        if e.kind == "nova" then
+            self:hurt(0, e.damage * m, ev, name)
+            for i in ipairs(self.adds) do self:hurt(i, e.damage * m, ev, name) end
+        elseif e.kind == "smite" then
+            self:hurt(target or 0, e.damage * m, ev, name)
+            if e.stun and (target or 0) == 0 then stunBoss(self, ev, "stun") end
+        elseif e.kind == "strike" then
+            self:hurt(0, e.damage * m, ev, name)
+            local left = (e.count or 1) - 1
+            for i, a in ipairs(self.adds) do
+                if left <= 0 then break end
+                if a.hp > 0 then self:hurt(i, e.damage * m, ev, name); left = left - 1 end
+            end
+        elseif e.kind == "burn" then
+            local per = e.dps * 10 * dmg
+            self.boss.burn = { dmg = per, turns = turnsOf(e.time) }
+            for _, a in ipairs(self.adds) do if a.hp > 0 then a.burn = { dmg = per, turns = turnsOf(e.time) } end end
+            event(ev, name .. ": " .. self:bossDef().name .. " burns", "effect")
+        elseif e.kind == "slow" then
+            self.boss.slow = { amount = e.amount, turns = turnsOf(e.time) }
+            event(ev, name .. ": " .. self:bossDef().name .. " is slowed", "effect")
+        elseif e.kind == "stun" then
+            stunBoss(self, ev, "stun")
+        elseif e.kind == "hex" then
+            self.boss.hex = { mult = e.mult, turns = turnsOf(e.time) }
+            event(ev, name .. ": " .. self:bossDef().name .. " takes " .. math.floor((e.mult - 1) * 100 + 0.5) .. "% more", "effect")
+        elseif e.kind == "rally" or e.kind == "empower" then
+            -- this round and the next (counted down at each round's end)
+            self.champ.buffs[e.kind] = { mult = (e.damage or 1) * (e.rate or 1), turns = turnsOf(e.time) + 1 }
+            event(ev, name .. ": hits and volley x" .. string.format("%.2g", (e.damage or 1) * (e.rate or 1)), "effect")
+        elseif e.kind == "mend" or e.kind == "heal" then
+            local c = self.champ
+            local amount = e.kind == "mend" and e.lives * BossFight.MEND_PER_LIFE * c.maxHp or e.fraction * c.maxHp
+            local before = c.hp
+            c.hp = math.min(c.maxHp, c.hp + math.floor(amount + 0.5))
+            event(ev, name .. ": " .. self:heroDef().name .. " heals " .. (c.hp - before), "heal", { amount = c.hp - before })
+        end
+    end
+end
+
+function BossFight:championTurn(action, ev)
+    local c = self.champ
+    local kind = action.kind
+    if kind == "attack" then
+        local t = action.target or 0
+        if t ~= 0 and not (self.adds[t] and self.adds[t].hp > 0) then t = 0 end
+        self:hurt(t, self:attackDamage(), ev, "Attack")
+    elseif kind == "ability" then
+        local ab = self:heroDef().abilities[action.slot or 0]
+        if not ab or (c.cooldowns[action.slot] or 0) > 0 then return false, "not ready" end
+        applyEffects(self, ab, action.target, ev)
+        c.cooldowns[action.slot] = self:abilityTurns(action.slot)
+    elseif kind == "item" then
+        local item
+        for _, it in ipairs(self:items()) do if it.id == action.id then item = it end end
+        if not item or not item.ok then return false, item and item.reason or "no such supply" end
+        self.supplies[item.id] = item.stock - 1
+        self.used = self.used or {}
+        self.used[item.id] = (self.used[item.id] or 0) + 1
+        if item.id == "repair_kit" then
+            c.shield = c.shield + BossFight.REPAIR_SHIELD
+            event(ev, "Repair Kit: +" .. BossFight.REPAIR_SHIELD .. " shield", "heal")
+        else
+            event(ev, "Freeze Potion: frost grips " .. self:bossDef().name, "effect")
+            stunBoss(self, ev, "frost")
+        end
+    elseif kind == "guard" then
+        if c.guard then return false, "already on guard" end
+        c.guard = true
+        event(ev, self:heroDef().name .. " raises a guard", "guard")
+    else
+        return false, "unknown action"
+    end
+    return true
+end
+
+------------------------------------------------------------------------
+-- Between turns
+
+function BossFight:checkPhase(ev)
+    local def = self:bossDef()
+    local b = self.boss
+    while def.phases[b.phase + 1] and b.hp > 0 and b.hp < def.phases[b.phase + 1].below * b.maxHp do
+        b.phase = b.phase + 1
+        b.step = 1
+        local p = def.phases[b.phase]
+        event(ev, def.name .. " " .. (p.enter or "changes"), "phase", { phase = b.phase })
+    end
+end
+
+function BossFight:checkEnd(ev)
+    if self.result then return true end
+    if self.boss.hp <= 0 then
+        self.result = "win"
+        for _, a in ipairs(self.adds) do a.hp = 0 end
+        event(ev, self:bossDef().name .. " falls", "win")
+        return true
+    end
+    if self.champ.hp <= 0 then
+        self.result = "loss"
+        event(ev, self:heroDef().name .. " falls", "loss")
+        return true
+    end
+    return false
+end
+
+local function volleyPhase(self, ev)
+    if #self.towers == 0 then return end
+    local v = self:volley()
+    if v <= 0 then return end
+    self:hurt(0, v, ev, "Tower volley")
+    if self.faction == "twilight" then
+        for i, a in ipairs(self.adds) do
+            if a.hp > 0 then self:hurt(i, v * BossFight.TWILIGHT_CHAIN, ev, "Chain") end
+        end
+    end
+end
+
+local function tickEffects(self, ev)
+    local b = self.boss
+    if b.burn then
+        self:hurt(0, b.burn.dmg, ev, "Burn")
+        b.burn.turns = b.burn.turns - 1
+        if b.burn.turns <= 0 then b.burn = nil end
+    end
+    for i, a in ipairs(self.adds) do
+        if a.burn and a.hp > 0 then
+            self:hurt(i, a.burn.dmg, ev, "Burn")
+            a.burn.turns = a.burn.turns - 1
+            if a.burn.turns <= 0 then a.burn = nil end
+        end
+    end
+end
+
+-- Round end: effects run down
+local function endRound(self)
+    local b = self.boss
+    for _, k in ipairs({ "hex", "slow" }) do
+        if b[k] then
+            b[k].turns = b[k].turns - 1
+            if b[k].turns <= 0 then b[k] = nil end
+        end
+    end
+    for k, buff in pairs(self.champ.buffs) do
+        buff.turns = buff.turns - 1
+        if buff.turns <= 0 then self.champ.buffs[k] = nil end
+    end
+    for i = 1, 3 do
+        if (self.champ.cooldowns[i] or 0) > 0 then self.champ.cooldowns[i] = self.champ.cooldowns[i] - 1 end
+    end
+    -- fallen adds leave the field
+    local keep = {}
+    for _, a in ipairs(self.adds) do if a.hp > 0 then keep[#keep + 1] = a end end
+    self.adds = keep
+    self.round = self.round + 1
+end
+
+------------------------------------------------------------------------
+-- Boss turn
+
+function BossFight:bossTurn(ev)
+    local def = self:bossDef()
+    local b = self.boss
+    local c = self.champ
+    if b.skip then
+        b.skip = false
+        b.immune = BossFight.STUN_IMMUNE
+        event(ev, def.name .. " loses its turn", "stun")
+        c.guard = false
+        return
+    end
+    if b.immune > 0 then b.immune = b.immune - 1 end
+    local id = self:nextMove()
+    local move = def.moves[id]
+    if not b.telegraph then b.step = b.step + 1 end
+    if move.kind == "hit" then
+        self:hurtChampion(self.hit * (move.mult or 1), ev, move.name, true)
+    elseif move.kind == "double" then
+        self:hurtChampion(self.hit, ev, move.name, true)
+        if c.hp > 0 then self:hurtChampion(self.hit, ev, move.name, true) end
+    elseif move.kind == "warn" then
+        self:hurtChampion(self.hit, ev, move.name, true)
+        b.telegraph = move.big
+        event(ev, def.name .. " gathers itself: " .. def.moves[move.big].name .. " next turn. Guard!", "warn",
+            { move = move.big })
+    elseif move.kind == "big" then
+        b.telegraph = nil
+        self:hurtChampion(self.hit * def.bigMult, ev, move.name, true)
+    elseif move.kind == "raise" then
+        local add = def.add
+        local n = math.min(move.count, (move.cap or 99) - self:aliveAdds())
+        for _ = 1, n do
+            self.adds[#self.adds + 1] = { id = add.id, name = add.name, hp = add.health, maxHp = add.health }
+        end
+        if n > 0 then
+            event(ev, move.name .. ": " .. n .. " " .. add.name .. (n == 1 and "" or "s") .. " rise", "raise", { count = n })
+        else
+            self:hurtChampion(self.hit, ev, "Bone Slam", true)
+        end
+    end
+    c.guard = false
+    -- the adds strike too
+    for _, a in ipairs(self.adds) do
+        if a.hp > 0 and c.hp > 0 then self:hurtChampion(self.addHit, ev, a.name, false) end
+    end
+    local p = self:phaseDef()
+    if p.reassemble and self:aliveAdds() > 0 and b.hp > 0 then
+        local before = b.hp
+        b.hp = math.min(b.maxHp, b.hp + math.floor(p.reassemble * b.maxHp + 0.5))
+        event(ev, def.name .. " reassembles: +" .. (b.hp - before), "heal", { amount = b.hp - before, boss = true })
+    end
+end
+
+------------------------------------------------------------------------
+-- A full step: the champion's action, the volley, and the boss's turn
+
+function BossFight:act(action)
+    local ev = {}
+    if self.result then return ev end
+    local ok, why = self:championTurn(action, ev)
+    if not ok then
+        event(ev, why or "cannot do that", "refused")
+        return ev, false
+    end
+    self.history[#self.history + 1] = action
+    self:checkPhase(ev)
+    if self:checkEnd(ev) then return ev, true end
+    volleyPhase(self, ev)
+    tickEffects(self, ev)
+    self:checkPhase(ev)
+    if self:checkEnd(ev) then return ev, true end
+    -- Speed: a full meter is an extra turn before the boss moves
+    self.meter = self.meter + self:meterGain()
+    if self.meter >= 1 then
+        self.meter = self.meter - 1
+        event(ev, self:heroDef().name .. " is quicker: another turn", "extra")
+        endRound(self)
+        return ev, true
+    end
+    self:bossTurn(ev)
+    self:checkPhase(ev)
+    self:checkEnd(ev)
+    endRound(self)
+    return ev, true
+end
+
+return BossFight

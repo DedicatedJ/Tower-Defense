@@ -17,7 +17,7 @@ return function(T)
     local M = {}
     for _, n in ipairs({ "splash", "menu", "load_game", "onboarding", "faction_select", "hero_select", "hub",
         "level_select", "shop", "tower_upgrade", "prestige", "settings", "tutorial", "achievement", "credits",
-        "confirm", "game", "pause", "story_card" }) do
+        "confirm", "game", "pause", "story_card", "boss_fight" }) do
         M[require('states.' .. n)] = n
     end
     local function name() return M[getmetatable(Gamestate.current())] or "?" end
@@ -167,11 +167,48 @@ return function(T)
         end, v[3])
     end
 
+    -- Boss fight (map 3, Celestial Citadel)
+    local function bossFight()
+        local g = require('states.game').new()
+        g:setup(fac, "galahad", "celestial_citadel")
+        Gamestate.switch(g)
+        g.wave = g.maxWaves
+        g.waveInProgress = true
+        g:waveCleared()
+        return Gamestate.current()
+    end
+    route("Battle: last wave of Celestial Citadel", game, function() bossFight() end, "boss_fight")
+    route("  Boss fight: Escape pauses", nil, function(s)
+        s:keypressed("escape")
+        check(s.mode == "pause", "  boss fight paused")
+    end, "boss_fight")
+    route("  Boss pause: Resume", nil, function(s) s:pauseChoice("resume") end, "boss_fight")
+    route("  Boss pause: Save and Quit", nil, function(s) s:pauseChoice("quit") end, "menu")
+    route("Menu: Continue (boss fight saved)", menu, function(s) s:continueGame() end, "boss_fight")
+    route("Boss pause: Abandon", bossFight, function(s) s:pauseChoice("abandon") end, "confirm")
+    route("  Abandon: Abandon chosen", nil, function(s) s:choose(true) end, "level_select")
+    local function bossLost()
+        local s = bossFight()
+        s.fight.champ.hp, s.fight.champ.shield = 1, 0
+        s.fight.boss.skip = false
+        s:play({ kind = "attack" }, 0)
+        return s
+    end
+    route("Boss defeat: Fight Again", bossLost, function(s) s:fightAgain() end, "boss_fight")
+    route("Boss defeat: Hub", bossLost, function(s) s:toHub() end, "hub")
+    route("Boss victory: Continue (results scroll)", bossFight, function(s)
+        s.fight.boss.hp = 1
+        s:play({ kind = "attack" }, 0)
+        s:claimWin()
+        check(Gamestate.current().isGameOver, "  results scroll after the boss")
+    end, "game")
+    require('systems.battle_save').clear()
+
     print(string.format("  %d routes walked", routes))
     -- Designed in docs/DESIGN.md, not built yet; walked once they exist
     for _, p in ipairs({
         "World map (homeland node, faction roads 4 to 6, maps 7 to 15, Back to Hub)",
-        "Boss fight (maps 3, 9, 12, 15: Victory, Defeat with Fight again or Hub, Continue resumes it)",
+        "Boss fights on maps 9, 12 and 15 (bosses not made yet)",
         "Story card between World map and Battle (maps 7 and later)",
         "Map 6 Victory -> World map with map 7 highlighted",
         "Abandon on maps 7 and later -> World map",

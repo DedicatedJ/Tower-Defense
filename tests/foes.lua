@@ -524,7 +524,7 @@ return function(T)
             g.hero:moveTo(r1:pointAt(math.max(0, r1:length() - 320)))
           end
           local guard = 0
-          while not g.isGameOver and guard < 60 * 60 * 40 do
+          while not g.isGameOver and not g.bossPending and guard < 60 * 60 * 40 do
             if not g.waveInProgress then build(); g:startNextWave() end
             if guard % 60 == 0 then
               build()
@@ -554,12 +554,25 @@ return function(T)
           table.sort(kl)
           print("TOWERS " .. lv.id .. " " .. table.concat(kl, " "))
           print(string.format("PLAY %-8s %-18s %-7s wave %2d/%2d lives %2d towers %2d raised %3d scorched %3d",
-            fac, lv.id, g.victory and "WIN" or (g.isGameOver and "LOSS" or "TIMEOUT"), g.wave, g.maxWaves, g.lives, #g.towers,
+            fac, lv.id, (g.victory or g.bossPending) and "WIN" or (g.isGameOver and "LOSS" or "TIMEOUT"), g.wave, g.maxWaves, g.lives, #g.towers,
             g.stats.raised or 0, g.stats.scorched or 0))
           print(string.format("TIME %-18s played %s, with auto-call waits %s  air %2.0f%% of foe health-seconds, flyers leaked %d",
             lv.id, mmss(secs), mmss(waited), airAll * 100, flyLeaks))
           totals[#totals + 1] = { id = lv.id, secs = secs, waited = waited }
-          check(g.victory, "bot wins " .. fac .. " " .. lv.id)
+          check(g.victory or g.bossPending, "bot wins " .. fac .. " " .. lv.id)
+          -- A boss map: the fight from what this battle carries over
+          if g.bossPending then
+            local c = g.bossPending.carry
+            local BossFight = require 'systems.boss_fight'
+            local f = BossFight.new({ boss = c.boss, hero = c.hero, level = c.level, lives = c.lives, towers = c.towers,
+              faction = c.faction, supplies = {}, seed = 1 })
+            local r = require('tests.boss_policy').play(f)
+            print(string.format("BOSS %-18s %s in %d rounds: level %d, lives %d, towers %d, volley %d a turn, health left %d/%d",
+              lv.id, tostring(r), f.round - 1, c.level, c.lives, #c.towers, math.floor(f:volley() + 0.5), f.champ.hp, f.champ.maxHp))
+            check(r == "win", "bot beats the boss after " .. lv.id)
+            g.bossPending = nil
+            Gamestate.switch(g)
+          end
           if g.hero then print(string.format("HERO %-18s falls %d level %d xp %d kills %d", lv.id, g.hero.falls or 0, g.hero.level or 1, g.hero.xpGained or 0, g.hero.kills or 0)) end
          end
         end

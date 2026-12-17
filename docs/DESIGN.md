@@ -320,6 +320,38 @@ Support needs two new pieces: a **champion heal effect** (nothing heals a unit t
 
 Lesson: kill the adds, Guard the Quake.
 
+**Built (2026-12-17).** Rules in `systems/boss_fight.lua`, numbers in `data/bosses.lua`, screen in
+`states/boss_fight.lua`, checks in `tests/boss.lua` and the flow suite. Celestial Citadel now has 13 waves: the fight
+takes the place of the 14th.
+
+- **Owner calls (2026-12-17):** Repair Kit gives 50 shield (5 lives x 10). Freeze Potion makes the boss lose its next
+  turn, under the stun rule. Extra turns come from a strike-speed meter: each round it fills by 0.2 x (strikes per
+  second - 0.75) and a full meter is an extra turn (Zephyr about every 4th round, Galahad about every 10th); a slowed
+  boss fills it faster. A boss win pays 100 crowns and 150 champion experience on top of the map's victory payout;
+  the stars come from the tower defense result.
+- **First-draft rules, to confirm:**
+  - Normal hit: 12% of the fighting champion's health at level 5, per champion (at 15%, Lady Celestia with an average
+    carry-over won 0 of 20 test fights). The big move is 2.5x that.
+  - Stun and freeze: the boss and its adds skip their next turn; after a skip the boss shrugs off stuns for 2 turns.
+  - A warned Grave Quake comes on the boss's next turn whatever its cycle or phase; a stun only puts it off.
+  - Phase 2 keeps Raise Dead (cap 4 Zombies); phase 3 raises none, so Reassemble feeds on the Zombies left standing.
+  - Zombie adds: 50 health, each hits for 2% of the champion's level 5 health.
+  - Mend heals 8% of the champion's health per life it would restore in battle.
+  - Rally and empower: times the champion's hits and the volley, this round and the next.
+  - Faction volley: Radiant, the champion's hits deal 15% more while any tower stands; Shadow, the volley also fills
+    the speed meter by 0.1 a round (the "slows the boss" flavor); Twilight, the volley also hits each add for a quarter
+    of its damage.
+  - Damage rolls 90% to 110%.
+  - Supplies used in the fight are spent as they are used, also when the fight is lost or abandoned.
+- **Tuning results** (20 seeds each, a plain policy player, `tests/boss.lua`): average carry-over is 15 lives and 20
+  towers at 18 damage per second, rank 1.5; strong is 20 lives and 35 towers at 20, rank 2.5; weak is 4 lives and 6
+  towers at 15, rank 1.
+
+  | Champion | Level 5, average | Level 1, strong | Level 10, weak |
+  |---|---|---|---|
+  | Sir Galahad | 20 wins, 10.9 rounds | 20 wins, 7.8 rounds | 20 wins, 11.7 rounds |
+  | Lady Celestia | 18 wins, 13.6 rounds | 20 wins, 8.0 rounds | 20 wins, 15.1 rounds |
+
 ### Warlord Grimtusk (Shadow map 3, the Iron Warband)
 
 **Decided (owner, 2026-12-16).**

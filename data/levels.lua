@@ -110,7 +110,7 @@ local LIST = {
     {
         id = "celestial_citadel", faction = "radiant", name = "Celestial Citadel",
         description = "The road spirals inward to a keep at the heart of the field.",
-        difficulty = 3, waves = 14, startGold = 240, hpScale = 1.3,
+        difficulty = 3, waves = 13, startGold = 240, hpScale = 1.3,
         grade = "golden", seed = 37,
         paths = {
             { {-1,2.5}, {28.67,2.5}, {28.67,14.5}, {3.33,14.5}, {3.33,6}, {23.33,6}, {23.33,11}, {10,11}, {10,8.5}, {16.67,8.5} },

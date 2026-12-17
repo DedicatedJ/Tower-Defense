@@ -85,6 +85,9 @@ function BattleSave.snapshot(g)
         foesSeen = pack(g.foesSeen or {}),
         towers = {},
         enemies = {},
+        -- The last wave fell and the boss fight is pending: { carry, fight }
+        -- (carry: what the fight starts from; fight: a fight in progress)
+        boss = g.bossPending,
     }
     for _, t in ipairs(g.towers or {}) do
         snap.towers[#snap.towers + 1] = {
@@ -228,6 +231,7 @@ function BattleSave.restore(g, snap)
             h.health = math.max(1, math.min(h.maxHealth or c.health, c.health))
         end
     end
+    g.bossPending = type(snap.boss) == "table" and type(snap.boss.carry) == "table" and snap.boss or nil
     g.resumedFrom = snap
 end
 
@@ -268,6 +272,10 @@ function BattleSave.describe(snap)
     if not snap then return nil end
     local where = snap.levelName or snap.levelId
     local wave = snap.wave or 0
+    if type(snap.boss) == "table" then
+        local boss = snap.boss.carry and require('data.bosses').byId[snap.boss.carry.boss]
+        return where .. " · " .. (boss and boss.name or "boss") .. (snap.boss.fight and " fight" or " ahead")
+    end
     if wave <= 0 then return where .. " · before wave 1" end
     return where .. " · wave " .. wave .. " of " .. (snap.maxWaves or "?")
         .. (snap.waveInProgress and "" or " cleared")
@@ -280,6 +288,10 @@ function BattleSave.resume(slot)
     local Selection = require 'utils.selection'
     local g = require('states.game').new()
     g:setup(Selection.resolveFaction(snap.faction), snap.hero, snap.levelId, nil, { resume = snap })
+    -- The boss fight was pending: back into it
+    if g.bossPending then
+        return require('states.boss_fight').new(g, g.bossPending.carry, g.bossPending.fight)
+    end
     return g
 end
 

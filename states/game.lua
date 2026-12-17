@@ -180,8 +180,10 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts
     local BattleSave = require 'systems.battle_save'
     if opts.resume then
         BattleSave.restore(self, opts.resume)
-        local n = self:showError("Battle resumed: " .. BattleSave.describe(opts.resume), "info")
-        n.timer = 4
+        if not self.bossPending then
+            local n = self:showError("Battle resumed: " .. BattleSave.describe(opts.resume), "info")
+            n.timer = 4
+        end
         return
     end
     -- A new battle replaces any saved one
@@ -2644,6 +2646,12 @@ function GameState:waveCleared()
         self:handleHeroEvents()
     end
     if self.wave >= self.maxWaves then
+        -- A boss map: the fight comes before the victory (docs/DESIGN.md section 6)
+        local boss = require('data.bosses').forLevel(self.levelId)
+        if boss then
+            self:startBoss(boss)
+            return
+        end
         self:gameOver(true)
         return
     end
@@ -3769,7 +3777,37 @@ function GameState:nextLevel()
     return self.levelId and Levels.nextAfter(self.levelId) or nil
 end
 
-function GameState:gameOver(victory)
+-- What the boss fight carries over from this battle (systems/boss_fight.lua)
+function GameState:bossCarry(boss)
+    local BossFight = require 'systems.boss_fight'
+    local towers = {}
+    for _, t in ipairs(self.towers or {}) do
+        towers[#towers + 1] = { dps = BossFight.towerDps(t), rank = t.level or 1 }
+    end
+    local faction = self.selectedFaction
+    return {
+        boss = boss.id,
+        hero = self.heroData and self.heroData.id,
+        level = self.hero and self.hero.level or 1,
+        lives = math.max(0, self.lives),
+        towers = towers,
+        faction = type(faction) == "table" and faction.id or faction,
+        seed = os.time() % 2147483646,
+    }
+end
+
+-- The last wave fell on a boss map: save the battle with the fight pending
+-- (Continue resumes the fight) and switch to it
+function GameState:startBoss(boss)
+    self.hold = nil
+    self.banner = nil
+    self.autoCallTimer = nil
+    self.bossPending = { carry = self:bossCarry(boss) }
+    require('systems.battle_save').write(self)
+    Gamestate.switch(require('states.boss_fight').new(self, self.bossPending.carry))
+end
+
+function GameState:gameOver(victory, boss)
     if self.isGameOver then return end
     self.isGameOver = true
     if self.guide then self.guide:finish(true) end
@@ -3804,6 +3842,8 @@ function GameState:gameOver(victory)
     if not ok then print("recordLevelResult failed: " .. tostring(result)) end
     self.result = ok and result or nil
     if victory then self:noteDeed("victory") end
+    -- A boss win: the boss's experience on top of the victory's
+    if victory and boss and boss.reward and self.hero then self.hero:gainXp(boss.reward.xp or 0) end
     self:bankHeroXp(victory)
     -- Crowns for the campaign treasury (only when the result was saved)
     if self.result then
@@ -3814,6 +3854,12 @@ function GameState:gameOver(victory)
         if okPay and deeds > 0 then
             pay.total = pay.total + deeds
             pay.lines[#pay.lines + 1] = { deeds, (self.stats.deedCount or 0) == 1 and "a deed" or "deeds" }
+        end
+        -- A boss win pays its own crowns on top
+        local bossCrowns = victory and boss and boss.reward and boss.reward.crowns or 0
+        if okPay and bossCrowns > 0 and Treasury.grant(bossCrowns) ~= false then
+            pay.total = pay.total + bossCrowns
+            pay.lines[#pay.lines + 1] = { bossCrowns, boss.name }
         end
     end
     if not self.result then

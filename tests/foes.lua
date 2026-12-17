@@ -566,11 +566,17 @@ return function(T)
           if g.bossPending then
             local c = g.bossPending.carry
             local BossFight = require 'systems.boss_fight'
-            local f = BossFight.new({ boss = c.boss, hero = c.hero, level = c.level, lives = c.lives, towers = c.towers,
+            -- the party, as the fight screen builds it: the carried partner
+            -- (its level and points from the profile) and the first tower
+            local f = BossFight.new({ boss = c.boss, hero = c.hero, level = c.level, spent = c.spent, lives = c.lives,
+              towers = c.towers, towerPick = #c.towers > 0 and 1 or nil,
+              partner = c.partner and require('systems.party').spec(c.partner) or nil,
               faction = c.faction, supplies = {}, seed = 1 })
-            local r = require('tests.boss_policy').play(f)
-            print(string.format("BOSS %-18s %s in %d rounds: level %d, lives %d, towers %d, volley %d a turn, health left %d/%d",
-              lv.id, tostring(r), f.round - 1, c.level, c.lives, #c.towers, math.floor(f:volley() + 0.5), f.champ.hp, f.champ.maxHp))
+            local r = require('tests.boss_policy').play(f, 400)
+            local p2 = f.party[2]
+            print(string.format("BOSS %-18s %s in %d rounds: level %d with %s, lives %d, towers %d, volley %d, health left %d/%d",
+              lv.id, tostring(r), f.round - 1, c.level, p2 and (p2.name .. " level " .. (p2.level or 1)) or "no partner",
+              c.lives, #c.towers, math.floor(f:volley() + 0.5), f.champ.hp, f.champ.maxHp))
             check(r == "win", "bot beats the boss after " .. lv.id)
             g.bossPending = nil
             Gamestate.switch(g)

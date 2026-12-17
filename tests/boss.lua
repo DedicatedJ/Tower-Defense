@@ -163,10 +163,14 @@ return function(T)
         local _, refused = sv:act({ kind = "limit" })
         check(refused == false, "the Volley waits for a full gauge")
         sv.gauge, plain.gauge = 1, 1
+        -- room for the whole Volley to land
+        sv.boss.hp, sv.boss.maxHp, plain.boss.hp, plain.boss.maxHp = 5000, 5000, 5000, 5000
         sv.boss.force, plain.boss.force = "axe", "axe"
         local h1, h2, b1 = sv.champ.hp, plain.champ.hp, sv.boss.hp
         sv:act({ kind = "limit" }); plain:act({ kind = "attack", target = 0 })
-        check(sv.gauge < 0.5 and b1 - sv.boss.hp >= sv:volley() * 0.4, "the Volley fires every tower and empties the gauge")
+        -- emptied, then refilled only by this round and the hit taken
+        check(sv.gauge < plain.gauge and sv.gauge < 1 and b1 - sv.boss.hp >= sv:volley() * 0.4,
+            "the Volley fires every tower and empties the gauge: " .. string.format("%.2f", sv.gauge))
         local l1, l2 = h1 - sv.champ.hp, h2 - plain.champ.hp
         check(l1 < l2 and l1 >= l2 * 0.6, "Malachi fires first, so Grimtusk's Axe Blow lands weakened: " .. l1 .. " vs " .. l2)
 
@@ -204,10 +208,11 @@ return function(T)
         g2:act({ kind = "guard" })
         check(g2.boss.phase == 2 and not g2:wallUp(), "under half health he goes berserk without the wall")
         check(g2:aliveAdds() == 1 and g2.adds[1].id == "shaman", "the Orc Shaman answers")
-        g2.boss.hp = 1000
+        local low = math.floor(g2.boss.maxHp * 0.3)
+        g2.boss.hp = low
         g2.adds[1].hp = 9999 -- keep the Shaman standing
         g2:act({ kind = "guard" })
-        check(g2.boss.hp == 1000 + math.floor(0.03 * g2.boss.maxHp + 0.5), "the Shaman mends him 3% a turn: " .. g2.boss.hp)
+        check(g2.boss.hp == low + math.floor(0.03 * g2.boss.maxHp + 0.5), "the Shaman mends him 3% a turn: " .. g2.boss.hp)
 
         local wc = grim(4)
         wc.boss.force = "warcry"
@@ -342,47 +347,60 @@ return function(T)
         check(o.round == 5, "and plays on")
     end
 
-    -- 2. Tuning scenarios (20 seeds each; the numbers in docs/DESIGN.md).
-    -- One health per boss (owner, 2026-12-17): the damage champions must
-    -- win with an average battle behind them; the support champions
-    -- (Morgana, Lyra) need a strong battle behind them
+    -- 2. Party balance (owner, 2026-12-17; 20 seeds each, numbers in
+    -- docs/DESIGN.md). Every champion leads its default partner and one
+    -- tower at level 1 with no points, an average battle behind them
+    -- (15 lives, 20 towers of 18 dps at rank 1.5 from the real armory).
+    -- Targets: 6 to 8 rounds for each faction, the factions close, and no
+    -- default party beats more than twice the boss's health.
     local function scenarios()
-        local S = {
-            avg = { "mid level, average battle", 5, 15, 20, 18, 1.5 },
-            strong1 = { "level 1, strong battle", 1, 20, 35, 20, 2.5 },
-            weak10 = { "level 10, weak battle", 10, 4, 6, 15, 1 },
-            strong10 = { "level 10, strong battle", 10, 20, 35, 20, 2.5 },
-        }
-        -- boss, faction, champion, { scenario, wins needed of 20 }
-        local plan = {
-            { "bone_colossus", "radiant", "galahad", { { "avg", 16 }, { "strong1", 18 }, { "weak10", 16 } } },
-            { "bone_colossus", "radiant", "celestia", { { "avg", 16 }, { "strong1", 18 }, { "weak10", 16 } } },
-            { "grimtusk", "shadow", "malachi", { { "avg", 18 }, { "strong1", 18 }, { "weak10", 16 } } },
-            { "grimtusk", "shadow", "morgana", { { "strong1", 18 }, { "strong10", 18 } } },
-            { "elder_dragon", "twilight", "zephyr", { { "avg", 18 }, { "strong1", 18 }, { "weak10", 16 } } },
-            { "elder_dragon", "twilight", "lyra", { { "strong1", 16 }, { "strong10", 18 } } },
-        }
+        local Party = require 'systems.party'
+        local Heroes = require 'data.heroes'
         for _, id in ipairs({ "radiant", "shadow", "twilight" }) do
             print("ARMORY " .. id .. ": " .. table.concat(armoryKinds(id), ", "))
         end
-        for _, p in ipairs(plan) do
-            for _, need in ipairs(p[4]) do
-                local sc = S[need[1]]
-                local wins, rounds = 0, 0
-                for seed = 1, 20 do
-                    local f = fight(p[3], { boss = p[1], faction = p[2], level = sc[2], lives = sc[3],
-                        towers = towers(sc[4], sc[5], sc[6], p[2]), seed = seed })
-                    if Policy.play(f, 300) == "win" then wins = wins + 1 end
-                    rounds = rounds + f.round - 1
-                end
-                local avg = rounds / 20
-                print(string.format("BOSS %-13s %-9s %-24s wins %2d/20  rounds %.1f", p[1], p[3], sc[1], wins, avg))
-                check(wins >= need[2], p[1] .. " " .. p[3] .. " " .. sc[1] .. ": wins " .. wins .. " of 20 (needs " .. need[2] .. ")")
-                check(avg >= 2 and avg <= 20, p[1] .. " " .. p[3] .. " " .. sc[1] .. ": about " .. string.format("%.1f", avg) .. " rounds")
-            end
+        local home = {}
+        for _, b in ipairs(Bosses.list) do home[b.faction] = b.id end
+        local function partyFight(lead, seed, scale)
+            local h = Heroes.get(lead)
+            local f = BossFight.new({ boss = home[h.faction], hero = lead, level = 1, spent = {},
+                partner = { hero = Party.default(lead), level = 1, spent = {} },
+                towers = towers(20, 18, 1.5, h.faction), towerPick = 1, lives = 15, faction = h.faction,
+                supplies = { repair_kit = 1, freeze_potion = 0 }, seed = seed })
+            local hp = math.floor(f.boss.maxHp * (scale or 1) + 0.5)
+            f.boss.hp, f.boss.maxHp = hp, hp
+            return f
         end
+        local byFaction = {}
+        for _, h in ipairs(Heroes.list) do
+            local wins, rounds, twice = 0, 0, 0
+            for seed = 1, 20 do
+                local f = partyFight(h.id, seed)
+                if Policy.play(f, 400) == "win" then wins = wins + 1; rounds = rounds + f.round - 1 end
+                if Policy.play(partyFight(h.id, seed, 2), 400) == "win" then twice = twice + 1 end
+            end
+            local avg = wins > 0 and rounds / wins or 0
+            print(string.format("PARTY %-13s %-9s + %-9s wins %2d/20  rounds %.1f  at twice the health %2d/20",
+                home[h.faction], h.id, Party.default(h.id), wins, avg, twice))
+            check(wins >= 13, h.id .. " and " .. Party.default(h.id) .. ": wins " .. wins .. " of 20 (needs 13)")
+            check(avg >= 5 and avg <= 10, h.id .. " and " .. Party.default(h.id) .. ": " .. string.format("%.1f", avg)
+                .. " rounds (5 to 10)")
+            check(twice < 10, h.id .. " and " .. Party.default(h.id) .. " beat twice the boss's health in "
+                .. twice .. " of 20 (at most 9)")
+            local fa = byFaction[h.faction] or { n = 0, rounds = 0, wins = 0 }
+            fa.n, fa.rounds, fa.wins = fa.n + 1, fa.rounds + avg, fa.wins + wins
+            byFaction[h.faction] = fa
+        end
+        local lo, hi = math.huge, 0
+        for id, fa in pairs(byFaction) do
+            local r = fa.rounds / fa.n
+            print(string.format("FACTION %-9s rounds %.1f  wins %.1f/20", id, r, fa.wins / fa.n))
+            check(r >= 6 and r <= 8, id .. ": " .. string.format("%.1f", r) .. " rounds on average (6 to 8)")
+            lo, hi = math.min(lo, r), math.max(hi, r)
+        end
+        check(hi - lo <= 2, "the factions' fights last about as long: " .. string.format("%.1f to %.1f rounds", lo, hi))
         -- the same seed plays the same fight
-        local a, b = fight("celestia", { seed = 9 }), fight("celestia", { seed = 9 })
+        local a, b = partyFight("celestia", 9), partyFight("celestia", 9)
         Policy.play(a); Policy.play(b)
         check(a.result == b.result and a.round == b.round and a.champ.hp == b.champ.hp, "a seed repeats its fight")
     end

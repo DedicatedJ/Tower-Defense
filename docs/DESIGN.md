@@ -265,20 +265,21 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
     140, count 6; *new*: self damage cut).
   - E **Open Graves** (45 s): 60 damage to foes near him; each foe it fells rises as a thrall for 8 s (nova radius
     130; *new*: thralls from the fallen, at most 4).
-  - Boss fight **(mine)**: thralls are a count on the party; each one takes one single-target boss hit in place of a
-    member, then falls. Raise Thralls: 2 thralls. **Bone Wall**: the boss loses its next turn under the stun rule, every
-    add loses its next turn, and Ossian takes 30% less damage for 1 round. **Open Graves**: 60 to the boss and to every
-    add; each add it fells becomes a thrall (at most 4 thralls at once).
+  - Boss fight (**approved by the owner 2026-12-17**, Raise Thralls changed): thralls are a count on the party; each
+    one blocks half of one single-target boss hit, then falls. Raise Thralls: 1 thrall (battle thralls stay as they
+    are). **Bone Wall**: the boss loses its next turn under the stun rule, every add loses its next turn, and Ossian
+    takes 30% less damage this round and the next. **Open Graves**: 60 to the boss and to every add; each add it fells
+    becomes a thrall that also blocks half (at most 4 thralls at once).
   - Lines: question "Do the dead owe us their rest, or do we owe them ours?"; battle "Up. All of you. One more
     night."; victory "Lie down. You've earned it."; defeat "Even the dead tire."
   - **Built 2026-12-17, no art (token and faction sigil).** Choices that are mine: thralls stand at his feet
     (raised) or where the foe fell (Open Graves); foes a thrall holds do not strike back; a thrall strikes the foe it
     holds, else one in contact, physical through his stats; Open Graves thralls also strike 8 a second and hold 1;
     the battle has no cap on thralls standing at once (Open Graves raises at most 4 a cast). Boss fight: thralls take
-    only the boss's single-target hits, not the adds'; Bone Wall's damage cut lasts the round it is cast, so with the
-    boss stunned it only cuts the adds' hits (a question for the owner); a stunned boss's adds lose that same turn,
-    not one more; Auto values Raise Thralls at one boss hit per thrall that fits, the cut at 0.6 of a hit, Bone Wall's
-    stun at one hit.
+    only the boss's single-target hits, not the adds'; a stunned boss's adds lose that same turn, not one more; Auto
+    values a thrall at half a boss hit, the cut at 0.6 of a hit, Bone Wall's stun at one hit. Measured before the
+    change (level 1, average battle, Ossian as partner, 100 seeds): Malachi 776%, Vesper 558%, Morgana 451% of boss
+    health (the owner measured 711, 515, 443); after it, 179, 180, 129 (the owner: 195, 209, 141).
 
   **Seraphiel, the Winged Lancer** (Radiant, Melee DPS, AGI, physical strike; **approved by the owner 2026-12-17**). "A lancer of the
   dawn host who falls on the enemy from above." Health 340, holds none. Strike 20, reach 70, every 0.6 s.
@@ -294,19 +295,24 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
     names no kind). Boss fight: Sunfall's 60 reaches every other foe (the boss when it strikes an add); the reveal does
     nothing there.
 
-  **Rowan, the Wildwarden** (Twilight, Ranged DPS, AGI, physical strike). "A ranger of the borderwood who reads the
-  ground and sets it against the enemy." Health 300, holds none. Strike 13, reach 190, every 0.6 s.
-  - **Owner, 2026-12-17:** his strike (22 a second) is far below Zephyr's (36), and Zephyr is the Tank. **Proposed fix
-    (mine):** Rowan strikes 20 every 0.6 s (33 a second, level with Seraphiel's 33); Zephyr strikes 15 every 0.5 s
-    (30 a second, level with Galahad's 30). Tanks then sit at 30, damage champions at 33, Bards and Healers 12 to 20.
+  **Rowan, the Wildwarden** (Twilight, Ranged DPS, AGI, physical strike; **approved by the owner 2026-12-17, built
+  without art**). "A ranger of the borderwood who reads the ground and sets it against the enemy." Health 300, holds
+  none. Strike 20, reach 190, every 0.6 s.
+  - **Owner, 2026-12-17 (approved):** Rowan strikes 20 every 0.6 s (33 a second, level with Seraphiel); Zephyr strikes
+    15 every 0.5 s (30 a second, level with Galahad). Tanks sit at 30, damage champions at 33, Bards and Healers 12
+    to 20.
   - Passive **Tracker** *new*: stealthed foes that cross one of his snares stay revealed for 4 s.
   - Q **Snare** (16 s) *new*: sets a snare on the road; the first 3 foes to cross it are bound 2 s and take 30.
   - W **Hunter's Mark** (22 s): the toughest foe in reach takes 40% more damage for 8 s (hex on one foe; *new*:
     single target).
   - E **Wild Hunt** (45 s): his strikes hit 50% harder and twice as fast for 8 s (empower). Twilight's way to see
     stealth is the snare.
-  - Boss fight **(mine)**: **Snare**: 30 to the boss and to up to 2 adds; those adds lose their next turn; the boss is
-    too big to bind and is 30% slower for 1 round instead.
+  - Boss fight (**approved by the owner 2026-12-17**): **Snare**: 30 to the boss and to up to 2 adds; those adds lose
+    their next turn; the boss is too big to bind and is 30% slower for 1 round instead.
+  - **Built 2026-12-17.** Choices that are mine: the snare lies at his feet, catches ground foes within 24 of it
+    (flyers pass over), lasts 20 s, and deals magic damage (the default for abilities); Hunter's Mark reaches 260 (as
+    Judgment and Sunfall). Boss fight: the boss's 30% slow covers the next round (a slow that ends with this round
+    would never change the order); Hunter's Mark is a hex on the boss, one round like the other hexes.
   - Lines: question "Who keeps the wild when the wardens are gone?"; battle "Quiet now. Let them come."; victory
     "Tracks end here."; defeat "Back to the trees. We go again." Rowan's story is still open (section 9).
 - **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four
@@ -336,7 +342,10 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
 ## 6. Boss fights
 
 **Decided.** On boss maps, once the last wave is cleared, the battle turns into a turn-based fight in the style of a
-90s console RPG, in a new `states/boss_fight.lua`. Boss maps: 3 (each faction's mini boss), 9, 12 and 15.
+90s console RPG, in a new `states/boss_fight.lua`. **Layout (owner, 2026-12-17, approved on the Bone Colossus, then
+Grimtusk and the Elder Dragon):** the boss on the left facing right, the party on the right, blue windows below for
+the foes, the commands and the party, each round played back beat by beat (`states/boss_fight_jrpg.lua`; a boss uses
+it with `style = "jrpg"`). Boss maps: 3 (each faction's mini boss), 9, 12 and 15.
 
 - **Menu:** Attack, Q, W, E, Item (Satchel supplies), Guard (halves the next hit). Keyboard, gamepad and touch through
   the existing focus navigation; text size applies.
@@ -382,7 +391,7 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
     faction earns `HeroLevel.FACTION_SHARE`, 25% of the lead's experience from it (boss experience included), into
     its own levels. Points: a champion on Auto (`Stats.isAuto`, the default **(mine)**) fights as a partner with a
     plain build for its level; how points are earned is an open question for the owner before the stat screen.
-- **Tower specials (approved by the owner 2026-12-17, except the two redrafts marked below).** A tower in the party gets a third command
+- **Tower specials (approved by the owner 2026-12-17, the two redrafts too; not built yet).** A tower in the party gets a third command
   beside Fire and Shield, from its battle special. "Fire" is 3x the tower's battle damage per second, cut by Armor or
   Ward by its kind. Cooldowns in rounds.
 
@@ -393,11 +402,11 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
   | Radiant | Holy Guardian | Sanctuary | the party takes 20% less damage this round and the next | 4 |
   | Radiant | Light Bringer | Smite | 2.5x Fire on the boss (its battle smite); reveals a hidden boss | 3 |
   | Shadow | Magic Tower | Arcane Lance | 2x Fire that ignores half the boss's Ward | 3 |
-  | Shadow | Frost Tower | Brittle Frost (redraft) | Fire on the boss, and it takes 15% more damage for 2 rounds | 4 |
+  | Shadow | Frost Tower | Brittle Frost (redraft, approved) | Fire on the boss, and it takes 15% more damage for 2 rounds | 4 |
   | Shadow | Soul Harvester | Soul Siphon | Fire on the boss; the most hurt member heals half of what lands | 3 |
   | Shadow | Void Walker | Void Rot | the boss burns for half a Fire each round for 3 rounds | 4 |
   | Twilight | Crossbow Tower | Rapid Bolts | 3 hits of 0.8x Fire, adds first | 3 |
-  | Twilight | Bombard Tower | Heavy Shell (redraft) | 1.5x Fire on the boss; half a Fire also splashes on every add | 3 |
+  | Twilight | Bombard Tower | Heavy Shell (redraft, approved) | 1.5x Fire on the boss; half a Fire also splashes on every add | 3 |
   | Twilight | Balance Keeper | Even the Scales | 3x Fire while the boss is above 70% health, else 1.5x | 3 |
   | Twilight | Harmony Weaver | Resonance | the party's hits deal 15% more this round and the next | 4 |
 - **Effects** reuse `data/heroes.lua`: nova, strike and smite deal damage (strike also hits adds); stun skips the
@@ -542,6 +551,40 @@ win on an average battle.
 | Warlord Grimtusk | Morgana | 0 wins | 20 wins, 13.0 | | 20 wins, 12.0 |
 | Elder Dragon | Zephyr | 20 wins, 10.3 rounds | 20 wins, 4.2 | 20 wins, 15.0 | |
 | Elder Dragon | Lyra | 0 wins | 18 wins, 9.9 | | 20 wins, 9.0 |
+
+These solo tables are history: the fight is a party now.
+
+**Party balance (2026-12-17, the owner's targets: level 1, zero points, 6 to 8 rounds, the factions close, no default
+party beats more than twice the boss's health).** Each champion leads its default partner and one tower (the first in
+the party, the other 19 fill the gauge), an average battle behind them (15 lives, 20 towers of 18 dps at rank 1.5,
+the real armory). Power is the boss health the party beats in half of 100 fights; rounds are the average of the wins
+at the boss's own health. Raised Twilight through the Elder Dragon's numbers (owner), not Zephyr's.
+
+| Boss | Health | Normal hit | Add hit | Was |
+|---|---|---|---|---|
+| Bone Colossus | 1650 | 18% | Zombie 3% | 3000, 12%, 2% |
+| Warlord Grimtusk | 950 | 33% | Orc Shaman 5.5% | 2600, 12%, 2% |
+| Elder Dragon | 1200 | 15% | Wisp 1.5% | 3000, 12%, 1.2% |
+
+| Faction | Lead + partner | Power | Rounds |
+|---|---|---|---|
+| Radiant | Galahad + Celestia | 163% | 5.7 |
+| Radiant | Celestia + Galahad | 169% | 7.4 |
+| Radiant | Seraphiel + Galahad | 169% | 6.1 |
+| Shadow | Malachi + Ossian | 188% | 6.7 |
+| Shadow | Morgana + Ossian | 148% | 9.1 |
+| Shadow | Vesper + Ossian | 165% | 8.2 |
+| Shadow | Ossian + Vesper | 177% | 7.5 |
+| Twilight | Zephyr + Lyra | 185% | 6.4 |
+| Twilight | Lyra + Zephyr | 178% | 6.6 |
+| Twilight | Rowan + Zephyr | 141% | 8.6 |
+
+Faction averages: Radiant 167% over 6.4 rounds, Shadow 170% over 7.9, Twilight 168% over 7.2. The Dragon at a 16%
+hit dropped Twilight to 148%, so it stays at 15% though Zephyr then beats twice the health in 9 of 20. `tests/boss.lua`
+replays this on 20 seeds and fails if a party wins fewer than 13, averages outside 5 to 10 rounds, beats twice the
+boss's health in 10 or more, or a faction's average leaves 6 to 8 rounds. **Open (mine):** Shadow sits on the edges:
+Malachi beats twice the health in 9 of 20 and Morgana averages 9.7 rounds; the spread is in their kits, which no
+boss number closes.
 
 ### Veil Matron (map 9, the Unbound, Frostmarch)
 

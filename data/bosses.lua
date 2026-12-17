@@ -63,9 +63,11 @@ Bosses.list = {
         level = "celestial_citadel",
         faction = "radiant",
         image = "sprites/bosses/bone_colossus.png",
-        style = "jrpg",   -- the console RPG layout (owner, 2026-12-17: this boss first)
-        health = 3000,
-        hitShare = 0.12,
+        style = "jrpg",   -- the console RPG layout (owner, 2026-12-17)
+        -- party balance (2026-12-17): the default party at level 1 with no
+        -- points wins in 6 to 8 rounds of an average battle
+        health = 1650,
+        hitShare = 0.18,
         bigMult = 2.5,
         speed = 0.9,
         armor = 0.4, ward = 0.1,
@@ -87,7 +89,7 @@ Bosses.list = {
             warn = { name = "Bone Slam", kind = "warn", big = "quake" },
             quake = { name = "Grave Quake", kind = "big", target = "all" },   -- only after a warn
         },
-        adds = { zombie = { name = "Zombie", sprite = "sprites/enemies/zombie.png", health = 50, hitShare = 0.02 } },
+        adds = { zombie = { name = "Zombie", sprite = "sprites/enemies/zombie.png", health = 50, hitShare = 0.03 } },
     },
     {
         id = "grimtusk",
@@ -95,8 +97,9 @@ Bosses.list = {
         level = "necropolis",
         faction = "shadow",
         image = "sprites/bosses/grimtusk.png",
-        health = 2600,
-        hitShare = 0.12,
+        style = "jrpg",
+        health = 950,
+        hitShare = 0.33,
         bigMult = 2,
         speed = 1.35,
         armor = 0.35, ward = 0.1,
@@ -116,7 +119,7 @@ Bosses.list = {
             call = { name = "Call the Shaman", kind = "raise", add = "shaman", count = 1, cap = 1, alsoHit = true,
                      hit = "axe", verb = "answers" },
         },
-        adds = { shaman = { name = "Orc Shaman", sprite = "sprites/enemies/shaman.png", health = 80, hitShare = 0.02, dmg = "magic",
+        adds = { shaman = { name = "Orc Shaman", sprite = "sprites/enemies/shaman.png", health = 80, hitShare = 0.055, dmg = "magic",
                             heal = 0.03 } },
     },
     {
@@ -125,8 +128,10 @@ Bosses.list = {
         level = "nexus_of_balance",
         faction = "twilight",
         image = "sprites/bosses/elder_dragon.png",
-        health = 3000,
-        hitShare = 0.12,
+        style = "jrpg",
+        -- Twilight raised through the dragon's numbers (owner, 2026-12-17)
+        health = 1200,
+        hitShare = 0.15,
         bigMult = 2.5,
         speed = 1.6,
         armor = 0.1, ward = 0.4,
@@ -146,7 +151,7 @@ Bosses.list = {
             swarm = { name = "Wisp Swarm", kind = "raise", add = "wisp", count = 3, cap = 6, alsoHit = true,
                       hit = "claw", verb = "swarm in" },
         },
-        adds = { wisp = { name = "Wisp", sprite = "sprites/enemies/wisp.png", health = 30, hitShare = 0.012, dmg = "magic" } },
+        adds = { wisp = { name = "Wisp", sprite = "sprites/enemies/wisp.png", health = 30, hitShare = 0.015, dmg = "magic" } },
     },
 }
 

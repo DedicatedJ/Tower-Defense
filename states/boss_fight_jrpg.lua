@@ -179,7 +179,7 @@ end
 
 function BossFightState:jAddRect(i)
     local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
-    return { x = 470 + col * 74 - row * 30, y = 296 + row * 92, w = 64, h = 82 }
+    return { x = 530 + col * 74 - row * 30, y = 282 + row * 96, w = 64, h = 96 }
 end
 
 ------------------------------------------------------------------------
@@ -214,10 +214,11 @@ function BossFightState:jDrawBoss()
             if art.img then
                 local iw, ih = art.img:getWidth(), art.img:getHeight()
                 if art.size then iw, ih = art.size[1], art.size[2] end
-                local s = math.min(r.w / iw, r.h / ih)
+                -- by height: sheet frames are wider than the figures in them
+                local s = art.size and (r.h / ih) or math.min(r.w / iw, r.h / ih)
                 local w, h = iw * s, ih * s
                 love.graphics.setColor(0, 0, 0, 0.3)
-                love.graphics.ellipse("fill", r.x + r.w / 2, r.y + r.h - 3, w * 0.32, 6)
+                love.graphics.ellipse("fill", r.x + r.w / 2, r.y + r.h - 3, math.min(w, r.w) * 0.32, 6)
                 if (self.flash.adds[i] or 0) > 0 then love.graphics.setColor(1, 0.55, 0.5, 1)
                 else love.graphics.setColor(1, 1, 1, 1) end
                 if art.quad then

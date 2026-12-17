@@ -170,7 +170,7 @@ local function heroMember(spec)
     local maxHp = math.floor(hero.health * stats.health + 0.5)
     return {
         kind = "hero", heroId = hero.id, name = hero.name, level = level, spent = spent, stats = stats,
-        hp = maxHp, maxHp = maxHp, cooldowns = { 0, 0, 0 }, guard = false, buffs = {}, critAcc = 0, blockAcc = 0,
+        hp = maxHp, maxHp = maxHp, cooldowns = { 0, 0, 0 }, guard = false, buffs = {}, critAcc = 0.5, blockAcc = 0,
     }
 end
 
@@ -355,7 +355,8 @@ end
 function BossFight:kindMult(kind, i)
     local m = self.party[i or 1]
     if m.kind ~= "hero" then return 1 end
-    return Stats.dealt(m.stats, kind or "magic") * (1 + (m.stats.close or 0))
+    -- Melee and Ranged Mastery both count in a boss fight
+    return Stats.dealt(m.stats, kind or "magic") * (1 + (m.stats.close or 0)) * (1 + (m.stats.far or 0))
 end
 
 function BossFight:strikeKind(i)
@@ -508,7 +509,9 @@ function BossFight:hurt(index, amount, ev, source, kind, pen)
     return amount
 end
 
--- A member's hit: Crit on every 1/chance-th hit (the share is exact)
+-- A member's hit: Crit on every 1/chance-th hit (the share is exact). The
+-- count starts half full (owner, 2026-12-17), so a small chance can land
+-- in a short fight.
 function BossFight:champHit(index, amount, ev, source, kind, i)
     local m = self.party[i or 1]
     if m.kind == "hero" then

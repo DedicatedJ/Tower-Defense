@@ -34,6 +34,7 @@ Run.RUNS = {
     { "heroes:ossian", "heroes", "ossian" },
     { "heroes:rowan", "heroes", "rowan" },
     { "third", "third" },
+    { "stats", "stats" },
     { "foes", "foes" },
     { "economy", "economy" },
     { "tiers", "tiers" },

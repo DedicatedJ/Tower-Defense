@@ -564,7 +564,7 @@ at the boss's own health. Raised Twilight through the Elder Dragon's numbers (ow
 |---|---|---|---|---|
 | Bone Colossus | 1650 | 18% | Zombie 3% | 3000, 12%, 2% |
 | Warlord Grimtusk | 950 | 33% | Orc Shaman 5.5% | 2600, 12%, 2% |
-| Elder Dragon | 1200 | 15% | Wisp 1.5% | 3000, 12%, 1.2% |
+| Elder Dragon | 1225 | 15% | Wisp 1.5% | 3000, 12%, 1.2% |
 
 | Faction | Lead + partner | Power | Rounds |
 |---|---|---|---|
@@ -575,16 +575,13 @@ at the boss's own health. Raised Twilight through the Elder Dragon's numbers (ow
 | Shadow | Morgana + Ossian | 148% | 9.1 |
 | Shadow | Vesper + Ossian | 165% | 8.2 |
 | Shadow | Ossian + Vesper | 177% | 7.5 |
-| Twilight | Zephyr + Lyra | 185% | 6.4 |
-| Twilight | Lyra + Zephyr | 178% | 6.6 |
-| Twilight | Rowan + Zephyr | 141% | 8.6 |
+| Twilight | Zephyr + Lyra | 181% | 6.8 |
+| Twilight | Lyra + Zephyr | 175% | 6.8 |
+| Twilight | Rowan + Zephyr | 139% | 8.7 |
 
-Faction averages: Radiant 167% over 6.4 rounds, Shadow 170% over 7.9, Twilight 168% over 7.2. The Dragon at a 16%
-hit dropped Twilight to 148%, so it stays at 15% though Zephyr then beats twice the health in 9 of 20. `tests/boss.lua`
-replays this on 20 seeds and fails if a party wins fewer than 13, averages outside 5 to 10 rounds, beats twice the
-boss's health in 10 or more, or a faction's average leaves 6 to 8 rounds. **Open (mine):** Shadow sits on the edges:
-Malachi beats twice the health in 9 of 20 and Morgana averages 9.7 rounds; the spread is in their kits, which no
-boss number closes.
+Faction averages: Radiant 167% over 6.4 rounds, Shadow 170% over 7.9, Twilight 165% over 7.4. With the stat
+weights (Armor and Ward on a curve) Zephyr + Lyra beat twice the health in 11 of 20, so the Dragon went from 1200 to
+1225 health; Twilight rows are measured there.
 
 ### Veil Matron (map 9, the Unbound, Frostmarch)
 
@@ -730,16 +727,16 @@ strengths from level 1. The sheet shows where each value comes from ("Stamina 10
 | Stat | Kind | Effect per point (approved) |
 |---|---|---|
 | Strength (STR) | main | +1% damage (all kinds, as the main stat) |
-| Agility (AGI) | main | +1% damage (all kinds, as the main stat), +0.2% Crit chance |
+| Agility (AGI) | main | +1% damage (all kinds, as the main stat) |
 | Intellect (INT) | main | +1% damage (all kinds, as the main stat) and +1% healing |
-| Stamina (STA) | health | +2% max health |
+| Stamina (STA) | health | +1% max health |
 | Crit | secondary | +1% chance a hit deals 2x (owner, 2026-12-17) |
 | Haste | secondary | +1% strike speed and 1% shorter cooldowns |
 | Mastery | secondary | +1% of the class bonus below |
 | Versatility | secondary | +1% damage dealt, 0.5% less damage taken |
-| Armor | defense | physical hits taken lose a share (foes already have it) |
-| Ward | defense | magic hits taken lose a share (foes already have it) |
-| Penetration | secondary | ignores 1% of the target's Armor and Ward |
+| Armor | defense | physical hits taken lose points / (points + 80): 20 points cut 20% (foes have a share) |
+| Ward | defense | magic hits taken lose points / (points + 80) (foes have a share) |
+| Penetration | secondary | ignores 2% of the target's Armor and Ward |
 
 Mana and mana regen are left out **(mine)**: champions run on cooldowns, so Haste covers that role.
 
@@ -751,10 +748,10 @@ Ranged DPS on INT. No Support class.
 | Class | Main stat | Mastery bonus (approved 2026-12-17) | Strong | Weak | Champions |
 |---|---|---|---|---|---|
 | Tank | STR | Block: chance to take no damage from a hit; holds +1 foe at 25 points | high Armor, Stamina | low Ward, low damage | Galahad, Ossian (new), Zephyr |
-| Healer | INT | healing and mend +1% each | high Ward, big heals | low Armor, low Stamina, low damage | Celestia |
+| Healer | INT | healing and mend +2% each | high Ward, big heals | low Armor, low Stamina, low damage | Celestia |
 | Bard | INT | +1% to tower buffs (rally) and foe weakening (hex, slow), strength and length | buffs towers, weakens foes, Ward | small heals, low Armor | Lyra, Vesper (new) |
 | Melee DPS | STR or AGI by lore | +1% damage to foes within 100 of the champion | Crit, Haste | short range, takes hits | Seraphiel (new, AGI **(mine)**) |
-| Ranged DPS | AGI (archers, physical) or INT (casters, magic) | +1% range | range, Crit | low Armor, low Stamina | Malachi (INT), Morgana (INT), Rowan (new, AGI) |
+| Ranged DPS | AGI (archers, physical) or INT (casters, magic) | +1% damage to foes beyond 100 (always in a boss fight), +0.5% range | range, Crit | low Armor, low Stamina | Malachi (INT), Morgana (INT), Rowan (new, AGI) |
 
 ### Vesper, Shadow's Bard (approved by the owner, 2026-12-17)
 
@@ -827,9 +824,9 @@ shows the boss's Armor and Ward before the fight.
 - Foe cards (Bestiary and battle) show Armor and Ward as numbers, as now, plus the strike's type.
 - Boss fight: boss Armor and Ward chips; the volley line shows physical and magic parts.
 
-### Stat weights (draft, 2026-12-17, awaiting the owner's approval)
+### Stat weights (approved by the owner and built, 2026-12-17)
 
-Rule **(mine)**: one point gives about 1% of the one thing its stat drives (damage, healing, health, or damage
+Rule (approved): one point gives about 1% of the one thing its stat drives (damage, healing, health, or damage
 taken). How much a level adds is the next step (points per level), not this one. Level 1 stays as balanced: stats
 are counted relative to the class base, so only the Armor and Ward curve and Healer Mastery move level 1 at all
 (by about 1 point of cut, and healing 1.04 to 1.08).

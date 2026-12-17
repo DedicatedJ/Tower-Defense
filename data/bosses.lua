@@ -130,7 +130,7 @@ Bosses.list = {
         image = "sprites/bosses/elder_dragon.png",
         style = "jrpg",
         -- Twilight raised through the dragon's numbers (owner, 2026-12-17)
-        health = 1200,
+        health = 1225,   -- 1200 before the stat weights (owner, 2026-12-17)
         hitShare = 0.15,
         bigMult = 2.5,
         speed = 1.6,

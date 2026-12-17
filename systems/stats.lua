@@ -27,6 +27,7 @@ Stats.POINTS_PER_LEVEL = 5
 Stats.SECONDARY_CAP = 20       -- points one secondary can take
 Stats.CRIT_MULT = 2            -- owner, 2026-12-17
 Stats.DEFENSE_CAP = 0.6        -- Armor and Ward never cut more than this
+Stats.ARMOR_K = 80             -- cut = points / (points + 80): 20 points cut 20%
 Stats.HASTE_CAP = 0.5          -- cooldowns never shrink past half
 Stats.HOLD_AT = 25             -- Tank Mastery: holds one more foe at this
 
@@ -34,16 +35,16 @@ Stats.order = { "str", "agi", "int", "sta", "crit", "haste", "mastery", "vers", 
 
 Stats.info = {
     str = { name = "Strength", short = "STR", kind = "main", text = "+1% damage (main stat)" },
-    agi = { name = "Agility", short = "AGI", kind = "main", text = "+1% damage (main stat), +0.2% Crit chance" },
+    agi = { name = "Agility", short = "AGI", kind = "main", text = "+1% damage (main stat)" },
     int = { name = "Intellect", short = "INT", kind = "main", text = "+1% damage (main stat), +1% healing" },
-    sta = { name = "Stamina", short = "STA", kind = "health", text = "+2% max health" },
+    sta = { name = "Stamina", short = "STA", kind = "health", text = "+1% max health" },
     crit = { name = "Crit", short = "CRIT", kind = "secondary", text = "+1% chance a hit deals double" },
     haste = { name = "Haste", short = "HASTE", kind = "secondary", text = "+1% strike speed, 1% shorter cooldowns" },
     mastery = { name = "Mastery", short = "MAST", kind = "secondary", text = "+1% of the class bonus" },
     vers = { name = "Versatility", short = "VERS", kind = "secondary", text = "+1% damage dealt, 0.5% less taken" },
-    armor = { name = "Armor", short = "ARM", kind = "defense", text = "-1% physical damage taken" },
-    ward = { name = "Ward", short = "WARD", kind = "defense", text = "-1% magic damage taken" },
-    pen = { name = "Penetration", short = "PEN", kind = "secondary", text = "ignores 1% of Armor and Ward" },
+    armor = { name = "Armor", short = "ARM", kind = "defense", text = "cuts physical damage taken: 20 points cut 20%" },
+    ward = { name = "Ward", short = "WARD", kind = "defense", text = "cuts magic damage taken: 20 points cut 20%" },
+    pen = { name = "Penetration", short = "PEN", kind = "secondary", text = "ignores 2% of Armor and Ward" },
 }
 
 -- Classes (owner, 2026-12-17). base: the level 1 sheet, 20 points of
@@ -55,7 +56,7 @@ Stats.classes = {
         mastery = "Block: chance to take no damage from a hit; holds 1 more foe at 25 Mastery",
         base = { main = 5, sta = 10, crit = 0, haste = 0, mastery = 5, armor = 20, ward = 5 } },
     healer = { name = "Healer", main = "int",
-        mastery = "Healing and mending +1% each",
+        mastery = "Healing and mending +2% each",
         base = { main = 8, sta = 4, crit = 0, haste = 4, mastery = 4, armor = 5, ward = 20 } },
     bard = { name = "Bard", main = "int",
         mastery = "+1% to tower buffs and foe weakening: strength and length",
@@ -64,7 +65,7 @@ Stats.classes = {
         mastery = "+1% damage to foes within 100 of the champion",
         base = { main = 8, sta = 4, crit = 4, haste = 4, mastery = 0, armor = 10, ward = 5 } },
     ranged = { name = "Ranged DPS", main = "agi",
-        mastery = "+1% range",
+        mastery = "+1% damage to foes beyond 100 of the champion, +0.5% range",
         base = { main = 10, sta = 2, crit = 8, haste = 0, mastery = 0, armor = 5, ward = 10 } },
 }
 
@@ -135,14 +136,24 @@ function Stats.canAdd(hero, level, spent, stat)
     return nil
 end
 
--- Per point (owner, 2026-12-17)
+-- Per point. Stat weights (owner, 2026-12-17): one point gives about 1%
+-- of the one thing its stat drives.
 Stats.MAIN_PER = 0.01      -- damage
 Stats.INT_HEAL = 0.01      -- healing, Intellect
-Stats.STA_PER = 0.02       -- max health
+Stats.STA_PER = 0.01       -- max health
 Stats.CRIT_PER = 0.01      -- chance
-Stats.AGI_CRIT = 0.002     -- chance, Agility
+Stats.PEN_PER = 0.02       -- share of the target's Armor and Ward ignored
+Stats.HEALER_MASTERY = 2   -- Healer: healing and mending per Mastery point, in %
+Stats.RANGED_RANGE = 0.5   -- Ranged: range per Mastery point, in % (damage is 1%)
 
-local function critChance(sheet) return Stats.CRIT_PER * sheet.crit + Stats.AGI_CRIT * sheet.agi end
+local function critChance(sheet) return Stats.CRIT_PER * sheet.crit end
+
+-- Armor and Ward points to a cut: every point is the same +1.25% effective
+-- health against that kind, at any total
+function Stats.cut(points)
+    points = math.max(0, points or 0)
+    return math.min(Stats.DEFENSE_CAP, points / (points + Stats.ARMOR_K))
+end
 
 -- A sheet's effects. Damage, health, healing, strike speed and cooldowns
 -- are relative to the class base (see the header): 1 at a bare level 1
@@ -166,16 +177,17 @@ function Stats.effects(hero, spent)
     e.cooldown = math.max(Stats.HASTE_CAP, 1 - e.haste) / (1 - 0.01 * b.haste)
     e.mastery = 0.01 * s.mastery
     e.vers = 0.01 * s.vers
-    e.armor = math.min(Stats.DEFENSE_CAP, 0.01 * s.armor)
-    e.ward = math.min(Stats.DEFENSE_CAP, 0.01 * s.ward)
-    e.pen = math.min(1, 0.01 * s.pen)
+    e.armor = Stats.cut(s.armor)
+    e.ward = Stats.cut(s.ward)
+    e.pen = math.min(1, Stats.PEN_PER * s.pen)
     -- Class Mastery
     e.block = e.class == "tank" and e.mastery or 0
     e.extraHold = (e.class == "tank" and s.mastery >= Stats.HOLD_AT) and 1 or 0
-    if e.class == "healer" then e.heal = e.heal * (1 + e.mastery) end
+    if e.class == "healer" then e.heal = e.heal * (1 + Stats.HEALER_MASTERY * e.mastery) end
     e.support = e.class == "bard" and e.mastery or 0
     e.close = e.class == "melee" and e.mastery or 0
-    e.range = 1 + (e.class == "ranged" and e.mastery or 0)
+    e.far = e.class == "ranged" and e.mastery or 0
+    e.range = 1 + (e.class == "ranged" and Stats.RANGED_RANGE * e.mastery or 0)
     return e
 end
 

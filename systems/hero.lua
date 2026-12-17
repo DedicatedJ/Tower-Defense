@@ -629,6 +629,7 @@ function Hero:hit(e, amount, kind)
         self.crits = (self.crits or 0) + 1
     end
     if st.close > 0 and dist(self.x, self.y, e.x, e.y) <= 100 then amount = amount * (1 + st.close) end
+    if (st.far or 0) > 0 and dist(self.x, self.y, e.x, e.y) > 100 then amount = amount * (1 + st.far) end
     e:takeDamage(amount, kind, { hero = true, pen = st.pen, credit = 1 })
     if e.dead then
         self.kills = self.kills + 1

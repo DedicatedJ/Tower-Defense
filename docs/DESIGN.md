@@ -513,3 +513,110 @@ shown to the owner before any batch is painted. The art budget is in `docs/ROADM
 - **License:** none chosen yet; the README says so.
 - **Credits:** the names are still to come from the owner.
 - **Releases:** `tools/build/build.py` (desktop) and `tools/web/build.py` (browser). No hosted CI: `tools/check.sh` runs lint, tests and both builds, and `.githooks/pre-push` runs it before every push.
+
+## 11. Stats (proposal, not approved)
+
+Owner, 2026-12-17: real stats for the whole game, base stats by class, stats from points spent on each level, XP
+by damage share and killing blow, physical and magic damage mattering for every unit, and towers picked for a boss
+fight should matter. Nothing here is built. Every line marked **(mine)** is my choice and needs the owner's yes.
+
+### What exists today
+
+- Foes already have **Armor** (physical hits lose a share) and **Ward** (`magicResist`, magic hits lose a share).
+  Arrows, bolts, cannonballs and bombs are physical; every other tower shot is magic.
+- Champions have health, strike damage, interval, range, hold and 3 abilities. A level adds 8% health and 6%
+  damage. Their hits have no damage type, so they ignore Armor and Ward.
+- Champion XP: a killing blow gives the foe's XP value, a tower kill inside the champion's reach gives 1, each
+  wave held gives 10, a victory 40.
+- Bosses have health and phase multipliers only. The tower volley is one number from the towers carried over.
+
+### Stats (the owner's list)
+
+| Stat | Kind | Effect per point **(mine)** |
+|---|---|---|
+| Strength (STR) | main | +1% physical damage |
+| Agility (AGI) | main | +1% physical damage, +0.2% Crit chance |
+| Intellect (INT) | main | +1% magic damage and +1% healing |
+| Stamina (STA) | health | +2% max health |
+| Crit | secondary | +1% chance a hit deals 1.5x |
+| Haste | secondary | +1% strike speed and 1% shorter cooldowns |
+| Mastery | secondary | +1% of the class bonus below |
+| Versatility | secondary | +1% damage dealt, 0.5% less damage taken |
+| Armor | defense | physical hits taken lose a share (foes already have it) |
+| Ward | defense | magic hits taken lose a share (foes already have it) |
+| Penetration | secondary | ignores 1% of the target's Armor and Ward |
+
+Mana and mana regen are left out **(mine)**: champions run on cooldowns, so Haste covers that role.
+
+### Classes (the owner's table) and the champions in them
+
+| Class | Main stat | Mastery bonus **(mine)** | Strong | Weak | Champion **(mine, needs a yes)** |
+|---|---|---|---|---|---|
+| Tank | STR | Block: chance to take no damage from a hit; holds +1 foe at 25 points | high Armor, Stamina | low Ward, low damage | Sir Galahad |
+| Healer | INT | healing and mend +1% each | high Ward | low Armor, low Stamina | Lady Celestia |
+| Melee DPS | AGI | +1% damage to foes it holds | Crit, Haste | short range | Zephyr |
+| Ranged DPS | AGI | +1% range | range, Crit | low Armor | none today |
+| Caster DPS | INT | +1% to burn, hex and slow strength | magic damage | low Armor, low Stamina | Malachi |
+
+Open: **Morgana** (hexer and binder) and **Lyra** (buffs towers, mends 1 life) fit no row as written. Options: put
+Morgana in Caster DPS and Lyra in Healer, or add a sixth class, **Support**, main stat INT, Mastery adds to hex,
+rally and slow strength and their length.
+
+Each champion's level 1 stats are set so level 1 plays as it does now **(mine)**.
+
+### Damage types for every unit **(mine)**
+
+- Every champion strike and ability gets a type: Galahad, Zephyr's strike: physical. Celestia, Malachi, Morgana,
+  Lyra, Holy Light, Elemental Burst, Primal Storm: magic.
+- Every foe strike gets a type (Orcs, Trolls, Skeletons physical; Banshees, Shamans, Wraiths, Unbound magic), so a
+  champion's Armor and Ward both matter.
+- Bosses get Armor and Ward, and each move a type. Proposed: Bone Colossus high Armor, low Ward (bring magic
+  towers); Grimtusk high Armor, low Ward, physical hits (bring magic, Tank or Healer helps); Elder Dragon high Ward,
+  low Armor, magic Firestorm (bring physical towers).
+- Towers get a stat line per rank: damage type (as today), Power, Haste, Crit, Penetration. Ranks raise them;
+  towers get no points.
+
+### The boss fight volley **(mine)**
+
+The volley splits into a physical part and a magic part, from the towers carried over, and each part is cut by the
+boss's Armor or Ward. Picking towers that suit the boss is the lever the owner asked for. The carry-over screen
+shows the boss's Armor and Ward before the fight.
+
+### XP (the owner's rule, with numbers **(mine)**)
+
+- Each foe's XP value splits: 50% to the killing blow, 50% shared by damage dealt to it.
+- Support counts as damage: tower damage dealt while the champion's rally is on those towers, or to a foe the
+  champion has hexed, slowed or stunned, counts as the champion's damage at half.
+- Towers earn no XP; the share a tower takes is simply not given out.
+- Wave XP (10) and victory XP (40) stay. The flat 1 XP tower-kill assist goes.
+
+### Points (the owner's rule, with numbers **(mine)**)
+
+- Each level up gives **5 points**; level 10 has 45. One point is one point of any stat on the sheet.
+- The class sets the level 1 stats and caps any one secondary at 20 points so a build cannot dump everything in
+  Crit.
+- The flat 8% health and 6% damage per level goes; points replace it.
+- Respec: free on the champion screen, outside a battle.
+- Saves made before stats: a champion gets the points for its current level, unspent, and a notice says so.
+
+### Balance targets **(mine)**
+
+- Damage champions keep the current boss test results.
+- Morgana and Lyra ("just a little balance"): at level 5 with an average battle and towers picked for the boss,
+  win at least 8 of 20; with towers that do not suit the boss they may lose.
+- All 12 maps still won by the balance bot.
+
+### Screens
+
+- Champion screen: stat sheet, class, points to spend, respec.
+- Battle: the champion card shows main stat, Armor and Ward. A tower's info card shows its stat line.
+- Foe cards (Bestiary and battle) show Armor and Ward as numbers, as now, plus the strike's type.
+- Boss fight: boss Armor and Ward chips; the volley line shows physical and magic parts.
+
+### Questions for the owner
+
+1. Morgana and Lyra: Caster DPS and Healer, or a sixth class, Support?
+2. The effect per point table: yes, or change any row?
+3. 5 points a level, cap 20 per secondary, free respec: yes?
+4. Boss Armor and Ward as proposed (Colossus and Grimtusk armored, Dragon warded)?
+5. Is a Ranged DPS class wanted with no champion in it today, or drop the row until a champion fills it?

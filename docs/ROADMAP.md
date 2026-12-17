@@ -67,7 +67,7 @@ Measured battle lengths (balance bot run of 2026-12-17, normal speed, with the 1
 | Map | Waves | Played | With waits |
 |---|---|---|---|
 | Thornveil Hollow | 14 | 20:07 | 22:43 |
-| Celestial Citadel | 14 | 17:57 | 20:33 |
+| Celestial Citadel | 13, then the boss fight | 16:53 | 19:17 |
 | Nexus of Balance | 15 | 17:16 | 20:04 |
 | The Dawnward Pass | 14 | 14:10 | 16:46 |
 | The Ossuary Road | 14 | 13:35 | 16:11 |
@@ -79,6 +79,6 @@ Measured battle lengths (balance bot run of 2026-12-17, normal speed, with the 1
 | Crystal Spires | 12 | 9:05 | 11:17 |
 | Haunted Forest | 10 | 8:49 | 10:37 |
 
-Celestial Citadel is the outlier: its necromancers raise 180 skeletons in the bot's run, which stretches the late waves.
+Celestial Citadel is the outlier: its necromancers raise 168 skeletons in the bot's run (13 waves, 2026-12-17), which stretches the late waves. Its boss fight then took the bot 10 rounds.
 
 Open items from the owner: credit names; the questions for step 5 when it starts.

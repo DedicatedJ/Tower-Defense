@@ -2819,12 +2819,19 @@ end
 -- Raised dead, fire breath and rage, queued by the foes themselves
 -- Stealth: a hidden foe is seen while within reach of a detecting tower
 -- (Light Bringer, Soul Harvester, Balance Keeper; scorched or sapped ones
--- still see) and for its `linger` seconds after; then it hides again.
+-- still see) or of a champion's sense (Ossian), and for its `linger`
+-- seconds after; then it hides again. Sunfall reveals for a time.
 -- Hidden foes cannot be targeted, struck or held (tower.lua, hero.lua).
 function GameState:updateStealth(dt)
     for _, e in ipairs(self.enemies) do
         if e.stealth and not e.dead and not e.reachedEnd then
             local seen = false
+            -- Grave Sense: a champion with `sense` sees foes that close
+            local h = self.hero
+            if h and h.data and h.data.sense and not h:isDown()
+                and (h.x - e.x) ^ 2 + (h.y - e.y) ^ 2 <= h.data.sense ^ 2 then
+                seen = true
+            end
             for _, t in ipairs(self.towers) do
                 if t.detects then
                     local cx, cy = t:getCenter()

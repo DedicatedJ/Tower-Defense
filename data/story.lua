@@ -129,6 +129,12 @@ Story.heroes = {
         defeat = "Not yet. Light, not yet.",
         unique = { celestial_citadel = "I knew their names. I will say every one of them tonight." },
     },
+    seraphiel = {
+        question = "If the light chooses whom to save, who chooses for the light?",
+        battle = "Wings up. Lances down.",
+        victory = "Dawn, as promised.",
+        defeat = "I fell. Light, let me rise.",
+    },
     malachi = {
         question = "When does collecting what is owed become simple hunger?",
         battle = "Your debt is due.",
@@ -147,6 +153,12 @@ Story.heroes = {
         battle = "Listen. This is your ending.",
         victory = "The last verse is sung.",
         defeat = "The song is not finished.",
+    },
+    ossian = {
+        question = "Do the dead owe us their rest, or do we owe them ours?",
+        battle = "Up. All of you. One more night.",
+        victory = "Lie down. You've earned it.",
+        defeat = "Even the dead tire.",
     },
     zephyr = {
         question = "What does keeping a secret cost the people you kept it from?",

@@ -249,7 +249,14 @@ return function(T)
         check(Party.default("celestia") == "galahad", "a Healer lead gets the Tank")
         check(Party.default("zephyr") == "lyra", "a Tank lead with no Healer gets the Bard")
         check(Party.default("lyra") == "zephyr", "a Bard lead gets the Tank")
+        check(Party.default("malachi") == "ossian", "a damage lead gets the Tank: Ossian")
+        check(Party.default("ossian") == "vesper", "Ossian, with no Healer, gets the Bard")
+        check(Party.default("seraphiel") == "galahad", "Seraphiel gets the Tank")
+        -- no Tank in the faction: the first other champion
+        local oss = require('data.heroes').get("ossian")
+        oss.class = "melee"
         check(Party.default("malachi") == "morgana", "no Tank in the faction: another champion")
+        oss.class = "tank"
         local sp = Party.spec("lyra")
         check(sp and sp.level >= 1 and Stats.total(sp.spent) == Stats.points(sp.level), "a partner on Auto has its points placed")
         local function pf(seed)
@@ -536,9 +543,9 @@ return function(T)
         check(crownsAfter - crownsBefore >= 60 + 100, "crowns paid: the victory and the boss: " .. (crownsAfter - crownsBefore))
         check(g2.heroReport and g2.heroReport.gained >= 150 + 40, "experience includes the boss's 150: " .. tostring(g2.heroReport and g2.heroReport.gained))
         local ot = g2.othersReport
-        check(ot and #ot.list == 1 and ot.list[1].id == "celestia"
+        check(ot and #ot.list == 2 and ot.list[1].id == "celestia" and ot.list[2].id == "seraphiel"
             and ot.gained == math.floor(g2.heroReport.gained * HeroLevel.FACTION_SHARE),
-            "the faction's other champion earns a quarter of it: " .. tostring(ot and ot.gained))
+            "the faction's other champions each earn a quarter of it: " .. tostring(ot and ot.gained))
         check(not BS.exists(), "the save is cleared after the win")
         check(g2.result and g2.result.stars >= 1, "stars from the battle are granted")
     end

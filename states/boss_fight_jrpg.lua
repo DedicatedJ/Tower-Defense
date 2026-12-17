@@ -123,6 +123,7 @@ function BossFightState:jBeginBeat()
             elseif e.kind == "hurt" and (e.target or 0) == 0 then
                 shown.boss = math.max(0, shown.boss - (e.amount or 0))
             end
+            if e.thralls then shown.thralls = e.thralls end
         end
     end
     self.beatT = 0
@@ -289,6 +290,24 @@ function BossFightState:jDrawParty()
         end
         if active then pointer(x - 70, y - FIG_H * 0.62, self.t) end
     end
+end
+
+-- Ossian's thralls: the skeleton foe's figure, pale green, in front of the
+-- party (each takes one boss hit)
+local THRALLS = { { 846, 300 }, { 900, 392 }, { 790, 352 }, { 850, 446 } }
+function BossFightState:jDrawThralls()
+    local shown = self.shown and self.shown.thralls
+    local n = shown or self.fight.thralls or 0
+    if n <= 0 then return end
+    local Fx = require 'systems.battle_fx'
+    for k = 1, math.min(n, #THRALLS) do
+        local x, y = THRALLS[k][1], THRALLS[k][2]
+        love.graphics.setColor(0.45, 0.95, 0.6, 0.2)
+        love.graphics.ellipse("fill", x, y, 30, 9)
+        Fx.drawEnemy({ type = "skeleton", x = x, y = y, direction = "left", animTime = 0, health = 1, maxHealth = 1,
+            width = 40, height = 40 }, { bare = true, alpha = 0.82, scale = 2.1, frame = 1, oy = -12 })
+    end
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 function BossFightState:jDrawHelp()
@@ -461,6 +480,8 @@ function BossFightState:jDrawStatus()
     local shown = self.shown and self.shown.shield or f.shield
     local shieldMax = math.max(f.shield, f.lives * BossFight.SHIELD_PER_LIFE, 1)
     text("Shield", x0, y, smallF, DIM)
+    local th = (self.shown and self.shown.thralls) or f.thralls or 0
+    if th > 0 then text(th .. (th == 1 and " thrall" or " thralls"), x0 + 60, y, smallF, { 0.6, 1, 0.7, 1 }) end
     text(tostring(shown), x0 + 200, y, smallF, WHITE, "right")
     thinBar(x0, y + 22, 200, shown / shieldMax, { 0.45, 0.7, 1, 1 })
     local n = #f.towers
@@ -483,6 +504,7 @@ function BossFightState:jDraw()
         love.graphics.rectangle("fill", b.left, 260 + k * 20, b.right - b.left, 20)
     end
     self:jDrawBoss()
+    self:jDrawThralls()
     self:jDrawParty()
     self:jDrawWarning()
     self:jDrawHelp()

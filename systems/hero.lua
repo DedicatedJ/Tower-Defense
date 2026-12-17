@@ -116,6 +116,8 @@ function Hero.new(game, data, x, y)
     self.flash = { 0, 0, 0 }       -- real-time glow on cast / ready
     self.attackTimer = 0
     self.empower = nil             -- { damage, rate, bounty, t }
+    self.ward = nil                -- { cut, t }: takes `cut` less damage
+    self.thralls = {}              -- raised dead: { x, y, t, hold, dps, held, timer }
     self.vfx = {}
     self.kills = 0
     self.casts = 0
@@ -223,6 +225,7 @@ function Hero:update(dt)
         if was > 0 and self.cooldowns[i] == 0 then self.flash[i] = 1 end
     end
     self:updateVfx(dt)
+    self:updateThralls(dt)
     if self.down > 0 then
         self.down = math.max(0, self.down - dt)
         if self.down == 0 then
@@ -236,6 +239,10 @@ function Hero:update(dt)
     if self.empower then
         self.empower.t = self.empower.t - dt
         if self.empower.t <= 0 then self.empower = nil end
+    end
+    if self.ward then
+        self.ward.t = self.ward.t - dt
+        if self.ward.t <= 0 then self.ward = nil end
     end
 
     -- Walk toward the ordered point, through each route point in turn
@@ -373,6 +380,55 @@ function Hero:updateHold(dt, moving)
     end
 end
 
+-- Thralls: each holds `hold` ground foes that walk into it (foes it holds
+-- do not strike back) and strikes the foe it holds, or the nearest one in
+-- contact, for `dps` a second (physical, through the hero's stats). They
+-- fall when their time runs out.
+function Hero:raiseThrall(x, y, t, hold, dps)
+    self.thralls[#self.thralls + 1] = { x = x, y = y, t = t, time = t, hold = hold or 1, dps = dps or 8,
+        held = {}, timer = 0.5, dir = self.facing >= 0 and "right" or "left" }
+end
+
+function Hero:updateThralls(dt)
+    for k = #self.thralls, 1, -1 do
+        local th = self.thralls[k]
+        th.t = th.t - dt
+        for i = #th.held, 1, -1 do
+            local e = th.held[i]
+            if th.t <= 0 or not alive(e) or e.engagedBy ~= th then
+                if e.engagedBy == th then e.engagedBy = nil end
+                table.remove(th.held, i)
+            end
+        end
+        if th.t <= 0 then
+            table.remove(self.thralls, k)
+        else
+            for _, e in ipairs(self.game.enemies) do
+                if #th.held >= th.hold then break end
+                if alive(e) and e.strike and not e.flying and not e.engagedBy
+                    and dist(th.x, th.y, e.x, e.y) <= Hero.CONTACT then
+                    e.engagedBy = th
+                    th.held[#th.held + 1] = e
+                end
+            end
+            local target = th.held[1]
+            if not target then
+                for _, e in ipairs(self.game.enemies) do
+                    if alive(e) and not e.flying and dist(th.x, th.y, e.x, e.y) <= Hero.CONTACT + 12 then target = e; break end
+                end
+            end
+            th.timer = th.timer - dt
+            if target and th.timer <= 0 then
+                th.timer = 1
+                self:hit(target, th.dps, "physical")
+                th.dir = target.x >= th.x and "right" or "left"
+                self:addFx({ kind = "clash", x = (target.x + th.x) / 2, y = (target.y + th.y) / 2 - 8, life = 0.25,
+                    color = { 0.7, 0.95, 0.75 } })
+            end
+        end
+    end
+end
+
 -- kind: "physical" or "magic"; Armor or Ward, Versatility and a Tank's
 -- Block (Mastery: every 1/chance-th hit, so the share is exact) apply
 function Hero:takeHit(amount, kind)
@@ -387,6 +443,7 @@ function Hero:takeHit(amount, kind)
         end
     end
     if st then amount = amount * Stats.taken(st, kind) end
+    if self.ward then amount = amount * (1 - self.ward.cut) end
     self.health = self.health - amount
     self.lastHurt = self.time
     self.hurt = 1
@@ -407,6 +464,7 @@ function Hero:fall()
     self:releaseAll()
     self.route, self.tx, self.ty = nil, nil, nil
     self.empower = nil
+    self.ward = nil
     self.target = nil
     self.walk = 0
     self.events[#self.events + 1] = { kind = "fall" }
@@ -505,6 +563,17 @@ function Hero:toughest(radius)
     return best
 end
 
+-- Stealthed foes not seen right now
+function Hero:hiddenWithin(radius)
+    local out = {}
+    for _, e in ipairs(self.game.enemies) do
+        if e.hidden and not e.dead and not e.reachedEnd and dist(self.x, self.y, e.x, e.y) <= radius then
+            out[#out + 1] = e
+        end
+    end
+    return out
+end
+
 function Hero:towersWithin(radius)
     local out = {}
     for _, t in ipairs(self.game.towers) do
@@ -567,8 +636,10 @@ function Hero:reach(ability)
             towers = math.max(towers, #self:towersWithin(not fx.all and fx.radius or nil))
         elseif k == "mend" then
             mend = mend or (self.game.lives < (self.game.maxLives or self.game.lives))
-        elseif k == "empower" then
+        elseif k == "empower" or k == "ward" or k == "thralls" then
             selfBuff = true
+        elseif k == "reveal" then
+            foes = math.max(foes, #self:hiddenWithin(fx.radius or 0))
         end
     end
     return foes, towers, mend, selfBuff
@@ -612,7 +683,16 @@ function Hero:cast(i)
     for _, fx in ipairs(ability.effects) do
         local k = fx.kind
         if k == "nova" then
-            for _, e in ipairs(self:foesWithin(fx.radius)) do self:hit(e, fx.damage, fx.dmg) end
+            local raised = 0
+            for _, e in ipairs(self:foesWithin(fx.radius)) do
+                self:hit(e, fx.damage, fx.dmg)
+                -- Open Graves: a foe it fells rises as a thrall
+                if fx.raise and e.dead and raised < (fx.raise.max or 99) and not e.flying then
+                    raised = raised + 1
+                    self:raiseThrall(e.x, e.y, fx.raise.time, 1, fx.raise.dps)
+                end
+            end
+            if raised > 0 then notes[#notes + 1] = raised .. (raised == 1 and " thrall rises" or " thralls rise") end
             self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.55 })
         elseif k == "strike" then
             local gold = 0
@@ -633,8 +713,16 @@ function Hero:cast(i)
             local e = self:toughest(fx.range)
             if e then
                 self:addFx({ kind = "smite", x = e.x, y = e.y, life = 0.6 })
+                local ex, ey = e.x, e.y
                 self:hit(e, fx.damage, fx.dmg)
                 if fx.stun and alive(e) then e:applySlowEffect(1, fx.stun); self:mark(e, fx.stun) end
+                -- Sunfall: the blast around the struck foe
+                if fx.splash then
+                    for _, o in ipairs(self:foesWithin(9999)) do
+                        if o ~= e and dist(ex, ey, o.x, o.y) <= (fx.splashRadius or 90) then self:hit(o, fx.splash, fx.dmg) end
+                    end
+                    self:addFx({ kind = "ring", x = ex, y = ey, r = fx.splashRadius or 90, life = 0.5 })
+                end
             end
         elseif k == "slow" then
             local amount = math.min(0.9, fx.amount * (1 + self.stats.support))
@@ -679,6 +767,26 @@ function Hero:cast(i)
         elseif k == "empower" then
             self.empower = { damage = fx.damage, rate = fx.rate, bounty = fx.bounty, t = fx.time, time = fx.time }
             self.attackTimer = 0
+        elseif k == "ward" then
+            self.ward = { cut = fx.cut, t = fx.time, time = fx.time }
+            self:addFx({ kind = "ring", x = self.x, y = self.y, r = 30, life = 0.6, soft = true, color = { 0.9, 0.88, 0.78 } })
+        elseif k == "thralls" then
+            for n = 1, fx.count or 1 do
+                local side = (n % 2 == 1) and -1 or 1
+                self:raiseThrall(self.x + side * 16 * math.ceil(n / 2), self.y + 4, fx.time, fx.hold, fx.dps)
+            end
+            notes[#notes + 1] = (fx.count or 1) .. ((fx.count or 1) == 1 and " thrall rises" or " thralls rise")
+        elseif k == "reveal" then
+            local n = 0
+            for _, e in ipairs(self.game.enemies) do
+                if e.stealth and not e.dead and not e.reachedEnd and dist(self.x, self.y, e.x, e.y) <= fx.radius then
+                    if e.hidden then n = n + 1 end
+                    e.hidden = nil
+                    e.revealed = math.max(e.revealed or 0, fx.time)
+                end
+            end
+            if n > 0 then notes[#notes + 1] = n .. " revealed" end
+            self:addFx({ kind = "ring", x = self.x, y = self.y, r = fx.radius, life = 0.8, soft = true, color = { 1, 0.95, 0.7 } })
         elseif k == "mend" then
             local before = game.lives
             -- Healing (INT, Healer Mastery) mends fractions that add up
@@ -903,7 +1011,26 @@ function Hero:drawFigure(sheet, selected, clock)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
+-- Thralls: the skeleton foe's figure, pale green and fading as time runs out
+function Hero:drawThralls()
+    if #self.thralls == 0 then return end
+    local Fx = require 'systems.battle_fx'
+    for _, th in ipairs(self.thralls) do
+        local a = math.min(1, th.t / 0.6) * 0.85
+        love.graphics.setColor(0.45, 0.95, 0.6, 0.22 * a)
+        love.graphics.ellipse("fill", th.x, th.y + 10, 15, 6)
+        Fx.drawEnemy({ type = "skeleton", x = th.x, y = th.y, direction = th.dir, animTime = 0,
+            health = 1, maxHealth = 1, width = 24, height = 24 }, { bare = true, alpha = a, scale = 0.85, frame = 1 })
+        love.graphics.setColor(0.6, 1, 0.7, 0.35 * a)
+        love.graphics.setLineWidth(1.5)
+        love.graphics.ellipse("line", th.x, th.y + 10, 13, 5)
+        love.graphics.setLineWidth(1)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 function Hero:drawEffects()
+    self:drawThralls()
     for _, v in ipairs(self.vfx) do
         local t = v.age / v.life
         local c = v.color

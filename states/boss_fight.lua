@@ -498,7 +498,7 @@ function BossFightState:playRound(actions)
     if f.result then return end
     local before = {}
     for k, v in pairs(f.supplies) do before[k] = v end
-    local shown = { members = {}, boss = f.boss.hp, shield = f.shield }
+    local shown = { members = {}, boss = f.boss.hp, shield = f.shield, thralls = f.thralls }
     for i, m in ipairs(f.party) do shown.members[i] = m.hp end
     local events, ok = f:act(actions)
     if ok == false then
@@ -852,7 +852,8 @@ function BossFightState:drawParty()
     Theme.setColor(Theme.colors.textMuted)
     Theme.print("Shield", x1, y, font, "left")
     Theme.setColor(Theme.colors.text)
-    Theme.print(f.shield .. " · " .. f.lives .. (f.lives == 1 and " life" or " lives"), x1 + half, y, font, "right")
+    Theme.print(f.shield .. " · " .. f.lives .. (f.lives == 1 and " life" or " lives")
+        .. ((f.thralls or 0) > 0 and (" · " .. f.thralls .. (f.thralls == 1 and " thrall" or " thralls")) or ""), x1 + half, y, font, "right")
     bar(x1, y + 22, half, 10, f.shield / shieldMax, Theme.hex("#5DA6D8"))
     Theme.setColor(Theme.colors.textMuted)
     Theme.print("Volley", x2, y, font, "left")

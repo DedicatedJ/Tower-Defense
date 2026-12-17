@@ -119,6 +119,7 @@ BossFight.TOWER_HP_BASE, BossFight.TOWER_HP_RANK = 100, 100
 -- A hit is a share of the champions' level 5 health; this is what level 5
 -- added before stats (8% a level), kept so the bosses' numbers stand
 BossFight.MID_HEALTH = 1.32
+BossFight.MAX_THRALLS = 4     -- Ossian's thralls standing at once (each takes one boss hit)
 
 ------------------------------------------------------------------------
 -- Generator: Park-Miller, exact in doubles (LuaJIT and Lua 5.1 alike)
@@ -218,6 +219,7 @@ function BossFight.new(opts)
     self.shield = self.lives * BossFight.SHIELD_PER_LIFE
     self.buffs = {}
     self.gauge = 0
+    self.thralls = 0
     self.boss = {
         hp = boss.health, maxHp = boss.health, phase = 1,
         immune = 0, skip = false, telegraph = nil,
@@ -248,7 +250,7 @@ function BossFight:phaseDef() return self:bossDef().phases[self.boss.phase] end
 function BossFight:member(i) return self.party[i or 1] end
 
 local SNAP = { "bossId", "faction", "towers", "supplies", "rng", "lives", "shield", "buffs", "gauge", "hit", "addHits",
-    "party", "boss", "adds", "round", "result" }
+    "party", "boss", "adds", "round", "result", "thralls" }
 
 local function copy(v)
     if type(v) ~= "table" then return v end
@@ -286,6 +288,7 @@ function BossFight.restore(s)
     self.buffs = self.buffs or {}
     self.gauge = self.gauge or 0
     self.shield = self.shield or 0
+    self.thralls = self.thralls or 0
     -- saves from before add types: one Zombie hit
     if not self.addHits then self.addHits = { zombie = s.addHit or 0 } end
     for _, m in ipairs(self.party) do
@@ -541,6 +544,7 @@ function BossFight:hurtChampion(amount, ev, name, fromBoss, kind, i)
         amount = amount / 2
         name = name .. " (guarded)"
     end
+    if m.buffs and m.buffs.ward then amount = amount * (1 - m.buffs.ward.cut) end
     amount = math.max(1, math.floor(amount + 0.5))
     local soaked = math.min(self.shield, amount)
     self.shield = self.shield - soaked
@@ -590,7 +594,12 @@ function BossFight:abilityText(slot, i)
         elseif e.kind == "empower" then parts[#parts + 1] = "own hits x" .. string.format("%.2g", (e.damage or 1) * (e.rate or 1))
         elseif e.kind == "mend" then parts[#parts + 1] = "heals the party " .. math.floor(e.lives * BossFight.MEND_PER_LIFE * 100 * st.heal + 0.5) .. "% each"
         elseif e.kind == "heal" then parts[#parts + 1] = "heals the most hurt " .. math.floor(e.fraction * 100 * st.heal + 0.5) .. "%"
+        elseif e.kind == "thralls" then parts[#parts + 1] = e.count .. " thralls, each takes a boss hit"
+        elseif e.kind == "ward" then parts[#parts + 1] = "takes " .. math.floor(e.cut * 100 + 0.5) .. "% less this round"
         end
+        if e.kind == "stun" and e.adds then parts[#parts + 1] = "every add loses its next turn" end
+        if e.kind == "nova" and e.raise then parts[#parts + 1] = "adds it fells become thralls" end
+        if e.kind == "smite" and e.splash then parts[#parts + 1] = math.floor(e.splash * dmg + 0.5) .. " to every other foe" end
     end
     return table.concat(parts, "; ")
 end
@@ -663,6 +672,8 @@ end
 ------------------------------------------------------------------------
 -- Members' turns
 
+local addThralls
+
 local function stunBoss(self, ev, what)
     local b = self.boss
     -- any stun breaks a Shield Wall, also one the boss shrugs off
@@ -698,6 +709,16 @@ local function healMember(self, j, amount, ev, source)
     event(ev, source .. ": " .. m.name .. " heals " .. (m.hp - before), "heal", { amount = m.hp - before, member = j })
 end
 
+-- Thralls rise, up to MAX_THRALLS standing at once
+addThralls = function(self, n, ev, name, i)
+    local before = self.thralls or 0
+    self.thralls = math.min(BossFight.MAX_THRALLS, before + n)
+    local got = self.thralls - before
+    if got > 0 then
+        event(ev, name .. ": " .. got .. (got == 1 and " thrall rises" or " thralls rise"), "effect", { thralls = self.thralls })
+    end
+end
+
 local function applyEffects(self, ab, target, ev, i)
     local name = ab.name
     local m = self.party[i]
@@ -707,10 +728,23 @@ local function applyEffects(self, ab, target, ev, i)
         local mult = self:damageMult(i) * self:kindMult(kind, i)
         if e.kind == "nova" then
             self:champHit(0, e.damage * mult, ev, name, kind, i)
-            for a in ipairs(self.adds) do self:champHit(a, e.damage * mult, ev, name, kind, i) end
+            for a, add in ipairs(self.adds) do
+                local was = add.hp
+                self:champHit(a, e.damage * mult, ev, name, kind, i)
+                -- Open Graves: an add it fells rises as a thrall
+                if e.raise and was > 0 and add.hp <= 0 then addThralls(self, 1, ev, name, i) end
+            end
         elseif e.kind == "smite" then
-            self:champHit(target or 0, e.damage * mult, ev, name, kind, i)
-            if e.stun and (target or 0) == 0 then stunBoss(self, ev, "stun") end
+            local t = target or 0
+            self:champHit(t, e.damage * mult, ev, name, kind, i)
+            if e.stun and t == 0 then stunBoss(self, ev, "stun") end
+            -- Sunfall: the blast around it reaches every other foe
+            if e.splash then
+                if t ~= 0 then self:champHit(0, e.splash * mult, ev, name, kind, i) end
+                for a, add in ipairs(self.adds) do
+                    if a ~= t and add.hp > 0 then self:champHit(a, e.splash * mult, ev, name, kind, i) end
+                end
+            end
         elseif e.kind == "strike" then
             self:champHit(0, e.damage * mult, ev, name, kind, i)
             local left = (e.count or 1) - 1
@@ -728,6 +762,18 @@ local function applyEffects(self, ab, target, ev, i)
             event(ev, name .. ": " .. self:bossDef().name .. " is slowed", "effect")
         elseif e.kind == "stun" then
             stunBoss(self, ev, "stun")
+            -- Bone Wall: every add loses its next turn too
+            if e.adds then
+                local n = 0
+                for _, a in ipairs(self.adds) do if a.hp > 0 then a.skip = true; n = n + 1 end end
+                if n > 0 then event(ev, name .. ": " .. (n == 1 and "the add loses" or ("all " .. n .. " adds lose")) .. " their next turn", "stun") end
+            end
+        elseif e.kind == "thralls" then
+            addThralls(self, e.count or 1, ev, name, i)
+        elseif e.kind == "ward" then
+            -- this round (counted down at the round's end)
+            m.buffs.ward = { cut = e.cut, turns = 1 }
+            event(ev, name .. ": " .. m.name .. " takes " .. math.floor(e.cut * 100 + 0.5) .. "% less this round", "effect")
         elseif e.kind == "hex" then
             local hx = Stats.boost(st, e.mult)
             self.boss.hex = { mult = hx, turns = turnsOf(Stats.lengthen(st, e.time)) }
@@ -868,6 +914,10 @@ function BossFight:autoAction(i)
                 elseif e.kind == "burn" then v = v + e.dps * 10 * d * turnsOf(e.time)
                 elseif (e.kind == "mend" or e.kind == "heal") and hurt then v = v + 1e6
                 elseif e.kind == "hex" or e.kind == "rally" then v = v + self:attackOn(0, i) * 1.2
+                elseif e.kind == "thralls" then
+                    v = v + self.hit * math.max(0, math.min(e.count or 1, BossFight.MAX_THRALLS - (self.thralls or 0)))
+                elseif e.kind == "ward" then v = v + self.hit * e.cut * 2
+                elseif e.kind == "stun" and e.adds then v = v + self.hit
                 end
             end
             if v > bestV then best, bestV = slot, v end
@@ -1001,6 +1051,12 @@ local function strike(self, ev, amount, name, kind, target)
         end
         return hit
     end
+    -- a thrall takes the hit in a member's place, then falls
+    if (self.thralls or 0) > 0 then
+        self.thralls = self.thralls - 1
+        event(ev, "A thrall takes " .. name .. " and falls", "guard", { thrall = true, thralls = self.thralls })
+        return hit
+    end
     local j = self:bossTarget(ev, name)
     if j then
         self:hurtChampion(amount, ev, name, true, kind, j)
@@ -1027,6 +1083,8 @@ function BossFight:bossTurn(ev, id)
     if b.skip then
         b.skip = false
         b.immune = BossFight.STUN_IMMUNE
+        -- the adds act on the boss's turn: they lose this one with it
+        for _, a in ipairs(self.adds) do a.skip = nil end
         event(ev, def.name .. " loses its turn", "stun")
         return done()
     end
@@ -1084,14 +1142,18 @@ function BossFight:bossTurn(ev, id)
     -- the adds strike too, each at a member; healers mend the boss
     for _, a in ipairs(self.adds) do
         local ad = def.adds[a.id] or {}
-        if a.hp > 0 and (self.addHits[a.id] or 0) > 0 then
+        local lost = a.skip and a.hp > 0
+        a.skip = nil
+        if lost then
+            event(ev, "The " .. a.name .. " loses its turn", "stun")
+        elseif a.hp > 0 and (self.addHits[a.id] or 0) > 0 then
             local list = living(self)
             if #list > 0 then
                 local j = list[math.min(#list, math.floor(nextRoll(self) * #list) + 1)]
                 self:hurtChampion(self.addHits[a.id], ev, a.name, false, ad.dmg or "physical", j)
             end
         end
-        if a.hp > 0 and ad.heal and b.hp > 0 and b.hp < b.maxHp then
+        if not lost and a.hp > 0 and ad.heal and b.hp > 0 and b.hp < b.maxHp then
             local before = b.hp
             b.hp = math.min(b.maxHp, b.hp + math.floor(ad.heal * b.maxHp + 0.5))
             event(ev, "The " .. a.name .. " mends " .. def.name .. ": +" .. (b.hp - before), "heal",

@@ -1,6 +1,7 @@
--- The champions: two per faction, one per painted portrait in
--- assets/hero images/. This is the only hero roster; data/factions.lua
--- lists each faction's heroes from here, and systems/hero.lua runs them in
+-- The champions of each faction (portraits in assets/heroes/; champions
+-- built before their art are listed in data/faction_art.lua artPending).
+-- This is the only hero roster; data/factions.lua lists each faction's
+-- heroes from here, and systems/hero.lua runs them in
 -- battle.
 --
 -- Units are battle units: distances in map pixels (one grid cell is 32),
@@ -30,6 +31,15 @@
 --   empower  { damage, rate, time [, bounty] }  the hero's own strike;
 --                                            bounty multiplies kill gold
 --   mend     { lives }                      restore lives (up to the level's start)
+--   thralls  { count, time, hold, dps }     raised dead beside the hero hold
+--                                            foes and strike (boss fight: a
+--                                            thrall takes one boss hit)
+--   ward     { cut, time }                  the hero takes `cut` less damage
+--   reveal   { radius, time }               stealthed foes are seen for `time`
+-- nova raise = { time, max }: foes it fells rise as thralls; smite splash,
+-- splashRadius: damage to foes around the struck one; stun adds = true:
+-- in a boss fight every add also loses its next turn.
+-- sense     stealthed foes this close to the standing hero are seen
 
 local Heroes = {}
 
@@ -88,6 +98,37 @@ Heroes.list = {
                 id = "lights_blessing", name = "Light's Blessing", cooldown = 50,
                 description = "Restores 3 lives; nearby towers deal 30% more damage for 10 seconds.",
                 effects = { { kind = "mend", lives = 3 }, { kind = "rally", radius = 180, damage = 1.3, time = 10 } },
+            },
+        },
+    },
+    {
+        -- approved by the owner, 2026-12-17 (docs/DESIGN.md section 2). No
+        -- art yet: screens draw her faction's sigil, battle her token.
+        id = "seraphiel",
+        class = "melee", main = "agi",
+        faction = "radiant",
+        name = "Seraphiel",
+        role = "Winged lancer",
+        description = "A lancer of the dawn host who falls on the enemy from above.",
+        health = 340, hold = 0,
+        attack = { damage = 20, range = 70, interval = 0.6 },
+        color = { 1.0, 0.9, 0.62 },
+        abilities = {
+            {
+                id = "lance_charge", name = "Lance Charge", cooldown = 14,
+                description = "55 damage to up to 4 foes in front of her.",
+                effects = { { kind = "strike", damage = 55, radius = 150, count = 4 } },
+            },
+            {
+                id = "wings_of_dawn", name = "Wings of Dawn", cooldown = 22,
+                description = "Her strikes hit 50% harder and 50% faster for 6 seconds.",
+                effects = { { kind = "empower", damage = 1.5, rate = 1.5, time = 6 } },
+            },
+            {
+                id = "sunfall", name = "Sunfall", cooldown = 45,
+                description = "260 damage to the toughest foe in reach and 60 around it; reveals stealthed foes near her for 6 seconds.",
+                effects = { { kind = "smite", damage = 260, range = 260, splash = 60, splashRadius = 100 },
+                    { kind = "reveal", radius = 200, time = 6 } },
             },
         },
     },
@@ -176,6 +217,39 @@ Heroes.list = {
                 id = "last_rites", name = "Last Rites", cooldown = 50,
                 description = "Restores 2 lives; every foe in reach takes 25% more damage for 6 seconds.",
                 effects = { { kind = "mend", lives = 2 }, { kind = "hex", mult = 1.25, time = 6, radius = 220 } },
+            },
+        },
+    },
+
+    {
+        -- approved by the owner, 2026-12-17, E renamed Open Graves
+        -- (docs/DESIGN.md section 2). No art yet: his token in battle.
+        id = "ossian",
+        class = "tank",
+        faction = "shadow",
+        name = "Ossian",
+        role = "Gravecaller",
+        description = "A gravedigger of the covenant who calls the buried back for one more night of work.",
+        health = 460, hold = 3,
+        attack = { damage = 22, range = 80, interval = 0.9 },
+        sense = 120,   -- Grave Sense: stealthed foes this close to him are seen
+        color = { 0.7, 0.88, 0.72 },
+        abilities = {
+            {
+                id = "raise_thralls", name = "Raise Thralls", cooldown = 22,
+                description = "Two thralls rise beside him for 10 seconds; each holds a foe and strikes for 8 a second.",
+                effects = { { kind = "thralls", count = 2, time = 10, hold = 1, dps = 8 } },
+            },
+            {
+                id = "bone_wall", name = "Bone Wall", cooldown = 26,
+                description = "Binds up to 6 foes near him for 2.5 seconds; he takes 30% less damage for 6 seconds.",
+                effects = { { kind = "stun", time = 2.5, radius = 140, count = 6, adds = true },
+                    { kind = "ward", cut = 0.3, time = 6 } },
+            },
+            {
+                id = "open_graves", name = "Open Graves", cooldown = 45,
+                description = "60 damage to foes near him; each foe it fells rises as a thrall for 8 seconds.",
+                effects = { { kind = "nova", damage = 60, radius = 130, raise = { time = 8, max = 4 } } },
             },
         },
     },

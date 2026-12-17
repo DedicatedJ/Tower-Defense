@@ -54,6 +54,8 @@ FactionArt.portraits = {
 -- champion's initial.
 FactionArt.artPending = {
     vesper = true,
+    seraphiel = true,
+    ossian = true,
 }
 
 -- Display title for a faction id or table ("radiant" -> "Radiant Order").

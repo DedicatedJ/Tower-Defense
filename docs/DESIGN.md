@@ -271,6 +271,14 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
     add; each add it fells becomes a thrall (at most 4 thralls at once).
   - Lines: question "Do the dead owe us their rest, or do we owe them ours?"; battle "Up. All of you. One more
     night."; victory "Lie down. You've earned it."; defeat "Even the dead tire."
+  - **Built 2026-12-17, no art (token and faction sigil).** Choices that are mine: thralls stand at his feet
+    (raised) or where the foe fell (Open Graves); foes a thrall holds do not strike back; a thrall strikes the foe it
+    holds, else one in contact, physical through his stats; Open Graves thralls also strike 8 a second and hold 1;
+    the battle has no cap on thralls standing at once (Open Graves raises at most 4 a cast). Boss fight: thralls take
+    only the boss's single-target hits, not the adds'; Bone Wall's damage cut lasts the round it is cast, so with the
+    boss stunned it only cuts the adds' hits (a question for the owner); a stunned boss's adds lose that same turn,
+    not one more; Auto values Raise Thralls at one boss hit per thrall that fits, the cut at 0.6 of a hit, Bone Wall's
+    stun at one hit.
 
   **Seraphiel, the Winged Lancer** (Radiant, Melee DPS, AGI, physical strike; **approved by the owner 2026-12-17**). "A lancer of the
   dawn host who falls on the enemy from above." Health 340, holds none. Strike 20, reach 70, every 0.6 s.
@@ -280,6 +288,11 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
     are revealed for 6 s (smite, nova; *new*: reveal). Radiant's way to see stealth.
   - Lines: question "If the light chooses whom to save, who chooses for the light?"; battle "Wings up. Lances
     down."; victory "Dawn, as promised."; defeat "I fell. Light, let me rise."
+  - **Built 2026-12-17, no art (token and faction sigil).** Choices that are mine: Sunfall's reach is 260 (as
+    Judgment) and its blast radius around the struck foe 100; the reveal is centred on her and comes after the
+    strike, in the order written; Lance Charge and Sunfall deal magic damage, the default for abilities (the draft
+    names no kind). Boss fight: Sunfall's 60 reaches every other foe (the boss when it strikes an add); the reveal does
+    nothing there.
 
   **Rowan, the Wildwarden** (Twilight, Ranged DPS, AGI, physical strike). "A ranger of the borderwood who reads the
   ground and sets it against the enemy." Health 300, holds none. Strike 13, reach 190, every 0.6 s.

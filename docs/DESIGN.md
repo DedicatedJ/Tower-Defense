@@ -827,6 +827,51 @@ shows the boss's Armor and Ward before the fight.
 - Foe cards (Bestiary and battle) show Armor and Ward as numbers, as now, plus the strike's type.
 - Boss fight: boss Armor and Ward chips; the volley line shows physical and magic parts.
 
+### Stat weights (draft, 2026-12-17, awaiting the owner's approval)
+
+Rule **(mine)**: one point gives about 1% of the one thing its stat drives (damage, healing, health, or damage
+taken). How much a level adds is the next step (points per level), not this one. Level 1 stays as balanced: stats
+are counted relative to the class base, so only the Armor and Ward curve and Healer Mastery move level 1 at all
+(by about 1 point of cut, and healing 1.04 to 1.08).
+
+| Stat | Now | Draft | Why |
+|---|---|---|---|
+| STR, AGI, INT | +1% damage; AGI also +0.2% Crit; INT also +1% healing | +1% damage; INT also +1% healing | The AGI rider made AGI worth more than STR. |
+| Stamina | +2% health | **+1% health** | Worth about 3 main stat points in a boss fight. |
+| Crit | +1% chance of x2 | same; in a boss fight the crit count starts half full | Starting at zero, a crit chance under about 15% never fires in a 7 round fight. |
+| Haste | +1% strike speed, 1% shorter cooldowns | same | See "found" below. |
+| Mastery, Tank, Bard, Melee | as approved | same | |
+| Mastery, Healer | +1% healing and mending | **+2%** | INT gives the same +1% healing plus damage, so Mastery never won. |
+| Mastery, Ranged | +1% range | **+1% damage to foes beyond 100 (always in a boss fight), +0.5% range** | Range did nothing in a boss fight; this mirrors Melee. |
+| Versatility | +1% dealt, 0.5% less taken | same (not halved, owner) | Stays the strongest secondary; the 20 point cap limits it. |
+| Armor, Ward | 1% cut per point, cap 60% | **cut = points / (points + 80)** | Same 20% at 20 points. Every point is +1.25% effective health against that kind, at any total; today each point is worth more than the last. 60% is at 120 points. |
+| Penetration | ignores 1% of the target's Armor and Ward | **2%** | At 1% it measured close to nothing. At 2%: +1.3% damage a point into a 40% Armor boss, +0.2% into 10%. |
+
+Measured: boss power added per point, average of the 10 leads, 20 points in one stat on the lead, level 1 default
+party, 200 seeds (noise about 0.1 point either way):
+
+| Stat | Now | Draft |
+|---|---|---|
+| Main stat | 0.22% | 0.22% |
+| Stamina | 0.63% | 0.40% |
+| Crit | 0.05% | 0.10% |
+| Haste | 0.18% | 0.18% |
+| Mastery | 0.26% | 0.29% |
+| Versatility | 0.47% | 0.48% |
+| Armor (20 points) | 0.55% | 0.44% |
+| Armor (40 points) | 0.64% | 0.37% |
+| Penetration | 0.04% | 0.09% (0.37 to 0.40% for Galahad and Zephyr into Armor) |
+
+Found while measuring (not changed by this draft):
+
+- In a boss fight the lead's own damage is a small share of the party's, so defense points beat damage points.
+  A main stat at 2% would even that out; that value was not approved.
+- Morgana, Lyra and Rowan gain about nothing from their main stat in a boss fight: their worth is in abilities that
+  do not scale with it. This belongs with their kit fixes.
+- Haste can cost Ossian 9 to 20% of his boss power: 5 points round Bone Wall's cooldown from 3 rounds to 2, and the
+  extra Bone Walls replace strikes. A Policy or kit issue, not a weight.
+- Battles (tower defense) are not measured here; the boss fight is the yardstick.
+
 ### Questions for the owner
 
 1. Answered 2026-12-17: tank, healer and DPS per faction; Healer and Bard; Melee or Ranged DPS by lore, casters

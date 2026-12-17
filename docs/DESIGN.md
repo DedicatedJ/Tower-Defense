@@ -286,15 +286,43 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
 - **Turns (turn rules A, owner 2026-12-17, replacing "champion, then boss" and the extra-turn meter):**
   1. The player picks a move; the boss picks one in secret, a weighted roll from its phase's pool on the fight's
      generator (a move listed twice is twice as likely).
-  2. The higher Speed acts first; ties go to the champion. The champion's Speed is its strikes per second, raised by
+  2. The higher Speed acts first; ties go to the party. A champion's Speed is its strikes per second, raised by
      Haste; the boss's is its data speed (first drafts: Bone Colossus 0.9, Grimtusk 1.35, Elder Dragon 1.6), cut by
      a slow.
   3. Guard and items always act first, whatever the Speed.
-  4. Then the tower volley, burns, and the round ends.
+  4. Then burns, and the round ends (the per-round volley became the limit break, see Party).
   5. The big move is still warned one turn ahead; phase rules and adds are unchanged.
   6. A stun that lands before the boss acts cancels this round's move; after it, the next one.
   7. No extra turns: Haste already raises strike speed and shortens cooldowns.
   Ability cooldowns become turns: seconds divided by 10, rounded (so 1 to 5 turns).
+- **Party (owner, 2026-12-17; replaces the lone champion):** the lead champion, a partner and one standing tower fight
+  together. Numbers marked **(mine)** are first drafts the party balance step tunes.
+  - **Partner:** a default is picked by class: a Tank lead gets the faction's Healer, else its Bard; any other lead
+    gets the faction's Tank. The player can pick another before the first round, from the lead's faction **(mine)**;
+    the pick is kept per lead in the profile. With no champion of the wanted class, the first other faction champion.
+  - **Tower:** the player picks one standing tower, or none, before the first round. It joins with
+    100 + 100 x rank health **(mine)**, its shots per second as Speed, and Fire (3x its battle damage per second, cut by
+    the boss's Armor or Ward by its kind) or Shield (Guard). Tower specials: to draft and approve.
+  - **Commands:** each round the player gives every living member a command, lead first; Esc goes back one member. A
+    partner or the tower can be put on Auto (acts on its own until its card is clicked) **(mine)**; with the lead down,
+    Auto is ignored.
+  - **Order:** Guard and items first, then Speed, highest first; ties go to the party, then by slot.
+  - **The boss's target:** a living member at random **(mine)**. A Tank on Guard covers: the boss's next
+    single-target hit on another member lands on the Tank (owner). Grave Quake and Firestorm hit every member
+    **(mine)**.
+  - **Shield:** lives left become one shield the party shares **(mine)**.
+  - **Healing:** mend heals every member; heal heals the most hurt member **(mine)**. Rally boosts the whole party;
+    empower the caster.
+  - **Down:** a fallen member is out for this fight; the fight is lost when every champion is down.
+  - **Limit break (owner: the volley becomes the limit break):** the towers outside the party and the damage the
+    party takes fill a gauge (3% per tower a round, plus damage taken over the party's total health **(mine)**).
+    Full, the lead can fire the Volley: each tower's 10% x damage per second x rank, times 4 rounds **(mine)**, cut by
+    Armor or Ward by kind, with the faction's flavor (Radiant: the party deals 15% more for 2 rounds; Shadow: the
+    boss's next hit is 15% weaker; Twilight: each add takes a quarter).
+  - **Experience (owner):** the partner earns its own experience and points; its share is `HeroLevel.PARTNER_SHARE`,
+    25% of the lead's experience from the battle and the boss **(owner: start at 25, easy to adjust)**. It is banked
+    on a boss win **(mine)**. Points: a partner on Auto (`Stats.isAuto`, the default **(mine)**) fights with a plain
+    build for its level; the champion screen toggle comes with the stat screen work.
 - **Effects** reuse `data/heroes.lua`: nova, strike and smite deal damage (strike also hits adds); stun skips the
   boss's next turn (diminishing when repeated); slow delays the boss; burn deals damage each turn; hex raises damage
   taken; mend and the new heal effect heal the champion; rally and empower boost the champion's next hits and the

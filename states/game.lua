@@ -3793,12 +3793,19 @@ function GameState:bossCarry(boss)
     local towers = {}
     for _, t in ipairs(self.towers or {}) do
         towers[#towers + 1] = { dps = BossFight.towerDps(t), rank = t.level or 1,
-            kind = require('systems.enemy').damageKind(t.projectileType) or "magic" }
+            kind = require('systems.enemy').damageKind(t.projectileType) or "magic",
+            name = t.name, rate = BossFight.towerRate(t), sprite = t.sprite }
     end
     local faction = self.selectedFaction
+    local lead = self.heroData and self.heroData.id
+    -- the party (owner, 2026-12-17): the partner the player picked last for
+    -- this lead, else the default by class; the tower is picked on the
+    -- fight screen (towerPick stays nil until then)
+    local partner = lead and require('systems.party').pick(lead)
     return {
         boss = boss.id,
-        hero = self.heroData and self.heroData.id,
+        hero = lead,
+        partner = partner,
         level = self.hero and self.hero.level or 1,
         spent = self.hero and self.hero.spent or {},
         lives = math.max(0, self.lives),
@@ -3912,6 +3919,17 @@ function GameState:bankHeroXp(victory)
     end
     report.into, report.need = hero:xpProgress()
     self.heroReport = report
+    -- a boss fight partner: its share of the lead's experience
+    -- (HeroLevel.PARTNER_SHARE), into its own levels
+    local partner = self.bossPartner and require('data.heroes').get(self.bossPartner)
+    self.partnerReport = nil
+    if partner and partner.id ~= hero.id then
+        local gained = math.floor(hero.xpGained * HeroLevel.PARTNER_SHARE)
+        local pr = { name = partner.name, id = partner.id, gained = gained }
+        local okP, b, a2 = pcall(HeroLevel.bank, partner.id, gained)
+        if okP and b then pr.startLevel, pr.level = b, a2 else pr.unsaved = true end
+        self.partnerReport = pr
+    end
 end
 
 function GameState:isMouseOver(element)

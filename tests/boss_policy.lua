@@ -1,6 +1,8 @@
 -- A plain boss fight player for tests/boss.lua and the balance bot (not a
 -- suite): guard or stun the telegraphed big move, clear adds, use the
--- strongest ready ability, use a Repair Kit when low.
+-- strongest ready ability, use a Repair Kit when low, fire the Volley when
+-- the gauge is full. Plays the lead; other members act on their own
+-- (BossFight:autoAction).
 
 local BossFight = require 'systems.boss_fight'
 local HeroLevel = require 'systems.hero_level'
@@ -16,6 +18,9 @@ function Policy.choose(f)
         return false
     end
     if c.hp < c.maxHp * 0.35 and (f.supplies.repair_kit or 0) > 0 then return { kind = "item", id = "repair_kit" } end
+    -- the Volley (limit break) when the gauge is full, unless a Shield Wall
+    -- would halve it
+    if f:limitReady() and not f:wallUp() then return { kind = "limit" } end
     local adds = f:aliveAdds()
     local atk = f:attackOn(0)
     if f:wallUp() then atk = atk * 0.5 end

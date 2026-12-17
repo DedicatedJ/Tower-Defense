@@ -51,7 +51,7 @@ return function(T)
         check(def.reward.crowns == 100 and def.reward.xp == 150, "boss reward: 100 crowns, 150 experience")
 
         local f = fight("galahad", { lives = 15 })
-        check(f.champ.shield == 150, "15 lives are 150 shield: " .. f.champ.shield)
+        check(f.shield == 150, "15 lives are 150 shield: " .. f.shield)
         check(f.boss.hp == def.health, "boss starts at full health")
 
         -- Guard halves the next boss hit; a second Guard is refused
@@ -71,16 +71,16 @@ return function(T)
         local r = fight("galahad", { lives = 0, supplies = { repair_kit = 2 } })
         r.boss.skip = true -- keep the boss's hit out of the count
         r:act({ kind = "item", id = "repair_kit" })
-        check(r.champ.shield == 50, "Repair Kit gives 50 shield: " .. r.champ.shield)
+        check(r.shield == 50, "Repair Kit gives 50 shield: " .. r.shield)
         check(r.supplies.repair_kit == 1, "one Repair Kit used")
 
         -- Freeze Potion: the boss loses its next turn, then shrugs off frost
         local z = fight("galahad", { supplies = { freeze_potion = 2 } })
-        local hp = z.champ.hp + z.champ.shield
+        local hp = z.champ.hp + z.shield
         local ev = z:act({ kind = "item", id = "freeze_potion" })
         local lost = false
         for _, e in ipairs(ev) do if e.kind == "stun" then lost = true end end
-        check(lost and z.champ.hp + z.champ.shield == hp, "Freeze Potion: the boss loses its turn")
+        check(lost and z.champ.hp + z.shield == hp, "Freeze Potion: the boss loses its turn")
         check(z.boss.immune == BossFight.STUN_IMMUNE, "then it shrugs off stuns for 2 turns")
         local items = z:items()
         check(not items[2].ok and items[2].reason:find("shrugs off"), "a second potion is refused while immune")
@@ -103,6 +103,7 @@ return function(T)
         check(d:aliveAdds() == 2, "Raise Dead: two Zombies rise: " .. d:aliveAdds())
         check(#d:targets() == 3, "targets: the boss and two Zombies")
         d.adds[1].hp = 1
+        d.boss.force = "slam"
         d:act({ kind = "attack", target = 1 })
         check(d:aliveAdds() <= 1, "an attacked Zombie falls")
 
@@ -156,16 +157,18 @@ return function(T)
         st2:act({ kind = "ability", slot = 2, target = 0 }) -- Dark Binding stuns
         check(st2.champ.hp < hp2 and st2.boss.skip, "Grimtusk first: his Axe Blow lands, he loses the next turn")
 
-        -- Shadow's volley weakens the boss's next hit by 15%
+        -- The Volley (limit break): Shadow's weakens the boss's next hit by 15%
         local sv = fight("malachi", { boss = "grimtusk", faction = "shadow", towers = towers(4, 18, 1), lives = 0, seed = 7 })
-        local plain = fight("malachi", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0, seed = 7 })
-        sv:act({ kind = "guard" }); plain:act({ kind = "guard" })
-        check(sv.boss.weakened == BossFight.SHADOW_WEAKEN, "the Shadow volley marks the next hit")
+        local plain = fight("malachi", { boss = "grimtusk", faction = "shadow", towers = towers(4, 18, 1), lives = 0, seed = 7 })
+        local _, refused = sv:act({ kind = "limit" })
+        check(refused == false, "the Volley waits for a full gauge")
+        sv.gauge, plain.gauge = 1, 1
         sv.boss.force, plain.boss.force = "axe", "axe"
-        local h1, h2 = sv.champ.hp, plain.champ.hp
-        sv:act({ kind = "attack", target = 0 }); plain:act({ kind = "attack", target = 0 })
+        local h1, h2, b1 = sv.champ.hp, plain.champ.hp, sv.boss.hp
+        sv:act({ kind = "limit" }); plain:act({ kind = "attack", target = 0 })
+        check(sv.gauge < 0.5 and b1 - sv.boss.hp >= sv:volley() * 0.4, "the Volley fires every tower and empties the gauge")
         local l1, l2 = h1 - sv.champ.hp, h2 - plain.champ.hp
-        check(l1 < l2 and l1 >= l2 * 0.7, "a weakened Axe Blow hits softer: " .. l1 .. " vs " .. l2)
+        check(l1 < l2 and l1 >= l2 * 0.6, "Malachi fires first, so Grimtusk's Axe Blow lands weakened: " .. l1 .. " vs " .. l2)
 
         -- Warlord Grimtusk: the Shield Wall
         local function grim(seed, hero, supplies)
@@ -237,6 +240,90 @@ return function(T)
         check(d3:aliveAdds() == 3 and d3.champ.hp < hpD, "enraged: Wisps swarm in and the dragon claws too")
     end
 
+    -- 1b. The party (owner, 2026-12-17): the lead, a partner, one tower
+    local function party()
+        -- the default partner by class (owner, 2026-12-17)
+        local Party = require 'systems.party'
+        local Stats = require 'systems.stats'
+        check(Party.default("galahad") == "celestia", "a Tank lead gets the Healer")
+        check(Party.default("celestia") == "galahad", "a Healer lead gets the Tank")
+        check(Party.default("zephyr") == "lyra", "a Tank lead with no Healer gets the Bard")
+        check(Party.default("lyra") == "zephyr", "a Bard lead gets the Tank")
+        check(Party.default("malachi") == "morgana", "no Tank in the faction: another champion")
+        local sp = Party.spec("lyra")
+        check(sp and sp.level >= 1 and Stats.total(sp.spent) == Stats.points(sp.level), "a partner on Auto has its points placed")
+        local function pf(seed)
+            return BossFight.new({ boss = "bone_colossus", hero = "galahad", level = 1, spent = {},
+                partner = { hero = "celestia", level = 1, spent = {} }, towers = towers(3, 18, 1, "radiant"),
+                towerPick = 1, lives = 0, faction = "radiant", seed = seed or 1 })
+        end
+        local f = pf()
+        check(#f.party == 3 and f.party[2].heroId == "celestia" and f.party[3].kind == "tower" and #f.towers == 2,
+            "party: Galahad, Celestia and a tower; the other 2 towers fill the gauge")
+        f.boss.force = "slam"
+        f:act({})
+        local order = table.concat((function() local o = {} for _, w in ipairs(f.order) do o[#o + 1] = tostring(w) end return o end)(), ",")
+        check(order == "2,1,3,boss", "Speed order: Celestia 1.43, Galahad 1.25, the tower 1.0, the Colossus 0.9: " .. order)
+        check(f.gauge >= 2 * BossFight.LIMIT_PER_TOWER, "towers outside the party fill the gauge: " .. f.gauge)
+        local f2 = pf(2)
+        f2.boss.force = "slam"
+        f2:act({ [3] = { kind = "guard" } })
+        check(f2.order[1] == 3, "Guard acts first, even for the slowest member")
+
+        -- A Tank on Guard covers: the slam lands on Galahad whoever it aims at
+        local covered = 0
+        for seed = 1, 8 do
+            local c = pf(seed)
+            c.boss.force = "slam"
+            local ev = c:act({ [1] = { kind = "guard" } })
+            for _, e in ipairs(ev) do
+                if e.kind == "struck" and e.actor == "boss" and e.member == 1 then covered = covered + 1 end
+            end
+        end
+        check(covered == 8, "Galahad on Guard takes every Bone Slam: " .. covered .. " of 8")
+
+        -- Grave Quake hits the whole party
+        local q = pf(3)
+        q.boss.force = "warn"
+        q:act({ [1] = { kind = "attack", target = 0 } })
+        local hitMembers = {}
+        for _, e in ipairs(q:act({ [1] = { kind = "attack", target = 0 } })) do
+            if e.kind == "struck" and e.actor == "boss" then hitMembers[e.member] = true end
+        end
+        check(hitMembers[1] and hitMembers[2] and hitMembers[3], "Grave Quake strikes every member")
+
+        -- A fallen member is out; the fight goes on while a champion stands
+        local d = pf(4)
+        d.party[2].hp, d.party[2].down = 0, true
+        d.boss.force = "slam"
+        d:act({})
+        check(d.result == nil and #d.order == 3, "Celestia down: the fight goes on without her")
+        d.party[1].hp, d.party[1].down = 0, true
+        d.boss.force = "slam"
+        d:act({})
+        check(d.result == "loss", "every champion down is a loss, even with the tower standing")
+
+        -- A party fight saves and resumes exactly
+        local a = pf(6)
+        for _ = 1, 3 do a:act({}) end
+        local b = BossFight.restore(json.decode(json.encode(a:snapshot())))
+        check(#b.party == 3 and b.party[3].kind == "tower" and b.party[2].hp == a.party[2].hp and math.abs(b.gauge - a.gauge) < 1e-9,
+            "a party fight restores: " .. tostring(b.party[2].hp) .. "/" .. tostring(a.party[2].hp) .. " gauge " .. tostring(b.gauge) .. "/" .. tostring(a.gauge))
+        for _ = 1, 4 do a:act({}); b:act({}) end
+        check(a.boss.hp == b.boss.hp and a.party[1].hp == b.party[1].hp, "and plays out the same")
+
+        -- A save from before the party: one champion, its own shield
+        local old = { bossId = "bone_colossus", heroId = "galahad", level = 1, faction = "radiant", towers = {},
+            supplies = {}, rng = 5, lives = 3, hit = 76, addHits = { zombie = 13 },
+            champ = { hp = 300, maxHp = 480, shield = 30, cooldowns = { 0, 1, 0 }, guard = false, buffs = {} },
+            boss = { hp = 2000, maxHp = 3000, phase = 1, immune = 0, skip = false }, adds = {}, round = 4 }
+        local o = BossFight.restore(old)
+        check(#o.party == 1 and o.champ.heroId == "galahad" and o.champ.hp == 300 and o.shield == 30,
+            "a save from before the party restores as a party of one")
+        o:act({ kind = "attack", target = 0 })
+        check(o.round == 5, "and plays on")
+    end
+
     -- 2. Tuning scenarios (20 seeds each; the numbers in docs/DESIGN.md).
     -- One health per boss (owner, 2026-12-17): the damage champions must
     -- win with an average battle behind them; the support champions
@@ -300,6 +387,7 @@ return function(T)
         local Treasury = require 'systems.treasury'
         local Selection = require 'utils.selection'
         local BossState = require 'states.boss_fight'
+        local HeroLevel = require 'systems.hero_level'
         require('systems.prefs').set("autoCallWaves", false)
         Save.setCurrentSlot(1)
         Save.updateFactionSelection("radiant")
@@ -327,16 +415,43 @@ return function(T)
         check(getmetatable(s) == BossState, "the last wave leads to the boss fight")
         check(not g.isGameOver, "no victory yet")
         check(g.bossPending and #g.bossPending.carry.towers == 4, "the fight carries the 4 towers")
+        check(g.bossPending.carry.partner == "celestia", "Galahad's default partner is Celestia: " .. tostring(g.bossPending.carry.partner))
+        check(s.mode == "setup" and s.setupStep == "partner", "the party is picked first")
+        check(not BS.read().boss.fight, "no fight is saved while the party is picked")
+        s:pickPartner("celestia")
+        check(s.setupStep == "tower" and s.items[1] and s.items[1].id:sub(1, 2) == "t:", "then a tower")
+        local towerItems = 0
+        for _, it in ipairs(s.items) do if it.id:sub(1, 2) == "t:" then towerItems = towerItems + 1 end end
+        check(towerItems == 2, "the 4 towers show as 2 kinds: " .. towerItems)
+        s.items[1].activate()
+        check(s.mode == "menu" and #s.fight.party == 3, "the party: Galahad, Celestia and a tower")
+        check(s.carry.towerPick and s.carry.towerPick > 0, "the pick stays in the carry")
+        -- commands: one per member, then the round plays
+        check(s.actor == 1, "the lead commands first")
+        s:play({ kind = "guard" })
+        check(s.actor == 2 and s.fight.round == 1, "then the partner")
+        s:keypressed("escape")
+        check(s.actor == 1 and s.choices[1] == nil, "Escape goes back to the lead")
+        s:play({ kind = "attack" }, 0)
+        local autoOpt
+        for _, o in ipairs(s:menuOptions()) do if o.kind == "auto" then autoOpt = o end end
+        check(autoOpt ~= nil, "a partner can be put on Auto")
+        s:choose(autoOpt)
+        check(s:isAuto(2) and s.actor == 3, "Auto: the tower is next")
+        s:play({ kind = "attack" }, 0)
+        check(s.fight.round == 2, "the round plays when every member has a command")
+        check(s.actor == 1 and s:nextActor(1) == 3, "next round the partner on Auto is skipped")
+        s:takeCommand(2)
+        check(not s:isAuto(2) and s:nextActor(1) == 2, "a click on its card takes it back")
         check(g.bossPending.carry.lives == g.lives, "and the lives left")
         local snap = BS.read()
         check(snap and snap.boss and snap.boss.carry, "the save holds the pending fight")
         check(BS.describe(snap):find("Bone Colossus", 1, true), "Continue names the boss: " .. tostring(BS.describe(snap)))
 
         -- a turn, then the save holds the fight in progress
-        s:play({ kind = "attack" }, 0)
         snap = BS.read()
         check(snap.boss.fight and snap.boss.fight.round == 2, "the fight saves after a turn")
-        s:play({ kind = "item", id = "repair_kit" })
+        s:playRound({ kind = "item", id = "repair_kit" })
         check(Treasury.stock("repair_kit") == 0, "a Repair Kit used in the fight is spent")
 
         -- Continue: straight back into the fight
@@ -347,19 +462,26 @@ return function(T)
         local g2 = s2.game
 
         -- a loss: the save stays, with no fight in progress
-        s2.fight.champ.hp, s2.fight.champ.shield = 1, 0
+        check(#s2.fight.party == 3 and s2.mode == "menu", "Continue keeps the party")
+        -- the others already down, the lead at 1 health (a partner could heal it)
+        for k, m in ipairs(s2.fight.party) do
+            if k == 1 then m.hp = 1 else m.hp, m.down = 0, true end
+        end
+        s2.fight.shield = 0
         s2.fight.boss.skip = false
-        s2:play({ kind = "attack" }, 0)
-        check(s2.fight.result == "loss" and s2.mode == "over", "the champion falls: defeat card")
+        s2.fight.boss.force = "quake"
+        s2:playRound({ kind = "attack", target = 0 })
+        check(s2.fight.result == "loss" and s2.mode == "over", "the party falls: defeat card")
         snap = BS.read()
         check(snap and snap.boss and snap.boss.fight == nil, "after a loss the save keeps the boss, ready to fight again")
         s2:fightAgain()
         check(not s2.fight.result and s2.fight.round == 1 and s2.mode == "menu", "Fight Again starts a fresh fight")
+        check(#s2.fight.party == 3, "with the same party")
 
         -- a win: back to the battle, victory with the boss's reward
         local crownsBefore = Treasury.balance()
         s2.fight.boss.hp = 1
-        s2:play({ kind = "attack" }, 0)
+        s2:playRound({ kind = "attack", target = 0 })
         check(s2.fight.result == "win" and s2.mode == "over", "the boss falls: victory card")
         s2:claimWin()
         check(Gamestate.current() == g2 and g2.isGameOver and g2.victory, "victory in the battle")
@@ -369,11 +491,15 @@ return function(T)
         local crownsAfter = Treasury.balance()
         check(crownsAfter - crownsBefore >= 60 + 100, "crowns paid: the victory and the boss: " .. (crownsAfter - crownsBefore))
         check(g2.heroReport and g2.heroReport.gained >= 150 + 40, "experience includes the boss's 150: " .. tostring(g2.heroReport and g2.heroReport.gained))
+        local pr = g2.partnerReport
+        check(pr and pr.id == "celestia" and pr.gained == math.floor(g2.heroReport.gained * HeroLevel.PARTNER_SHARE),
+            "the partner earns a quarter of it: " .. tostring(pr and pr.gained))
         check(not BS.exists(), "the save is cleared after the win")
         check(g2.result and g2.result.stars >= 1, "stars from the battle are granted")
     end
 
     rules()
+    party()
     scenarios()
     snapshots()
     flow()

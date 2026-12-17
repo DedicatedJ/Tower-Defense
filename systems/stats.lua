@@ -10,7 +10,8 @@
 --   Stats.unspent(hero, level, spent)
 --   Stats.canAdd(hero, level, spent, stat)  nil, or why not
 --   Stats.spent(heroId) / Stats.save(heroId, spent)   profile storage
---   Stats.autoSpend(hero, level) a plain build (tests, the balance bot)
+--   Stats.autoSpend(hero, level) a plain build (tests, the balance bot, Auto)
+--   Stats.isAuto(heroId) / Stats.setAuto(heroId, on)   Auto, kept per champion
 --
 -- Layers (owner, 2026-12-17): champion (data/heroes.lua) -> class base ->
 -- points spent. The champion's health, damage, strike speed and cooldowns
@@ -225,6 +226,28 @@ function Stats.save(heroId, spent)
         if v > 0 then clean[k] = v end
     end
     p.heroStats[heroId] = clean
+    p.timestamp = os.time()
+    Save.saveProfile(p, Save.activeSlot())
+    return true
+end
+
+-- Auto (owner, 2026-12-17: "have an auto option if the player doesn't want
+-- to manage them"): a champion on Auto fights with Stats.autoSpend for its
+-- level instead of placed points. Kept per champion in the profile
+-- (heroAuto); unset means Auto (mine). Used for party partners.
+function Stats.isAuto(heroId)
+    local ok, Save = pcall(require, 'systems.save')
+    local p = ok and Save.getCurrentProfile and Save.getCurrentProfile()
+    if not p or type(p.heroAuto) ~= "table" or p.heroAuto[heroId] == nil then return true end
+    return p.heroAuto[heroId] == true
+end
+
+function Stats.setAuto(heroId, on)
+    local ok, Save = pcall(require, 'systems.save')
+    local p = ok and Save.getCurrentProfile and Save.getCurrentProfile()
+    if not p then return false end
+    if type(p.heroAuto) ~= "table" then p.heroAuto = {} end
+    p.heroAuto[heroId] = on and true or false
     p.timestamp = os.time()
     Save.saveProfile(p, Save.activeSlot())
     return true

@@ -28,6 +28,8 @@ HeroLevel.KILL_XP = { zombie = 3, skeleton = 3, orc = 6, necromancer = 8, dragon
     banshee = 7, goblin = 2, shaman = 7, troll = 10,
     wisp = 1, golem = 9, shard = 2, harpy = 4 }
 HeroLevel.RAISED_XP = 1        -- zombies raised by a necromancer
+HeroLevel.PARTNER_SHARE = 0.25 -- owner, 2026-12-17: a boss fight partner earns this
+                               -- share of the lead's experience from the battle
 
 function HeroLevel.need(level)
     if level >= HeroLevel.MAX then return 0 end

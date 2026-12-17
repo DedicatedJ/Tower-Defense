@@ -177,6 +177,12 @@ return function(T)
         g:waveCleared()
         return Gamestate.current()
     end
+    -- the party picked with the defaults
+    local function bossReady()
+        local s = bossFight()
+        s:pickDefaults()
+        return s
+    end
     route("Battle: last wave of Celestial Citadel", game, function() bossFight() end, "boss_fight")
     route("  Boss fight: Escape pauses", nil, function(s)
         s:keypressed("escape")
@@ -188,17 +194,23 @@ return function(T)
     route("Boss pause: Abandon", bossFight, function(s) s:pauseChoice("abandon") end, "confirm")
     route("  Abandon: Abandon chosen", nil, function(s) s:choose(true) end, "level_select")
     local function bossLost()
-        local s = bossFight()
-        s.fight.champ.hp, s.fight.champ.shield = 1, 0
+        local s = bossReady()
+        -- the others already down, the lead at 1 health (a partner could heal it)
+        for k, m in ipairs(s.fight.party) do
+            if k == 1 then m.hp = 1 else m.hp, m.down = 0, true end
+        end
+        s.fight.shield = 0
         s.fight.boss.skip = false
-        s:play({ kind = "attack" }, 0)
+        s.fight.boss.force = "quake"
+        s:playRound({ kind = "attack", target = 0 })
+        check(s.fight.result == "loss", "  the party falls")
         return s
     end
     route("Boss defeat: Fight Again", bossLost, function(s) s:fightAgain() end, "boss_fight")
     route("Boss defeat: Hub", bossLost, function(s) s:toHub() end, "hub")
-    route("Boss victory: Continue (results scroll)", bossFight, function(s)
+    route("Boss victory: Continue (results scroll)", bossReady, function(s)
         s.fight.boss.hp = 1
-        s:play({ kind = "attack" }, 0)
+        s:playRound({ kind = "attack", target = 0 })
         s:claimWin()
         check(Gamestate.current().isGameOver, "  results scroll after the boss")
     end, "game")

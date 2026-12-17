@@ -166,6 +166,13 @@ function Results.prepare(game)
         d.spoils[#d.spoils + 1] = { kind = "hero", title = "+" .. hr.gained .. " experience", note = note,
             level = hr.level, up = hr.level > hr.startLevel }
     end
+    local pr = game.partnerReport
+    if pr and pr.gained > 0 and pr.level then
+        local note = pr.name .. (pr.level > pr.startLevel and (" reached level " .. pr.level) or (" · level " .. pr.level))
+        if Theme.font("body", 13):getWidth(note) > (CW - 8) / 2 - 54 then note = "Partner · level " .. pr.level end
+        d.spoils[#d.spoils + 1] = { kind = "hero", title = "+" .. pr.gained .. " experience", note = note,
+            level = pr.level, up = pr.level > pr.startLevel }
+    end
     if victory and game.unlockedLevel and game.unlockedLevel.name then
         d.spoils[#d.spoils + 1] = { kind = "unlock", title = "New battlefield", note = game.unlockedLevel.name .. " unlocked" }
     end

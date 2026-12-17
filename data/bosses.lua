@@ -40,6 +40,9 @@
 --               for next turn (warnText: what the log says he does);
 --               the boss's next turn is that big move, whatever its pool
 --               or phase (a stun or freeze only puts it off)
+--     target    "all": the move hits every living party member (first
+--               drafts, mine: Grave Quake and Firestorm); else one member at
+--               random, and a Tank on Guard covers the others
 --     dmg       "magic" for a magic move (default physical): the
 --               champion's Ward cuts it, else its Armor
 --     big       the big move (mult, else bigMult, times a hit; Guard
@@ -81,7 +84,7 @@ Bosses.list = {
             double = { name = "Bone Slam", kind = "double" },
             raise = { name = "Raise Dead", kind = "raise", add = "zombie", count = 2, cap = 4 },
             warn = { name = "Bone Slam", kind = "warn", big = "quake" },
-            quake = { name = "Grave Quake", kind = "big" },   -- only after a warn
+            quake = { name = "Grave Quake", kind = "big", target = "all" },   -- only after a warn
         },
         adds = { zombie = { name = "Zombie", sprite = "sprites/enemies/zombie.png", health = 50, hitShare = 0.02 } },
     },
@@ -138,7 +141,7 @@ Bosses.list = {
             claw = { name = "Claw", kind = "hit", mult = 1 },
             sweep = { name = "Tail Sweep", kind = "hit", mult = 1.4 },
             breath = { name = "Draws Breath", kind = "warn", noHit = true, big = "firestorm", warnText = "draws breath" },
-            firestorm = { name = "Firestorm", kind = "big", dmg = "magic", burn = { share = 0.25, turns = 2 } },
+            firestorm = { name = "Firestorm", kind = "big", target = "all", dmg = "magic", burn = { share = 0.25, turns = 2 } },
             swarm = { name = "Wisp Swarm", kind = "raise", add = "wisp", count = 3, cap = 6, alsoHit = true,
                       hit = "claw", verb = "swarm in" },
         },

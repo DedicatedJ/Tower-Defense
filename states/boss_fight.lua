@@ -7,20 +7,31 @@
 --     carry     what the fight starts from (GameState:bossCarry)
 --     snapshot  optional: a fight in progress (systems/battle_save.lua)
 --
--- The fight saves itself after every turn: Continue comes back here. A win
+-- The party (owner, 2026-12-17): before the first round the player picks
+-- the partner (systems/party.lua: the default is marked) and one standing
+-- tower, or none. The picks stay in the carry, so Fight Again and Continue
+-- keep them. Each round the player gives every living member a command in
+-- party order; a partner or the tower can be put on Auto (it acts on its
+-- own until its card is clicked, or 2 or 3 is pressed). With the lead down,
+-- Auto is ignored: the player commands who stands.
+--
+-- The fight saves itself after every round: Continue comes back here. A win
 -- switches back to the battle and calls game:gameOver(true, boss), which
 -- shows the results scroll. A loss offers Fight again (a fresh fight from
 -- the same carry-over) or Hub (the save stays, so Continue starts a fresh
 -- fight). Supplies used here are spent from the satchel as they are used.
 --
 -- Keys: arrows/Tab and Enter pick from the menu; Q, W, E use the
--- abilities, A attacks, I opens the satchel, G guards; Esc pauses.
+-- abilities, A attacks, I opens the satchel, G guards, V fires the Volley;
+-- Esc goes back to the previous member, or pauses.
 
 local Gamestate = require 'libs.hump.gamestate'
 local Theme = require 'systems.theme'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
 local BossFight = require 'systems.boss_fight'
+local Party = require 'systems.party'
+local Heroes = require 'data.heroes'
 local Bosses = require 'data.bosses'
 local Levels = require 'data.levels'
 
@@ -33,11 +44,13 @@ local KIND_COLOR = {
     hurt = Theme.colors.text,
     fall = Theme.colors.goldLight,
     struck = Theme.colors.danger,
+    down = Theme.colors.danger,
     warn = Theme.hex("#FF7A66"),
     phase = Theme.colors.goldLight,
     heal = Theme.colors.success,
     guard = Theme.colors.goldPale,
     extra = Theme.colors.goldPale,
+    limit = Theme.colors.goldLight,
     stun = Theme.hex("#9ED8FF"),
     effect = Theme.hex("#9ED8FF"),
     raise = Theme.colors.danger,
@@ -57,19 +70,25 @@ function BossFightState.new(game, carry, snapshot)
     self.game = game
     self.carry = carry
     self.attempt = 0
+    self.mode = "menu"       -- setup | menu | target | item | pause | over
     if snapshot then
         self.fight = BossFight.restore(snapshot)
     else
         self:newFight()
+        -- the party is picked before the first round
+        if carry.towerPick == nil then
+            self.mode = "setup"
+            self.setupStep = #Party.candidates(carry.hero) > 0 and "partner" or "tower"
+        end
     end
     self.def = Bosses.byId[self.fight.bossId]
     self.level = Levels.get(game and game.levelId or self.def.level)
     self.focus = Focus.new()
-    self.mode = "menu"       -- menu | target | item | pause | over
     self.log = {}
     self.popups = {}
-    self.flash = { boss = 0, champ = 0, adds = {} }
+    self.flash = { boss = 0, members = {}, adds = {} }
     self.t = 0
+    self:startRound()
     if snapshot then
         self:addLog({ { text = "The fight resumes: round " .. self.fight.round, kind = "info" } })
     else
@@ -78,13 +97,34 @@ function BossFightState.new(game, carry, snapshot)
     return self
 end
 
-function BossFightState:newFight()
+-- A fight from the carry, with this attempt's seed
+function BossFightState:buildFight()
     local c = self.carry
-    self.attempt = self.attempt + 1
+    local pick = c.towerPick
     self.fight = BossFight.new({
-        boss = c.boss, hero = c.hero, level = c.level, spent = c.spent or {}, lives = c.lives, towers = c.towers,
-        faction = c.faction, supplies = supplies(), seed = (c.seed or 1) + self.attempt - 1,
+        boss = c.boss, hero = c.hero, level = c.level, spent = c.spent or {},
+        partner = c.partner and Party.spec(c.partner) or nil,
+        lives = c.lives, towers = c.towers, towerPick = (pick and pick > 0) and pick or nil,
+        faction = c.faction, supplies = supplies(), seed = (c.seed or 1) + math.max(1, self.attempt) - 1,
     })
+    self:loadArt()
+end
+
+function BossFightState:newFight()
+    self.attempt = self.attempt + 1
+    self:buildFight()
+end
+
+-- Portraits: a champion's painting, a tower's sprite
+function BossFightState:loadArt()
+    self.portraits = {}
+    for i, m in ipairs(self.fight.party) do
+        if m.kind == "hero" then
+            self.portraits[i] = Theme.image("assets/heroes/" .. m.heroId .. ".jpg")
+        else
+            self.portraits[i] = Theme.image(m.sprite)
+        end
+    end
 end
 
 function BossFightState:enter()
@@ -101,8 +141,8 @@ function BossFightState:enter()
         local art = { img = Theme.image(add.sprite) }
         local metaPath = add.sprite:gsub("%.png$", ".lua")
         if art.img and love.filesystem.getInfo(metaPath) then
-            local ok, meta = pcall(function() return love.filesystem.load(metaPath)() end)
-            if ok and type(meta) == "table" and meta.frameW then
+            local ok2, meta = pcall(function() return love.filesystem.load(metaPath)() end)
+            if ok2 and type(meta) == "table" and meta.frameW then
                 local iw, ih = art.img:getDimensions()
                 art.quad = love.graphics.newQuad(math.min(1, (meta.cols or 1) - 1) * meta.frameW, 0, meta.frameW, meta.frameH, iw, ih)
                 art.size = { meta.frameW, meta.frameH }
@@ -110,8 +150,9 @@ function BossFightState:enter()
         end
         self.addArt[id] = art
     end
-    self.portrait = Theme.image("assets/heroes/" .. self.fight.heroId .. ".jpg")
+    self:loadArt()
     self:layout()
+    if self.mode == "setup" then self:focusSetup() end
     if self.fight.result then self:finish() end
     self:save()
 end
@@ -121,49 +162,143 @@ end
 
 local MENU = { x = 40, y = 474, w = 620, h = 222 }
 local LOG = { x = 690, y = 474, w = 550, h = 222 }
-local CHAMP = { x = 40, y = 24, w = 480, h = 196 }
-local CARRY = { x = 40, y = 232, w = 480, h = 92 }
+local PARTY = { x = 40, y = 24, w = 620, h = 300 }
+local ROW_H, ROW_GAP = 76, 4
 local BOSSBAR = { x = 690, y = 24, w = 550, h = 104 }
 local BOSSIMG = { x = 920, y = 132, w = 320, h = 330 }
+local COLS, CELL_W, CELL_H, CELL_GAP = 4, 139, 64, 10
+local CELLS = 8
+
+-- Member i's row on the party panel
+function BossFightState:memberRect(i)
+    return { x = PARTY.x + 8, y = PARTY.y + 10 + (i - 1) * (ROW_H + ROW_GAP), w = PARTY.w - 16, h = ROW_H }
+end
+
+local function cell(i)
+    local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
+    return MENU.x + 16 + col * (CELL_W + CELL_GAP), MENU.y + 16 + row * (CELL_H + CELL_GAP)
+end
+
+-- Standing towers grouped by kind, rank and damage, strongest first; the
+-- menu shows the first CELLS - 1 (mine)
+function BossFightState:towerGroups()
+    local groups, byKey = {}, {}
+    for i, t in ipairs(self.carry.towers or {}) do
+        local key = (t.name or "Tower") .. "|" .. (t.rank or 1) .. "|" .. math.floor((t.dps or 0) + 0.5)
+        local g = byKey[key]
+        if g then
+            g.count = g.count + 1
+        else
+            g = { index = i, t = t, count = 1 }
+            byKey[key] = g
+            groups[#groups + 1] = g
+        end
+    end
+    table.sort(groups, function(a, b)
+        local va, vb = (a.t.dps or 0) * (a.t.rank or 1), (b.t.dps or 0) * (b.t.rank or 1)
+        if va ~= vb then return va > vb end
+        return a.index < b.index
+    end)
+    while #groups > CELLS - 1 do table.remove(groups) end
+    return groups
+end
+
+-- The current member's menu: its options, Auto for a partner or the tower
+function BossFightState:menuOptions()
+    local f, i = self.fight, self.actor or 1
+    local opts = f:options(i)
+    if i > 1 then
+        opts[#opts + 1] = { id = "auto", kind = "auto", label = "Auto", ok = true,
+            text = "acts on its own from now on; click its card to command it again" }
+    end
+    return opts
+end
+
+-- Supplies another member already took this round
+function BossFightState:pickedSupply(id)
+    local n = 0
+    for _, a in pairs(self.choices or {}) do
+        if a and a.kind == "item" and a.id == id then n = n + 1 end
+    end
+    return n
+end
 
 function BossFightState:layout()
     local f = self.fight
     local items = {}
-    local bw, bh, gap = 192, 64, 12
-    local x0, y0 = MENU.x + 16, MENU.y + 16
-    local function cell(i)
-        local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
-        return x0 + col * (bw + gap), y0 + row * (bh + gap)
+    local function back(activate)
+        local x, y = cell(CELLS)
+        items[#items + 1] = { id = "back", x = x, y = y, width = CELL_W, height = CELL_H, back = true, activate = activate }
     end
-    if self.mode == "menu" then
-        for i, o in ipairs(f:options()) do
-            local x, y = cell(i)
-            items[#items + 1] = { id = o.id, x = x, y = y, width = bw, height = bh, opt = o,
+    if self.mode == "setup" then
+        if self.setupStep == "partner" then
+            local def = Party.default(self.carry.hero)
+            for k, id in ipairs(Party.candidates(self.carry.hero)) do
+                if k < CELLS then
+                    local h = Heroes.get(id)
+                    local spec = Party.spec(id)
+                    local x, y = cell(k)
+                    items[#items + 1] = { id = "p:" .. id, x = x, y = y, width = CELL_W, height = CELL_H,
+                        label = h.name, sub = "Level " .. spec.level .. (id == def and " · default" or ""),
+                        text = h.name .. ", " .. (h.role or h.class) .. ", level " .. spec.level
+                            .. (id == def and ": the default partner for " .. Heroes.get(self.carry.hero).name or ""),
+                        activate = function() self:pickPartner(id) end }
+                end
+            end
+        else
+            for k, g in ipairs(self:towerGroups()) do
+                local t = g.t
+                local x, y = cell(k)
+                local hp = BossFight.TOWER_HP_BASE + BossFight.TOWER_HP_RANK * (t.rank or 1)
+                items[#items + 1] = { id = "t:" .. g.index, x = x, y = y, width = CELL_W, height = CELL_H,
+                    label = (t.name or "Tower") .. (g.count > 1 and (" x" .. g.count) or ""),
+                    sub = "Rank " .. (t.rank or 1) .. " · " .. math.floor((t.dps or 0) + 0.5) .. " a second",
+                    text = (t.name or "Tower") .. ", rank " .. (t.rank or 1) .. ": " .. math.floor((t.dps or 0) + 0.5)
+                        .. " " .. (t.kind or "magic") .. " damage a second, " .. hp .. " health in the fight",
+                    activate = function() self:pickTower(g.index) end }
+            end
+            local x, y = cell(#items + 1)
+            items[#items + 1] = { id = "none", x = x, y = y, width = CELL_W, height = CELL_H,
+                label = "No tower", sub = "all fill the Volley",
+                text = "No tower in the party: every standing tower fills the Volley gauge",
+                activate = function() self:pickTower(0) end }
+            if #Party.candidates(self.carry.hero) > 0 then
+                back(function() self.setupStep = "partner"; self:layout(); self:focusSetup() end)
+            end
+        end
+    elseif self.mode == "menu" then
+        for k, o in ipairs(self:menuOptions()) do
+            local x, y = cell(k)
+            items[#items + 1] = { id = o.id, x = x, y = y, width = CELL_W, height = CELL_H, opt = o,
                 disabled = not o.ok, activate = function() self:choose(o) end }
         end
+        if self:prevActor(self.actor) then back(function() self:back() end) end
     elseif self.mode == "target" then
-        for i, t in ipairs(f:targets()) do
-            local x, y = cell(i)
-            items[#items + 1] = { id = "t" .. t.index, x = x, y = y, width = bw, height = bh, tgt = t,
-                activate = function() self:play(self.pending, t.index) end }
+        for k, t in ipairs(f:targets()) do
+            if k < CELLS then
+                local x, y = cell(k)
+                items[#items + 1] = { id = "t" .. t.index, x = x, y = y, width = CELL_W, height = CELL_H, tgt = t,
+                    activate = function() self:play(self.pending, t.index) end }
+            end
         end
-        local x, y = cell(6)
-        items[#items + 1] = { id = "back", x = x, y = y, width = bw, height = bh, back = true,
-            activate = function() self:setMode("menu") end }
+        back(function() self:setMode("menu") end)
     elseif self.mode == "item" then
-        for i, it in ipairs(f:items()) do
-            local x, y = cell(i)
-            items[#items + 1] = { id = it.id, x = x, y = y, width = bw, height = bh, item = it,
-                disabled = not it.ok, activate = function() self:play({ kind = "item", id = it.id }) end }
+        for k, it in ipairs(f:items()) do
+            local x, y = cell(k)
+            local entry = { id = it.id, name = it.name, stock = it.stock - self:pickedSupply(it.id),
+                ok = it.ok, reason = it.reason, text = it.text }
+            if entry.ok and entry.stock <= 0 then
+                entry.ok, entry.reason = false, "another member uses the last one"
+            end
+            items[#items + 1] = { id = it.id, x = x, y = y, width = CELL_W, height = CELL_H, item = entry,
+                disabled = not entry.ok, activate = function() self:play({ kind = "item", id = it.id }) end }
         end
-        local x, y = cell(6)
-        items[#items + 1] = { id = "back", x = x, y = y, width = bw, height = bh, back = true,
-            activate = function() self:setMode("menu") end }
+        back(function() self:setMode("menu") end)
     elseif self.mode == "pause" then
         local cx = Theme.DESIGN_W / 2
         local labels = { { "resume", "Resume" }, { "quit", "Save and Quit" }, { "abandon", "Abandon" } }
-        for i, l in ipairs(labels) do
-            items[#items + 1] = { id = l[1], label = l[2], x = cx - 130, y = 322 + (i - 1) * 60, width = 260, height = 50,
+        for k, l in ipairs(labels) do
+            items[#items + 1] = { id = l[1], label = l[2], x = cx - 130, y = 322 + (k - 1) * 60, width = 260, height = 50,
                 activate = function() self:pauseChoice(l[1]) end }
         end
     elseif self.mode == "over" then
@@ -191,7 +326,99 @@ end
 function BossFightState:resize() self:layout() end
 
 ------------------------------------------------------------------------
--- Choices
+-- Picking the party
+
+function BossFightState:focusSetup()
+    if self.setupStep == "partner" then
+        self.focus:setById("p:" .. tostring(self.carry.partner))
+    else
+        local first = self.items[1]
+        if first then self.focus:setById(first.id) end
+    end
+end
+
+function BossFightState:pickPartner(id)
+    Sfx.play("select")
+    self.carry.partner = id
+    pcall(Party.remember, self.carry.hero, id)
+    self:buildFight()
+    self.setupStep = "tower"
+    self:layout()
+    self:focusSetup()
+end
+
+-- index into carry.towers, or 0 for no tower: the fight begins
+function BossFightState:pickTower(index)
+    Sfx.play("select")
+    self.carry.towerPick = index
+    self:buildFight()
+    local names = {}
+    for _, m in ipairs(self.fight.party) do names[#names + 1] = m.name end
+    local text = #names == 1 and (names[1] .. " fights alone")
+        or (table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names] .. " stand together")
+    self:addLog({ { text = text, kind = "guard" } })
+    self:startRound()
+    self:setMode("menu", "attack")
+    self:save()
+end
+
+-- The defaults, as if the player pressed Enter twice (tests)
+function BossFightState:pickDefaults()
+    if self.mode ~= "setup" then return end
+    if self.setupStep == "partner" then self:pickPartner(Party.pick(self.carry.hero)) end
+    local g = self:towerGroups()[1]
+    self:pickTower(g and g.index or 0)
+end
+
+------------------------------------------------------------------------
+-- Commands: one per living member, then the round plays
+
+function BossFightState:isAuto(i)
+    for _, s in ipairs(self.carry.auto or {}) do if s == i then return true end end
+    return false
+end
+
+function BossFightState:setAuto(i, on)
+    local list = {}
+    for _, s in ipairs(self.carry.auto or {}) do if s ~= i then list[#list + 1] = s end end
+    if on then list[#list + 1] = i end
+    self.carry.auto = list
+end
+
+-- The player commands member i: it stands and is not on Auto (Auto holds
+-- only while the lead stands)
+function BossFightState:commands(i)
+    local f = self.fight
+    return f:alive(i) and (i == 1 or not f:alive(1) or not self:isAuto(i))
+end
+
+function BossFightState:nextActor(after)
+    for i = (after or 0) + 1, #self.fight.party do
+        if self:commands(i) then return i end
+    end
+    return nil
+end
+
+function BossFightState:prevActor(before)
+    for i = (before or 1) - 1, 1, -1 do
+        if self:commands(i) then return i end
+    end
+    return nil
+end
+
+function BossFightState:startRound()
+    self.choices = {}
+    self.actor = self:nextActor(0) or 1
+end
+
+function BossFightState:back()
+    local j = self:prevActor(self.actor)
+    if not j then return end
+    Sfx.play("back")
+    self.choices[j] = nil
+    self.actor = j
+    self:setMode("menu", "attack")
+end
 
 function BossFightState:choose(o)
     if not o.ok then
@@ -199,6 +426,11 @@ function BossFightState:choose(o)
         return
     end
     Sfx.play("select")
+    if o.kind == "auto" then
+        self:setAuto(self.actor, true)
+        self:commit(nil)
+        return
+    end
     if o.kind == "item" then
         self:setMode("item")
         return
@@ -213,29 +445,65 @@ function BossFightState:choose(o)
     self:play(action, 0)
 end
 
+-- The current member's command
 function BossFightState:play(action, target)
     local f = self.fight
     if f.result then return end
     action.target = target
-    local events, ok = f:act(action)
+    local ok, why = f:allowed(action, self.actor)
+    if not ok then
+        Sfx.play("error")
+        self:addLog({ { text = why or "cannot do that", kind = "refused" } })
+        return
+    end
+    self:commit(action)
+end
+
+-- Record the current member's command (nil: on its own) and move to the
+-- next member, or play the round
+function BossFightState:commit(action)
+    self.choices[self.actor] = action
+    self.pending = nil
+    local nxt = self:nextActor(self.actor)
+    if nxt then
+        self.actor = nxt
+        self:setMode("menu", "attack")
+        return
+    end
+    self:playRound(self.choices)
+end
+
+-- Plays a round: actions per member ({ [i] = action }, or one action for
+-- the lead); members without one act on their own
+function BossFightState:playRound(actions)
+    local f = self.fight
+    if f.result then return end
+    local before = {}
+    for k, v in pairs(f.supplies) do before[k] = v end
+    local events, ok = f:act(actions)
     if ok == false then
         Sfx.play("error")
         self:addLog(events)
+        self:startRound()
+        self:setMode("menu", "attack")
         return
     end
-    if action.kind == "item" then
-        local okT, Treasury = pcall(require, 'systems.treasury')
-        if okT then Treasury.useSupply(action.id) end
+    -- supplies used come out of the satchel
+    local okT, Treasury = pcall(require, 'systems.treasury')
+    if okT then
+        for k, v in pairs(before) do
+            for _ = 1, v - (f.supplies[k] or 0) do Treasury.useSupply(k) end
+        end
     end
-    Sfx.play(action.kind == "ability" and "cast" or (action.kind == "attack" and "shot_heavy" or "click"))
+    local lead = actions and (actions.kind and actions or actions[1])
+    local kind = lead and lead.kind or "attack"
+    Sfx.play(kind == "ability" and "cast" or ((kind == "attack" or kind == "limit") and "shot_heavy" or "click"))
     self:addLog(events)
     self:react(events)
-    self.pending = nil
+    self:startRound()
     self.mode = "menu"
     self:layout()
-    local back = action.kind == "ability" and ("ability" .. action.slot) or action.kind
-    self.focus:setById(back)
-    if self.focus:current() and self.focus:current().disabled then self.focus:setById("attack") end
+    self.focus:setById("attack")
     if f.result then self:finish() end
     self:save()
 end
@@ -258,9 +526,10 @@ function BossFightState:react(events)
             if (e.target or 0) == 0 then self.flash.boss = 0.25 else self.flash.adds[e.target] = 0.25 end
         elseif e.kind == "struck" then
             n = n + 1
-            self.popups[#self.popups + 1] = { x = CHAMP.x + 100, y = CHAMP.y + 90, text = "-" .. e.amount,
+            local r = self:memberRect(e.member or 1)
+            self.popups[#self.popups + 1] = { x = r.x + 46, y = r.y + 26, text = "-" .. e.amount,
                 color = Theme.colors.danger, age = -0.08 * n }
-            self.flash.champ = 0.3
+            self.flash.members[e.member or 1] = 0.3
         elseif e.kind == "heal" and e.amount and e.boss then
             self.popups[#self.popups + 1] = { x = BOSSIMG.x + BOSSIMG.w / 2, y = BOSSIMG.y + 60, text = "+" .. e.amount,
                 color = Theme.colors.success, age = 0 }
@@ -307,10 +576,13 @@ end
 function BossFightState:save()
     local g = self.game
     if not g then return end
+    -- while the party is picked there is no fight to keep: Continue picks again
     g.bossPending = g.bossPending or { carry = self.carry }
     g.bossPending.carry = self.carry
     -- a finished fight leaves nothing to resume: Continue starts a fresh one
-    g.bossPending.fight = (not self.fight.result) and self.fight:snapshot() or nil
+    g.bossPending.fight = (not self.fight.result and self.mode ~= "setup"
+        and not (self.mode == "pause" and self.resumeMode == "setup"))
+        and self.fight:snapshot() or nil
     local ok, err = require('systems.battle_save').write(g)
     if not ok then print("Boss fight save failed: " .. tostring(err)) end
 end
@@ -319,6 +591,9 @@ function BossFightState:claimWin()
     local g = self.game
     Sfx.play("click")
     g.bossPending = nil
+    -- the partner's share of the experience (GameState:bankHeroXp)
+    local partner = self.fight.party[2]
+    g.bossPartner = partner and partner.kind == "hero" and partner.heroId or nil
     Gamestate.switch(g)
     g:gameOver(true, self.def)
 end
@@ -329,6 +604,7 @@ function BossFightState:fightAgain()
     self.log = {}
     self.popups = {}
     self:addLog({ { text = self.def.name .. " rises again", kind = "warn" } })
+    self:startRound()
     self:setMode("menu", "attack")
     self:save()
 end
@@ -388,7 +664,7 @@ function BossFightState:update(dt)
     end
     self.popups = keep
     self.flash.boss = math.max(0, self.flash.boss - dt)
-    self.flash.champ = math.max(0, self.flash.champ - dt)
+    for i, v in pairs(self.flash.members) do self.flash.members[i] = math.max(0, v - dt) end
     for i, v in pairs(self.flash.adds) do self.flash.adds[i] = math.max(0, v - dt) end
 end
 
@@ -423,8 +699,7 @@ function BossFightState:draw()
     love.graphics.setColor(0.04, 0.03, 0.02, 0.62)
     love.graphics.rectangle("fill", b.left, b.top, b.right - b.left, b.bottom - b.top)
 
-    self:drawChampion()
-    self:drawCarry()
+    self:drawParty()
     self:drawBoss()
     self:drawAdds()
     self:drawTelegraph()
@@ -438,70 +713,122 @@ function BossFightState:draw()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
-function BossFightState:drawChampion()
-    local f, c = self.fight, self.fight.champ
-    local p = CHAMP
-    Theme.glass(p.x, p.y, p.w, p.h, 18)
-    local px, py, pw, ph = p.x + 16, p.y + 16, 150, 112
-    if self.portrait then
-        Theme.withMask(function() love.graphics.rectangle("fill", px, py, pw, ph, 12, 12) end, function()
-            Theme.drawCover(self.portrait, px, py, pw, ph, 0.5, 0.3, 1)
-        end)
-    end
-    if self.flash.champ > 0 then
-        love.graphics.setColor(0.9, 0.2, 0.15, self.flash.champ * 1.6)
-        love.graphics.rectangle("fill", px, py, pw, ph, 12, 12)
-    end
-    Theme.outline(px, py, pw, ph, 12, { 0.94, 0.82, 0.48, 0.55 }, 1.5)
-
-    local hero = f:heroDef()
-    local tx = px + pw + 18
-    local tw = p.x + p.w - 16 - tx
-    Theme.setColor(Theme.colors.textBright)
-    Theme.print(hero.name, tx, p.y + 14, Theme.font("caps", 22), "left")
-    Theme.setColor(Theme.factionColors[f.faction] or Theme.colors.textMuted)
-    Theme.printTracked(("Level " .. f.level .. " · " .. (hero.role or "")):upper(), tx, p.y + 44,
-        Theme.font("caps", 10), 2, "left")
-
-    local font = Theme.font("body", 14)
-    local function row(label, value, y, frac, color)
-        Theme.setColor(Theme.colors.textMuted)
-        Theme.print(label, tx, y, font, "left")
-        Theme.setColor(Theme.colors.text)
-        Theme.print(value, tx + tw, y, font, "right")
-        bar(tx, y + 20, tw, 10, frac, color)
-    end
-    row("Health", c.hp .. " / " .. c.maxHp, p.y + 64, c.hp / c.maxHp, Theme.hex("#C8433A"))
-    local shieldMax = math.max(c.shield, f.lives * BossFight.SHIELD_PER_LIFE, 1)
-    row("Shield", tostring(c.shield), p.y + 98, c.shield / shieldMax, Theme.hex("#5DA6D8"))
-    -- Speed against the boss's: the faster side acts first (Guard and items always do)
-    local sp, bsp = f:speed(), f:bossSpeed()
-    row("Speed", string.format("%.2f", sp) .. (sp >= bsp and " · moves first" or " · moves second"), p.y + 132,
-        sp / math.max(sp, bsp, 0.01), Theme.colors.gold)
-
-    -- status chips under the portrait
-    local cx, cy = px, p.y + p.h - 34
-    if c.guard then cx = cx + chip("GUARD UP", cx, cy, Theme.colors.goldPale) + 6 end
-    if c.burn then cx = cx + chip("BURNING " .. c.burn.turns .. "T", cx, cy, Theme.hex("#FFB36B")) + 6 end
-    for _, buff in pairs(c.buffs) do
-        cx = cx + chip(("x" .. string.format("%.2g", buff.mult or 1) .. " " .. buff.turns .. "T"), cx, cy, Theme.colors.success) + 6
-    end
-end
-
-function BossFightState:drawCarry()
+-- The party: a row per member, then the shared shield and the Volley gauge
+function BossFightState:drawParty()
     local f = self.fight
-    local p = CARRY
-    Theme.glass(p.x, p.y, p.w, p.h, 16)
-    Theme.setColor(Theme.colors.goldLight)
-    Theme.printTracked("FROM THE BATTLE", p.x + 18, p.y + 14, Theme.font("caps", 11), 2, "left")
-    local font = Theme.font("body", 15)
+    local p = PARTY
+    Theme.glass(p.x, p.y, p.w, p.h, 18)
+    local bsp = f:bossSpeed()
+    local commanding = self.mode == "menu" or self.mode == "target" or self.mode == "item"
+    for i, m in ipairs(f.party) do
+        local r = self:memberRect(i)
+        local active = commanding and self.actor == i
+        if active then
+            Theme.solid(r.x, r.y, r.w, r.h, 12, { 0.83, 0.67, 0.31, 0.14 })
+            Theme.outline(r.x, r.y, r.w, r.h, 12, { 0.94, 0.82, 0.48, 0.85 }, 1.5)
+        end
+        -- portrait
+        local px, py, pw, ph = r.x + 6, r.y + 6, 64, 64
+        local img = self.portraits and self.portraits[i]
+        if img then
+            Theme.withMask(function() love.graphics.rectangle("fill", px, py, pw, ph, 10, 10) end, function()
+                Theme.drawCover(img, px, py, pw, ph, 0.5, 0.3, 1)
+            end)
+        else
+            Theme.solid(px, py, pw, ph, 10, { 0, 0, 0, 0.4 })
+        end
+        local fl = self.flash.members[i] or 0
+        if fl > 0 then
+            love.graphics.setColor(0.9, 0.2, 0.15, fl * 1.6)
+            love.graphics.rectangle("fill", px, py, pw, ph, 10, 10)
+        end
+        Theme.outline(px, py, pw, ph, 10, { 0.94, 0.82, 0.48, 0.55 }, 1.2)
+
+        local tx = px + pw + 14
+        local right = r.x + r.w - 10
+        local nameFont = Theme.font("caps", 19)
+        Theme.setColor(m.down and Theme.colors.textMuted or Theme.colors.textBright)
+        Theme.print(m.name, tx, r.y + 4, nameFont, "left")
+        -- status chips after the name
+        local cx, cy = tx + nameFont:getWidth(m.name) + 10, r.y + 6
+        if not m.down then
+            if m.guard then cx = cx + chip("GUARD UP", cx, cy, Theme.colors.goldPale) + 6 end
+            if m.burn then cx = cx + chip("BURNING " .. m.burn.turns .. "T", cx, cy, Theme.hex("#FFB36B")) + 6 end
+            for _, buff in pairs(m.buffs or {}) do
+                cx = cx + chip(("x" .. string.format("%.2g", buff.mult or 1) .. " " .. buff.turns .. "T"), cx, cy, Theme.colors.success) + 6
+            end
+        end
+        -- what it does this round
+        local tag, tagColor
+        if m.down then tag, tagColor = (m.kind == "tower" and "DESTROYED" or "DOWN"), Theme.colors.danger
+        elseif not self:commands(i) then tag, tagColor = "AUTO", Theme.colors.textMuted
+        elseif active then tag, tagColor = "YOUR COMMAND", Theme.colors.goldLight
+        elseif self.choices and self.choices[i] then
+            local a = self.choices[i]
+            local label = a.kind
+            for _, o in ipairs(f:options(i)) do
+                if o.kind == a.kind and (o.slot == nil or o.slot == a.slot) then label = o.label end
+            end
+            if a.kind == "item" then
+                for _, it in ipairs(f:items()) do if it.id == a.id then label = it.name end end
+            end
+            tag, tagColor = label:upper(), Theme.colors.goldPale
+        end
+        if tag then
+            Theme.setColor(tagColor)
+            Theme.printTracked(tag, right, r.y + 9, Theme.font("capsSemi", 11), 1, "right")
+        end
+        -- level and role, or the tower's rank and kind; its Speed
+        local sub
+        if m.kind == "hero" then
+            local h = Heroes.get(m.heroId)
+            sub = "Level " .. m.level .. " · " .. (h.role or h.class or "")
+        else
+            sub = "Rank " .. (m.rank or 1) .. " tower · " .. (m.dmgKind or "magic")
+        end
+        Theme.setColor(Theme.factionColors[f.faction] or Theme.colors.textMuted)
+        Theme.printTracked(sub:upper(), tx, r.y + 31, Theme.font("caps", 10), 2, "left")
+        if not m.down then
+            local sp = f:speed(i)
+            Theme.setColor(Theme.colors.textMuted)
+            Theme.print("Speed " .. string.format("%.2f", sp) .. (sp >= bsp and " · before the boss" or " · after the boss"),
+                right, r.y + 27, Theme.font("body", 13), "right")
+        end
+        -- health
+        local font = Theme.font("body", 13)
+        local hpText = m.hp .. " / " .. m.maxHp
+        local bw = right - tx - font:getWidth("0000 / 0000") - 12
+        bar(tx, r.y + 54, bw, 10, m.hp / math.max(1, m.maxHp), Theme.hex("#C8433A"))
+        Theme.setColor(Theme.colors.text)
+        Theme.print(hpText, right, r.y + 50, font, "right")
+        if m.down then
+            love.graphics.setColor(0.04, 0.03, 0.02, 0.45)
+            love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 12, 12)
+        end
+    end
+
+    -- shared: the shield (lives left) and the Volley gauge
+    local y = p.y + p.h - 46
+    local half = (p.w - 48) / 2
+    local font = Theme.font("body", 14)
+    local x1, x2 = p.x + 16, p.x + 32 + half
+    local shieldMax = math.max(f.shield, f.lives * BossFight.SHIELD_PER_LIFE, 1)
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print("Shield", x1, y, font, "left")
     Theme.setColor(Theme.colors.text)
-    local towers = #f.towers
-    local lives = f.lives .. (f.lives == 1 and " life left: " or " lives left: ") .. (f.lives * BossFight.SHIELD_PER_LIFE) .. " shield"
-    Theme.print(lives, p.x + 18, p.y + 36, font, "left")
-    local volley = towers == 0 and "No towers standing: no volley"
-        or (towers .. (towers == 1 and " tower" or " towers") .. ": volley about " .. math.floor(f:volley() + 0.5) .. " a turn")
-    Theme.print(volley, p.x + 18, p.y + 60, font, "left")
+    Theme.print(f.shield .. " · " .. f.lives .. (f.lives == 1 and " life" or " lives"), x1 + half, y, font, "right")
+    bar(x1, y + 22, half, 10, f.shield / shieldMax, Theme.hex("#5DA6D8"))
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print("Volley", x2, y, font, "left")
+    local ready = f:limitReady()
+    local n = #f.towers
+    local right = n == 0 and "no other tower"
+        or (math.floor(f.gauge * 100 + 0.5) .. "% · " .. n .. (n == 1 and " tower" or " towers") .. (ready and " · ready" or ""))
+    Theme.setColor(ready and Theme.colors.goldLight or Theme.colors.text)
+    Theme.print(right, x2 + half, y, font, "right")
+    local pulse = (ready and not Theme.reduceMotion()) and (0.8 + 0.2 * math.sin(self.t * 6)) or 1
+    local gold = Theme.colors.gold
+    bar(x2, y + 22, half, 10, n == 0 and 0 or f.gauge, { gold[1], gold[2], gold[3], pulse })
 end
 
 function BossFightState:drawBoss()
@@ -629,7 +956,8 @@ function BossFightState:drawMenu()
         local label, sub, key
         if it.opt then
             label, sub, key = it.opt.label, optionSub(it.opt), it.opt.key
-            if it.opt.kind == "attack" then key = "A" elseif it.opt.kind == "item" then key = "I" elseif it.opt.kind == "guard" then key = "G" end
+            if it.opt.kind == "attack" then key = "A" elseif it.opt.kind == "item" then key = "I"
+            elseif it.opt.kind == "guard" then key = "G" elseif it.opt.kind == "limit" then key = "V" end
         elseif it.tgt then
             label, sub = it.tgt.name, it.tgt.hp .. " / " .. it.tgt.maxHp
         elseif it.item then
@@ -637,7 +965,7 @@ function BossFightState:drawMenu()
         elseif it.back then
             label, sub, key = "Back", "", "ESC"
         else
-            label, sub = it.label or "", ""
+            label, sub = it.label or "", it.sub or ""
         end
         if it.disabled then
             Theme.solid(it.x, it.y, it.width, it.height, 12, { 0, 0, 0, 0.35 })
@@ -646,25 +974,34 @@ function BossFightState:drawMenu()
             Theme.solid(it.x, it.y, it.width, it.height, 12, hover and { 0.83, 0.67, 0.31, 0.28 } or { 0.83, 0.67, 0.31, 0.12 })
             Theme.outline(it.x, it.y, it.width, it.height, 12, { 0.94, 0.82, 0.48, hover and 0.85 or 0.5 }, 1.2)
         end
-        local lf = Theme.font("capsSemi", 14)
+        -- the name gets the cell's width; the key sits in the lower corner
+        local lf = Theme.font("capsSemi", 13)
         Theme.setColor(it.disabled and Theme.colors.textMuted or Theme.colors.textBright)
-        local ty = it.y + 12
-        local text = Theme.ellipsize(label:upper(), lf, it.width - (key and 52 or 24))
-        Theme.printTracked(text, it.x + 12, ty, lf, 1, "left")
+        local text = Theme.ellipsize(label:upper(), lf, it.width - 20)
+        Theme.printTracked(text, it.x + 10, it.y + 12, lf, 0.5, "left")
+        local kw = 0
         if key then
-            Theme.keycap(key, it.x + it.width - 12 - Theme.keycapWidth(key, { size = 11 }), it.y + 10, { size = 11 })
+            kw = Theme.keycapWidth(key, { size = 11 }) + 6
+            Theme.keycap(key, it.x + it.width - 10 - kw + 6, it.y + 36, { size = 11 })
         end
         Theme.setColor(it.disabled and Theme.colors.danger or Theme.colors.textMuted, it.disabled and 0.8 or 1)
-        Theme.print(Theme.ellipsize(sub, Theme.font("body", 13), it.width - 24), it.x + 12, it.y + 36, Theme.font("body", 13), "left")
+        Theme.print(Theme.ellipsize(sub, Theme.font("body", 13), it.width - 20 - kw), it.x + 10, it.y + 37, Theme.font("body", 13), "left")
     end
     if not busy then self.focus:draw() end
 
     -- the focused choice in full
     local cur = (not busy) and self.focus:current()
     local line
-    if self.mode == "target" then line = "Pick a foe for the strike"
-    elseif self.mode == "item" then line = "Pick a supply from the satchel"
-    elseif cur and cur.opt then line = cur.opt.label .. ": " .. (cur.opt.text or "") end
+    local who = self.fight.party[self.actor or 1]
+    who = who and who.name or ""
+    if self.mode == "setup" then
+        if cur and cur.text then line = cur.text
+        elseif self.setupStep == "partner" then line = "Pick a partner for the fight"
+        else line = "Pick a tower to fight beside the party" end
+    elseif self.mode == "target" then line = who .. ": pick a foe for the strike"
+    elseif self.mode == "item" then line = who .. ": pick a supply from the satchel"
+    elseif cur and cur.opt then line = who .. " · " .. cur.opt.label .. ": " .. (cur.opt.text or "")
+    elseif cur and cur.back then line = "Back to " .. ((self.fight.party[self:prevActor(self.actor) or 1] or {}).name or "") end
     if line then
         Theme.setColor(Theme.colors.text)
         Theme.print(Theme.ellipsize(line, Theme.font("body", 15), p.w - 32), p.x + 16, p.y + p.h - 30, Theme.font("body", 15), "left")
@@ -751,7 +1088,9 @@ function BossFightState:drawOver()
             "The battle's victory is yours, with " .. (r.crowns or 0) .. " crowns and " .. (r.xp or 0)
             .. " experience from the fight on top.", 320)
     else
-        self:drawCard("Defeat · round " .. f.round, f:heroDef().name .. " falls",
+        local heroes = 0
+        for _, m in ipairs(f.party) do if m.kind == "hero" then heroes = heroes + 1 end end
+        self:drawCard("Defeat · round " .. f.round, heroes > 1 and "The party falls" or (f:heroDef().name .. " falls"),
             "The battle stays saved at the boss: fight again now, or later from Continue. Supplies used in this fight stay spent.", 320)
     end
     self:drawButtons()
@@ -760,7 +1099,18 @@ end
 ------------------------------------------------------------------------
 -- Input
 
-local SHORTCUT = { a = "attack", q = "ability1", w = "ability2", e = "ability3", i = "item", g = "guard" }
+local SHORTCUT = { a = "attack", q = "ability1", w = "ability2", e = "ability3", i = "item", g = "guard", v = "limit" }
+
+-- Command member i again (it was on Auto)
+function BossFightState:takeCommand(i)
+    if not self:isAuto(i) then return end
+    Sfx.play("select")
+    self:setAuto(i, false)
+    self:addLog({ { text = self.fight.party[i].name .. " takes your commands"
+        .. ((self.actor or 1) > i and " from the next round" or ""), kind = "info" } })
+    self:layout()
+    self:save()
+end
 
 function BossFightState:keypressed(key)
     if self.mode == "over" then
@@ -776,11 +1126,22 @@ function BossFightState:keypressed(key)
         if self.mode == "target" or self.mode == "item" then
             Sfx.play("back")
             self:setMode("menu")
+        elseif self.mode == "setup" and self.setupStep == "tower" and #Party.candidates(self.carry.hero) > 0 then
+            Sfx.play("back")
+            self.setupStep = "partner"
+            self:layout()
+            self:focusSetup()
+        elseif self.mode == "menu" and self:prevActor(self.actor) then
+            self:back()
         else
             Sfx.play("select")
             self.resumeMode = self.mode
             self:setMode("pause", "resume")
         end
+        return
+    end
+    if self.mode == "menu" and (key == "2" or key == "3") then
+        self:takeCommand(tonumber(key))
         return
     end
     if self.mode == "menu" and SHORTCUT[key] then
@@ -815,10 +1176,20 @@ function BossFightState:mousepressed(x, y, button)
             return
         end
     end
+    -- a click on a member on Auto takes it back
+    if self.mode == "menu" then
+        for i = 2, #self.fight.party do
+            local r = self:memberRect(i)
+            if mx >= r.x and mx <= r.x + r.w and my >= r.y and my <= r.y + r.h then
+                self:takeCommand(i)
+                return
+            end
+        end
+    end
 end
 
 function BossFightState:focusLost()
-    if self.mode == "menu" or self.mode == "target" or self.mode == "item" then
+    if self.mode == "menu" or self.mode == "target" or self.mode == "item" or self.mode == "setup" then
         self.resumeMode = self.mode
         self:setMode("pause", "resume")
     end

@@ -63,6 +63,7 @@ Bosses.list = {
         level = "celestial_citadel",
         faction = "radiant",
         image = "sprites/bosses/bone_colossus.png",
+        style = "jrpg",   -- the console RPG layout (owner, 2026-12-17: this boss first)
         health = 3000,
         hitShare = 0.12,
         bigMult = 2.5,

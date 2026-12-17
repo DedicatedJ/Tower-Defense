@@ -255,19 +255,24 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
 - **Third champions: drafts for the owner's approval (mine, 2026-12-17).** Numbers sit beside the champions built
   today; new effects are marked *new* and need engine work. No art until a credit count is approved.
 
-  **Ossian, the Gravecaller** (Shadow, Tank, STR, physical strike). "A gravedigger of the covenant who calls the
+  **Ossian, the Gravecaller** (Shadow, Tank, STR, physical strike; **approved by the owner 2026-12-17, E renamed
+  Open Graves**). "A gravedigger of the covenant who calls the
   buried back for one more night of work." Health 460, holds 3. Strike 22, reach 80, every 0.9 s.
   - Passive **Grave Sense** *new*: stealthed foes within 120 of him are revealed (Shadow's way to see stealth).
   - Q **Raise Thralls** (22 s) *new*: two thralls rise on the road beside him for 10 s; each holds 1 foe and strikes
     for 8 a second. Boss fight: the thralls take the boss's next single-target hit.
   - W **Bone Wall** (26 s): binds up to 6 foes near him for 2.5 s and he takes 30% less damage for 6 s (stun radius
     140, count 6; *new*: self damage cut).
-  - E **Dirt Nap** (45 s): 60 damage to foes near him; each foe it fells rises as a thrall for 8 s (nova radius 130;
-    *new*: thralls from the fallen, at most 4).
+  - E **Open Graves** (45 s): 60 damage to foes near him; each foe it fells rises as a thrall for 8 s (nova radius
+    130; *new*: thralls from the fallen, at most 4).
+  - Boss fight **(mine)**: thralls are a count on the party; each one takes one single-target boss hit in place of a
+    member, then falls. Raise Thralls: 2 thralls. **Bone Wall**: the boss loses its next turn under the stun rule, every
+    add loses its next turn, and Ossian takes 30% less damage for 1 round. **Open Graves**: 60 to the boss and to every
+    add; each add it fells becomes a thrall (at most 4 thralls at once).
   - Lines: question "Do the dead owe us their rest, or do we owe them ours?"; battle "Up. All of you. One more
     night."; victory "Lie down. You've earned it."; defeat "Even the dead tire."
 
-  **Seraphiel, the Winged Lancer** (Radiant, Melee DPS, AGI per the open question, physical strike). "A lancer of the
+  **Seraphiel, the Winged Lancer** (Radiant, Melee DPS, AGI, physical strike; **approved by the owner 2026-12-17**). "A lancer of the
   dawn host who falls on the enemy from above." Health 340, holds none. Strike 20, reach 70, every 0.6 s.
   - Q **Lance Charge** (14 s): 55 damage to up to 4 foes in front of her (strike radius 150, count 4).
   - W **Wings of Dawn** (22 s): her strikes hit 50% harder and 50% faster for 6 s (empower).
@@ -278,12 +283,17 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
 
   **Rowan, the Wildwarden** (Twilight, Ranged DPS, AGI, physical strike). "A ranger of the borderwood who reads the
   ground and sets it against the enemy." Health 300, holds none. Strike 13, reach 190, every 0.6 s.
+  - **Owner, 2026-12-17:** his strike (22 a second) is far below Zephyr's (36), and Zephyr is the Tank. **Proposed fix
+    (mine):** Rowan strikes 20 every 0.6 s (33 a second, level with Seraphiel's 33); Zephyr strikes 15 every 0.5 s
+    (30 a second, level with Galahad's 30). Tanks then sit at 30, damage champions at 33, Bards and Healers 12 to 20.
   - Passive **Tracker** *new*: stealthed foes that cross one of his snares stay revealed for 4 s.
   - Q **Snare** (16 s) *new*: sets a snare on the road; the first 3 foes to cross it are bound 2 s and take 30.
   - W **Hunter's Mark** (22 s): the toughest foe in reach takes 40% more damage for 8 s (hex on one foe; *new*:
     single target).
   - E **Wild Hunt** (45 s): his strikes hit 50% harder and twice as fast for 8 s (empower). Twilight's way to see
     stealth is the snare.
+  - Boss fight **(mine)**: **Snare**: 30 to the boss and to up to 2 adds; those adds lose their next turn; the boss is
+    too big to bind and is 30% slower for 1 round instead.
   - Lines: question "Who keeps the wild when the wardens are gone?"; battle "Quiet now. Let them come."; victory
     "Tracks end here."; defeat "Back to the trees. We go again." Rowan's story is still open (section 9).
 - **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four
@@ -359,7 +369,7 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
     faction earns `HeroLevel.FACTION_SHARE`, 25% of the lead's experience from it (boss experience included), into
     its own levels. Points: a champion on Auto (`Stats.isAuto`, the default **(mine)**) fights as a partner with a
     plain build for its level; how points are earned is an open question for the owner before the stat screen.
-- **Tower specials: drafts for the owner's approval (mine, 2026-12-17).** A tower in the party gets a third command
+- **Tower specials (approved by the owner 2026-12-17, except the two redrafts marked below).** A tower in the party gets a third command
   beside Fire and Shield, from its battle special. "Fire" is 3x the tower's battle damage per second, cut by Armor or
   Ward by its kind. Cooldowns in rounds.
 
@@ -370,11 +380,11 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
   | Radiant | Holy Guardian | Sanctuary | the party takes 20% less damage this round and the next | 4 |
   | Radiant | Light Bringer | Smite | 2.5x Fire on the boss (its battle smite); reveals a hidden boss | 3 |
   | Shadow | Magic Tower | Arcane Lance | 2x Fire that ignores half the boss's Ward | 3 |
-  | Shadow | Frost Tower | Deep Frost | the boss is 30% slower for 2 rounds | 4 |
+  | Shadow | Frost Tower | Brittle Frost (redraft) | Fire on the boss, and it takes 15% more damage for 2 rounds | 4 |
   | Shadow | Soul Harvester | Soul Siphon | Fire on the boss; the most hurt member heals half of what lands | 3 |
   | Shadow | Void Walker | Void Rot | the boss burns for half a Fire each round for 3 rounds | 4 |
   | Twilight | Crossbow Tower | Rapid Bolts | 3 hits of 0.8x Fire, adds first | 3 |
-  | Twilight | Bombard Tower | Shrapnel Shell | Fire on the boss and half a Fire on every add | 3 |
+  | Twilight | Bombard Tower | Heavy Shell (redraft) | 1.5x Fire on the boss; half a Fire also splashes on every add | 3 |
   | Twilight | Balance Keeper | Even the Scales | 3x Fire while the boss is above 70% health, else 1.5x | 3 |
   | Twilight | Harmony Weaver | Resonance | the party's hits deal 15% more this round and the next | 4 |
 - **Effects** reuse `data/heroes.lua`: nova, strike and smite deal damage (strike also hits adds); stun skips the

@@ -1,0 +1,495 @@
+-- The boss fight in the style of a 90s console RPG (owner, 2026-12-17:
+-- "Build the JRPG layout now on the Bone Colossus, existing art only").
+-- A boss with style = "jrpg" (data/bosses.lua) uses it; the others keep the
+-- panel layout in states/boss_fight.lua until the owner approves this one.
+--
+-- Side view: the boss on the left, the party's figures on the right (walk
+-- sheets, facing left; a tower stands as its sprite). Blue windows along the
+-- bottom: the foes, the current member's commands (a pointer, not buttons)
+-- and the party's status with the shared shield and the LIMIT gauge. A
+-- message window on top shows the focused command's help while choosing and
+-- each action as the round plays out, one beat at a time.
+
+local Theme = require 'systems.theme'
+local Heroes = require 'data.heroes'
+local BossFight = require 'systems.boss_fight'
+
+return function(BossFightState)
+
+local HELP = { x = 190, y = 12, w = 900, h = 44 }
+local FOES = { x = 16, y = 492, w = 352, h = 216 }
+local CMDS = { x = 376, y = 492, w = 262, h = 216 }
+local STATUS = { x = 646, y = 492, w = 618, h = 216 }
+local BOSS = { x = 70, y = 86, w = 470, h = 392 }        -- feet on the bottom edge
+local ROW = 23
+local FEET = { { 930, 262 }, { 1030, 342 }, { 1130, 422 } } -- party slots: feet
+local FIG_H = 150                                          -- a figure's height on screen
+local BEAT = 0.62                                          -- seconds a beat lasts
+
+BossFightState.JRPG = { HELP = HELP, FOES = FOES, CMDS = CMDS, STATUS = STATUS }
+
+local WHITE = { 0.96, 0.97, 1, 1 }
+local DIM = { 0.62, 0.66, 0.8, 1 }
+
+-- A window: a deep blue gradient and a pale double border
+local function window(x, y, w, h)
+    love.graphics.setColor(0, 0, 0, 0.45)
+    love.graphics.rectangle("fill", x + 3, y + 4, w, h, 9, 9)
+    Theme.withMask(function() love.graphics.rectangle("fill", x, y, w, h, 9, 9) end, function()
+        local steps = 24
+        for k = 0, steps - 1 do
+            local t = k / (steps - 1)
+            love.graphics.setColor(0.17 - 0.1 * t, 0.24 - 0.14 * t, 0.56 - 0.3 * t, 0.96)
+            love.graphics.rectangle("fill", x, y + h * k / steps, w, h / steps + 1)
+        end
+    end)
+    love.graphics.setLineWidth(3)
+    love.graphics.setColor(0.86, 0.89, 0.97, 1)
+    love.graphics.rectangle("line", x + 1.5, y + 1.5, w - 3, h - 3, 8, 8)
+    love.graphics.setLineWidth(1)
+    love.graphics.setColor(0.32, 0.38, 0.6, 1)
+    love.graphics.rectangle("line", x + 4.5, y + 4.5, w - 9, h - 9, 6, 6)
+end
+
+local function text(str, x, y, font, color, align, width)
+    Theme.printShadowed(str, x, y, font, color or WHITE, align or "left")
+end
+
+-- The pointer: a white hand-like wedge
+local function pointer(x, y, t)
+    local bob = Theme.reduceMotion() and 0 or math.sin((t or 0) * 8) * 2
+    x = x + bob
+    love.graphics.setColor(0, 0, 0, 0.5)
+    love.graphics.polygon("fill", x + 1, y + 2, x + 15, y + 9, x + 1, y + 16)
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.polygon("fill", x, y, x + 14, y + 7, x, y + 14)
+end
+
+local function hpColor(frac)
+    if frac <= 0.25 then return { 1, 0.45, 0.35, 1 } end
+    if frac <= 0.5 then return { 1, 0.85, 0.4, 1 } end
+    return WHITE
+end
+
+local function thinBar(x, y, w, frac, color)
+    love.graphics.setColor(0.05, 0.07, 0.18, 0.9)
+    love.graphics.rectangle("fill", x, y, w, 6, 3, 3)
+    frac = math.max(0, math.min(1, frac))
+    if frac > 0 then
+        love.graphics.setColor(color)
+        love.graphics.rectangle("fill", x, y, math.max(6, w * frac), 6, 3, 3)
+    end
+end
+
+------------------------------------------------------------------------
+-- Menu slots: down the command window
+
+function BossFightState:jCell(i)
+    return CMDS.x + 34, CMDS.y + 38 + (i - 1) * ROW, CMDS.w - 48, ROW - 1
+end
+
+------------------------------------------------------------------------
+-- The round played out in beats: each actor's events together
+
+-- What the screen shows of health while beats play: the numbers before the
+-- round, brought down hit by hit; in step with the fight once the last
+-- beat has played
+function BossFightState:jStartPlayback(events, before)
+    local beats, cur = {}, nil
+    for _, e in ipairs(events) do
+        local who = e.actor or "field"
+        if not cur or cur.who ~= who then
+            cur = { who = who, events = {} }
+            beats[#beats + 1] = cur
+        end
+        cur.events[#cur.events + 1] = e
+    end
+    self.beats = beats
+    self.beatT = 0
+    self.shown = before
+    if #beats > 0 then self:jBeginBeat() end
+end
+
+function BossFightState:jBeginBeat()
+    local beat = self.beats[1]
+    if not beat then return end
+    self:react(beat.events)
+    local shown = self.shown
+    for _, e in ipairs(beat.events) do
+        if shown then
+            if e.kind == "struck" and e.member and shown.members[e.member] then
+                shown.members[e.member] = math.max(0, shown.members[e.member] - (e.amount - (e.soaked or 0)))
+                shown.shield = math.max(0, shown.shield - (e.soaked or 0))
+            elseif e.kind == "hurt" and (e.target or 0) == 0 then
+                shown.boss = math.max(0, shown.boss - (e.amount or 0))
+            end
+        end
+    end
+    self.beatT = 0
+end
+
+function BossFightState:jUpdate(dt)
+    if not self.beats or #self.beats == 0 then return end
+    self.beatT = self.beatT + dt
+    if self.beatT >= (Theme.reduceMotion() and BEAT * 0.6 or BEAT) then
+        table.remove(self.beats, 1)
+        if #self.beats > 0 then
+            self:jBeginBeat()
+        else
+            self.beats, self.shown = nil, nil
+        end
+    end
+end
+
+function BossFightState:jPlaying()
+    return self.beats ~= nil and #self.beats > 0
+end
+
+-- Esc or a click while the round plays: show the rest at once
+function BossFightState:jSkip()
+    if not self:jPlaying() then return end
+    for k = 2, #self.beats do self:react(self.beats[k].events) end
+    self.beats, self.shown = nil, nil
+end
+
+------------------------------------------------------------------------
+-- Positions for numbers and flashes
+
+function BossFightState:jMemberFeet(i)
+    local f = FEET[math.min(i, #FEET)]
+    local beat = self.beats and self.beats[1]
+    local step = 0
+    if beat and beat.who == i and not Theme.reduceMotion() then
+        local t = math.min(1, self.beatT / (BEAT * 0.5))
+        step = -28 * math.sin(math.pi * math.min(1, self.beatT / BEAT))
+        local _ = t
+    end
+    return f[1] + step, f[2]
+end
+
+function BossFightState:jMemberPos(i)
+    local x, y = self:jMemberFeet(i)
+    return x, y - FIG_H * 0.6
+end
+
+function BossFightState:jBossPos()
+    return BOSS.x + BOSS.w / 2, BOSS.y + 90
+end
+
+function BossFightState:jAddRect(i)
+    local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+    return { x = 470 + col * 74 - row * 30, y = 296 + row * 92, w = 64, h = 82 }
+end
+
+------------------------------------------------------------------------
+-- Drawing
+
+function BossFightState:jDrawBoss()
+    local img = self.bossImg
+    local bs = self.fight.boss
+    if img then
+        local s = math.min(BOSS.w / img:getWidth(), BOSS.h / img:getHeight())
+        local w, h = img:getWidth() * s, img:getHeight() * s
+        local lunge = 0
+        local beat = self.beats and self.beats[1]
+        if beat and beat.who == "boss" and not Theme.reduceMotion() then
+            lunge = 30 * math.sin(math.pi * math.min(1, self.beatT / BEAT))
+        end
+        local bob = Theme.reduceMotion() and 0 or math.sin(self.t * 1.6) * 3
+        local x, y = BOSS.x + (BOSS.w - w) / 2 + lunge, BOSS.y + BOSS.h - h + bob
+        love.graphics.setColor(0, 0, 0, 0.35)
+        love.graphics.ellipse("fill", BOSS.x + BOSS.w / 2 + lunge, BOSS.y + BOSS.h - 4, w * 0.42, 16)
+        local hp = self.shown and self.shown.boss or bs.hp
+        if hp <= 0 then love.graphics.setColor(1, 1, 1, 0.35)
+        elseif self.flash.boss > 0 then love.graphics.setColor(1, 0.55, 0.5, 1)
+        else love.graphics.setColor(1, 1, 1, 1) end
+        -- mirrored: the boss faces the party on the right
+        love.graphics.draw(img, x + w, y, 0, -s, s)
+    end
+    for i, a in ipairs(self.fight.adds) do
+        if a.hp > 0 then
+            local r = self:jAddRect(i)
+            local art = self.addArt[a.id] or {}
+            if art.img then
+                local iw, ih = art.img:getWidth(), art.img:getHeight()
+                if art.size then iw, ih = art.size[1], art.size[2] end
+                local s = math.min(r.w / iw, r.h / ih)
+                local w, h = iw * s, ih * s
+                love.graphics.setColor(0, 0, 0, 0.3)
+                love.graphics.ellipse("fill", r.x + r.w / 2, r.y + r.h - 3, w * 0.32, 6)
+                if (self.flash.adds[i] or 0) > 0 then love.graphics.setColor(1, 0.55, 0.5, 1)
+                else love.graphics.setColor(1, 1, 1, 1) end
+                if art.quad then
+                    love.graphics.draw(art.img, art.quad, r.x + (r.w + w) / 2, r.y + r.h - h, 0, -s, s)
+                else
+                    love.graphics.draw(art.img, r.x + (r.w + w) / 2, r.y + r.h - h, 0, -s, s)
+                end
+            end
+        end
+    end
+end
+
+function BossFightState:jDrawParty()
+    local f = self.fight
+    local Hero = require 'systems.hero'
+    local order = {}
+    for i in ipairs(f.party) do order[#order + 1] = i end
+    for _, i in ipairs(order) do
+        local m = f.party[i]
+        local x, y = self:jMemberFeet(i)
+        local active = (self.mode == "menu" or self.mode == "target" or self.mode == "item") and self.actor == i
+            and not self:jPlaying()
+        love.graphics.setColor(0, 0, 0, 0.35)
+        love.graphics.ellipse("fill", x, y - 2, 34, 9)
+        local alpha = m.down and 0.35 or 1
+        local fl = self.flash.members[i] or 0
+        local tint = fl > 0 and { 1, 0.5, 0.45, alpha } or { 1, 1, 1, alpha }
+        local drawn = false
+        if m.kind == "hero" then
+            local sheet = Hero.sheet(m.heroId)
+            if sheet then
+                local meta = sheet.meta
+                local s = FIG_H / (meta.figureH or meta.frameH)
+                -- standing: the walk cycle's middle frame, a slight breath;
+                -- the walk cycle only while stepping forward
+                local beat = self.beats and self.beats[1]
+                local stepping = beat and beat.who == i and not Theme.reduceMotion()
+                local col = math.min(meta.cols, 2)
+                if stepping then col = (math.floor(self.beatT * 8) % meta.cols) + 1 end
+                local breath = (m.down or Theme.reduceMotion()) and 1 or (1 + 0.012 * math.sin(self.t * 2 + i))
+                love.graphics.setColor(tint)
+                local q = sheet.quads[3][col]   -- row 3: facing left
+                love.graphics.draw(sheet.image, q, x, y, m.down and math.pi / 2 or 0, s, s * breath, meta.footX, meta.footY)
+                drawn = true
+            end
+        else
+            local img = m.sprite and Theme.image(m.sprite)
+            if img then
+                local s = (FIG_H * 0.9) / img:getHeight()
+                love.graphics.setColor(tint)
+                love.graphics.draw(img, x - img:getWidth() * s / 2, y - img:getHeight() * s, 0, s, s)
+                drawn = true
+            end
+        end
+        if not drawn then
+            -- no walk sheet yet: the token with the champion's initial
+            local c = m.kind == "hero" and (Heroes.get(m.heroId).color or WHITE) or WHITE
+            love.graphics.setColor(0.1, 0.07, 0.05, alpha)
+            love.graphics.circle("fill", x, y - 40, 30, 32)
+            love.graphics.setColor(c[1], c[2], c[3], alpha)
+            love.graphics.circle("line", x, y - 40, 30, 32)
+            local font = Theme.font("caps", 30)
+            Theme.print((m.name or "?"):sub(1, 1), x, y - 40 - font:getHeight() / 2, font, "center")
+        end
+        if m.guard and not m.down then
+            love.graphics.setColor(0.6, 0.8, 1, 0.35 + 0.15 * math.sin(self.t * 4))
+            love.graphics.setLineWidth(3)
+            love.graphics.ellipse("line", x, y - FIG_H * 0.45, 44, FIG_H * 0.55)
+            love.graphics.setLineWidth(1)
+        end
+        if active then pointer(x - 70, y - FIG_H * 0.62, self.t) end
+    end
+end
+
+function BossFightState:jDrawHelp()
+    window(HELP.x, HELP.y, HELP.w, HELP.h)
+    local f = self.fight
+    local line, color = nil, WHITE
+    local beat = self.beats and self.beats[1]
+    if beat then
+        local parts = {}
+        for _, e in ipairs(beat.events) do
+            if e.text and e.kind ~= "order" then parts[#parts + 1] = e.text end
+        end
+        line = parts[1]
+        if #parts > 1 then line = line .. "  ·  " .. parts[#parts] end
+        for _, e in ipairs(beat.events) do
+            if e.kind == "warn" or e.kind == "struck" or e.kind == "down" then color = { 1, 0.78, 0.7, 1 } end
+        end
+    else
+        local cur = (self.mode ~= "pause" and self.mode ~= "over") and self.focus:current()
+        local who = f.party[self.actor or 1]
+        if self.mode == "setup" then
+            line = (cur and cur.text) or (self.setupStep == "partner" and "Choose a partner" or "Choose a tower")
+        elseif self.mode == "target" then line = "Choose a foe"
+        elseif self.mode == "item" then
+            line = cur and cur.item and (cur.item.name .. ": " .. (cur.item.ok and cur.item.text or (cur.item.reason or ""))) or "Choose a supply"
+        elseif cur and cur.opt then
+            line = cur.opt.label .. ": " .. ((cur.opt.ok and cur.opt.text) or cur.opt.reason or cur.opt.text or "")
+        elseif cur and cur.back then
+            line = "Back to " .. ((f.party[self:prevActor(self.actor) or 1] or {}).name or "")
+        elseif self.log[#self.log] then
+            line = self.log[#self.log].text
+        end
+        local _ = who
+    end
+    if line then
+        local font = Theme.font("body", 18)
+        text(Theme.ellipsize(line, font, HELP.w - 40), HELP.x + HELP.w / 2, HELP.y + (HELP.h - font:getHeight()) / 2, font, color, "center")
+    end
+end
+
+-- The warned big move, over the battlefield
+function BossFightState:jDrawWarning()
+    local f = self.fight
+    if f.result or self:jPlaying() then return end
+    local move = self.def.moves[f:nextMove() or ""]
+    if not move then return end
+    local pulse = Theme.reduceMotion() and 1 or (0.75 + 0.25 * math.sin(self.t * 6))
+    local bw, bh = 470, 34
+    local bx, by = (Theme.DESIGN_W - bw) / 2, 66
+    Theme.solid(bx, by, bw, bh, 17, { 0.45, 0.08, 0.06, 0.9 })
+    Theme.outline(bx, by, bw, bh, 17, { 1, 0.5, 0.4, pulse }, 2)
+    local font = Theme.font("capsSemi", 13)
+    Theme.setColor(Theme.colors.textBright)
+    Theme.printTracked((move.name .. " next turn · Guard halves it"):upper(), bx + bw / 2, by + (bh - font:getHeight()) / 2,
+        font, 2, "center")
+end
+
+function BossFightState:jDrawFoes()
+    local f, bs = self.fight, self.fight.boss
+    window(FOES.x, FOES.y, FOES.w, FOES.h)
+    local x, y = FOES.x + 20, FOES.y + 16
+    local big = Theme.font("body", 19)
+    text(self.def.name, x, y, big)
+    local hp = self.shown and self.shown.boss or bs.hp
+    local phases = #self.def.phases
+    text("Phase " .. bs.phase .. "/" .. phases, FOES.x + FOES.w - 20, y + 2, Theme.font("body", 15), DIM, "right")
+    thinBar(x, y + 30, FOES.w - 40, hp / bs.maxHp, { 0.86, 0.3, 0.26, 1 })
+    for k = 2, phases do
+        local mx = x + (FOES.w - 40) * self.def.phases[k].below
+        love.graphics.setColor(1, 1, 1, 0.8)
+        love.graphics.rectangle("fill", mx - 1, y + 27, 2, 12)
+    end
+    text(hp .. " / " .. bs.maxHp, FOES.x + FOES.w - 20, y + 40, Theme.font("body", 14), DIM, "right")
+    -- what is on the boss
+    local tags = {}
+    local ph = f:phaseDef()
+    if f:wallUp() then tags[#tags + 1] = "Shield Wall" end
+    if ph.chip then tags[#tags + 1] = ph.chip end
+    if bs.skip then tags[#tags + 1] = "Loses next turn" end
+    if bs.hex then tags[#tags + 1] = "Hexed " .. bs.hex.turns end
+    if bs.burn then tags[#tags + 1] = "Burning " .. bs.burn.turns end
+    if bs.slow then tags[#tags + 1] = "Slowed " .. bs.slow.turns end
+    if bs.weakened then tags[#tags + 1] = "Weakened" end
+    tags[#tags + 1] = "Speed " .. string.format("%.2f", f:bossSpeed())
+    text(Theme.ellipsize(table.concat(tags, " · "), Theme.font("body", 14), FOES.w - 40), x, y + 40, Theme.font("body", 14), DIM)
+    -- the adds, by kind
+    local counts, names = {}, {}
+    for _, a in ipairs(f.adds) do
+        if a.hp > 0 then
+            if not counts[a.name] then names[#names + 1] = a.name end
+            counts[a.name] = (counts[a.name] or 0) + 1
+        end
+    end
+    local yy = y + 72
+    for _, n in ipairs(names) do
+        text(n, x, yy, Theme.font("body", 17))
+        text("x" .. counts[n], FOES.x + FOES.w - 20, yy, Theme.font("body", 17), WHITE, "right")
+        yy = yy + 24
+        if yy > FOES.y + FOES.h - 30 then break end
+    end
+end
+
+function BossFightState:jDrawCommands()
+    local f = self.fight
+    window(CMDS.x, CMDS.y, CMDS.w, CMDS.h)
+    local head
+    if self.mode == "setup" then head = self.setupStep == "partner" and "Partner" or "Tower"
+    elseif self.mode == "target" then head = "Target"
+    elseif self.mode == "item" then head = "Items"
+    else
+        local m = f.party[self.actor or 1]
+        head = m and m.name or ""
+    end
+    text(Theme.ellipsize(head, Theme.font("caps", 16), CMDS.w - 40), CMDS.x + 20, CMDS.y + 12, Theme.font("caps", 16), { 1, 0.9, 0.6, 1 })
+    if self.mode == "pause" or self.mode == "over" or self:jPlaying() then return end
+    local cur = self.focus:current()
+    local font = Theme.font("body", 17)
+    for _, it in ipairs(self.items or {}) do
+        local label, right
+        if it.opt then
+            label = it.opt.label
+            if it.opt.kind == "ability" and not it.opt.ok then right = (it.opt.turns or 0) .. "T"
+            elseif it.opt.key then right = it.opt.key end
+        elseif it.tgt then label, right = it.tgt.name, tostring(it.tgt.hp)
+        elseif it.item then label, right = it.item.name, tostring(it.item.stock)
+        elseif it.back then label = "Back"
+        else label = it.label or "" end
+        local color = it.disabled and DIM or WHITE
+        text(Theme.ellipsize(label, font, it.width - 34), it.x, it.y, font, color)
+        if right then text(right, it.x + it.width, it.y + 2, Theme.font("body", 14), DIM, "right") end
+        if cur == it then pointer(it.x - 24, it.y + 3, self.t) end
+    end
+end
+
+function BossFightState:jDrawStatus()
+    local f = self.fight
+    window(STATUS.x, STATUS.y, STATUS.w, STATUS.h)
+    local x0 = STATUS.x + 20
+    local nameF, numF, smallF = Theme.font("body", 18), Theme.font("body", 17), Theme.font("body", 14)
+    for i, m in ipairs(f.party) do
+        local y = STATUS.y + 14 + (i - 1) * 36
+        local hp = (self.shown and self.shown.members[i]) or m.hp
+        local frac = hp / math.max(1, m.maxHp)
+        local active = (self.mode == "menu" or self.mode == "target" or self.mode == "item") and self.actor == i
+            and not self:jPlaying()
+        if active then
+            love.graphics.setColor(1, 1, 1, 0.1)
+            love.graphics.rectangle("fill", STATUS.x + 10, y - 4, STATUS.w - 20, 32, 5, 5)
+        end
+        text(Theme.ellipsize(m.name, nameF, 190), x0, y, nameF, m.down and DIM or WHITE)
+        local tag
+        if m.down then tag = m.kind == "tower" and "Destroyed" or "Down"
+        elseif not self:commands(i) then tag = "Auto"
+        elseif self.choices and self.choices[i] then
+            local a = self.choices[i]
+            tag = a.kind
+            for _, o in ipairs(f:options(i)) do
+                if o.kind == a.kind and (o.slot == nil or o.slot == a.slot) then tag = o.label end
+            end
+        elseif m.guard then tag = "Guard"
+        end
+        if tag then text(Theme.ellipsize(tag, smallF, 120), x0 + 200, y + 3, smallF, DIM) end
+        text(hp .. "/" .. m.maxHp, x0 + 450, y, numF, hpColor(frac), "right")
+        thinBar(x0 + 466, y + 9, 112, frac, { 0.45, 0.85, 0.55, 1 })
+    end
+    -- shared: the shield and the LIMIT gauge
+    local y = STATUS.y + STATUS.h - 52
+    love.graphics.setColor(0.7, 0.76, 0.95, 0.35)
+    love.graphics.rectangle("fill", STATUS.x + 14, y - 8, STATUS.w - 28, 1)
+    local shown = self.shown and self.shown.shield or f.shield
+    local shieldMax = math.max(f.shield, f.lives * BossFight.SHIELD_PER_LIFE, 1)
+    text("Shield", x0, y, smallF, DIM)
+    text(tostring(shown), x0 + 200, y, smallF, WHITE, "right")
+    thinBar(x0, y + 22, 200, shown / shieldMax, { 0.45, 0.7, 1, 1 })
+    local n = #f.towers
+    local ready = f:limitReady()
+    local lx = x0 + 240
+    text("LIMIT", lx, y, smallF, ready and { 1, 0.9, 0.5, 1 } or DIM)
+    text(n == 0 and "no other tower" or (ready and "Volley ready" or (math.floor(f.gauge * 100 + 0.5) .. "%")),
+        lx + 338, y, smallF, ready and { 1, 0.9, 0.5, 1 } or WHITE, "right")
+    local pulse = (ready and not Theme.reduceMotion()) and (0.75 + 0.25 * math.sin(self.t * 7)) or 1
+    thinBar(lx, y + 22, 338, n == 0 and 0 or f.gauge, { 1, 0.82 * pulse, 0.35, 1 })
+end
+
+function BossFightState:jDraw()
+    -- the battlefield: the map plate dimmed further, a darker floor
+    local b = Theme.designBounds()
+    love.graphics.setColor(0.02, 0.02, 0.05, 0.45)
+    love.graphics.rectangle("fill", b.left, b.top, b.right - b.left, b.bottom - b.top)
+    for k = 0, 11 do
+        love.graphics.setColor(0, 0, 0, 0.04 * k)
+        love.graphics.rectangle("fill", b.left, 260 + k * 20, b.right - b.left, 20)
+    end
+    self:jDrawBoss()
+    self:jDrawParty()
+    self:jDrawWarning()
+    self:jDrawHelp()
+    self:jDrawFoes()
+    self:jDrawCommands()
+    self:jDrawStatus()
+    self:drawPopups()
+end
+
+end

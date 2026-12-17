@@ -82,6 +82,8 @@ function BossFightState.new(game, carry, snapshot)
         end
     end
     self.def = Bosses.byId[self.fight.bossId]
+    -- the console RPG layout (states/boss_fight_jrpg.lua), boss by boss
+    self.jrpg = self.def.style == "jrpg"
     self.level = Levels.get(game and game.levelId or self.def.level)
     self.focus = Focus.new()
     self.log = {}
@@ -170,14 +172,27 @@ local COLS, CELL_W, CELL_H, CELL_GAP = 4, 139, 64, 10
 local CELLS = 8
 BossFightState.CELL_W = CELL_W
 
--- Member i's row on the party panel
+-- Member i's row on the party panel (the status window's row in the JRPG
+-- layout)
 function BossFightState:memberRect(i)
+    if self.jrpg then
+        local S = BossFightState.JRPG.STATUS
+        return { x = S.x + 10, y = S.y + 10 + (i - 1) * 36, w = S.w - 20, h = 32 }
+    end
     return { x = PARTY.x + 8, y = PARTY.y + 10 + (i - 1) * (ROW_H + ROW_GAP), w = PARTY.w - 16, h = ROW_H }
 end
 
-local function cell(i)
+-- Menu slot i: x, y, width, height (the JRPG layout lists them down its
+-- command window, states/boss_fight_jrpg.lua)
+local function gridCell(i)
     local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
-    return MENU.x + 16 + col * (CELL_W + CELL_GAP), MENU.y + 16 + row * (CELL_H + CELL_GAP)
+    return MENU.x + 16 + col * (CELL_W + CELL_GAP), MENU.y + 16 + row * (CELL_H + CELL_GAP), CELL_W, CELL_H
+end
+BossFightState.gridCell = gridCell
+
+function BossFightState:cell(i)
+    if self.jrpg then return self:jCell(i) end
+    return gridCell(i)
 end
 
 -- Standing towers grouped by kind, rank and damage, strongest first; the
@@ -227,8 +242,10 @@ end
 function BossFightState:layout()
     local f = self.fight
     local items = {}
+    local cell = function(i) return self:cell(i) end
     local function back(activate)
-        local x, y = cell(CELLS)
+        -- jrpg: Back follows the list instead of sitting in the last slot
+        local x, y, CELL_W, CELL_H = cell(self.jrpg and math.min(#items + 1, CELLS) or CELLS)
         items[#items + 1] = { id = "back", x = x, y = y, width = CELL_W, height = CELL_H, back = true, activate = activate }
     end
     if self.mode == "setup" then
@@ -238,7 +255,7 @@ function BossFightState:layout()
                 if k < CELLS then
                     local h = Heroes.get(id)
                     local spec = Party.spec(id)
-                    local x, y = cell(k)
+                    local x, y, CELL_W, CELL_H = cell(k)
                     items[#items + 1] = { id = "p:" .. id, x = x, y = y, width = CELL_W, height = CELL_H,
                         label = h.name, sub = "Level " .. spec.level .. (id == def and " · default" or ""),
                         text = h.name .. ", " .. (h.role or h.class) .. ", level " .. spec.level
@@ -249,7 +266,7 @@ function BossFightState:layout()
         else
             for k, g in ipairs(self:towerGroups()) do
                 local t = g.t
-                local x, y = cell(k)
+                local x, y, CELL_W, CELL_H = cell(k)
                 local hp = BossFight.TOWER_HP_BASE + BossFight.TOWER_HP_RANK * (t.rank or 1)
                 items[#items + 1] = { id = "t:" .. g.index, x = x, y = y, width = CELL_W, height = CELL_H,
                     label = (t.name or "Tower") .. (g.count > 1 and (" x" .. g.count) or ""),
@@ -258,7 +275,7 @@ function BossFightState:layout()
                         .. " " .. (t.kind or "magic") .. " damage a second, " .. hp .. " health in the fight",
                     activate = function() self:pickTower(g.index) end }
             end
-            local x, y = cell(#items + 1)
+            local x, y, CELL_W, CELL_H = cell(#items + 1)
             items[#items + 1] = { id = "none", x = x, y = y, width = CELL_W, height = CELL_H,
                 label = "No tower", sub = "all fill the Volley",
                 text = "No tower in the party: every standing tower fills the Volley gauge",
@@ -269,7 +286,7 @@ function BossFightState:layout()
         end
     elseif self.mode == "menu" then
         for k, o in ipairs(self:menuOptions()) do
-            local x, y = cell(k)
+            local x, y, CELL_W, CELL_H = cell(k)
             items[#items + 1] = { id = o.id, x = x, y = y, width = CELL_W, height = CELL_H, opt = o,
                 disabled = not o.ok, activate = function() self:choose(o) end }
         end
@@ -277,7 +294,7 @@ function BossFightState:layout()
     elseif self.mode == "target" then
         for k, t in ipairs(f:targets()) do
             if k < CELLS then
-                local x, y = cell(k)
+                local x, y, CELL_W, CELL_H = cell(k)
                 items[#items + 1] = { id = "t" .. t.index, x = x, y = y, width = CELL_W, height = CELL_H, tgt = t,
                     activate = function() self:play(self.pending, t.index) end }
             end
@@ -285,7 +302,7 @@ function BossFightState:layout()
         back(function() self:setMode("menu") end)
     elseif self.mode == "item" then
         for k, it in ipairs(f:items()) do
-            local x, y = cell(k)
+            local x, y, CELL_W, CELL_H = cell(k)
             local entry = { id = it.id, name = it.name, stock = it.stock - self:pickedSupply(it.id),
                 ok = it.ok, reason = it.reason, text = it.text }
             if entry.ok and entry.stock <= 0 then
@@ -481,6 +498,8 @@ function BossFightState:playRound(actions)
     if f.result then return end
     local before = {}
     for k, v in pairs(f.supplies) do before[k] = v end
+    local shown = { members = {}, boss = f.boss.hp, shield = f.shield }
+    for i, m in ipairs(f.party) do shown.members[i] = m.hp end
     local events, ok = f:act(actions)
     if ok == false then
         Sfx.play("error")
@@ -500,7 +519,7 @@ function BossFightState:playRound(actions)
     local kind = lead and lead.kind or "attack"
     Sfx.play(kind == "ability" and "cast" or ((kind == "attack" or kind == "limit") and "shot_heavy" or "click"))
     self:addLog(events)
-    self:react(events)
+    if self.jrpg then self:jStartPlayback(events, shown) else self:react(events) end
     self:startRound()
     self.mode = "menu"
     self:layout()
@@ -527,8 +546,13 @@ function BossFightState:react(events)
             if (e.target or 0) == 0 then self.flash.boss = 0.25 else self.flash.adds[e.target] = 0.25 end
         elseif e.kind == "struck" then
             n = n + 1
-            local r = self:memberRect(e.member or 1)
-            self.popups[#self.popups + 1] = { x = r.x + 46, y = r.y + 26, text = "-" .. e.amount,
+            local px, py
+            if self.jrpg then px, py = self:jMemberPos(e.member or 1)
+            else
+                local r = self:memberRect(e.member or 1)
+                px, py = r.x + 46, r.y + 26
+            end
+            self.popups[#self.popups + 1] = { x = px, y = py, text = "-" .. e.amount,
                 color = Theme.colors.danger, age = -0.08 * n }
             self.flash.members[e.member or 1] = 0.3
         elseif e.kind == "heal" and e.amount and e.boss then
@@ -542,6 +566,11 @@ end
 
 -- Screen position of the boss (0) or add i, for numbers
 function BossFightState:targetPos(index)
+    if self.jrpg then
+        if index == 0 then return self:jBossPos() end
+        local r = self:jAddRect(index)
+        return r.x + r.w / 2, r.y + 10
+    end
     if index == 0 then return BOSSIMG.x + BOSSIMG.w / 2, BOSSIMG.y + 80 end
     local r = self:addRect(index)
     return r.x + r.w / 2, r.y + 10
@@ -664,6 +693,7 @@ function BossFightState:update(dt)
     self.flash.boss = math.max(0, self.flash.boss - dt)
     for i, v in pairs(self.flash.members) do self.flash.members[i] = math.max(0, v - dt) end
     for i, v in pairs(self.flash.adds) do self.flash.adds[i] = math.max(0, v - dt) end
+    if self.jrpg then self:jUpdate(dt) end
 end
 
 ------------------------------------------------------------------------
@@ -697,15 +727,20 @@ function BossFightState:draw()
     love.graphics.setColor(0.04, 0.03, 0.02, 0.62)
     love.graphics.rectangle("fill", b.left, b.top, b.right - b.left, b.bottom - b.top)
 
-    self:drawParty()
-    self:drawBoss()
-    self:drawAdds()
-    self:drawTelegraph()
-    self:drawMenu()
-    self:drawLog()
-    self:drawPopups()
+    if self.jrpg then
+        self:jDraw()
+    else
+        self:drawParty()
+        self:drawBoss()
+        self:drawAdds()
+        self:drawTelegraph()
+        self:drawMenu()
+        self:drawLog()
+        self:drawPopups()
+    end
     if self.mode == "pause" then self:drawPause() end
-    if self.mode == "over" then self:drawOver() end
+    -- the result card waits for the round to finish playing out
+    if self.mode == "over" and not (self.jrpg and self:jPlaying()) then self:drawOver() end
 
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)
@@ -1141,6 +1176,8 @@ function BossFightState:takeCommand(i)
 end
 
 function BossFightState:keypressed(key)
+    -- a round playing out: any key shows the rest at once
+    if self.jrpg and self:jPlaying() then self:jSkip(); return end
     if self.mode == "over" then
         self.focus:keypressed(key)
         return
@@ -1193,6 +1230,7 @@ end
 
 function BossFightState:mousepressed(x, y, button)
     if button ~= 1 then return end
+    if self.jrpg and self:jPlaying() then self:jSkip(); return end
     local mx, my = Theme.toDesign(x, y)
     for _, it in ipairs(self.items) do
         if Theme.hit(it, mx, my) then
@@ -1222,5 +1260,7 @@ function BossFightState:focusLost()
         self:setMode("pause", "resume")
     end
 end
+
+require('states.boss_fight_jrpg')(BossFightState)
 
 return BossFightState

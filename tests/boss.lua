@@ -480,6 +480,24 @@ return function(T)
         s:playRound({ kind = "item", id = "repair_kit" })
         check(Treasury.stock("repair_kit") == 0, "a Repair Kit used in the fight is spent")
 
+        -- the console RPG layout (Bone Colossus first)
+        check(s.jrpg, "the Bone Colossus uses the console RPG layout")
+        local W = BossState.JRPG.CMDS
+        local outside = {}
+        for _, it in ipairs(s.items or {}) do
+            if it.x < W.x or it.y < W.y or it.x + it.width > W.x + W.w or it.y + it.height > W.y + W.h - 6 then
+                outside[#outside + 1] = it.id
+            end
+        end
+        check(#outside == 0, "every command sits inside the command window: " .. table.concat(outside, ", "))
+        check(s:jPlaying(), "the round plays out beat by beat")
+        local okDraw, err = pcall(function() s:update(0.3); s:draw() end)
+        check(okDraw, "the layout draws during playback: " .. tostring(err))
+        s:keypressed("space")
+        check(not s:jPlaying(), "a key skips the playback")
+        okDraw, err = pcall(function() s:draw() end)
+        check(okDraw, "the layout draws at the menu: " .. tostring(err))
+
         -- Continue: straight back into the fight
         local s2 = BS.resume()
         check(getmetatable(s2) == BossState, "Continue resumes the boss fight")

@@ -363,6 +363,20 @@ takes the place of the 14th.
 
 Lesson: break the shield with stun or burst, then kill the healer first.
 
+**Built (2026-12-17).** Same engine as the Bone Colossus; numbers in `data/bosses.lua`. Choices made here,
+flagged for the owner:
+
+- Health 2600 (not about 3000: at 3000 Malachi lost too often on a weak battle at level 10). Normal hit 12% of the
+  champion's level 5 health.
+- Phase 1 cycle: Axe Blow, Axe Blow, War Cry. War Cry deals no hit that turn; the next turn is **Cleave**, 2x a
+  hit (Guard halves it).
+- The Shield Wall halves damage before other multipliers. A single hit of 150 or more (after the 90 to 110% roll)
+  breaks it and lands in full. Any stun breaks it, also one he shrugs off. A burn tick counts as its own hit.
+  It comes back after 2 boss turns.
+- Phase 2 (under 50%): no wall, hits 1.3x, cycle Call the Shaman, Axe Blow, Axe Blow, War Cry. The call also
+  strikes with Axe Blow. One Orc Shaman at a time: 80 health, hits for 2% of the champion's health, mends him 3%
+  of his max health each boss turn. Chip: BERSERK.
+
 ### Elder Dragon (Twilight map 3, the Feral Wilds)
 
 **Decided (owner, 2026-12-16).**
@@ -374,6 +388,26 @@ Lesson: break the shield with stun or burst, then kill the healer first.
 | 3 | under 30% | Lands, enraged. Wisp adds swarm in every 2 turns |
 
 Lesson: save abilities for the air phase, Guard the Firestorm, clear the Wisps.
+
+**Built (2026-12-17).** Choices made here, flagged for the owner:
+
+- Health 3000, normal hit 12%. Phase 1 cycle: Claw, Claw, Tail Sweep (1.4x a hit).
+- Phase 2 (65 to 30%), chip AIRBORNE: cycle Claw, Draws Breath. Draws Breath deals no hit; the next turn is
+  **Firestorm**, 2.5x a hit, then the champion burns for 25% of a hit at the start of each of the next 2 rounds.
+- Phase 3 (under 30%), chip ENRAGED: hits 1.25x; cycle Wisp Swarm, Claw, so the swarm comes every 2 turns. A swarm
+  brings 3 Wisps (at most 6 alive) and the dragon also claws. Wisps: 30 health, hit for 1.2% each. No Firestorm in
+  phase 3.
+
+**Support champions (owner, 2026-12-17: "Same boss for everyone").** One health per boss. Morgana and Lyra are
+expected to need a strong battle behind them or a higher level; the tests only require the damage champions to
+win on an average battle.
+
+| Boss | Champion | Level 5, average | Level 1, strong | Level 10, weak | Level 10, strong |
+|---|---|---|---|---|---|
+| Warlord Grimtusk | Malachi | 20 wins, 9.7 rounds | 20 wins, 3.7 | 19 wins, 16.6 | |
+| Warlord Grimtusk | Morgana | 0 wins | 20 wins, 13.0 | | 20 wins, 12.0 |
+| Elder Dragon | Zephyr | 20 wins, 10.3 rounds | 20 wins, 4.2 | 20 wins, 15.0 | |
+| Elder Dragon | Lyra | 0 wins | 18 wins, 9.9 | | 20 wins, 9.0 |
 
 ### Veil Matron (map 9, the Unbound, Frostmarch)
 

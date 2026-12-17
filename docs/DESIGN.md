@@ -548,25 +548,25 @@ fight should matter. Nothing here is built. Every line marked **(mine)** is my c
 
 Mana and mana regen are left out **(mine)**: champions run on cooldowns, so Haste covers that role.
 
-### Classes (the owner's table) and the champions in them
+### Classes (the owner's table, plus Support) and the champions in them
 
-| Class | Main stat | Mastery bonus **(mine)** | Strong | Weak | Champion **(mine, needs a yes)** |
+Support added by the owner, 2026-12-17, for Morgana and Lyra. The champion column follows section 4 (three
+champions per faction: tank, damage, support); the class for each third champion is **(mine)**.
+
+| Class | Main stat | Mastery bonus **(mine)** | Strong | Weak | Champions |
 |---|---|---|---|---|---|
-| Tank | STR | Block: chance to take no damage from a hit; holds +1 foe at 25 points | high Armor, Stamina | low Ward, low damage | Sir Galahad |
-| Healer | INT | healing and mend +1% each | high Ward | low Armor, low Stamina | Lady Celestia |
-| Melee DPS | AGI | +1% damage to foes it holds | Crit, Haste | short range | Zephyr |
-| Ranged DPS | AGI | +1% range | range, Crit | low Armor | none today |
-| Caster DPS | INT | +1% to burn, hex and slow strength | magic damage | low Armor, low Stamina | Malachi |
-
-Open: **Morgana** (hexer and binder) and **Lyra** (buffs towers, mends 1 life) fit no row as written. Options: put
-Morgana in Caster DPS and Lyra in Healer, or add a sixth class, **Support**, main stat INT, Mastery adds to hex,
-rally and slow strength and their length.
+| Tank | STR | Block: chance to take no damage from a hit; holds +1 foe at 25 points | high Armor, Stamina | low Ward, low damage | Galahad (Radiant), Ossian (Shadow, new), Zephyr (Twilight, per section 4) |
+| Healer | INT | healing and mend +1% each | high Ward | low Armor, low Stamina | Celestia (Radiant) |
+| Support | INT | +1% to hex, rally and slow strength and length | buffs towers, weakens foes, Ward | low damage, low Armor, low Stamina | Morgana (Shadow), Lyra (Twilight) |
+| Melee DPS | AGI | +1% damage to foes in strike range under 100 | Crit, Haste | short range, takes hits | Seraphiel (Radiant, new, winged lancer) |
+| Ranged DPS | AGI | +1% range | range, Crit | low Armor | Rowan (Twilight, new, ranger) |
+| Caster DPS | INT | +1% to burn, hex and slow strength | magic damage | low Armor, low Stamina | Malachi (Shadow) |
 
 Each champion's level 1 stats are set so level 1 plays as it does now **(mine)**.
 
 ### Damage types for every unit **(mine)**
 
-- Every champion strike and ability gets a type: Galahad, Zephyr's strike: physical. Celestia, Malachi, Morgana,
+- Every champion strike and ability gets a type: Galahad's and Zephyr's strikes: physical. Celestia, Malachi, Morgana,
   Lyra, Holy Light, Elemental Burst, Primal Storm: magic.
 - Every foe strike gets a type (Orcs, Trolls, Skeletons physical; Banshees, Shamans, Wraiths, Unbound magic), so a
   champion's Armor and Ward both matter.
@@ -615,8 +615,8 @@ shows the boss's Armor and Ward before the fight.
 
 ### Questions for the owner
 
-1. Morgana and Lyra: Caster DPS and Healer, or a sixth class, Support?
+1. Answered 2026-12-17: a Support class for Morgana and Lyra.
 2. The effect per point table: yes, or change any row?
 3. 5 points a level, cap 20 per secondary, free respec: yes?
 4. Boss Armor and Ward as proposed (Colossus and Grimtusk armored, Dragon warded)?
-5. Is a Ranged DPS class wanted with no champion in it today, or drop the row until a champion fills it?
+5. Answered by section 4: Rowan fills Ranged DPS and Seraphiel Melee DPS when the third champions are built.

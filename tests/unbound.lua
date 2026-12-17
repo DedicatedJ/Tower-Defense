@@ -262,4 +262,60 @@ return function(T)
     check(busy and math.abs(busy.sapping.left - wl) < 0.02, "a sapper at work keeps its progress")
     check(busy and busy.sapping.tower.x == worker.sapping.tower.x and busy.sapping.tower.y == worker.sapping.tower.y, "on the same tower")
     check(revealed, "a revealed Wraith stays revealed")
+
+    -- Step 8: Husk, Rift Hound, Voidplate, Shardwing, Brood Mother (and
+    -- her Mites), Hollow Priest
+    do
+      for _, id in ipairs({ "husk", "rift_hound", "voidplate", "shardwing", "brood_mother", "mite", "hollow_priest" }) do
+        check(Enemy.types[id] ~= nil and Enemy.sheets[id] ~= nil, id .. " has a type and a walk sheet")
+      end
+      local T_ = Enemy.types
+      check(T_.rift_hound.speed > T_.husk.speed and T_.rift_hound.health < T_.husk.health, "the Rift Hound is a runner")
+      check(T_.voidplate.armor and T_.voidplate.shield, "the Voidplate is armored and carries a shield")
+      check(T_.shardwing.flying and T_.shardwing.magicResist, "the Shardwing flies and is warded")
+      check(Enemy.sheets.mite == Enemy.sheets.brood_mother and Enemy.DRAW_HEIGHT.mite < Enemy.DRAW_HEIGHT.brood_mother,
+        "Mites draw small from the Brood Mother's sheet")
+      check(T_.mite.swarm, "Mites are a swarm")
+      local hasPower = function(id, name)
+        for _, p in ipairs(Enemy.powers(id)) do if p.name == name then return p end end
+      end
+      local raise = hasPower("hollow_priest", "Raise dead")
+      check(hasPower("hollow_priest", "Mend") and raise and raise.short == "raises husks as it walks",
+        "the Hollow Priest mends and raises Husks")
+      check(hasPower("necromancer", "Raise dead").short == "raises zombies as it walks", "the Necromancer still raises zombies")
+
+      local g = newGame()
+      local v = spawn(g, "voidplate")
+      local hp = v.health
+      for _ = 1, 6 do v:takeDamage(50, "magic") end
+      check(v.health == hp and v.shield == 0, "the Voidplate's shield takes the first 6 tower hits")
+      v:takeDamage(100, "physical")
+      check(math.abs((hp - v.health) - 60) < 0.01, "then its plate turns 40% of physical: " .. (hp - v.health))
+
+      local sw = spawn(g, "shardwing")
+      check(sw.flying and #sw.road.xs == 2, "the Shardwing flies straight")
+      local s0 = sw.health
+      sw:takeDamage(100, "magic")
+      check(math.abs((s0 - sw.health) - 65) < 0.01, "the Shardwing wards off 35% of magic")
+
+      for _, e in ipairs(g.enemies) do e.dead = true; e.state = "dead"; e.removed = true; e._counted = true end
+      g.enemies = {}
+      local bm = spawn(g, "brood_mother")
+      step(g, 2)
+      bm:takeDamage(bm.health + 10)
+      step(g, 0.05)
+      local mites = 0
+      for _, e in ipairs(g.enemies) do if e.type == "mite" and not e.dead then mites = mites + 1 end end
+      check(mites == 6, "the Brood Mother bursts into 6 Mites: " .. mites)
+
+      for _, e in ipairs(g.enemies) do e.dead = true; e.state = "dead"; e.removed = true; e._counted = true end
+      g.enemies = {}
+      local pr = spawn(g, "hollow_priest")
+      step(g, 1)
+      pr.summonTimer = 0.01
+      step(g, 0.1)
+      local husks = 0
+      for _, e in ipairs(g.enemies) do if e.type == "husk" then husks = husks + 1 end end
+      check(husks == 1, "the Hollow Priest raises a Husk: " .. husks)
+    end
 end

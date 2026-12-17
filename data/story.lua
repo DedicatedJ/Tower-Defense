@@ -198,6 +198,14 @@ Story.bestiary = {
     -- The Unbound
     wraith = "What is left of a citizen of Highcrown: a shape you see only when a detector's light falls on it.",
     rift_sapper = "A thing of the Rift that eats wards. It crawls to a tower beside the road and gnaws until it goes dark.",
+    -- Plain lines until the owner approves the Unbound entries (2026-12-17)
+    husk = "A hollow shell that walks the road. Nothing special alone; it comes in numbers.",
+    rift_hound = "A fast, frail hound. Slows and towers spread along the road catch it.",
+    voidplate = "Empty armor behind a great shield. Its shield blocks the first hits and its plate turns arrows, bolts and shot.",
+    shardwing = "A flyer with crystal wings that turn magic. It flies straight to the keep.",
+    brood_mother = "A slow, swollen crawler. Slay it and it bursts into a swarm of Mites.",
+    mite = "One of the Brood Mother's swarm. Frail alone; splash and chains clear them.",
+    hollow_priest = "Heals the foes around it and raises Husks as it walks. Kill it early.",
 }
 
 return Story

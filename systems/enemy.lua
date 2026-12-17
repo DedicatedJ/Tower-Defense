@@ -26,7 +26,8 @@ Enemy.HOVER_HEIGHT = 22                 -- flyers' body center above their groun
 -- On-map figure height in pixels, per enemy type (scale is data, per asset)
 Enemy.DRAW_HEIGHT = { default = 40, zombie = 40, skeleton = 40, orc = 46, necromancer = 44, dragon = 56,
     banshee = 46, goblin = 34, shaman = 44, troll = 54, wisp = 24, golem = 56, shard = 32, harpy = 48,
-    wraith = 46, rift_sapper = 44 }
+    wraith = 46, rift_sapper = 44, husk = 40, rift_hound = 36, voidplate = 54, shardwing = 44, brood_mother = 50,
+    mite = 20, hollow_priest = 46 }
 
 -- Damage kinds: physical (arrows, bolts, cannon and bombard shot) and magic
 -- (every other tower). Champions' damage ignores both resistances.
@@ -57,7 +58,7 @@ function Enemy.powers(typeId)
     if t.summon then
         local s = t.summon
         local name = (Enemy.types[s.type] and Enemy.types[s.type].name or s.type):lower()
-        out[#out + 1] = { name = "Raise dead", short = "raises zombies as it walks", text = "Raises " .. s.count .. " " .. name .. "s every " .. s.every .. "s as it walks" }
+        out[#out + 1] = { name = "Raise dead", short = "raises " .. name .. "s as it walks", text = "Raises " .. s.count .. " " .. name .. "s every " .. s.every .. "s as it walks" }
     end
     if t.swarm then
         out[#out + 1] = { name = "Swarm", short = "comes in great numbers", text = "Frail alone, but comes in great numbers; splash and chains thin it fast" }
@@ -364,6 +365,92 @@ function Enemy.init()
             -- `cooldown` s later (GameState:updateSappers)
             sap = { reach = 2.5, work = 2.5, disable = 8, cooldown = 6 },
             spriteSheet = "sprites/enemies/rift_sapper.png",
+            animations = DEFAULT_ANIMS,
+        },
+        -- The Unbound, step 8 (docs/DESIGN.md section 3): first numbers,
+        -- tuned when maps 5 and 6 use them
+        husk = {
+            id = "husk",
+            name = "Husk",
+            health = 110,
+            speed = 38,
+            damage = 1,
+            value = 10,
+            strike = { damage = 8, interval = 1.0 },
+            spriteSheet = "sprites/enemies/husk.png",
+            animations = DEFAULT_ANIMS,
+        },
+        rift_hound = {
+            id = "rift_hound",
+            name = "Rift Hound",
+            health = 70,
+            speed = 76,
+            damage = 1,
+            value = 12,
+            strike = { damage = 6, interval = 0.6 },
+            spriteSheet = "sprites/enemies/rift_hound.png",
+            animations = DEFAULT_ANIMS,
+        },
+        voidplate = {
+            id = "voidplate",
+            name = "Voidplate",
+            health = 360,
+            speed = 22,
+            damage = 3,
+            value = 40,
+            strike = { damage = 20, interval = 1.4 },
+            armor = 0.4,           -- physical hits lose 40%
+            shield = 6,            -- the first 6 tower hits do nothing
+            spriteSheet = "sprites/enemies/voidplate.png",
+            animations = DEFAULT_ANIMS,
+        },
+        shardwing = {
+            id = "shardwing",
+            name = "Shardwing",
+            health = 110,
+            speed = 38,
+            damage = 1,
+            value = 20,
+            flying = true,
+            magicResist = 0.35,    -- warded: magic hits lose 35%
+            spriteSheet = "sprites/enemies/shardwing.png",
+            animations = DEFAULT_ANIMS,
+        },
+        brood_mother = {
+            id = "brood_mother",
+            name = "Brood Mother",
+            health = 300,
+            speed = 24,
+            damage = 2,
+            value = 30,
+            strike = { damage = 14, interval = 1.3 },
+            split = { type = "mite", count = 6 },
+            spriteSheet = "sprites/enemies/brood_mother.png",
+            animations = DEFAULT_ANIMS,
+        },
+        mite = {
+            id = "mite",
+            name = "Mite",
+            health = 22,
+            speed = 56,
+            damage = 1,
+            value = 2,
+            swarm = true,
+            strike = { damage = 3, interval = 0.8 },
+            spriteSheet = "sprites/enemies/brood_mother.png", -- the Brood Mother, drawn small
+            animations = DEFAULT_ANIMS,
+        },
+        hollow_priest = {
+            id = "hollow_priest",
+            name = "Hollow Priest",
+            health = 200,
+            speed = 26,
+            damage = 2,
+            value = 35,
+            strike = { damage = 9, interval = 1.1 },
+            heal = { first = 2, every = 4, radius = 80, amount = 0.10 },
+            summon = { type = "husk", first = 4, every = 7, count = 1, max = 4, health = 0.6, value = 2 },
+            spriteSheet = "sprites/enemies/hollow_priest.png",
             animations = DEFAULT_ANIMS,
         },
     }

@@ -212,6 +212,20 @@ and the faction select screen labels the trait.
   Guardian's blessing are sapped for half as long (full immunity stays the Bastion path).
 - **First numbers (tuned when maps use them):** Wraith 120 health, speed 46, 20 gold. Rift Sapper 190 health, speed 34,
   25 gold.
+- **Step 8 foes (built 2026-12-17, first numbers, tuned with maps 5 and 6):**
+
+  | Foe | Health | Speed | Gold | Powers |
+  |---|---|---|---|---|
+  | Husk | 110 | 38 | 10 | None |
+  | Rift Hound | 70 | 76 | 12 | None (fast, frail) |
+  | Voidplate | 360 | 22 | 40 | Armored 40%, shield blocks the first 6 tower hits |
+  | Shardwing | 110 | 38 | 20 | Flies, warded 35% |
+  | Brood Mother | 300 | 24 | 30 | Bursts into 6 Mites |
+  | Mite | 22 | 56 | 2 | Swarm; drawn small from the Brood Mother's sheet |
+  | Hollow Priest | 200 | 26 | 35 | Mends foes within 80 px by 10% every 4 s; raises a Husk every 7 s (60% health, at most 4) |
+
+  Bestiary lines are plain descriptions of the powers until the owner approves the Unbound entries. Biome color grades
+  on Unbound sheets are not built yet (they come with the world maps).
 
 ## 4. Champions
 

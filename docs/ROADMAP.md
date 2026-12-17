@@ -60,7 +60,7 @@ Done so far: batch A, B and C foe sheets (Banshee, Goblin, Shaman, Troll, Wisp, 
 | 5 | Done: road model done (pixel roads, free tower placement, the 12 layouts converted); painted maps use their painted road width; the battle HUD over the map in PR #4's boxes; champions walk the map as painted figures and keep to the road; a ? button opens the key help; every screen laid out at 1280x720 with 16:9 backdrops, window 1280x720 (minimum 960x540); the web page frames the game at 16:9; the 8 painted maps retraced on their 16:9 originals, Celestial Citadel clear of the HUD; Sunlit Meadows, Crystal Spires and Nexus of Balance repainted at 16:9, so every road clears the HUD |
 | 6 | Done: The Dawnward Pass, The Ossuary Road and Thornveil Hollow, each after its faction's map 3, painted in the arrival biome's look (14 waves; Unbound about a fifth of foes, none in the first third, more in the second half); story card and after line from the lore bible; faction select labels Shadow "All magic: easy on Armored foes, hard on Warded" from its towers' damage types. The balance bot now plays stealth by the rule a player reads: one detector on every road stealth foes walk plus one per 8 towers, saving up for it when one is due; other towers count a stealth foe only where a detector sees it. All 12 maps won |
 | 7 | Done: the Bone Colossus fight after Celestial Citadel's last wave (now 13 waves). Rules in `systems/boss_fight.lua` with a seeded generator; `data/bosses.lua`; `states/boss_fight.lua` with the menu (Attack, Q, W, E, Item, Guard), target and satchel pickers, telegraph banner, fight log, pause, defeat card (Fight Again, Hub) and victory card to the results scroll; mid-fight save and Continue; reward 100 crowns and 150 experience on top. `tests/boss.lua` and 10 flow routes. Boss image painted (1.75 credits). Rules approved by the owner 2026-12-17: `docs/DESIGN.md` section 6 |
-| 8 | In progress: Warlord Grimtusk and the Elder Dragon fights built (`docs/DESIGN.md` section 6), Necropolis and Nexus of Balance at 13 waves; next the six Unbound foes, then maps 5 and 6 |
+| 8 | In progress: Warlord Grimtusk and the Elder Dragon fights built (`docs/DESIGN.md` section 6), Necropolis and Nexus of Balance at 13 waves; the six Unbound foes built with walk sheets (section 3); next maps 5 and 6 |
 | 9 to 14 | Not started |
 
 Measured battle lengths (balance bot run of 2026-12-17, normal speed, with the 12 s auto-call wait before each wave after the first; the bot never upgrades, so a player may be faster):
@@ -69,11 +69,11 @@ Measured battle lengths (balance bot run of 2026-12-17, normal speed, with the 1
 |---|---|---|---|
 | Thornveil Hollow | 14 | 20:07 | 22:43 |
 | Celestial Citadel | 13, then the boss fight | 16:53 | 19:17 |
-| Nexus of Balance | 13, then the Elder Dragon fight (was 15) | 17:16 | 20:04 |
+| Nexus of Balance | 13, then the Elder Dragon fight (was 15) | 14:25 | 16:49 |
 | The Dawnward Pass | 14 | 14:10 | 16:46 |
 | The Ossuary Road | 14 | 13:35 | 16:11 |
 | Ethereal Ruins | 12 | 12:39 | 14:51 |
-| Necropolis | 13, then the Grimtusk fight (was 15) | 11:10 | 13:58 |
+| Necropolis | 13, then the Grimtusk fight (was 15) | 9:22 | 11:46 |
 | Sunlit Meadows | 10 | 11:07 | 12:55 |
 | Misty Borderlands | 10 | 10:08 | 11:56 |
 | Obsidian Caves | 12 | 9:06 | 11:18 |

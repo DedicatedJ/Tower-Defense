@@ -297,6 +297,16 @@ return function(T)
         "Shadow is labelled all magic")
       check(FS.traitLine(Selection.resolveFaction("radiant")) == nil, "Radiant (mixed) has no trait label")
       check(FS.traitLine(Selection.resolveFaction("twilight")) == nil, "Twilight (mixed) has no trait label")
+      check(FS.strengthLine(Selection.resolveFaction("radiant")) == "Physical and magic: no foe resists them all",
+        "mixed factions get the mixed line")
+      -- Faction cards are about the faction (owner, 2026-12-17): scene, faces, road out
+      local Art = require 'data.faction_art'
+      for _, id in ipairs(Art.order) do
+        local a = Art.factions[id]
+        check(a.faces and a.road and a.scene and love.filesystem.getInfo(a.scene) ~= nil, "card facts and scene for " .. id)
+        local physical, magic = FS.towerKinds(Selection.resolveFaction(id))
+        check(#physical + #magic == 4, id .. " card lists its 4 towers: " .. (#physical + #magic))
+      end
     end
 
     local function run()

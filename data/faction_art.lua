@@ -1,5 +1,10 @@
--- Presentation data for factions and heroes: display titles, card blurbs
--- and hero portraits. Gameplay data stays in data/factions.lua.
+-- Presentation data for factions and heroes: display titles, faction card
+-- facts and scenes, and hero portraits. Gameplay data stays in
+-- data/factions.lua; the cards' lore line is data/story.lua (select).
+--
+-- faces  the darkness the Rift turns on that land (docs/DESIGN.md section 7)
+-- road   the biome its road out crosses, maps 4 to 6 (section 1; working names)
+-- scene  painted card scene (art/manifest.md, 29_scene_*)
 --
 -- Hero portraits: one painted portrait per hero in data/heroes.lua.
 
@@ -13,16 +18,25 @@ FactionArt.factions = {
         title = "Radiant Order",
         blurb = "Holy warriors of light and order. Shields and healing hold the line.",
         sigil = "radiant",
+        faces = "the Restless Dead",
+        road = "the Emberwaste",
+        scene = "sprites/ui/factions/radiant.jpg",
     },
     shadow = {
         title = "Shadow Covenant",
         blurb = "Dark magic and chaos. Drain their life and let the darkness linger.",
         sigil = "shadow",
+        faces = "the Iron Warband",
+        road = "the Mirefen",
+        scene = "sprites/ui/factions/shadow.jpg",
     },
     twilight = {
         title = "Twilight Balance",
         blurb = "Balance and harmony. Fields that bend any battle your way.",
         sigil = "twilight",
+        faces = "the Feral Wilds",
+        road = "the Frostmarch",
+        scene = "sprites/ui/factions/twilight.jpg",
     },
 }
 

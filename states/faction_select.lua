@@ -1,7 +1,8 @@
--- Faction select: three faction cards side by side, each with its towers
--- and hero portraits. Picking a faction (and a portrait to start on), then
--- "Choose Champion", opens states/hero_select.lua, which shows the heroes
--- in full and saves the choice.
+-- Faction select: three faction cards side by side, each about the
+-- faction itself: a painted scene, the crest, the lore line, the darkness
+-- its land faces, its road out, its towers by damage type and what that
+-- means against Armored and Warded foes. "Choose Champion" opens
+-- states/hero_select.lua, where the champion is picked (owner, 2026-12-17).
 
 local FactionSelectState = {}
 FactionSelectState.__index = FactionSelectState
@@ -18,9 +19,7 @@ local Sfx = require 'systems.sfx'
 -- Layout is designed at 1280 x 720 and scaled to the window by
 -- Theme.pushDesign / Theme.toDesign (grows on big windows too).
 local DESIGN_W = Theme.DESIGN_W
--- Bottom corner radius of the arched hero portraits (drawing and focus ring)
-local PORTRAIT_ARCH = 12
-local CARD = { top = 0, width = 340, gap = 32, pad = 20, portraitW = 136, portraitH = 108, nameH = 26 }
+local CARD = { width = 340, gap = 32, pad = 20, sceneH = 138, radius = 20 }
 
 function FactionSelectState.new()
     local self = setmetatable({}, FactionSelectState)
@@ -69,7 +68,7 @@ function FactionSelectState:enter()
         end
     end
     self:layout()
-    self.focus:setById("hero:" .. self.selectedIndex .. ":" .. (self.heroIndex[self.selectedIndex] or 1))
+    self.focus:setById("faction:" .. self.selectedIndex)
 end
 
 function FactionSelectState:update(dt)
@@ -80,19 +79,27 @@ end
 -- Layout (design coordinates)
 ------------------------------------------------------------------------
 
--- The towers this faction builds in battle (systems/tower.lua), cheapest first
-local function towerLine(faction)
+-- The towers this faction builds in battle (systems/tower.lua), cheapest
+-- first, split by the damage they deal (systems/enemy.lua damageKind)
+local function towerKinds(faction)
     local ok, set = pcall(function() return require('states.game').towersFor(faction.id) end)
+    local Enemy = require 'systems.enemy'
     local list = {}
-    for id, t in pairs(ok and set or {}) do list[#list + 1] = { id = id, name = t.name or id, cost = t.cost or 0 } end
+    for id, t in pairs(ok and set or {}) do
+        list[#list + 1] = { id = id, name = (t.name or id):gsub("%s+Tower$", ""), cost = t.cost or 0,
+            kind = Enemy.damageKind(t.projectileType) or "magic" }
+    end
     table.sort(list, function(a, b)
         if a.cost ~= b.cost then return a.cost < b.cost end
         return a.id < b.id
     end)
-    local parts = {}
-    for _, t in ipairs(list) do parts[#parts + 1] = (t.name:gsub("%s+Tower$", "")) end
-    return parts
+    local physical, magic = {}, {}
+    for _, t in ipairs(list) do
+        if t.kind == "physical" then physical[#physical + 1] = t.name else magic[#magic + 1] = t.name end
+    end
+    return physical, magic
 end
+FactionSelectState.towerKinds = towerKinds
 
 -- Damage trait, from the towers' real shots (docs/DESIGN.md, damage types):
 -- a faction whose every tower deals magic damage is labelled, since Warded
@@ -108,7 +115,16 @@ local function traitLine(faction)
     if n == 0 then return nil end
     return "All magic: easy on Armored foes, hard on Warded"
 end
+-- The line every card shows: the all-magic trait, or the mixed one
+local function strengthLine(faction)
+    return traitLine(faction) or "Physical and magic: no foe resists them all"
+end
+FactionSelectState.strengthLine = strengthLine
 FactionSelectState.traitLine = traitLine
+
+local FACT_LH, LORE_LH = 19, 20
+
+local LABEL_W = 92
 
 -- Wrap whole names only, so "Holy Guardian" never splits across lines
 local function wrapNames(names, font, width)
@@ -126,45 +142,43 @@ local function wrapNames(names, font, width)
     return lines
 end
 
+-- One fact row: a small caps label beside its wrapped value
+local function factRows(label, value, font, width)
+    value = value:gsub("^%l", string.upper)
+    return { label = label, lines = Theme.wrap(value, font, width - LABEL_W) }
+end
+
 function FactionSelectState:layout()
     local inner = CARD.width - CARD.pad * 2
-    local blurbFont, towerFont = Theme.font("italic", 15), Theme.font("body", 14)
+    local loreFont, factFont = Theme.font("italic", 15), Theme.font("body", 14)
+    local Story = require 'data.story'
 
-    -- Equal card heights: size to the longest blurb and tower list
-    local blurbLines, towerLines, traitLines = 1, 1, 0
-    local traitFont = Theme.font("italic", 14)
+    -- Equal card heights: size to the longest card
+    local tallest = 0
     for _, f in ipairs(self.factions) do
-        f.blurbLines = Theme.wrap(f.art.blurb, blurbFont, inner)
-        f.towerLines = wrapNames(towerLine(f), towerFont, inner)
-        local trait = traitLine(f)
-        f.traitLines = trait and Theme.wrap(trait, traitFont, inner) or {}
-        blurbLines = math.max(blurbLines, #f.blurbLines)
-        towerLines = math.max(towerLines, #f.towerLines)
-        traitLines = math.max(traitLines, #f.traitLines)
+        local lore = Story.factions and Story.factions[f.id] and Story.factions[f.id].select or ""
+        f.loreLines = Theme.wrap(lore, loreFont, inner)
+        local physical, magic = towerKinds(f)
+        f.facts = {}
+        f.facts[#f.facts + 1] = factRows("FACES", f.art.faces or "", factFont, inner)
+        f.facts[#f.facts + 1] = factRows("ROAD OUT", f.art.road or "", factFont, inner)
+        if #physical > 0 then f.facts[#f.facts + 1] = { label = "PHYSICAL", lines = wrapNames(physical, factFont, inner - LABEL_W) } end
+        if #magic > 0 then f.facts[#f.facts + 1] = { label = "MAGIC", lines = wrapNames(magic, factFont, inner - LABEL_W) } end
+        f.strengthLines = Theme.wrap(strengthLine(f), Theme.font("italic", 14), inner)
+        f.bodyH = 0
+        for _, row in ipairs(f.facts) do f.bodyH = f.bodyH + #row.lines * FACT_LH + 5 end
+        f.contentH = CARD.sceneH + 26 + 26 + #f.loreLines * LORE_LH + 14 + f.bodyH + 4 + #f.strengthLines * FACT_LH + 18
+        tallest = math.max(tallest, f.contentH)
     end
-    self.blurbLH, self.towerLH = 20, 18
-    local cardH = 20 + 46 + 8 + 24 + 4 + blurbLines * self.blurbLH + 10 + towerLines * self.towerLH
-        + (traitLines > 0 and 4 + traitLines * self.towerLH or 0)
-        + 16 + CARD.portraitH + CARD.nameH + 18
+    local cardH = tallest
 
     local totalW = #self.factions * CARD.width + (#self.factions - 1) * CARD.gap
     local x0 = (DESIGN_W - totalW) / 2
-    local headerBottom, footerTop = 112, 596
-    local top = headerBottom + (footerTop - headerBottom - cardH) / 2
+    local headerBottom, footerTop = 112, 600
+    local top = headerBottom + math.max(0, (footerTop - headerBottom - cardH) / 2)
 
     for i, f in ipairs(self.factions) do
         f.rect = { x = x0 + (i - 1) * (CARD.width + CARD.gap), y = top, width = CARD.width, height = cardH }
-        -- hero portraits, centered as a group at the card bottom
-        local n = math.max(1, #f.heroes)
-        local gap = 12
-        local groupW = n * CARD.portraitW + (n - 1) * gap
-        local px = f.rect.x + (CARD.width - groupW) / 2
-        local py = f.rect.y + cardH - 18 - CARD.portraitH - CARD.nameH
-        f.heroRects = {}
-        for h = 1, #f.heroes do
-            f.heroRects[h] = { x = px + (h - 1) * (CARD.portraitW + gap), y = py,
-                width = CARD.portraitW, height = CARD.portraitH + CARD.nameH }
-        end
     end
 
     self.backRect = { x = 40, y = 30, width = 104, height = 44 }
@@ -173,18 +187,17 @@ function FactionSelectState:layout()
     local btnW = Theme.trackedWidth("CHOOSE CHAMPION", btnFont, 1.8) + 68
     self.marchRect = { x = (DESIGN_W - btnW) / 2, y = 644, width = btnW, height = 52 }
 
-    -- Keyboard / pad focus: every hero portrait (moving onto one picks it),
-    -- March to War and Back.
+    -- Keyboard / pad focus: every faction card (moving onto one picks it),
+    -- Choose Champion and Back.
     local items = {}
     for i, f in ipairs(self.factions) do
-        for h, hr in ipairs(f.heroRects) do
-            items[#items + 1] = { id = "hero:" .. i .. ":" .. h, faction = i, hero = h, arch = PORTRAIT_ARCH,
-                x = hr.x, y = hr.y, width = hr.width, height = hr.height,
-                activate = function()
-                    self:pickHero(i, h)
-                    self.focus:setById("march")
-                end }
-        end
+        local r = f.rect
+        items[#items + 1] = { id = "faction:" .. i, faction = i, radius = CARD.radius,
+            x = r.x, y = r.y, width = r.width, height = r.height,
+            activate = function()
+                self:pickFaction(i)
+                self.focus:setById("march")
+            end }
     end
     local m, b = self.marchRect, self.backRect
     items[#items + 1] = { id = "march", x = m.x, y = m.y, width = m.width, height = m.height,
@@ -194,10 +207,9 @@ function FactionSelectState:layout()
     self.focus:setItems(items)
 end
 
-function FactionSelectState:pickHero(i, h)
-    if self.selectedIndex ~= i or self.heroIndex[i] ~= h then Sfx.play("select") end
+function FactionSelectState:pickFaction(i)
+    if self.selectedIndex ~= i then Sfx.play("select") end
     self.selectedIndex = i
-    self.heroIndex[i] = h
 end
 
 function FactionSelectState:resize()
@@ -212,53 +224,6 @@ end
 -- Drawing
 ------------------------------------------------------------------------
 
-local archPoints = Theme.archPoints
-
-function FactionSelectState:drawHero(f, h, rect, cardSelected, hover)
-    local hero = f.heroes[h]
-    local accent = Theme.factionColors[f.id] or Theme.colors.goldLight
-    local on = cardSelected and self.heroIndex[self.selectedIndex] == h
-    local pts = archPoints(rect.x, rect.y, rect.width, rect.height, PORTRAIT_ARCH)
-
-    if on then
-        love.graphics.setColor(accent[1], accent[2], accent[3], 0.35)
-        love.graphics.setLineWidth(8)
-        love.graphics.polygon("line", pts)
-    end
-
-    Theme.withMask(function() love.graphics.polygon("fill", pts) end, function()
-        love.graphics.setColor(0, 0, 0, 0.35)
-        love.graphics.rectangle("fill", rect.x, rect.y, rect.width, rect.height)
-        local img = Theme.image(FactionArt.portrait(hero))
-        if img then
-            Theme.drawCover(img, rect.x, rect.y, rect.width, CARD.portraitH, 0.5, 0.12)
-        else
-            Theme.shield(rect.x + rect.width / 2, rect.y + CARD.portraitH / 2 + 6, 46, f.art.sigil, accent)
-        end
-        love.graphics.setColor(0.08, 0.05, 0.03, 0.85)
-        love.graphics.rectangle("fill", rect.x, rect.y + CARD.portraitH, rect.width, CARD.nameH)
-        if hover and not on then
-            love.graphics.setColor(1, 0.95, 0.8, 0.08)
-            love.graphics.rectangle("fill", rect.x, rect.y, rect.width, rect.height)
-        end
-    end)
-
-    if on then
-        Theme.setColor(accent)
-        love.graphics.setLineWidth(2)
-    else
-        love.graphics.setColor(0.83, 0.67, 0.31, 0.35)
-        love.graphics.setLineWidth(1)
-    end
-    love.graphics.polygon("line", pts)
-    love.graphics.setLineWidth(1)
-
-    local font = Theme.font("capsSemi", 12)
-    Theme.setColor(Theme.colors.textBright)
-    Theme.printTracked(hero.name:upper(), rect.x + rect.width / 2,
-        rect.y + CARD.portraitH + (CARD.nameH - font:getHeight()) / 2, font, 0.5, "center")
-end
-
 function FactionSelectState:drawCard(i, f, hoverX, hoverY)
     local r = f.rect
     local selected = i == self.selectedIndex
@@ -266,60 +231,75 @@ function FactionSelectState:drawCard(i, f, hoverX, hoverY)
     local cardHover = Theme.hit(r, hoverX, hoverY)
 
     if selected then
-        Theme.shadow(r.x, r.y, r.width, r.height, 20, { alpha = 0.5, spread = 18, offsetY = 12 })
+        Theme.shadow(r.x, r.y, r.width, r.height, CARD.radius, { alpha = 0.5, spread = 18, offsetY = 12 })
         love.graphics.setColor(accent[1], accent[2], accent[3], 0.13)
         love.graphics.setLineWidth(5)
         love.graphics.rectangle("line", r.x - 2.5, r.y - 2.5, r.width + 5, r.height + 5, 22, 22, 32)
         love.graphics.setLineWidth(1)
     else
-        Theme.shadow(r.x, r.y, r.width, r.height, 20, { alpha = 0.35, spread = 14, offsetY = 10 })
+        Theme.shadow(r.x, r.y, r.width, r.height, CARD.radius, { alpha = 0.35, spread = 14, offsetY = 10 })
     end
-    Theme.solid(r.x, r.y, r.width, r.height, 20, { 30 / 255, 22 / 255, 16 / 255, 0.8 })
+    Theme.solid(r.x, r.y, r.width, r.height, CARD.radius, { 30 / 255, 22 / 255, 16 / 255, 0.86 })
+
+    -- Painted scene across the top, faded into the card
+    local scene = f.art.scene and Theme.image(f.art.scene)
+    if scene then
+        Theme.withMask(function() love.graphics.rectangle("fill", r.x, r.y, r.width, r.height, CARD.radius, CARD.radius, 24) end,
+            function()
+                Theme.drawCover(scene, r.x, r.y, r.width, CARD.sceneH, 0.5, 0.45)
+                local steps = 12
+                for k = 0, steps - 1 do
+                    love.graphics.setColor(30 / 255, 22 / 255, 16 / 255, 0.86 * (k + 1) / steps)
+                    love.graphics.rectangle("fill", r.x, r.y + CARD.sceneH - 36 + k * 3, r.width, 3)
+                end
+                love.graphics.rectangle("fill", r.x, r.y + CARD.sceneH, r.width, 2)
+            end)
+    end
     if selected then
-        Theme.outline(r.x, r.y, r.width, r.height, 20, accent, 1.5)
+        Theme.outline(r.x, r.y, r.width, r.height, CARD.radius, accent, 1.5)
     else
-        Theme.outline(r.x, r.y, r.width, r.height, 20, { 0.83, 0.67, 0.31, 0.28 }, 1)
+        Theme.outline(r.x, r.y, r.width, r.height, CARD.radius, { 0.83, 0.67, 0.31, 0.28 }, 1)
     end
 
     local cx = r.x + r.width / 2
-    local y = r.y + 20
-    Theme.shield(cx, y + 23, 40, f.art.sigil, accent)
-    y = y + 46 + 8
+    local x = r.x + CARD.pad
+    local y = r.y + CARD.sceneH - 18
+    Theme.shield(cx, y, 40, f.art.sigil, accent)
+    y = y + 26 + 6
 
     Theme.setColor(accent)
     Theme.printTracked(f.art.title:upper(), cx, y, Theme.font("caps", 17), 1, "center")
-    y = y + 24 + 4
+    y = y + 26
 
-    local blurbFont = Theme.font("italic", 15)
+    local loreFont = Theme.font("italic", 15)
     Theme.setColor(Theme.hex("#D6C4A4"))
-    for _, line in ipairs(f.blurbLines) do
-        Theme.print(line, cx, y, blurbFont, "center")
-        y = y + self.blurbLH
+    for _, line in ipairs(f.loreLines) do
+        Theme.print(line, cx, y, loreFont, "center")
+        y = y + LORE_LH
     end
-    y = y + 10
+    y = y + 14
 
-    local towerFont = Theme.font("body", 14)
-    Theme.setColor(Theme.hex("#BBA888"))
-    for _, line in ipairs(f.towerLines) do
-        Theme.print(line, cx, y, towerFont, "center")
-        y = y + self.towerLH
-    end
-    if #f.traitLines > 0 then
-        y = y + 4
-        Theme.setColor(accent)
-        for _, line in ipairs(f.traitLines) do
-            Theme.print(line, cx, y, Theme.font("italic", 14), "center")
-            y = y + self.towerLH
+    local labelFont, factFont = Theme.font("capsSemi", 11), Theme.font("body", 14)
+    for _, row in ipairs(f.facts) do
+        Theme.setColor(Theme.colors.gold)
+        Theme.printTracked(row.label, x, y + (factFont:getHeight() - labelFont:getHeight()) / 2 + 1, labelFont, 1, "left")
+        Theme.setColor(Theme.hex("#E6D8BC"))
+        for _, line in ipairs(row.lines) do
+            Theme.print(line, x + LABEL_W, y, factFont)
+            y = y + FACT_LH
         end
+        y = y + 5
     end
-
-    for h, hr in ipairs(f.heroRects) do
-        self:drawHero(f, h, hr, selected, Theme.hit(hr, hoverX, hoverY))
+    y = y + 4
+    Theme.setColor(accent)
+    for _, line in ipairs(f.strengthLines) do
+        Theme.print(line, x, y, Theme.font("italic", 14))
+        y = y + FACT_LH
     end
 
     -- Dim the cards that are not chosen
     if not selected then
-        Theme.solid(r.x, r.y, r.width, r.height, 20, { 0.05, 0.03, 0.02, cardHover and 0.12 or 0.3 })
+        Theme.solid(r.x, r.y, r.width, r.height, CARD.radius, { 0.05, 0.03, 0.02, cardHover and 0.12 or 0.3 })
     end
 end
 
@@ -343,11 +323,10 @@ function FactionSelectState:draw()
         self:drawCard(i, f, mx, my)
     end
 
-    -- Champion line
+    -- Allegiance line
     local f = self.factions[self.selectedIndex]
-    local hero = f and f.heroes[self.heroIndex[self.selectedIndex]]
-    if hero then
-        local lead, name = "Your champion: ", hero.name .. " of the " .. f.art.title
+    if f then
+        local lead, name = "Your allegiance: ", f.art.title
         local leadFont, nameFont = Theme.font("italic", 16), Theme.font("capsSemi", 15)
         local w = leadFont:getWidth(lead) + nameFont:getWidth(name)
         local x = cx - w / 2
@@ -406,16 +385,9 @@ function FactionSelectState:mousepressed(x, y, button)
         return
     end
     for i, f in ipairs(self.factions) do
-        for h, hr in ipairs(f.heroRects) do
-            if Theme.hit(hr, mx, my) then
-                self:pickHero(i, h)
-                return
-            end
-        end
         if Theme.hit(f.rect, mx, my) then
-            if self.selectedIndex ~= i then Sfx.play("select") end
-            self.selectedIndex = i
-            self.focus:setById("hero:" .. i .. ":" .. (self.heroIndex[i] or 1))
+            self:pickFaction(i)
+            self.focus:setById("faction:" .. i)
             return
         end
     end
@@ -433,10 +405,10 @@ function FactionSelectState:keypressed(key)
         return
     end
     self.focus:keypressed(key)
-    -- Moving the focus onto a portrait picks that faction and hero
+    -- Moving the focus onto a card picks that faction
     local cur = self.focus:current()
     if cur and cur.faction and key ~= "return" and key ~= "kpenter" then
-        self:pickHero(cur.faction, cur.hero)
+        self:pickFaction(cur.faction)
     end
 end
 
@@ -453,7 +425,8 @@ function FactionSelectState:confirm()
         return
     end
 
-    -- Full details and the final pick on the champion screen
+    -- The champion is picked on the champion screen; it starts on the one
+    -- chosen before for this faction, else the first
     local state = require('states.hero_select').new()
     state:setup(f.id, hero.id, "new")
     Gamestate.switch(state)

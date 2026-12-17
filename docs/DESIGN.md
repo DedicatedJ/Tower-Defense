@@ -475,8 +475,13 @@ Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the
   line is the confirm body (title kept). The Quartermaster's greeting sits under the shop title, each ware's flavor
   under its effect. The bestiary is data only until its screen exists. The bible's unique map 3 lines for
   Celestia, Morgana and Lyra are approved (owner, 2026-12-16): on a win on that champion's map 3 the line takes the
-  map's after line's place, as the bible says; the champion's own victory line still follows. Still open: the
-  faction select line (replace the card blurb, or add under it).
+  map's after line's place, as the bible says; the champion's own victory line still follows.
+- **Choose Your Allegiance (owner, 2026-12-17):** the cards are about the faction, not its champions. Each card: a
+  painted scene (`sprites/ui/factions/`), crest and name, the approved select line (it replaces the old card blurb,
+  which the Hub still shows), then Faces (the darkness its land faces), Road out (its maps 4 to 6 biome), its
+  Physical and Magic towers, and the strength line (Shadow's all-magic line, else "Physical and magic: no foe
+  resists them all"). The bottom line reads "Your allegiance: <faction>". Champions are picked only on Choose Your
+  Champion, which starts on the faction's last chosen champion, else its first.
 
 ## 8. Towers
 

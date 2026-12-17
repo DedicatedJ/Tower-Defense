@@ -17,7 +17,8 @@ function Policy.choose(f)
     end
     if c.hp < c.maxHp * 0.35 and (f.supplies.repair_kit or 0) > 0 then return { kind = "item", id = "repair_kit" } end
     local adds = f:aliveAdds()
-    local atk = f:attackDamage()
+    local atk = f:attackOn(0)
+    if f:wallUp() then atk = atk * 0.5 end
     local _, lv = HeroLevel.mults(f.level)
     local m = f:damageMult()
     -- each ability's worth right now, in damage
@@ -29,13 +30,21 @@ function Policy.choose(f)
             elseif e.kind == "strike" then v = v + e.damage * m * math.min(e.count, 1 + adds)
             elseif e.kind == "burn" then v = v + e.dps * 10 * lv * BossFight.turnsOf(e.time)
             elseif e.kind == "hex" then v = v + (e.mult - 1) * (atk + f:volley()) * 2
-            elseif e.kind == "rally" or e.kind == "empower" then v = v + ((e.damage or 1) * (e.rate or 1) - 1) * (atk + f:volley()) * 2
+            elseif (e.kind == "rally" or e.kind == "empower") and not c.buffs[e.kind] then
+                v = v + ((e.damage or 1) * (e.rate or 1) - 1) * (atk + f:volley()) * 2
             elseif e.kind == "mend" then
                 if c.hp < c.maxHp * 0.7 then v = v + e.lives * BossFight.MEND_PER_LIFE * c.maxHp * 1.5 end
             elseif e.kind == "stun" then stun = true
             elseif e.kind == "slow" then v = v + e.amount * 100 end
         end
         return v, stun
+    end
+    -- a Shield Wall halves everything: break it with a stun first
+    if f:wallUp() then
+        for s = 1, 3 do
+            local _, st = value(s)
+            if st and ready(s) then return { kind = "ability", slot = s, target = 0 } end
+        end
     end
     if b.telegraph then
         for s = 1, 3 do

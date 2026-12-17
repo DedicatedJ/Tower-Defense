@@ -17,17 +17,27 @@
 --               health (phase 1 is 1.0)
 --     cycle     the boss's turns in order, repeated: move ids
 --     takenMult damage the boss takes, times
+--     hitMult   the boss's hits, times
+--     attackTaken the champion's Attack on the boss, times (Airborne)
+--     wall      Shield Wall: the boss takes half damage until a stun or a
+--               single hit of `wallBreak` or more breaks it for 2 turns
+--     chip      a status the boss card shows in this phase
 --     reassemble heal this fraction of max health each boss turn while
 --               any add lives
 --   moves       id = { name, kind, ... }
 --     hit       one normal hit (mult times a normal hit)
 --     double    two normal hits
---     raise     `count` adds join (at most `cap` alive)
---     warn      a normal hit, and the big move is shown for next turn;
+--     raise     `count` adds of type `add` join (at most `cap` alive);
+--               alsoHit: the boss also strikes with move `hit`
+--     warn      a normal hit (none with noHit), and the big move is shown
+--               for next turn (warnText: what the log says he does);
 --               the boss's next turn is that big move, whatever its cycle
 --               or phase (a stun or freeze only puts it off)
---     big       the big move (bigMult times a hit; Guard halves it)
---   add         the adds: { name, sprite, health, hitShare (as above) }
+--     big       the big move (mult, else bigMult, times a hit; Guard
+--               halves it); burn: { share of a hit each turn, turns } on
+--               the champion after it
+--   adds        id = { name, sprite, health, hitShare (as above), heal:
+--               a share of the boss's max health it mends each boss turn }
 --   reward      on top of the map's normal victory payout (owner,
 --               2026-12-17): { crowns, xp }; the stars come from the
 --               tower defense result and are granted on the boss win
@@ -58,11 +68,66 @@ Bosses.list = {
         moves = {
             slam = { name = "Bone Slam", kind = "hit", mult = 1 },
             double = { name = "Bone Slam", kind = "double" },
-            raise = { name = "Raise Dead", kind = "raise", count = 2, cap = 4 },
+            raise = { name = "Raise Dead", kind = "raise", add = "zombie", count = 2, cap = 4 },
             warn = { name = "Bone Slam", kind = "warn", big = "quake" },
             quake = { name = "Grave Quake", kind = "big" },   -- only after a warn
         },
-        add = { id = "zombie", name = "Zombie", sprite = "sprites/enemies/zombie.png", health = 50, hitShare = 0.02 },
+        adds = { zombie = { name = "Zombie", sprite = "sprites/enemies/zombie.png", health = 50, hitShare = 0.02 } },
+    },
+    {
+        id = "grimtusk",
+        name = "Warlord Grimtusk",
+        level = "necropolis",
+        faction = "shadow",
+        image = "sprites/bosses/grimtusk.png",
+        health = 2600,
+        hitShare = 0.12,
+        bigMult = 2,
+        wallBreak = 150,
+        reward = { crowns = 100, xp = 150 },
+        phases = {
+            -- Shield Wall up; War Cry every third turn
+            { below = 1.0, wall = true, cycle = { "axe", "axe", "warcry" } },
+            -- Berserk: no shield, harder hits, calls a Shaman who mends him
+            { below = 0.5, hitMult = 1.3, chip = "BERSERK", cycle = { "call", "axe", "axe", "warcry" },
+              enter = "goes berserk and throws down his shield" },
+        },
+        moves = {
+            axe = { name = "Axe Blow", kind = "hit", mult = 1 },
+            warcry = { name = "War Cry", kind = "warn", noHit = true, big = "cleave", warnText = "lets out a War Cry" },
+            cleave = { name = "Cleave", kind = "big", mult = 2 },   -- only after a War Cry: his next hit deals double
+            call = { name = "Call the Shaman", kind = "raise", add = "shaman", count = 1, cap = 1, alsoHit = true,
+                     hit = "axe", verb = "answers" },
+        },
+        adds = { shaman = { name = "Orc Shaman", sprite = "sprites/enemies/shaman.png", health = 80, hitShare = 0.02,
+                            heal = 0.03 } },
+    },
+    {
+        id = "elder_dragon",
+        name = "Elder Dragon",
+        level = "nexus_of_balance",
+        faction = "twilight",
+        image = "sprites/bosses/elder_dragon.png",
+        health = 3000,
+        hitShare = 0.12,
+        bigMult = 2.5,
+        reward = { crowns = 100, xp = 150 },
+        phases = {
+            { below = 1.0, cycle = { "claw", "claw", "sweep" } },
+            -- Airborne: Attack deals half; Firestorm every third turn
+            { below = 0.65, attackTaken = 0.5, chip = "AIRBORNE", cycle = { "claw", "breath" }, enter = "takes to the air" },
+            -- Lands, enraged: harder hits; Wisps swarm in every 2 turns
+            { below = 0.30, hitMult = 1.25, chip = "ENRAGED", cycle = { "swarm", "claw" }, enter = "lands, enraged" },
+        },
+        moves = {
+            claw = { name = "Claw", kind = "hit", mult = 1 },
+            sweep = { name = "Tail Sweep", kind = "hit", mult = 1.4 },
+            breath = { name = "Draws Breath", kind = "warn", noHit = true, big = "firestorm", warnText = "draws breath" },
+            firestorm = { name = "Firestorm", kind = "big", burn = { share = 0.25, turns = 2 } },
+            swarm = { name = "Wisp Swarm", kind = "raise", add = "wisp", count = 3, cap = 6, alsoHit = true,
+                      hit = "claw", verb = "swarm in" },
+        },
+        adds = { wisp = { name = "Wisp", sprite = "sprites/enemies/wisp.png", health = 30, hitShare = 0.012 } },
     },
 }
 

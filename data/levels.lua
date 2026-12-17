@@ -152,7 +152,7 @@ local LIST = {
     {
         id = "necropolis", faction = "shadow", name = "Necropolis",
         description = "Portal to portal around a chasm. A short road, and the dead are tougher here.",
-        difficulty = 3, waves = 15, startGold = 260, hpScale = 1.4,
+        difficulty = 3, waves = 13, startGold = 260, hpScale = 1.4,
         roadWidth = 46, painted = true, plate = "necropolis", grade = "grave", seed = 67,
         paths = {
             { {3.15,4.08}, {11.04,4.08}, {11.04,8.97}, {17.73,8.97}, {17.73,13.04}, {25.39,13.04}, {25.39,5.98}, {29.87,5.98} },
@@ -197,7 +197,7 @@ local LIST = {
     {
         id = "nexus_of_balance", faction = "twilight", name = "Nexus of Balance",
         description = "Roads from the shadow side and the radiant side meet in the middle, then run east together.",
-        difficulty = 3, waves = 15, startGold = 250, hpScale = 1.4,
+        difficulty = 3, waves = 13, startGold = 250, hpScale = 1.4,
         roadWidth = 31, painted = true, plate = "nexus_of_balance", grade = "nexus", seed = 97,
         paths = {
             { {-1,2.54}, {10.93,2.54}, {10.93,8.44}, {7.0,8.44}, {7.0,14.29}, {16.2,14.29}, {16.2,10.38}, {20.98,10.38}, {20.98,15.22}, {31.34,15.22} },

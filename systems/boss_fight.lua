@@ -65,6 +65,7 @@ BossFight.ATTACK_MULT = 3
 BossFight.REPAIR_SHIELD = 50
 BossFight.MEND_PER_LIFE = 0.08
 BossFight.STUN_IMMUNE = 2
+BossFight.WALL_DOWN = 2
 BossFight.RADIANT_AURA = 1.15
 BossFight.SHADOW_METER = 0.1
 BossFight.TWILIGHT_CHAIN = 0.25
@@ -131,7 +132,10 @@ function BossFight.new(opts)
     -- a normal hit: hitShare of this champion's health at level 5
     local mid = hero.health * (HeroLevel.mults(5))
     self.hit = math.floor(boss.hitShare * mid + 0.5)
-    self.addHit = math.floor((boss.add.hitShare or 0) * mid + 0.5)
+    self.addHits = {}
+    for id, add in pairs(boss.adds or {}) do
+        self.addHits[id] = math.floor((add.hitShare or 0) * mid + 0.5)
+    end
     self.adds = {}
     self.meter = 0
     self.round = 1
@@ -144,7 +148,7 @@ function BossFight:bossDef() return Bosses.byId[self.bossId] end
 function BossFight:heroDef() return Heroes.get(self.heroId) end
 function BossFight:phaseDef() return self:bossDef().phases[self.boss.phase] end
 
-local SNAP = { "bossId", "heroId", "level", "faction", "towers", "supplies", "rng", "lives", "hit", "addHit",
+local SNAP = { "bossId", "heroId", "level", "faction", "towers", "supplies", "rng", "lives", "hit", "addHits",
     "champ", "boss", "adds", "meter", "round", "result" }
 
 local function copy(v)
@@ -165,6 +169,8 @@ function BossFight.restore(s)
     for _, k in ipairs(SNAP) do self[k] = copy(s[k]) end
     self.adds = self.adds or {}
     self.champ.buffs = self.champ.buffs or {}
+    -- saves from before add types: one Zombie hit
+    if not self.addHits then self.addHits = { zombie = s.addHit or 0 } end
     self.history = {}
     return self
 end
@@ -200,6 +206,31 @@ end
 function BossFight:attackDamage()
     local a = self:heroDef().attack
     return BossFight.ATTACK_MULT * (a.damage / math.max(0.1, a.interval or 1)) * self:damageMult()
+end
+
+-- Attack on the boss (0) or add i: the phase can blunt it (Airborne)
+function BossFight:attackOn(index)
+    local d = self:attackDamage()
+    if (index or 0) == 0 then d = d * (self:phaseDef().attackTaken or 1) end
+    return d
+end
+
+-- The Attack option's line: what it deals, and less on the boss when a
+-- phase or the Shield Wall blunts it
+function BossFight:attackText()
+    local d = self:attackDamage()
+    local onBoss = self:attackOn(0)
+    if self:wallUp() and onBoss < (self:bossDef().wallBreak or math.huge) then onBoss = onBoss * 0.5 end
+    local text = math.floor(d + 0.5) .. " to one foe"
+    if math.floor(onBoss + 0.5) ~= math.floor(d + 0.5) then
+        text = text .. ", " .. math.floor(onBoss + 0.5) .. " to the boss"
+    end
+    return text
+end
+
+-- The Shield Wall is up: phase with a wall, and not broken
+function BossFight:wallUp()
+    return self:phaseDef().wall and (self.boss.wallDown or 0) <= 0 and self.boss.hp > 0
 end
 
 function BossFight:volley()
@@ -241,6 +272,15 @@ function BossFight:hurt(index, amount, ev, source)
     if index == 0 then
         local b = self.boss
         if b.hp <= 0 then return 0 end
+        -- Shield Wall: half damage, unless this hit is big enough to break it
+        if self:wallUp() then
+            if amount >= (self:bossDef().wallBreak or math.huge) then
+                b.wallDown = BossFight.WALL_DOWN
+                event(ev, (source or "Hit") .. " breaks the Shield Wall", "phase", { wall = false })
+            else
+                amount = amount * 0.5
+            end
+        end
         amount = amount * (self:phaseDef().takenMult or 1)
         if b.hex then amount = amount * b.hex.mult end
         amount = math.max(1, math.floor(amount + 0.5))
@@ -318,7 +358,7 @@ function BossFight:options()
     local hero = self:heroDef()
     local out = {}
     out[#out + 1] = { id = "attack", kind = "attack", label = "Attack", ok = true, target = true,
-        text = math.floor(self:attackDamage() + 0.5) .. " to one foe" }
+        text = self:attackText() }
     for slot = 1, 3 do
         local ab = hero.abilities[slot]
         if ab then
@@ -366,6 +406,11 @@ end
 
 local function stunBoss(self, ev, what)
     local b = self.boss
+    -- any stun breaks a Shield Wall, also one the boss shrugs off
+    if self:wallUp() then
+        b.wallDown = BossFight.WALL_DOWN
+        event(ev, "The " .. what .. " breaks the Shield Wall", "phase", { wall = false })
+    end
     if b.skip then return end
     if b.immune > 0 then
         event(ev, self:bossDef().name .. " shrugs off the " .. what, "info")
@@ -426,7 +471,7 @@ function BossFight:championTurn(action, ev)
     if kind == "attack" then
         local t = action.target or 0
         if t ~= 0 and not (self.adds[t] and self.adds[t].hp > 0) then t = 0 end
-        self:hurt(t, self:attackDamage(), ev, "Attack")
+        self:hurt(t, self:attackOn(t), ev, "Attack")
     elseif kind == "ability" then
         local ab = self:heroDef().abilities[action.slot or 0]
         if not ab or (c.cooldowns[action.slot] or 0) > 0 then return false, "not ready" end
@@ -500,6 +545,12 @@ end
 
 local function tickEffects(self, ev)
     local b = self.boss
+    local c = self.champ
+    if c.burn and c.hp > 0 then
+        self:hurtChampion(c.burn.dmg, ev, "Burning", false)
+        c.burn.turns = c.burn.turns - 1
+        if c.burn.turns <= 0 then c.burn = nil end
+    end
     if b.burn then
         self:hurt(0, b.burn.dmg, ev, "Burn")
         b.burn.turns = b.burn.turns - 1
@@ -544,6 +595,13 @@ function BossFight:bossTurn(ev)
     local def = self:bossDef()
     local b = self.boss
     local c = self.champ
+    -- a broken Shield Wall comes back after its turns are up
+    if (b.wallDown or 0) > 0 then
+        b.wallDown = b.wallDown - 1
+        if b.wallDown <= 0 and self:wallUp() then
+            event(ev, def.name .. " raises the Shield Wall again", "phase", { wall = true })
+        end
+    end
     if b.skip then
         b.skip = false
         b.immune = BossFight.STUN_IMMUNE
@@ -552,40 +610,59 @@ function BossFight:bossTurn(ev)
         return
     end
     if b.immune > 0 then b.immune = b.immune - 1 end
+    local p = self:phaseDef()
+    local hit = self.hit * (p.hitMult or 1)
     local id = self:nextMove()
     local move = def.moves[id]
     if not b.telegraph then b.step = b.step + 1 end
     if move.kind == "hit" then
-        self:hurtChampion(self.hit * (move.mult or 1), ev, move.name, true)
+        self:hurtChampion(hit * (move.mult or 1), ev, move.name, true)
     elseif move.kind == "double" then
-        self:hurtChampion(self.hit, ev, move.name, true)
-        if c.hp > 0 then self:hurtChampion(self.hit, ev, move.name, true) end
+        self:hurtChampion(hit, ev, move.name, true)
+        if c.hp > 0 then self:hurtChampion(hit, ev, move.name, true) end
     elseif move.kind == "warn" then
-        self:hurtChampion(self.hit, ev, move.name, true)
+        if not move.noHit then self:hurtChampion(hit, ev, move.name, true) end
         b.telegraph = move.big
-        event(ev, def.name .. " gathers itself: " .. def.moves[move.big].name .. " next turn. Guard!", "warn",
+        local big = def.moves[move.big].name
+        event(ev, def.name .. " " .. (move.warnText or "gathers itself") .. ": " .. big .. " next turn. Guard!", "warn",
             { move = move.big })
     elseif move.kind == "big" then
         b.telegraph = nil
-        self:hurtChampion(self.hit * def.bigMult, ev, move.name, true)
+        self:hurtChampion(hit * (move.mult or def.bigMult), ev, move.name, true)
+        if move.burn and c.hp > 0 then
+            c.burn = { dmg = math.floor(self.hit * move.burn.share + 0.5), turns = move.burn.turns }
+            event(ev, self:heroDef().name .. " is burning", "struck", { burn = true })
+        end
     elseif move.kind == "raise" then
-        local add = def.add
+        local add = def.adds[move.add]
         local n = math.min(move.count, (move.cap or 99) - self:aliveAdds())
         for _ = 1, n do
-            self.adds[#self.adds + 1] = { id = add.id, name = add.name, hp = add.health, maxHp = add.health }
+            self.adds[#self.adds + 1] = { id = move.add, name = add.name, hp = add.health, maxHp = add.health }
         end
         if n > 0 then
-            event(ev, move.name .. ": " .. n .. " " .. add.name .. (n == 1 and "" or "s") .. " rise", "raise", { count = n })
-        else
-            self:hurtChampion(self.hit, ev, "Bone Slam", true)
+            event(ev, move.name .. ": " .. n .. " " .. add.name .. (n == 1 and "" or "s") .. " " .. (move.verb or "rise"),
+                "raise", { count = n })
+        end
+        -- a raise that also attacks, or one with no room left, strikes instead
+        if move.alsoHit or n <= 0 then
+            local other = def.moves[move.hit or "slam"]
+            self:hurtChampion(hit, ev, other and other.name or move.name, true)
         end
     end
     c.guard = false
-    -- the adds strike too
+    -- the adds strike too; healers mend the boss
     for _, a in ipairs(self.adds) do
-        if a.hp > 0 and c.hp > 0 then self:hurtChampion(self.addHit, ev, a.name, false) end
+        local ad = def.adds[a.id] or {}
+        if a.hp > 0 and c.hp > 0 and (self.addHits[a.id] or 0) > 0 then
+            self:hurtChampion(self.addHits[a.id], ev, a.name, false)
+        end
+        if a.hp > 0 and ad.heal and b.hp > 0 and b.hp < b.maxHp then
+            local before = b.hp
+            b.hp = math.min(b.maxHp, b.hp + math.floor(ad.heal * b.maxHp + 0.5))
+            event(ev, "The " .. a.name .. " mends " .. def.name .. ": +" .. (b.hp - before), "heal",
+                { amount = b.hp - before, boss = true })
+        end
     end
-    local p = self:phaseDef()
     if p.reassemble and self:aliveAdds() > 0 and b.hp > 0 then
         local before = b.hp
         b.hp = math.min(b.maxHp, b.hp + math.floor(p.reassemble * b.maxHp + 0.5))

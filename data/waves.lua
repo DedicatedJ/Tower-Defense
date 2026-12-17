@@ -124,8 +124,7 @@ Waves.SCRIPTS = {
         "10 orc @1.2; 3 shaman @2.5 +2; 6 goblin @0.6; 3 troll @3 +4",
         "12 orc @1.1; 10 goblin @0.5 +3; 2 shaman @2.5; 2 troll @3 +3",
         "10 orc @1.0; 4 shaman @2.5 +2; 8 goblin @0.5; 3 troll @3 +4",
-        "14 orc @1.0; 10 goblin @0.5 +3; 3 shaman @2.5; 3 troll @3 +4",
-        "16 orc @0.9; 4 shaman @2.5 +3; 8 goblin @0.5; 4 troll @2.5 +4",
+        -- 13 waves: the Warlord Grimtusk fight comes after the last (data/bosses.lua)
     },
 
     -- Map 4, the road out: two roads; the Unbound join from wave 6
@@ -187,8 +186,7 @@ Waves.SCRIPTS = {
         "5 golem @2.5 >2; 8 harpy @0.8 +2 >1; 18 wisp @0.25; 2 dragon @4 +5",
         "20 wisp @0.2 >1; 6 golem @2.5 +2 >2; 8 harpy @0.8; 2 dragon @4 +5",
         "6 golem @2.2 >1; 6 golem @2.2 >2; 10 harpy @0.7 +2; 3 dragon @4 +5",
-        "14 wisp @0.2 >1; 14 wisp @0.2 >2; 6 golem @2.2 +2; 10 harpy @0.7; 3 dragon @4 +5",
-        "24 wisp @0.2; 8 golem @2.0 +2; 10 harpy @0.7; 4 dragon @3.5 +5",
+        -- 13 waves: the Elder Dragon fight comes after the last (data/bosses.lua)
     },
     -- Map 4, the road out: from the north; the Unbound join from wave 6
     thornveil_hollow = {

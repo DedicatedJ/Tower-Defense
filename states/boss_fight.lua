@@ -94,16 +94,21 @@ function BossFightState:enter()
         if okImg then self.backdrop = img end
     end
     self.bossImg = Theme.image(self.def.image)
-    self.addImg = Theme.image(self.def.add.sprite)
-    -- a walk sheet (tools/artcut): the front-facing standing frame
-    local metaPath = self.def.add.sprite:gsub("%.png$", ".lua")
-    if self.addImg and love.filesystem.getInfo(metaPath) then
-        local ok, meta = pcall(function() return love.filesystem.load(metaPath)() end)
-        if ok and type(meta) == "table" and meta.frameW then
-            local iw, ih = self.addImg:getDimensions()
-            self.addQuad = love.graphics.newQuad(math.min(1, (meta.cols or 1) - 1) * meta.frameW, 0, meta.frameW, meta.frameH, iw, ih)
-            self.addSize = { meta.frameW, meta.frameH }
+    -- each kind of add: a walk sheet (tools/artcut), drawn by its
+    -- front-facing standing frame
+    self.addArt = {}
+    for id, add in pairs(self.def.adds or {}) do
+        local art = { img = Theme.image(add.sprite) }
+        local metaPath = add.sprite:gsub("%.png$", ".lua")
+        if art.img and love.filesystem.getInfo(metaPath) then
+            local ok, meta = pcall(function() return love.filesystem.load(metaPath)() end)
+            if ok and type(meta) == "table" and meta.frameW then
+                local iw, ih = art.img:getDimensions()
+                art.quad = love.graphics.newQuad(math.min(1, (meta.cols or 1) - 1) * meta.frameW, 0, meta.frameW, meta.frameH, iw, ih)
+                art.size = { meta.frameW, meta.frameH }
+            end
         end
+        self.addArt[id] = art
     end
     self.portrait = Theme.image("assets/heroes/" .. self.fight.heroId .. ".jpg")
     self:layout()
@@ -273,6 +278,13 @@ function BossFightState:targetPos(index)
 end
 
 function BossFightState:addRect(i)
+    -- up to 4 adds: two columns; more (the Wisp Swarm): three smaller
+    -- columns, so the rows stay clear of the Next pill and the log
+    if #self.fight.adds > 4 then
+        local col = (i - 1) % 3
+        local row = math.floor((i - 1) / 3)
+        return { x = 704 + col * 70, y = 196 + row * 110, w = 58, h = 76 }
+    end
     local w, h = 74, 96
     local col = (i - 1) % 2
     local row = math.floor((i - 1) / 2)
@@ -467,6 +479,7 @@ function BossFightState:drawChampion()
     -- status chips under the portrait
     local cx, cy = px, p.y + p.h - 34
     if c.guard then cx = cx + chip("GUARD UP", cx, cy, Theme.colors.goldPale) + 6 end
+    if c.burn then cx = cx + chip("BURNING " .. c.burn.turns .. "T", cx, cy, Theme.hex("#FFB36B")) + 6 end
     for _, buff in pairs(c.buffs) do
         cx = cx + chip(("x" .. string.format("%.2g", buff.mult or 1) .. " " .. buff.turns .. "T"), cx, cy, Theme.colors.success) + 6
     end
@@ -509,6 +522,12 @@ function BossFightState:drawBoss()
     Theme.print(bs.hp .. " / " .. bs.maxHp, p.x + p.w - 18, p.y + 68, Theme.font("body", 13), "right")
     local cx, cy = p.x + 18, p.y + 72
     local blue = Theme.hex("#9ED8FF")
+    local ph = f:phaseDef()
+    if f:wallUp() then cx = cx + chip("SHIELD WALL", cx, cy, Theme.colors.goldPale) + 6
+    elseif ph.wall and (bs.wallDown or 0) > 0 then
+        cx = cx + chip("WALL BROKEN " .. bs.wallDown .. "T", cx, cy, Theme.colors.success) + 6
+    end
+    if ph.chip then cx = cx + chip(ph.chip, cx, cy, Theme.hex("#FF8A6B")) + 6 end
     if bs.skip then cx = cx + chip("LOSES NEXT TURN", cx, cy, blue) + 6 end
     if bs.immune > 0 then cx = cx + chip("SHRUGS OFF STUNS " .. bs.immune .. "T", cx, cy, Theme.colors.textMuted) + 6 end
     if bs.hex then cx = cx + chip("HEXED " .. bs.hex.turns .. "T", cx, cy, Theme.hex("#D9A6FF")) + 6 end
@@ -533,21 +552,22 @@ function BossFightState:drawBoss()
 end
 
 function BossFightState:drawAdds()
-    local img = self.addImg
     for i, a in ipairs(self.fight.adds) do
         if a.hp > 0 then
             local r = self:addRect(i)
+            local art = self.addArt[a.id] or {}
+            local img = art.img
             if img then
                 local iw, ih = img:getWidth(), img:getHeight()
-                if self.addSize then iw, ih = self.addSize[1], self.addSize[2] end
+                if art.size then iw, ih = art.size[1], art.size[2] end
                 local s = math.min(r.w / iw, r.h / ih)
                 local w, h = iw * s, ih * s
                 love.graphics.setColor(0, 0, 0, 0.3)
                 love.graphics.ellipse("fill", r.x + r.w / 2, r.y + r.h - 4, w * 0.32, 6)
                 if (self.flash.adds[i] or 0) > 0 then love.graphics.setColor(1, 0.55, 0.5, 1)
                 else love.graphics.setColor(1, 1, 1, 1) end
-                if self.addQuad then
-                    love.graphics.draw(img, self.addQuad, r.x + (r.w - w) / 2, r.y + r.h - h, 0, s, s)
+                if art.quad then
+                    love.graphics.draw(img, art.quad, r.x + (r.w - w) / 2, r.y + r.h - h, 0, s, s)
                 else
                     love.graphics.draw(img, r.x + (r.w - w) / 2, r.y + r.h - h, 0, s, s)
                 end
@@ -782,7 +802,7 @@ end
 
 function BossFightState:mousemoved(x, y)
     local mx, my = Theme.toDesign(x, y)
-    for _, it in ipairs(self.items) do
+    for _, it in ipairs(self.items or {}) do
         if Theme.hit(it, mx, my) and not it.disabled then self.focus:hover(it.id) end
     end
 end

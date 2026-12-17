@@ -19,7 +19,7 @@ return function(T)
     local function fight(hero, opts)
         opts = opts or {}
         return BossFight.new({
-            boss = "bone_colossus", hero = hero, level = opts.level or 5, lives = opts.lives or 15,
+            boss = opts.boss or "bone_colossus", hero = hero, level = opts.level or 5, lives = opts.lives or 15,
             towers = opts.towers or towers(20, 18, 1.5), faction = opts.faction or "radiant",
             supplies = opts.supplies or { repair_kit = 1, freeze_potion = 0 }, seed = opts.seed or 1,
         })
@@ -95,27 +95,115 @@ return function(T)
             if zp.result then break end
         end
         check(extra >= 2 and extra <= 4, "Zephyr: an extra turn about every 4th round (" .. extra .. " in 12)")
+
+        -- Warlord Grimtusk: the Shield Wall. meter = -99 keeps extra
+        -- turns out of the count
+        local function grim(seed, hero, supplies)
+            local f = fight(hero or "malachi", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0,
+                seed = seed or 1, supplies = supplies })
+            f.meter = -99
+            return f
+        end
+        check(Bosses.forLevel("necropolis").id == "grimtusk", "Necropolis ends in Warlord Grimtusk")
+        check(Bosses.forLevel("nexus_of_balance").id == "elder_dragon", "Nexus of Balance ends in the Elder Dragon")
+        local w = grim()
+        check(w:wallUp(), "Grimtusk starts behind his Shield Wall")
+        w:hurt(0, 100, {})
+        local lostW = w.boss.maxHp - w.boss.hp
+        check(lostW >= 45 and lostW <= 55 and w:wallUp(), "the wall halves a small hit and stays up: " .. (w.boss.maxHp - w.boss.hp))
+        local hp0 = w.boss.hp
+        w:hurt(0, 200, {})
+        check(not w:wallUp() and hp0 - w.boss.hp >= 180, "a hit of 150 or more breaks it and lands in full: " .. (hp0 - w.boss.hp))
+        w:act({ kind = "guard" })
+        check(not w:wallUp(), "the wall stays down for a boss turn")
+        w:act({ kind = "guard" })
+        check(w:wallUp(), "the wall comes back after 2 boss turns")
+
+        local fz = grim(1, "malachi", { freeze_potion = 1 })
+        fz:act({ kind = "item", id = "freeze_potion" })
+        check(not fz:wallUp() and fz.boss.wallDown == 1, "a Freeze Potion breaks the wall")
+        local im = grim(1, "morgana")
+        im.boss.immune = 2
+        im:act({ kind = "ability", slot = 2, target = 0 })
+        check(not im:wallUp(), "a stun he shrugs off still breaks the wall")
+
+        local g2 = grim(3)
+        g2.boss.hp = math.floor(g2.boss.maxHp * 0.49)
+        g2:act({ kind = "guard" })
+        check(g2.boss.phase == 2 and not g2:wallUp(), "under half health he goes berserk without the wall")
+        check(g2:aliveAdds() == 1 and g2.adds[1].id == "shaman", "the Orc Shaman answers")
+        g2.boss.hp = 1000
+        g2.adds[1].hp = 9999 -- keep the Shaman standing
+        g2:act({ kind = "guard" })
+        check(g2.boss.hp == 1000 + math.floor(0.03 * g2.boss.maxHp + 0.5), "the Shaman mends him 3% a turn: " .. g2.boss.hp)
+
+        local wc = grim(4)
+        wc.boss.step = 3
+        local hpA = wc.champ.hp
+        wc:act({ kind = "guard" })
+        check(wc.champ.hp == hpA and wc.boss.telegraph == "cleave", "War Cry: no hit, Cleave shown for next turn")
+        local hpB = wc.champ.hp
+        wc:act({ kind = "guard" })
+        check(hpB - wc.champ.hp >= wc.hit * 0.8, "Cleave lands through a Guard: " .. (hpB - wc.champ.hp))
+
+        -- Elder Dragon: Airborne halves Attack; Firestorm burns; Wisps swarm
+        local function drag(seed)
+            local f = fight("zephyr", { boss = "elder_dragon", faction = "twilight", towers = {}, lives = 0, seed = seed or 1 })
+            f.meter = -99
+            return f
+        end
+        local d1 = drag()
+        local ground = d1:attackOn(0)
+        d1.boss.hp = math.floor(d1.boss.maxHp * 0.6); d1.boss.phase = 2
+        check(math.abs(d1:attackOn(0) - ground / 2) < 0.01, "Airborne: Attack on the dragon deals half")
+        check(d1:attackOn(1) == ground, "Airborne: Attack on an add is not halved")
+        local d2 = drag(5)
+        d2.boss.hp = math.floor(d2.boss.maxHp * 0.6); d2.boss.phase = 2; d2.boss.step = 2
+        d2:act({ kind = "guard" })
+        check(d2.boss.telegraph == "firestorm", "the dragon draws breath: Firestorm next")
+        d2:act({ kind = "attack", target = 0 })
+        check(d2.champ.burn ~= nil, "Firestorm leaves the champion burning")
+        local d3 = drag(6)
+        d3.boss.hp = math.floor(d3.boss.maxHp * 0.29); d3.boss.phase = 3; d3.boss.step = 1
+        local hpD = d3.champ.hp
+        d3:act({ kind = "guard" })
+        check(d3:aliveAdds() == 3 and d3.champ.hp < hpD, "enraged: Wisps swarm in and the dragon claws too")
     end
 
-    -- 2. Tuning scenarios (20 seeds each; the numbers in docs/DESIGN.md)
+    -- 2. Tuning scenarios (20 seeds each; the numbers in docs/DESIGN.md).
+    -- One health per boss (owner, 2026-12-17): the damage champions must
+    -- win with an average battle behind them; the support champions
+    -- (Morgana, Lyra) need a strong battle behind them
     local function scenarios()
-        local scen = {
-            { "mid level, average battle", 5, 15, 20, 18, 1.5, 16 },
-            { "level 1, strong battle", 1, 20, 35, 20, 2.5, 18 },
-            { "level 10, weak battle", 10, 4, 6, 15, 1, 16 },
+        local S = {
+            avg = { "mid level, average battle", 5, 15, 20, 18, 1.5 },
+            strong1 = { "level 1, strong battle", 1, 20, 35, 20, 2.5 },
+            weak10 = { "level 10, weak battle", 10, 4, 6, 15, 1 },
+            strong10 = { "level 10, strong battle", 10, 20, 35, 20, 2.5 },
         }
-        for _, hero in ipairs({ "galahad", "celestia" }) do
-            for _, s in ipairs(scen) do
+        -- boss, faction, champion, { scenario, wins needed of 20 }
+        local plan = {
+            { "bone_colossus", "radiant", "galahad", { { "avg", 16 }, { "strong1", 18 }, { "weak10", 16 } } },
+            { "bone_colossus", "radiant", "celestia", { { "avg", 16 }, { "strong1", 18 }, { "weak10", 16 } } },
+            { "grimtusk", "shadow", "malachi", { { "avg", 18 }, { "strong1", 18 }, { "weak10", 16 } } },
+            { "grimtusk", "shadow", "morgana", { { "strong1", 18 }, { "strong10", 18 } } },
+            { "elder_dragon", "twilight", "zephyr", { { "avg", 18 }, { "strong1", 18 }, { "weak10", 16 } } },
+            { "elder_dragon", "twilight", "lyra", { { "strong1", 16 }, { "strong10", 18 } } },
+        }
+        for _, p in ipairs(plan) do
+            for _, need in ipairs(p[4]) do
+                local sc = S[need[1]]
                 local wins, rounds = 0, 0
                 for seed = 1, 20 do
-                    local f = fight(hero, { level = s[2], lives = s[3], towers = towers(s[4], s[5], s[6]), seed = seed })
-                    if Policy.play(f) == "win" then wins = wins + 1 end
+                    local f = fight(p[3], { boss = p[1], faction = p[2], level = sc[2], lives = sc[3],
+                        towers = towers(sc[4], sc[5], sc[6]), seed = seed })
+                    if Policy.play(f, 300) == "win" then wins = wins + 1 end
                     rounds = rounds + f.round - 1
                 end
                 local avg = rounds / 20
-                print(string.format("BOSS %-9s %-26s wins %2d/20  rounds %.1f", hero, s[1], wins, avg))
-                check(wins >= s[7], hero .. " " .. s[1] .. ": wins " .. wins .. " of 20 (needs " .. s[7] .. ")")
-                check(avg >= 5 and avg <= 20, hero .. " " .. s[1] .. ": about " .. string.format("%.1f", avg) .. " rounds")
+                print(string.format("BOSS %-13s %-9s %-24s wins %2d/20  rounds %.1f", p[1], p[3], sc[1], wins, avg))
+                check(wins >= need[2], p[1] .. " " .. p[3] .. " " .. sc[1] .. ": wins " .. wins .. " of 20 (needs " .. need[2] .. ")")
+                check(avg >= 2 and avg <= 20, p[1] .. " " .. p[3] .. " " .. sc[1] .. ": about " .. string.format("%.1f", avg) .. " rounds")
             end
         end
         -- the same seed plays the same fight

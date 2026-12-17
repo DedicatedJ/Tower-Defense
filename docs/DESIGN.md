@@ -247,7 +247,7 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
   binds, a 50% hex), so she plays as a controller in a DPS slot **(mine: kit unchanged until the owner asks)**.
 - Role matters in three places: holding the road (tank), boss fights (section 6) and bonus objectives (section 5).
 - **Experience** stays campaign-wide (per champion, levels 1 to 10, kept through prestige). No run-only bonus.
-- **Vesper, Shadow's Bard (approved 2026-12-17, not built yet).** Lore and abilities in section 11.
+- **Vesper, Shadow's Bard (approved 2026-12-17, built without art 2026-12-17).** Lore and abilities in section 11.
 - **Third champion drafts** (from the earlier plan; abilities are reworked to fit the role when the step starts):
   Seraphiel, the winged lancer (the earlier plan lists a portrait as already generated; it is not in the repo, so
   confirm it in the Higgsfield project when the step starts); Ossian, the Gravecaller, whose thralls and Bone Wall hold the
@@ -314,15 +314,17 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
   - **Healing:** mend heals every member; heal heals the most hurt member **(mine)**. Rally boosts the whole party;
     empower the caster.
   - **Down:** a fallen member is out for this fight; the fight is lost when every champion is down.
-  - **Limit break (owner: the volley becomes the limit break):** the towers outside the party and the damage the
-    party takes fill a gauge (3% per tower a round, plus damage taken over the party's total health **(mine)**).
+  - **Limit break (owner: the volley becomes the limit break):** the gauge fills at the same rate however many
+    towers stand (owner, 2026-12-17): 25% a round **(mine: 1 / 4, so over a long fight the Volley matches the old
+    volley a round)**, plus the damage the party takes over its total health **(mine)**. More towers make the Volley
+    stronger, not more frequent.
     Full, the lead can fire the Volley: each tower's 10% x damage per second x rank, times 4 rounds **(mine)**, cut by
     Armor or Ward by kind, with the faction's flavor (Radiant: the party deals 15% more for 2 rounds; Shadow: the
     boss's next hit is 15% weaker; Twilight: each add takes a quarter).
-  - **Experience (owner):** the partner earns its own experience and points; its share is `HeroLevel.PARTNER_SHARE`,
-    25% of the lead's experience from the battle and the boss **(owner: start at 25, easy to adjust)**. It is banked
-    on a boss win **(mine)**. Points: a partner on Auto (`Stats.isAuto`, the default **(mine)**) fights with a plain
-    build for its level; the champion screen toggle comes with the stat screen work.
+  - **Experience (owner, changed 2026-12-17):** after every battle, won or lost, every other champion of the
+    faction earns `HeroLevel.FACTION_SHARE`, 25% of the lead's experience from it (boss experience included), into
+    its own levels. Points: a champion on Auto (`Stats.isAuto`, the default **(mine)**) fights as a partner with a
+    plain build for its level; how points are earned is an open question for the owner before the stat screen.
 - **Effects** reuse `data/heroes.lua`: nova, strike and smite deal damage (strike also hits adds); stun skips the
   boss's next turn (diminishing when repeated); slow delays the boss; burn deals damage each turn; hex raises damage
   taken; mend and the new heal effect heal the champion; rally and empower boost the champion's next hits and the
@@ -638,7 +640,9 @@ Ranged DPS on INT. No Support class.
 
 ### Vesper, Shadow's Bard (approved by the owner, 2026-12-17)
 
-Approved as written. Built with the third champions (portrait and walk sheet counted in credits first).
+Approved as written. **Built (2026-12-17)** without art (owner: "Build Vesper now with a portrait token"): screens
+show the Shadow sigil, the battle shows her token with a V. Portrait and walk sheet wait for an approved credit count.
+She holds no foes, so the heroes suite checks that she lands hits rather than kills (mine).
 
 - Name and role: **Vesper, the Dirge-singer.** "A singer of last rites whose dirges steady the living and weigh
   down the foe."

@@ -138,7 +138,8 @@ return function(T)
       check(found, "champion card is clickable in camp")
       for _, f in ipairs({ "radiant", "shadow", "twilight" }) do
         local h = require('states.hero_select').new(); h:setup(f, nil, "new"); Gamestate.switch(h); h:draw()
-        check(#h.heroes == 2, f .. " has 2 champions and draws")
+        local n = #require('data.heroes').forFaction(f)
+        check(#h.heroes == n and n >= 2, f .. " has its " .. n .. " champions and draws")
       end
     end
 

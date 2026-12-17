@@ -3919,17 +3919,20 @@ function GameState:bankHeroXp(victory)
     end
     report.into, report.need = hero:xpProgress()
     self.heroReport = report
-    -- a boss fight partner: its share of the lead's experience
-    -- (HeroLevel.PARTNER_SHARE), into its own levels
-    local partner = self.bossPartner and require('data.heroes').get(self.bossPartner)
-    self.partnerReport = nil
-    if partner and partner.id ~= hero.id then
-        local gained = math.floor(hero.xpGained * HeroLevel.PARTNER_SHARE)
-        local pr = { name = partner.name, id = partner.id, gained = gained }
-        local okP, b, a2 = pcall(HeroLevel.bank, partner.id, gained)
-        if okP and b then pr.startLevel, pr.level = b, a2 else pr.unsaved = true end
-        self.partnerReport = pr
+    -- every other champion of the faction: its share of the lead's
+    -- experience (HeroLevel.FACTION_SHARE), into its own levels
+    local lead = require('data.heroes').get(hero.id)
+    local gained = math.floor(hero.xpGained * HeroLevel.FACTION_SHARE)
+    local others = { gained = gained, list = {} }
+    for _, h in ipairs(lead and require('data.heroes').forFaction(lead.faction) or {}) do
+        if h.id ~= hero.id and gained > 0 then
+            local r = { name = h.name, id = h.id, gained = gained }
+            local okO, b, a2 = pcall(HeroLevel.bank, h.id, gained)
+            if okO and b then r.startLevel, r.level = b, a2 else r.unsaved = true end
+            others.list[#others.list + 1] = r
+        end
     end
+    self.othersReport = others
 end
 
 function GameState:isMouseOver(element)

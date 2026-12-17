@@ -286,11 +286,13 @@ function HeroSelectState:drawCard(i, mx, my)
         y = y + Theme.pitch(19, 15)
     end
 
-    -- Ability keys along the card's foot
+    -- Ability keys along the card's foot, when the card is tall enough (with
+    -- three champions a faction the details panel lists them instead)
     local Input = require 'systems.input'
     local ky = c.y + c.height - 46
     local abilityFont = Theme.font("italic", 13)
-    for k, a in ipairs(hero.abilities or {}) do
+    local roomy = ky - (#(hero.abilities or {}) - 1) * 22 >= y + 4
+    for k, a in ipairs(roomy and hero.abilities or {}) do
         local yy = ky - (#hero.abilities - k) * 22
         Theme.keycap(Input.label("ability" .. k), tx, yy, { size = 9, height = 16, minWidth = 16 })
         Theme.setColor(BODY)

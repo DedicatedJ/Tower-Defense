@@ -163,15 +163,24 @@ return function(T)
       check(g5.heroReport and g5.heroReport.gained == 110 and g5.heroReport.level == 2, "report")
       local found
       for _, c in ipairs(g5.resultsData.spoils) do if c.kind == "hero" then found = c end end
+      -- every other champion of the faction: a quarter, after every battle
+      local others
+      for _, c in ipairs(g5.resultsData.spoils) do if c.kind == "hero" and c.title:find("each") then others = c end end
+      check(others and others.title == "+27 experience each", "the faction's others earn a quarter: " .. tostring(others and others.title))
+      check(g5.othersReport and #g5.othersReport.list == #require('data.heroes').forFaction("radiant") - 1, "every other Radiant champion")
+      found = nil
+      for _, c in ipairs(g5.resultsData.spoils) do if c.kind == "hero" and not c.title:find("each") then found = c end end
       check(found and found.title == "+110 experience" and found.note:find("reached level 2"), "results chip: " .. tostring(found and found.note))
 
       -- 10. the next battle starts at the banked level
       local g6 = newGame()
       check(g6.hero.level == 2 and g6.hero.health == g6.hero.maxHealth, "next battle starts at level 2")
       -- defeat banks too
+      local celestiaBefore = HL.xp("celestia")
       g6.hero:gainXp(20)
       g6:gameOver(false)
       check(HL.xp("galahad") == 130, "defeat keeps experience: " .. HL.xp("galahad"))
+      check(HL.xp("celestia") - celestiaBefore == 5, "a defeat shares a quarter too: " .. (HL.xp("celestia") - celestiaBefore))
 
       -- 11. battle save keeps health, experience, a fall
       local BS = require 'systems.battle_save'

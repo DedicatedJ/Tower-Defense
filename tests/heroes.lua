@@ -74,7 +74,15 @@ return function(T)
       end
       sim(6)
       print("hero kills", h.kills, "battle kills", g.stats.kills - kills0)
-      check(h.kills > 0, "hero struck and killed foes")
+      if (h.data.hold or 1) > 0 then
+        check(h.kills > 0, "hero struck and killed foes")
+      else
+        -- a champion who holds none (Vesper) weakens foes as they pass: it
+        -- must land hits, not kills
+        local dealt = 0
+        for _, e in ipairs(g.enemies) do dealt = dealt + (e.dmgHero or 0) end
+        check(dealt > 0 or h.kills > 0, "hero struck foes: " .. string.format("%.0f", dealt))
+      end
       -- key path
       g.hero.cooldowns = {0, 0, 0}
       g:keypressed("h"); check(g.heroSelected, "H selects champion")

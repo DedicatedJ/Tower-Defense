@@ -264,7 +264,18 @@ return function(T)
         f:act({})
         local order = table.concat((function() local o = {} for _, w in ipairs(f.order) do o[#o + 1] = tostring(w) end return o end)(), ",")
         check(order == "2,1,3,boss", "Speed order: Celestia 1.43, Galahad 1.25, the tower 1.0, the Colossus 0.9: " .. order)
-        check(f.gauge >= 2 * BossFight.LIMIT_PER_TOWER, "towers outside the party fill the gauge: " .. f.gauge)
+        check(f.gauge >= BossFight.LIMIT_PER_ROUND, "the gauge fills each round: " .. f.gauge)
+        -- the same rate with 1 tower outside or 10 (owner, 2026-12-17)
+        local function fill(n)
+            local g = BossFight.new({ boss = "bone_colossus", hero = "galahad", level = 1, spent = {},
+                towers = towers(n, 18, 1, "radiant"), lives = 50, faction = "radiant", seed = 3 })
+            g.boss.force = "raise"
+            g:act({ kind = "guard" })
+            return g.gauge, g.shield
+        end
+        local g1, s1 = fill(1)
+        local g10, s10 = fill(10)
+        check(math.abs(g1 - g10) < 1e-9, "more towers do not fill it faster: " .. g1 .. " vs " .. g10)
         local f2 = pf(2)
         f2.boss.force = "slam"
         f2:act({ [3] = { kind = "guard" } })
@@ -388,6 +399,21 @@ return function(T)
         local Selection = require 'utils.selection'
         local BossState = require 'states.boss_fight'
         local HeroLevel = require 'systems.hero_level'
+        -- every command name fits its button: one or two whole lines, never cut
+        local Theme = require 'systems.theme'
+        local width = BossState.CELL_W - 20
+        local names = { "Attack", "Fire", "Item", "Guard", "Shield", "Volley", "Auto", "Back", "No tower" }
+        for _, h in ipairs(require('data.heroes').list) do
+            for _, ab in ipairs(h.abilities) do names[#names + 1] = ab.name end
+        end
+        local cut = {}
+        for _, n in ipairs(names) do
+            local lines, font = BossState.fitLabel(n:upper(), width)
+            local ok = #lines <= 2
+            for _, ln in ipairs(lines) do ok = ok and Theme.trackedWidth(ln, font, 0.5) <= width end
+            if not ok then cut[#cut + 1] = n end
+        end
+        check(#cut == 0, "every command name fits its button: " .. table.concat(cut, ", "))
         require('systems.prefs').set("autoCallWaves", false)
         Save.setCurrentSlot(1)
         Save.updateFactionSelection("radiant")
@@ -491,9 +517,10 @@ return function(T)
         local crownsAfter = Treasury.balance()
         check(crownsAfter - crownsBefore >= 60 + 100, "crowns paid: the victory and the boss: " .. (crownsAfter - crownsBefore))
         check(g2.heroReport and g2.heroReport.gained >= 150 + 40, "experience includes the boss's 150: " .. tostring(g2.heroReport and g2.heroReport.gained))
-        local pr = g2.partnerReport
-        check(pr and pr.id == "celestia" and pr.gained == math.floor(g2.heroReport.gained * HeroLevel.PARTNER_SHARE),
-            "the partner earns a quarter of it: " .. tostring(pr and pr.gained))
+        local ot = g2.othersReport
+        check(ot and #ot.list == 1 and ot.list[1].id == "celestia"
+            and ot.gained == math.floor(g2.heroReport.gained * HeroLevel.FACTION_SHARE),
+            "the faction's other champion earns a quarter of it: " .. tostring(ot and ot.gained))
         check(not BS.exists(), "the save is cleared after the win")
         check(g2.result and g2.result.stars >= 1, "stars from the battle are granted")
     end

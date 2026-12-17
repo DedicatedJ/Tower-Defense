@@ -108,10 +108,11 @@ BossFight.RADIANT_AURA = 1.15
 BossFight.RADIANT_TURNS = 2
 BossFight.SHADOW_WEAKEN = 0.85
 BossFight.TWILIGHT_CHAIN = 0.25
--- Limit break (first drafts, mine): each tower outside the party adds this
--- to the gauge a round; damage taken adds its share of the party's health;
--- the Volley deals LIMIT_TURNS rounds of the old volley at once
-BossFight.LIMIT_PER_TOWER = 0.03
+-- Limit break: the gauge fills LIMIT_PER_ROUND a round however many towers
+-- stand (owner, 2026-12-17: more towers make the Volley stronger, not more
+-- frequent; the number is mine); damage taken adds its share of the party's
+-- health (mine); the Volley deals LIMIT_TURNS rounds of the old volley at once
+BossFight.LIMIT_PER_ROUND = 0.25  -- 1 / LIMIT_TURNS: over a long fight, the old volley a round
 BossFight.LIMIT_TURNS = 4
 -- A tower in the party (first drafts, mine): health by rank
 BossFight.TOWER_HP_BASE, BossFight.TOWER_HP_RANK = 100, 100
@@ -957,7 +958,7 @@ local function endRound(self)
             if (m.cooldowns[s] or 0) > 0 then m.cooldowns[s] = m.cooldowns[s] - 1 end
         end
     end
-    self.gauge = math.min(1, self.gauge + BossFight.LIMIT_PER_TOWER * #self.towers)
+    if #self.towers > 0 then self.gauge = math.min(1, self.gauge + BossFight.LIMIT_PER_ROUND) end
     -- fallen adds leave the field
     local keep = {}
     for _, a in ipairs(self.adds) do if a.hp > 0 then keep[#keep + 1] = a end end

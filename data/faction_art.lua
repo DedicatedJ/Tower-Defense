@@ -49,6 +49,13 @@ FactionArt.portraits = {
     lyra     = "assets/heroes/lyra.jpg",
 }
 
+-- Champions built before their art (owner: no art until a credit count is
+-- approved). Screens draw the faction's sigil, the battle the token with the
+-- champion's initial.
+FactionArt.artPending = {
+    vesper = true,
+}
+
 -- Display title for a faction id or table ("radiant" -> "Radiant Order").
 function FactionArt.title(faction)
     local id = type(faction) == "table" and faction.id or faction

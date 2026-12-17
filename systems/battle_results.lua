@@ -166,12 +166,22 @@ function Results.prepare(game)
         d.spoils[#d.spoils + 1] = { kind = "hero", title = "+" .. hr.gained .. " experience", note = note,
             level = hr.level, up = hr.level > hr.startLevel }
     end
-    local pr = game.partnerReport
-    if pr and pr.gained > 0 and pr.level then
-        local note = pr.name .. (pr.level > pr.startLevel and (" reached level " .. pr.level) or (" · level " .. pr.level))
-        if Theme.font("body", 13):getWidth(note) > (CW - 8) / 2 - 54 then note = "Partner · level " .. pr.level end
-        d.spoils[#d.spoils + 1] = { kind = "hero", title = "+" .. pr.gained .. " experience", note = note,
-            level = pr.level, up = pr.level > pr.startLevel }
+    -- the faction's other champions: a share each (HeroLevel.FACTION_SHARE)
+    local ot = game.othersReport
+    if ot and ot.gained > 0 and #ot.list > 0 then
+        local ups, names = {}, {}
+        for _, r in ipairs(ot.list) do
+            names[#names + 1] = r.name
+            if r.level and r.level > r.startLevel then ups[#ups + 1] = r.name .. " reached level " .. r.level end
+        end
+        local note = #ups > 0 and table.concat(ups, ", ") or table.concat(names, ", ")
+        if Theme.font("body", 13):getWidth(note) > (CW - 8) / 2 - 54 then
+            note = #ups > 0 and (#ups .. (#ups == 1 and " champion" or " champions") .. " leveled up")
+                or ("The other " .. #ot.list .. (#ot.list == 1 and " champion" or " champions"))
+        end
+        -- the medallion: the champion's level, or how many champions
+        d.spoils[#d.spoils + 1] = { kind = "hero", title = "+" .. ot.gained .. " experience each", note = note,
+            level = #ot.list == 1 and (ot.list[1].level or "") or ("x" .. #ot.list), up = #ups > 0 }
     end
     if victory and game.unlockedLevel and game.unlockedLevel.name then
         d.spoils[#d.spoils + 1] = { kind = "unlock", title = "New battlefield", note = game.unlockedLevel.name .. " unlocked" }

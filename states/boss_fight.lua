@@ -168,6 +168,7 @@ local BOSSBAR = { x = 690, y = 24, w = 550, h = 104 }
 local BOSSIMG = { x = 920, y = 132, w = 320, h = 330 }
 local COLS, CELL_W, CELL_H, CELL_GAP = 4, 139, 64, 10
 local CELLS = 8
+BossFightState.CELL_W = CELL_W
 
 -- Member i's row on the party panel
 function BossFightState:memberRect(i)
@@ -591,9 +592,6 @@ function BossFightState:claimWin()
     local g = self.game
     Sfx.play("click")
     g.bossPending = nil
-    -- the partner's share of the experience (GameState:bankHeroXp)
-    local partner = self.fight.party[2]
-    g.bossPartner = partner and partner.kind == "hero" and partner.heroId or nil
     Gamestate.switch(g)
     g:gameOver(true, self.def)
 end
@@ -735,7 +733,10 @@ function BossFightState:drawParty()
                 Theme.drawCover(img, px, py, pw, ph, 0.5, 0.3, 1)
             end)
         else
-            Theme.solid(px, py, pw, ph, 10, { 0, 0, 0, 0.4 })
+            -- no painting yet: the faction's sigil
+            Theme.solid(px, py, pw, ph, 10, { 0.2, 0.14, 0.1, 1 })
+            local art = require('data.faction_art').factions[f.faction]
+            Theme.shield(px + pw / 2, py + ph / 2, 40, art and art.sigil or "radiant", Theme.factionColors[f.faction])
         end
         local fl = self.flash.members[i] or 0
         if fl > 0 then
@@ -944,6 +945,30 @@ local function optionSub(o)
     return o.text or ""
 end
 
+-- A command's name in a cell, never cut: one line at 13 or 12, else two
+-- lines at 12 (broken at spaces). Returns the lines and the font.
+local LABEL_TRACK = 0.5
+function BossFightState.fitLabel(text, width)
+    for _, size in ipairs({ 13, 12 }) do
+        local f = Theme.font("capsSemi", size)
+        if Theme.trackedWidth(text, f, LABEL_TRACK) <= width then return { text }, f end
+    end
+    local f = Theme.font("capsSemi", 12)
+    local words, lines, cur = {}, {}, nil
+    for w in text:gmatch("%S+") do words[#words + 1] = w end
+    for _, w in ipairs(words) do
+        local try = cur and (cur .. " " .. w) or w
+        if cur and Theme.trackedWidth(try, f, LABEL_TRACK) > width then
+            lines[#lines + 1] = cur
+            cur = w
+        else
+            cur = try
+        end
+    end
+    if cur then lines[#lines + 1] = cur end
+    return lines, f
+end
+
 function BossFightState:drawMenu()
     local p = MENU
     Theme.glass(p.x, p.y, p.w, p.h, 18)
@@ -975,17 +1000,20 @@ function BossFightState:drawMenu()
             Theme.outline(it.x, it.y, it.width, it.height, 12, { 0.94, 0.82, 0.48, hover and 0.85 or 0.5 }, 1.2)
         end
         -- the name gets the cell's width; the key sits in the lower corner
-        local lf = Theme.font("capsSemi", 13)
+        local lines, lf = BossFightState.fitLabel(label:upper(), it.width - 20)
         Theme.setColor(it.disabled and Theme.colors.textMuted or Theme.colors.textBright)
-        local text = Theme.ellipsize(label:upper(), lf, it.width - 20)
-        Theme.printTracked(text, it.x + 10, it.y + 12, lf, 0.5, "left")
+        local ly = #lines > 1 and it.y + 6 or it.y + 12
+        for k, ln in ipairs(lines) do
+            Theme.printTracked(ln, it.x + 10, ly + (k - 1) * (lf:getHeight() - 2), lf, 0.5, "left")
+        end
         local kw = 0
+        local sy = #lines > 1 and it.y + 41 or it.y + 37
         if key then
             kw = Theme.keycapWidth(key, { size = 11 }) + 6
-            Theme.keycap(key, it.x + it.width - 10 - kw + 6, it.y + 36, { size = 11 })
+            Theme.keycap(key, it.x + it.width - 10 - kw + 6, sy - 1, { size = 11 })
         end
         Theme.setColor(it.disabled and Theme.colors.danger or Theme.colors.textMuted, it.disabled and 0.8 or 1)
-        Theme.print(Theme.ellipsize(sub, Theme.font("body", 13), it.width - 20 - kw), it.x + 10, it.y + 37, Theme.font("body", 13), "left")
+        Theme.print(Theme.ellipsize(sub, Theme.font("body", 13), it.width - 20 - kw), it.x + 10, sy, Theme.font("body", 13), "left")
     end
     if not busy then self.focus:draw() end
 

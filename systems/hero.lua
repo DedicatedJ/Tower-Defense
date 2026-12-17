@@ -840,8 +840,12 @@ function Hero:draw(selected, clock)
             Theme.drawCover(img, x - r, y - r, 2 * r, 2 * r, 0.5, 0.1)
         end)
     else
+        -- no portrait yet: the champion's initial on the token
         love.graphics.setColor(0.25, 0.18, 0.12, 1)
         love.graphics.circle("fill", x, y, r, 32)
+        local f = Theme.font("caps", math.floor(r * 1.1))
+        love.graphics.setColor(c[1], c[2], c[3], 1)
+        Theme.print((self.data.name or "?"):sub(1, 1), x, y - f:getHeight() / 2, f, "center")
     end
     if self.hurt > 0 then
         love.graphics.setColor(1, 0.25, 0.2, 0.45 * self.hurt)

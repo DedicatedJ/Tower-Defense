@@ -281,7 +281,11 @@ return function(T)
       local FactionArt = require 'data.faction_art'
       for _, h in ipairs(require('data.heroes').list) do
         local path = FactionArt.portrait(h.id)
-        check(path and love.filesystem.getInfo(path) ~= nil, "portrait file for " .. tostring(h.id))
+        if FactionArt.artPending[h.id] then
+          check(path == nil, "no portrait yet for " .. h.id .. ": the sigil stands in")
+        else
+          check(path and love.filesystem.getInfo(path) ~= nil, "portrait file for " .. tostring(h.id))
+        end
       end
       for _, f in ipairs({ "sprites/ui/backgrounds/menu.jpg", "sprites/ui/backgrounds/faction_select.jpg" }) do
         check(love.filesystem.getInfo(f) ~= nil, "backdrop " .. f)

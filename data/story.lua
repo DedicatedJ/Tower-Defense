@@ -142,6 +142,12 @@ Story.heroes = {
         defeat = "The knot slips. Tie it tighter.",
         unique = { necropolis = "My words bound them. My words could not hold." },
     },
+    vesper = {
+        question = "Who sings for the ones the covenant forgot?",
+        battle = "Listen. This is your ending.",
+        victory = "The last verse is sung.",
+        defeat = "The song is not finished.",
+    },
     zephyr = {
         question = "What does keeping a secret cost the people you kept it from?",
         battle = "Come on, then. Catch me.",

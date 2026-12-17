@@ -29,6 +29,7 @@ Run.RUNS = {
     { "heroes:galahad", "heroes", "galahad" },
     { "heroes:malachi", "heroes", "malachi" },
     { "heroes:lyra", "heroes", "lyra" },
+    { "heroes:vesper", "heroes", "vesper" },
     { "foes", "foes" },
     { "economy", "economy" },
     { "tiers", "tiers" },

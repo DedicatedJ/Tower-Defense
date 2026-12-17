@@ -149,6 +149,36 @@ Heroes.list = {
             },
         },
     },
+    {
+        -- approved by the owner, 2026-12-17 (docs/DESIGN.md section 11). No
+        -- art yet: screens draw her faction's sigil, battle her token.
+        id = "vesper",
+        class = "bard",
+        faction = "shadow",
+        name = "Vesper",
+        role = "Dirge-singer",
+        description = "A singer of last rites whose dirges steady the living and weigh down the foe.",
+        health = 290, hold = 0,
+        attack = { damage = 10, range = 150, interval = 0.8 },
+        color = { 0.62, 0.74, 0.96 },
+        abilities = {
+            {
+                id = "lament", name = "Lament", cooldown = 18,
+                description = "Foes near her take 30% more damage and walk 20% slower for 6 seconds.",
+                effects = { { kind = "hex", mult = 1.3, time = 6, radius = 150 }, { kind = "slow", amount = 0.2, time = 6, radius = 150 } },
+            },
+            {
+                id = "wake_song", name = "Wake Song", cooldown = 24,
+                description = "Towers near her fire 35% faster for 8 seconds.",
+                effects = { { kind = "rally", radius = 170, rate = 1.35, time = 8 } },
+            },
+            {
+                id = "last_rites", name = "Last Rites", cooldown = 50,
+                description = "Restores 2 lives; every foe in reach takes 25% more damage for 6 seconds.",
+                effects = { { kind = "mend", lives = 2 }, { kind = "hex", mult = 1.25, time = 6, radius = 220 } },
+            },
+        },
+    },
 
     -- Twilight Balance
     {

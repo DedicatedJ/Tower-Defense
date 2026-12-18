@@ -251,7 +251,7 @@ function BossFight:phaseDef() return self:bossDef().phases[self.boss.phase] end
 function BossFight:member(i) return self.party[i or 1] end
 
 local SNAP = { "bossId", "faction", "towers", "supplies", "rng", "lives", "shield", "buffs", "gauge", "hit", "addHits",
-    "party", "boss", "adds", "round", "result", "thralls" }
+    "party", "boss", "adds", "round", "result", "thralls", "dialog", "said" }
 
 local function copy(v)
     if type(v) ~= "table" then return v end

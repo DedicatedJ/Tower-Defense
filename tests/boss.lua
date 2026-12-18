@@ -477,6 +477,46 @@ return function(T)
         s.items[1].activate()
         check(s.mode == "menu" and #s.fight.party == 3, "the party: Galahad, Celestia and a tower")
         check(s.carry.towerPick and s.carry.towerPick > 0, "the pick stays in the carry")
+        -- the dialog (owner approved, 2026-12-18): first attempt only, the
+        -- boss silent, a narration line then the lead's, then the partner's
+        local Story = require 'data.story'
+        local lines = Story.bosses.bone_colossus
+        local said = {}
+        for _, bt in ipairs(s.beats or {}) do said[#said + 1] = bt.events[1].text end
+        check(s.fight.dialog and #said == 3 and said[1] == lines.start[1], "the fight opens with the narration: " .. tostring(said[1]))
+        check(said[2] == "Sir Galahad: " .. lines.start.galahad, "then the lead's line: " .. tostring(said[2]))
+        check(said[3] == "Lady Celestia: " .. lines.partner.celestia, "then the partner's: " .. tostring(said[3]))
+        check(s:jSaying(), "a dialog line holds the message window")
+        s:update(1.0)
+        check(#s.beats == 3, "a line stays longer than a beat")
+        s:update(1.6)
+        check(#s.beats == 2, "and moves on after 2.5 seconds")
+        s:keypressed("return")
+        check(#s.beats == 1, "a key moves to the next line")
+        local okSay, errSay = pcall(function() s:draw() end)
+        check(okSay, "the dialog draws: " .. tostring(errSay))
+        s:keypressed("escape")
+        check(not s:jPlaying() and s.mode == "menu", "Escape skips the rest")
+        -- mid-fight moments come once, after the event that brings them
+        local ev = s:withDialog({ { text = "x", kind = "raise", count = 2 }, { text = "y", kind = "raise", count = 2 } })
+        check(#ev == 4 and ev[2].text == lines.raise[1] and ev[3].text == "Sir Galahad: " .. lines.raise.galahad,
+            "the first Raise Dead: narration and the lead's line after it")
+        check(#s:withDialog({ { text = "z", kind = "raise" } }) == 1, "and only once a fight")
+        ev = s:withDialog({ { text = "w", kind = "warn", move = "quake" }, { text = "p", kind = "phase", phase = 2 } })
+        check(#ev == 6 and ev[2].text == lines.warn[1] and ev[5].text == lines.phase2[1], "the Quake warning and phase 2")
+        check(s.fight.said.warn and s.fight.said.phase2 and not s.fight.said.phase3, "the fight keeps what was said")
+        local fresh = BossState.new(nil, { boss = "bone_colossus", hero = "seraphiel", level = 1, lives = 15, towers = {},
+            towerPick = 0, faction = "radiant" })
+        check(not fresh.fight.dialog and not fresh:jPlaying(), "a second attempt has no dialog")
+        local font = Theme.font("body", 18)
+        local long = {}
+        for moment, set in pairs(lines) do
+            for who, line in pairs(set) do
+                local name = type(who) == "string" and (require('data.heroes').get(who).name .. ": ") or ""
+                if font:getWidth(name .. line) > BossState.jHelpWidth() then long[#long + 1] = moment .. "/" .. tostring(who) end
+            end
+        end
+        check(#long == 0, "every line fits the message window: " .. table.concat(long, ", "))
         -- commands: one per member, then the round plays
         check(s.actor == 1, "the lead commands first")
         s:play({ kind = "guard" })
@@ -518,8 +558,8 @@ return function(T)
         check(s:jPlaying(), "the round plays out beat by beat")
         local okDraw, err = pcall(function() s:update(0.3); s:draw() end)
         check(okDraw, "the layout draws during playback: " .. tostring(err))
-        s:keypressed("space")
-        check(not s:jPlaying(), "a key skips the playback")
+        s:keypressed("escape")
+        check(not s:jPlaying(), "Escape skips the playback")
         okDraw, err = pcall(function() s:draw() end)
         check(okDraw, "the layout draws at the menu: " .. tostring(err))
 

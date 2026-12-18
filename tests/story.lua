@@ -126,6 +126,26 @@ return function(T)
     d = battle("twilight", "lyra", "nexus_of_balance", true)
     check(d.afterLine and d.afterLine:find("Who took its song?", 1, true) ~= nil, "Lyra's map 3 line")
 
+    -- Boss dialog: a real boss, a narration line per moment, lines only for
+    -- that boss's faction's champions, and the boss silent (owner, 2026-12-18)
+    local Bosses = require 'data.bosses'
+    for id, set in pairs(Story.bosses or {}) do
+        local def = Bosses.byId[id]
+        check(def ~= nil, "boss dialog " .. id .. " is in data/bosses.lua")
+        for moment, lines in pairs(set) do
+            if moment ~= "partner" then check(said(lines[1]), id .. " " .. moment .. " has its narration") end
+            for who in pairs(lines) do
+                if type(who) == "string" then
+                    local h = Heroes.get(who)
+                    check(h ~= nil and def and h.faction == def.faction, id .. " " .. moment .. ": " .. who .. " is a " .. tostring(def and def.faction) .. " champion")
+                end
+            end
+        end
+        local extra = 0
+        for k in pairs(set.defeat or {}) do if k ~= 1 then extra = extra + 1 end end
+        check(set.defeat and extra == 0, id .. ": a defeat is narration only")
+    end
+
     -- No em dash or en dash anywhere (project rule)
     local bad = {}
     local function walk(t, path)

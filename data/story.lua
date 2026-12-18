@@ -186,6 +186,60 @@ Story.prestige = {
     confirm = "Start a new chronicle? Your battlefields reset. Your champions remember.",
 }
 
+-- Boss fight dialog (owner approved as written, 2026-12-18; docs/DESIGN.md
+-- section 6). The boss is silent: [1] is the narration, then one line per
+-- lead champion (by role). partner: one line, after the lead's at the start.
+-- Shown on the first attempt at each boss only (Save.storySeen("boss:<id>"));
+-- mid-fight moments play once, when they first happen. Defeat: narration only.
+Story.bosses = {
+    bone_colossus = {
+        start = {
+            "The Colossus climbs out of the catacombs on a thousand borrowed bones. The bells stop.",
+            galahad = "Those are Citadel bones. I will give them back to the ground.",
+            seraphiel = "Something wears our dead like armor. Strip it.",
+            celestia = "Each of these was someone's. Forgive us for what we must do.",
+        },
+        partner = {
+            galahad = "I have the front. Go.",
+            seraphiel = "From above, then. Keep its eyes on you.",
+            celestia = "I will keep you standing. Do not look at their faces.",
+        },
+        raise = {
+            "It calls, and the catacombs answer.",
+            galahad = "More of ours. Put them down quickly.",
+            seraphiel = "Clear the risen, then the giant.",
+            celestia = "Rest. All of you, rest.",
+        },
+        warn = {
+            "The Colossus lifts both fists. The floor groans.",
+            galahad = "Brace! Shields up!",
+            seraphiel = "It is winding up. Guard!",
+            celestia = "Hold together. Guard yourselves!",
+        },
+        phase2 = {
+            "Its bone plating cracks and falls away. It is weaker now, and angrier.",
+            galahad = "It is open. Press it!",
+            seraphiel = "There is the gap. Lances in!",
+            celestia = "It is breaking. Do not let it break you first.",
+        },
+        phase3 = {
+            "The fallen bones crawl back toward it.",
+            galahad = "It is pulling itself together. Kill the dead first!",
+            seraphiel = "It feeds on the risen. Cut them off!",
+            celestia = "It mends itself with them. Free them first.",
+        },
+        victory = {
+            "The Colossus comes apart. The bones lie still, and the bells ring once more.",
+            galahad = "Back to the ground. Rest well.",
+            seraphiel = "Fall, and stay fallen.",
+            celestia = "Sleep now. I will carry your names.",
+        },
+        defeat = {
+            "The Colossus stands over the broken line.",
+        },
+    },
+}
+
 Story.quartermaster = {
     greeting = "Crowns of the old kingdom spend the same as ever. What do you need?",
     wares = {

@@ -95,6 +95,7 @@ function BossFightState.new(game, carry, snapshot)
         self:addLog({ { text = "The fight resumes: round " .. self.fight.round, kind = "info" } })
     else
         self:addLog({ { text = self.def.name .. " rises over " .. (self.level and self.level.name or "the field"), kind = "warn" } })
+        if self.mode ~= "setup" then self:beginDialog() end
     end
     return self
 end
@@ -377,6 +378,7 @@ function BossFightState:pickTower(index)
     self:addLog({ { text = text, kind = "guard" } })
     self:startRound()
     self:setMode("menu", "attack")
+    self:beginDialog()
     self:save()
 end
 
@@ -508,6 +510,7 @@ function BossFightState:playRound(actions)
         self:setMode("menu", "attack")
         return
     end
+    events = self:withDialog(events)
     -- supplies used come out of the satchel
     local okT, Treasury = pcall(require, 'systems.treasury')
     if okT then
@@ -598,6 +601,74 @@ function BossFightState:finish()
     end
     self.overAge = 0
     self:setMode("over")
+end
+
+------------------------------------------------------------------------
+-- Dialog (data/story.lua Story.bosses; owner approved, 2026-12-18): on the
+-- first attempt at a boss only. The boss is silent: a narration line, then
+-- the lead's line (and the partner's at the start). Mid-fight moments play
+-- once, when they first happen; a defeat gets the narration only. The fight
+-- keeps dialog and said, so Continue goes on where it left off.
+
+local function storyLines(bossId)
+    local ok, Story = pcall(require, 'data.story')
+    return ok and Story.bosses and Story.bosses[bossId] or nil
+end
+
+function BossFightState:beginDialog()
+    local f = self.fight
+    if not self.jrpg or not storyLines(f.bossId) then return end
+    local Save = require 'systems.save'
+    local key = "boss:" .. f.bossId
+    if Save.storySeen(key) then return end
+    Save.markStorySeen(key)
+    f.dialog, f.said = true, {}
+    local lines = self:dialogFor("start")
+    self:addLog(lines)
+    self:jStartPlayback(lines, nil)
+end
+
+-- The lines for a moment, once per fight: { text, kind = "say", actor }
+function BossFightState:dialogFor(moment)
+    local f = self.fight
+    local lines = storyLines(f.bossId)
+    local set = lines and lines[moment]
+    if not f.dialog or not set then return {} end
+    f.said = f.said or {}
+    if f.said[moment] then return {} end
+    f.said[moment] = true
+    local out = {}
+    local function add(text, narration)
+        self.sayN = (self.sayN or 0) + 1
+        out[#out + 1] = { text = text, kind = "say", actor = "say" .. self.sayN, narration = narration }
+    end
+    if set[1] then add(set[1], true) end
+    local lead = f.party[1]
+    if lead and lead.kind == "hero" and set[lead.heroId] then add(lead.name .. ": " .. set[lead.heroId]) end
+    local p = f.party[2]
+    if moment == "start" and p and p.kind == "hero" and lines.partner and lines.partner[p.heroId] then
+        add(p.name .. ": " .. lines.partner[p.heroId])
+    end
+    return out
+end
+
+-- A round's events with the dialog of the moments in it, each after the
+-- event that brings it; the ending's lines last
+function BossFightState:withDialog(events)
+    local f = self.fight
+    if not f.dialog then return events end
+    local out = {}
+    local function put(list) for _, x in ipairs(list) do out[#out + 1] = x end end
+    for _, e in ipairs(events) do
+        out[#out + 1] = e
+        if e.kind == "raise" then put(self:dialogFor("raise"))
+        elseif e.kind == "warn" and e.move then put(self:dialogFor("warn"))
+        elseif e.kind == "phase" and e.phase == 2 then put(self:dialogFor("phase2"))
+        elseif e.kind == "phase" and e.phase == 3 then put(self:dialogFor("phase3")) end
+    end
+    if f.result == "win" then put(self:dialogFor("victory"))
+    elseif f.result == "loss" then put(self:dialogFor("defeat")) end
+    return out
 end
 
 ------------------------------------------------------------------------
@@ -1177,8 +1248,9 @@ function BossFightState:takeCommand(i)
 end
 
 function BossFightState:keypressed(key)
-    -- a round playing out: any key shows the rest at once
-    if self.jrpg and self:jPlaying() then self:jSkip(); return end
+    -- a round playing out: a key moves on (a dialog line at a time),
+    -- Escape skips the rest
+    if self.jrpg and self:jPlaying() then self:jKey(key); return end
     if self.mode == "over" then
         self.focus:keypressed(key)
         return
@@ -1231,7 +1303,7 @@ end
 
 function BossFightState:mousepressed(x, y, button)
     if button ~= 1 then return end
-    if self.jrpg and self:jPlaying() then self:jSkip(); return end
+    if self.jrpg and self:jPlaying() then self:jKey("click"); return end
     local mx, my = Theme.toDesign(x, y)
     for _, it in ipairs(self.items) do
         if Theme.hit(it, mx, my) then

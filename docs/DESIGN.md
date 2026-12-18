@@ -495,9 +495,9 @@ takes the place of the 14th.
   | Sir Galahad | 20 wins, 10.9 rounds | 20 wins, 7.8 rounds | 20 wins, 11.7 rounds |
   | Lady Celestia | 18 wins, 13.6 rounds | 20 wins, 8.0 rounds | 20 wins, 15.1 rounds |
 
-### Bone Colossus dialog (draft, 2026-12-18, awaiting the owner's approval)
+### Bone Colossus dialog (approved as written and built, owner, 2026-12-18)
 
-Goes into `data/story.lua` only once approved. Each moment is a short narration line, then one line from the lead,
+In `data/story.lua` (`Story.bosses`), shown by `states/boss_fight.lua`. Each moment is a short narration line, then one line from the lead,
 written per role like the rest of the champion text (Galahad the tank, Seraphiel damage, Celestia support). Mid-fight
 lines also teach the fight's lesson: kill the adds, Guard the Quake. No em dashes, as everywhere.
 
@@ -523,11 +523,10 @@ How it shows **(mine)**: in the console window's message box, a narration line i
 "Name: line", one beat each (a key or 2.5 seconds moves on), with Skip. Mid-fight lines play once per fight, when the
 moment first happens.
 
-Open questions for the owner:
-
-1. Does the Colossus speak? This draft keeps it silent and lets the narration carry it.
-2. Show the dialog on every attempt, or only the first attempt like the story card (replays and Continue skip it)?
-3. Defeat: narration only, as drafted, or a lead line too?
+Answered (owner, 2026-12-18): the Colossus is silent; the dialog shows on the first attempt at the boss only (a
+Continue of that attempt goes on with it, kept in the fight's save); a defeat gets the narration only. Keys: Enter,
+Space or a click moves to the next line, Escape skips the rest; during the plain beats of a round a key jumps to the
+next dialog line **(mine)**.
 
 ### Warlord Grimtusk (Shadow map 3, the Iron Warband)
 

@@ -25,6 +25,7 @@ local ROW = 23
 local FEET = { { 930, 262 }, { 1030, 342 }, { 1130, 422 } } -- party slots: feet
 local FIG_H = 150                                          -- a figure's height on screen
 local BEAT = 0.62                                          -- seconds a beat lasts
+local SAY = 2.5                                            -- seconds a dialog line stays (owner, 2026-12-18)
 
 BossFightState.JRPG = { HELP = HELP, FOES = FOES, CMDS = CMDS, STATUS = STATUS }
 
@@ -94,8 +95,14 @@ end
 -- What the screen shows of health while beats play: the numbers before the
 -- round, brought down hit by hit; in step with the fight once the last
 -- beat has played
+local function isSay(beat) return beat ~= nil and beat.events[1] ~= nil and beat.events[1].kind == "say" end
+
+-- events: a round's (or the dialog's) events; before: what the bars showed
+-- before them. A round played while the last one still plays out joins
+-- the end of it.
 function BossFightState:jStartPlayback(events, before)
     local beats, cur = {}, nil
+    local playing = self:jPlaying()
     for _, e in ipairs(events) do
         local who = e.actor or "field"
         if not cur or cur.who ~= who then
@@ -103,6 +110,11 @@ function BossFightState:jStartPlayback(events, before)
             beats[#beats + 1] = cur
         end
         cur.events[#cur.events + 1] = e
+    end
+    if playing then
+        for _, b in ipairs(beats) do self.beats[#self.beats + 1] = b end
+        self.shown = self.shown or before
+        return
     end
     self.beats = beats
     self.beatT = 0
@@ -132,14 +144,32 @@ end
 function BossFightState:jUpdate(dt)
     if not self.beats or #self.beats == 0 then return end
     self.beatT = self.beatT + dt
-    if self.beatT >= (Theme.reduceMotion() and BEAT * 0.6 or BEAT) then
-        table.remove(self.beats, 1)
-        if #self.beats > 0 then
-            self:jBeginBeat()
-        else
-            self.beats, self.shown = nil, nil
-        end
+    local len = isSay(self.beats[1]) and SAY or (Theme.reduceMotion() and BEAT * 0.6 or BEAT)
+    if self.beatT >= len then self:jNext() end
+end
+
+-- The next beat
+function BossFightState:jNext()
+    if not self.beats then return end
+    table.remove(self.beats, 1)
+    if #self.beats > 0 then
+        self:jBeginBeat()
+    else
+        self.beats, self.shown = nil, nil
     end
+end
+
+-- A key while the round plays: Escape skips the rest; any other key moves
+-- past a dialog line, or past the plain beats to the next dialog line
+function BossFightState:jKey(key)
+    if key == "escape" then self:jSkip(); return end
+    if isSay(self.beats[1]) then self:jNext(); return end
+    self:jNext()
+    while self.beats and not isSay(self.beats[1]) do self:jNext() end
+end
+
+function BossFightState:jSaying()
+    return self:jPlaying() and isSay(self.beats[1])
 end
 
 function BossFightState:jPlaying()
@@ -325,6 +355,7 @@ function BossFightState:jDrawHelp()
         if #parts > 1 then line = line .. "  ·  " .. parts[#parts] end
         for _, e in ipairs(beat.events) do
             if e.kind == "warn" or e.kind == "struck" or e.kind == "down" then color = { 1, 0.78, 0.7, 1 } end
+            if e.kind == "say" then color = e.narration and Theme.colors.goldPale or WHITE end
         end
     else
         local cur = (self.mode ~= "pause" and self.mode ~= "over") and self.focus:current()
@@ -347,7 +378,14 @@ function BossFightState:jDrawHelp()
         local font = Theme.font("body", 18)
         text(Theme.ellipsize(line, font, HELP.w - 40), HELP.x + HELP.w / 2, HELP.y + (HELP.h - font:getHeight()) / 2, font, color, "center")
     end
+    if self:jSaying() then
+        local small = Theme.font("body", 13)
+        text("Enter: next  ·  Esc: skip", HELP.x + HELP.w - 16, HELP.y + HELP.h + 4, small, DIM, "right")
+    end
 end
+
+-- Dialog lines fit the message window (tests)
+BossFightState.jHelpWidth = function() return HELP.w - 40 end
 
 -- The warned big move, over the battlefield
 function BossFightState:jDrawWarning()

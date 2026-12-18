@@ -530,8 +530,8 @@ next dialog line **(mine)**.
 
 ### Bone Colossus poses (approved and built, owner, 2026-12-18)
 
-New art, GPT Image 2.6 high 1k, made from the boss image as reference: 12 images, 15 credits (8 poses at 10, then
-4 without plating at 5). 11 are in the game in `sprites/bosses/bone_colossus/`, all cut from one shared canvas so
+New art, GPT Image 2.6 high 1k, made from the boss image as reference: 13 images, 16.25 credits (8 poses at 10,
+then 4 without plating at 5, then the summoning without plating at 1.25). 12 are in the game in `sprites/bosses/bone_colossus/`, all cut from one shared canvas so
 they draw at one scale (481x600). The plated collapse was not used: the boss falls in phase 3, with no plating.
 `data/bosses.lua` lists them as `poses`, one set per phase, a later phase using the last set.
 
@@ -540,7 +540,7 @@ they draw at one scale (481x600). The plated collapse was not used: the boss fal
 | rest | idle | plating shed | between moves |
 | warn | fists raised | fists raised, no plating | the warning beat, then held until the Grave Quake lands |
 | slam | punch | punch, no plating | Bone Slam, the double slam and the Grave Quake |
-| raise | summoning | reassembling **(mine: no plating-free summoning was made)** | Raise Dead |
+| raise | summoning | summoning, no plating | Raise Dead |
 | hurt | recoil | recoil, no plating | 0.3 seconds when the boss is struck |
 | mend | reassembling | reassembling | Reassemble (its own beat) and the phase 3 entrance |
 | down | collapse, no plating | collapse, no plating | the boss at 0 health |

@@ -552,6 +552,11 @@ return function(T)
         fresh.posePhase = 2
         fresh.beats = { { who = 3, events = { { kind = "info" } } } }
         check(fresh:jPoseSet() == def.poses[2], "phase 2 and later use the plating-shed set")
+        local plated = {}
+        for _, key in ipairs({ "rest", "warn", "slam", "raise", "hurt" }) do
+            if def.poses[2][key] == def.poses[1][key] then plated[#plated + 1] = key end
+        end
+        check(#plated == 0, "no phase 1 (plated) pose comes back after the plating is shed: " .. table.concat(plated, ", "))
         fresh.beats = { { who = 3, events = { { kind = "phase", phase = 3 } } } }
         check(fresh:jPoseKey() == "mend", "the phase 3 entrance shows the mend pose")
         fresh.beats = nil

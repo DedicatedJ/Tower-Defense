@@ -75,9 +75,9 @@ Bosses.list = {
               slam = "sprites/bosses/bone_colossus/slam.png", raise = "sprites/bosses/bone_colossus/raise.png",
               hurt = "sprites/bosses/bone_colossus/hurt.png", mend = "sprites/bosses/bone_colossus/mend.png",
               down = "sprites/bosses/bone_colossus/down.png" },
-            -- plating shed: Raise Dead shows the green summoning of the mend pose (mine)
+            -- plating shed
             { rest = "sprites/bosses/bone_colossus/idle2.png", warn = "sprites/bosses/bone_colossus/warn2.png",
-              slam = "sprites/bosses/bone_colossus/slam2.png", raise = "sprites/bosses/bone_colossus/mend.png",
+              slam = "sprites/bosses/bone_colossus/slam2.png", raise = "sprites/bosses/bone_colossus/raise2.png",
               hurt = "sprites/bosses/bone_colossus/hurt2.png", mend = "sprites/bosses/bone_colossus/mend.png",
               down = "sprites/bosses/bone_colossus/down.png" },
         },

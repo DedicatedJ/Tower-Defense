@@ -217,9 +217,10 @@ function LevelSelectState:createUI()
 
     self.levelCards = {}
     local n = #self.levels
-    -- Two columns; a card's map picture keeps the battlefield's 16:9 shape.
-    -- An odd last card sits centered under the others.
-    local cols = n <= 1 and 1 or 2
+    -- Two columns, three from 5 maps up (roadmap step 8); a card's map
+    -- picture keeps the battlefield's 16:9 shape. An odd last card sits
+    -- centered under the others.
+    local cols = n <= 1 and 1 or (n <= 4 and 2 or 3)
     local rows = math.max(1, math.ceil(n / cols))
     local cw = (GRID.width - (cols - 1) * GRID.gap) / cols
     local ch = math.min(cw * 9 / 16 + CARD_TEXT_H, (GRID.height - (rows - 1) * GRID.gap) / rows)

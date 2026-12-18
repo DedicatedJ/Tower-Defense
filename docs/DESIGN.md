@@ -125,6 +125,15 @@ painted twice. Until then, no map paintings are made.
   before the keep (no extra credits). Roads traced on the paintings; all three clear every HUD box.
 - Done so far: the road model (the 12 layouts converted from the 24 x 18 grid by the 4:3 to 16:9 stretch of their
   paintings, `x = (cell - 0.5) * 4/3`, `y = cell - 0.5`).
+- **Maps 5 and 6 wired (2026-12-18, roadmap step 8):** the 6 paintings from step 8 under their working names. Map 5 is
+  each pair's two-road painting, map 6 its long single road **(mine)**: Radiant Cinder Flats and Ashen Causeway,
+  Shadow Fenwatch Crossing and Drowned Road, Twilight Rimeglass Ford and Whiteveil Pass. Roads traced on the
+  paintings (the curb stones, measured with `tools/maps/curbs.py`); Rimeglass Ford and Whiteveil Pass were traced
+  where they were painted, not on their guides. Each map blocks its pool, pit or boulder field. Map 5 mixes the
+  faction's invaders with Unbound (Husk, Rift Hound, Voidplate, Wraith, Rift Sapper, Shardwing), rising through the
+  waves; map 6 is Unbound only, with the Brood Mother and Hollow Priest. Start gold 280 and 300, foe health 160% and
+  170%, difficulty 4 **(mine, first numbers)**. No story card until the owner approves the map 5 and 6 text.
+  Choose a Battlefield shows 3 columns once a faction has more than 4 maps.
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated

@@ -128,6 +128,29 @@ local LIST = {
         },
         blocked = { {10.0,6.0,12.3,9.5} },
     },
+    {
+        -- Map 5, the road out: the Emberwaste (working name)
+        id = "cinder_flats", faction = "radiant", name = "Cinder Flats",
+        description = "Two roads cross the cinders: one zigzags past a rubble pit, one runs straight east. They meet and climb to the keep.",
+        difficulty = 4, waves = 15, startGold = 280, hpScale = 1.6,
+        roadWidth = 42, painted = true, plate = "cinder_flats", grade = "ember", seed = 173,
+        paths = {
+            { {-1,2.0}, {6.28,2.0}, {6.28,8.84}, {12.03,8.84}, {12.03,3.93}, {17.62,3.93}, {17.62,11.03}, {24.04,11.03}, {24.04,6.04}, {31.4,6.04} },
+            { {-1,13.88}, {17.62,13.88}, {17.62,11.03}, {24.04,11.03}, {24.04,6.04}, {31.4,6.04} },
+        },
+        blocked = { {13.5,5.9,16.1,9.2} },
+    },
+    {
+        -- Map 6, the road out: the Emberwaste (working name)
+        id = "ashen_causeway", faction = "radiant", name = "Ashen Causeway",
+        description = "One long causeway snakes north and south across the ash before it reaches the keep.",
+        difficulty = 4, waves = 15, startGold = 300, hpScale = 1.7,
+        roadWidth = 42, painted = true, plate = "ashen_causeway", grade = "ember", seed = 179,
+        paths = {
+            { {-1,7.92}, {3.97,7.92}, {3.97,2.85}, {9.88,2.85}, {9.88,13.02}, {16.04,13.02}, {16.04,2.85}, {21.95,2.85}, {21.95,13.02}, {26.98,13.02}, {26.98,7.91}, {31.4,7.91} },
+        },
+        blocked = { {5.3,10.0,8.5,14.0} },
+    },
 
     -- Shadow Covenant -------------------------------------------------
     {
@@ -172,6 +195,29 @@ local LIST = {
         },
         blocked = { {11.2,10.8,15.3,15.0} },
     },
+    {
+        -- Map 5, the road out: the Mirefen (working name)
+        id = "fenwatch_crossing", faction = "shadow", name = "Fenwatch Crossing",
+        description = "A road from the north and one from the west meet below a black pool and wind east to the keep.",
+        difficulty = 4, waves = 15, startGold = 280, hpScale = 1.6,
+        roadWidth = 44, painted = true, plate = "fenwatch_crossing", grade = "grave", seed = 151,
+        paths = {
+            { {7.01,-1}, {7.01,5.89}, {13.96,5.89}, {13.96,12.03}, {21.09,12.03}, {21.09,4.89}, {31.4,4.89} },
+            { {-1,11.03}, {9.93,11.03}, {9.93,14.0}, {13.96,14.0}, {13.96,12.03}, {21.09,12.03}, {21.09,4.89}, {31.4,4.89} },
+        },
+        blocked = { {15.6,6.9,19.5,10.9} },
+    },
+    {
+        -- Map 6, the road out: the Mirefen (working name)
+        id = "drowned_road", faction = "shadow", name = "Drowned Road",
+        description = "One causeway loops north and south across the drowned fen, past a sunken pool, to the keep.",
+        difficulty = 4, waves = 15, startGold = 300, hpScale = 1.7,
+        roadWidth = 44, painted = true, plate = "drowned_road", grade = "grave", seed = 157,
+        paths = {
+            { {-1,2.83}, {5.11,2.83}, {5.11,12.91}, {10.86,12.91}, {10.86,2.78}, {16.95,2.78}, {16.95,12.92}, {22.98,12.92}, {22.98,2.77}, {27.95,2.77}, {27.95,9.81}, {31.4,9.81} },
+        },
+        blocked = { {6.4,5.6,9.6,9.5} },
+    },
 
     -- Twilight Balance ------------------------------------------------
     {
@@ -215,6 +261,29 @@ local LIST = {
             { {8.52,-1}, {8.52,5.95}, {3.5,5.95}, {3.5,12.43}, {14.04,12.43}, {14.04,4.9}, {21.04,4.9}, {21.04,12.43}, {27.02,12.43}, {27.02,8.47}, {31.4,8.47} },
         },
         blocked = { {5.9,7.4,11.75,11.0} },
+    },
+    {
+        -- Map 5, the road out: the Frostmarch (working name)
+        id = "rimeglass_ford", faction = "twilight", name = "Rimeglass Ford",
+        description = "A road from the north and one from the west meet beside a frozen pond and wind east to the keep.",
+        difficulty = 4, waves = 15, startGold = 280, hpScale = 1.6,
+        roadWidth = 44, painted = true, plate = "rimeglass_ford", grade = "mist", seed = 163,
+        paths = {
+            { {3.97,-1}, {3.97,5.08}, {11.95,5.08}, {11.95,12.25}, {18.95,12.25}, {18.95,4.38}, {25.72,4.38}, {25.72,8.6}, {31.4,8.6} },
+            { {-1,12.73}, {11.95,12.73}, {11.95,12.25}, {18.95,12.25}, {18.95,4.38}, {25.72,4.38}, {25.72,8.6}, {31.4,8.6} },
+        },
+        blocked = { {5.7,7.3,11.3,11.1} },
+    },
+    {
+        -- Map 6, the road out: the Frostmarch (working name)
+        id = "whiteveil_pass", faction = "twilight", name = "Whiteveil Pass",
+        description = "A road comes down from the north, around a boulder field, and winds back and forth east to the keep.",
+        difficulty = 4, waves = 15, startGold = 300, hpScale = 1.7,
+        roadWidth = 48, painted = true, plate = "whiteveil_pass", grade = "mist", seed = 167,
+        paths = {
+            { {8.43,-1}, {8.43,6.04}, {3.52,6.04}, {3.52,12.77}, {9.32,12.77}, {9.32,8.03}, {14.89,8.03}, {14.89,12.87}, {20.85,12.87}, {20.85,3.94}, {26.12,3.94}, {26.12,11.99}, {31.4,11.99} },
+        },
+        blocked = { {4.6,7.1,8.0,11.1} },
     },
 
     -- Fallback territory (a faction id the game does not know) --------

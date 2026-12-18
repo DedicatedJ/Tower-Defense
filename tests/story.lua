@@ -20,15 +20,20 @@ return function(T)
         check(Levels.get(id) ~= nil, "story level " .. id .. " is in data/levels.lua")
         check(said(text.before) and said(text.after), "story level " .. id .. " has a card and an after line")
     end
-    local home = 0
+    -- maps 1 to 4 have approved text; maps 5 and 6 wait for the owner's
+    -- review and show no card until then
+    local home, count = 0, {}
     for _, level in ipairs(Levels.all()) do
         local f = level.faction
         if f == "radiant" or f == "shadow" or f == "twilight" then
-            home = home + 1
-            check(Story.levels[level.id] ~= nil, "faction map " .. level.id .. " has story text")
+            count[f] = (count[f] or 0) + 1
+            if count[f] <= 4 then
+                home = home + 1
+                check(Story.levels[level.id] ~= nil, "faction map " .. level.id .. " has story text")
+            end
         end
     end
-    check(home == 12, "every faction map has story text: 9 home maps and 3 map 4s (" .. home .. ")")
+    check(home == 12, "every faction map 1 to 4 has story text: 9 home maps and 3 map 4s (" .. home .. ")")
 
     -- Factions
     for id, text in pairs(Story.factions) do

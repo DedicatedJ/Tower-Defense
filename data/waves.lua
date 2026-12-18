@@ -83,6 +83,44 @@ Waves.SCRIPTS = {
         "12 skeleton @0.6; 6 zombie +2; 5 necromancer @2.5 +2; 5 banshee @2.0 +4; 8 wraith @1.4 +3; 5 rift_sapper @2.0 +2",
     },
 
+    -- Map 5, the road out: about half Unbound, rising through the waves
+    cinder_flats = {
+        "5 zombie >1; 4 skeleton @1.0 >2",
+        "6 zombie >1; 5 skeleton @1.0 +3 >2",
+        "4 husk @1.4 >1; 6 skeleton @0.9 +2 >2",
+        "7 zombie; 2 necromancer @2.5; 4 husk @1.4 +3",
+        "8 skeleton @0.8 >2; 5 husk @1.3 +2 >1; 1 banshee +3",
+        "6 zombie >1; 6 rift_hound @0.7 +3 >2; 2 necromancer @2.5",
+        "8 skeleton @0.7; 6 husk @1.2 +2; 2 wraith @2.0 +3; 1 voidplate +4",
+        "8 zombie >1; 3 necromancer @2.5 >1; 8 rift_hound @0.6 +3 >2; 2 banshee @2.5 +3",
+        "6 husk @1.2 >1; 6 husk @1.2 >2; 8 skeleton @0.7 +2; 2 voidplate @4 +4",
+        "8 zombie; 3 necromancer @2.5; 6 wraith @1.6 +3; 8 rift_hound @0.6 +3",
+        "10 skeleton @0.6 >2; 8 husk @1.1 +2 >1; 3 voidplate @4 +4; 3 banshee @2.5 +3",
+        "6 zombie; 10 rift_hound @0.5 +3; 6 wraith @1.5 +3; 4 necromancer @2.5",
+        "10 husk @1.0 >1; 8 skeleton @0.6 >2; 4 voidplate @3.5 +4; 6 wraith @1.4 +3",
+        "8 zombie >1; 4 necromancer @2.5 >1; 12 rift_hound @0.5 +3 >2; 8 husk @1.0 +2; 4 banshee @2.0 +3",
+        "10 skeleton @0.6; 12 husk @0.9 +2; 5 voidplate @3.5 +4; 8 wraith @1.3 +3; 10 rift_hound @0.5 +3",
+    },
+
+    -- Map 6, the road out: Unbound only
+    ashen_causeway = {
+        "6 husk @1.4",
+        "8 husk @1.3; 3 rift_hound @0.8 +3",
+        "6 rift_hound @0.7; 6 husk @1.3 +2",
+        "8 husk @1.2; 2 wraith @2.0 +3; 1 voidplate +4",
+        "10 rift_hound @0.6; 6 husk @1.2 +2; 1 brood_mother +4",
+        "8 husk @1.1; 4 wraith @1.8 +3; 2 voidplate @4 +3",
+        "10 husk @1.0; 1 hollow_priest +2; 8 rift_hound @0.6 +3",
+        "6 wraith @1.6; 3 voidplate @4 +3; 8 husk @1.0 +2; 1 brood_mother +4",
+        "12 rift_hound @0.5; 10 husk @1.0 +2; 2 hollow_priest @4 +3; 4 shardwing @1.2 +3",
+        "4 voidplate @3.5; 8 wraith @1.5 +3; 10 husk @0.9 +2; 2 brood_mother @5 +4",
+        "14 rift_hound @0.5; 12 husk @0.9 +2; 2 hollow_priest @4 +3; 2 voidplate @4 +3",
+        "10 wraith @1.4; 5 voidplate @3.5 +3; 3 brood_mother @5 +4; 12 husk @0.8 +2",
+        "16 rift_hound @0.45; 12 husk @0.8 +2; 3 hollow_priest @4 +3; 4 voidplate @3.5 +3; 6 shardwing @1.0 +3",
+        "10 wraith @1.3; 6 voidplate @3.0 +3; 3 brood_mother @5 +4; 14 husk @0.8 +2; 2 hollow_priest @4 +3",
+        "18 rift_hound @0.4; 16 husk @0.7 +2; 8 voidplate @3.0 +3; 12 wraith @1.2 +3; 4 brood_mother @4 +4; 3 hollow_priest @4 +3; 8 shardwing @0.9 +3",
+    },
+
     -- Shadow: the Iron Warband ---------------------------------------
     haunted_forest = {
         "3 orc @2.0; 4 goblin @0.9",
@@ -145,6 +183,44 @@ Waves.SCRIPTS = {
         "14 orc @1.0 >1; 10 goblin @0.5 +3 >2; 3 shaman @2.5; 3 troll @3 +4; 8 wraith @1.4 +3; 5 rift_sapper @2.0 +2",
     },
 
+    -- Map 5, the road out: about half Unbound, rising through the waves
+    fenwatch_crossing = {
+        "5 orc @1.8 >1; 5 goblin @0.9 >2",
+        "6 orc @1.6 >1; 6 goblin @0.8 +3 >2",
+        "5 husk @1.4 >1; 6 goblin @0.8 +2 >2",
+        "7 orc @1.5; 1 shaman; 4 husk @1.3 +3",
+        "8 goblin @0.7 >2; 5 husk @1.3 +2 >1; 1 troll +3",
+        "7 orc @1.4 >1; 4 shardwing @1.4 +3 >2; 2 shaman @2.5",
+        "8 goblin @0.6; 6 husk @1.2 +2; 2 rift_sapper @3.0 +3; 1 voidplate +4",
+        "8 orc @1.3 >1; 2 shaman @2.5 >1; 6 shardwing @1.2 +3 >2; 2 troll @3 +3",
+        "6 husk @1.2 >1; 6 husk @1.2 >2; 8 goblin @0.6 +2; 2 voidplate @4 +4",
+        "8 orc @1.2; 3 shaman @2.5; 4 rift_sapper @2.5 +3; 8 shardwing @1.0 +3",
+        "10 goblin @0.5 >2; 8 husk @1.1 +2 >1; 3 voidplate @4 +4; 2 troll @3 +3",
+        "8 orc @1.1; 8 shardwing @0.9 +3; 4 rift_sapper @2.2 +3; 3 shaman @2.5",
+        "10 husk @1.0 >1; 8 goblin @0.5 >2; 4 voidplate @3.5 +4; 8 shardwing @0.9 +3",
+        "10 orc @1.0 >1; 4 shaman @2.5 >1; 10 shardwing @0.8 +3 >2; 8 husk @1.0 +2; 3 troll @3 +3",
+        "10 goblin @0.5; 12 husk @0.9 +2; 5 voidplate @3.5 +4; 6 rift_sapper @2.0 +3; 10 shardwing @0.8 +3",
+    },
+
+    -- Map 6, the road out: Unbound only
+    drowned_road = {
+        "6 husk @1.4",
+        "8 husk @1.3; 3 rift_hound @0.8 +3",
+        "6 rift_hound @0.7; 6 husk @1.3 +2",
+        "8 husk @1.2; 2 rift_sapper @3.0 +3; 1 voidplate +4",
+        "10 rift_hound @0.6; 6 husk @1.2 +2; 1 brood_mother +4",
+        "8 husk @1.1; 4 rift_hound @0.7 +3; 2 voidplate @4 +3",
+        "10 husk @1.0; 1 hollow_priest +2; 8 rift_hound @0.6 +3",
+        "4 rift_sapper @2.5; 3 voidplate @4 +3; 8 husk @1.0 +2; 1 brood_mother +4",
+        "4 shardwing @1.2; 10 husk @1.0 +2; 2 hollow_priest @4 +3; 8 rift_hound @0.6 +3",
+        "4 voidplate @3.5; 6 rift_sapper @2.2 +3; 10 husk @0.9 +2; 2 brood_mother @5 +4",
+        "6 shardwing @1.0; 12 husk @0.9 +2; 2 hollow_priest @4 +3; 2 voidplate @4 +3; 8 rift_hound @0.5 +3",
+        "8 rift_hound @0.5; 5 voidplate @3.5 +3; 3 brood_mother @5 +4; 12 husk @0.8 +2; 4 wraith @1.6 +3",
+        "8 shardwing @0.9; 12 husk @0.8 +2; 3 hollow_priest @4 +3; 4 voidplate @3.5 +3; 8 rift_hound @0.5 +3",
+        "8 rift_sapper @2.0; 6 voidplate @3.0 +3; 3 brood_mother @5 +4; 14 husk @0.8 +2; 2 hollow_priest @4 +3",
+        "10 shardwing @0.8; 16 husk @0.7 +2; 8 voidplate @3.0 +3; 8 rift_sapper @1.8 +3; 4 brood_mother @4 +4; 3 hollow_priest @4 +3; 8 wraith @1.3 +3",
+    },
+
     -- Twilight: the Feral Wilds --------------------------------------
     misty_borderlands = {
         "8 wisp @0.4; 2 harpy @2 +3",
@@ -204,6 +280,44 @@ Waves.SCRIPTS = {
         "6 golem @2.2; 10 harpy @0.7 +2; 16 wisp @0.2; 9 wraith @1.4 +3; 4 rift_sapper @2.5 +2; 2 dragon @4 +5",
         "20 wisp @0.2; 6 golem @2.2 +2; 10 harpy @0.7; 9 wraith @1.4 +3; 5 rift_sapper @2.2 +2; 3 dragon @4 +5",
         "22 wisp @0.2; 8 golem @2.0 +2; 10 harpy @0.7; 12 wraith @1.3 +3; 6 rift_sapper @2.0 +2; 3 dragon @3.5 +5",
+    },
+
+    -- Map 5, the road out: about half Unbound, rising through the waves
+    rimeglass_ford = {
+        "10 wisp @0.35 >1; 1 golem >2",
+        "12 wisp @0.35 >1; 2 harpy @1.5 +2 >2",
+        "5 husk @1.4 >2; 12 wisp @0.3 +2 >1",
+        "2 golem @3; 6 husk @1.3 +3; 3 harpy @1.5",
+        "14 wisp @0.3 >1; 6 husk @1.3 +2 >2; 1 dragon +4",
+        "3 golem @3 >1; 8 rift_hound @0.7 +3 >2; 4 harpy @1.2",
+        "14 wisp @0.25; 8 husk @1.2 +2; 4 shardwing @1.2 +3; 2 wraith @2.0 +3",
+        "4 golem @2.5 >1; 6 harpy @1.0 >1; 10 rift_hound @0.6 +3 >2; 1 dragon +4",
+        "8 husk @1.2 >1; 8 husk @1.2 >2; 16 wisp @0.25 +2; 2 voidplate @4 +4",
+        "4 golem @2.5; 6 harpy @0.9; 8 shardwing @1.0 +3; 6 wraith @1.6 +3",
+        "18 wisp @0.2 >1; 10 husk @1.1 +2 >2; 3 voidplate @4 +4; 2 dragon @4 +4",
+        "5 golem @2.2; 12 rift_hound @0.5 +3; 8 shardwing @0.9 +3; 6 harpy @0.8",
+        "12 husk @1.0 >2; 16 wisp @0.2 >1; 4 voidplate @3.5 +4; 8 wraith @1.4 +3",
+        "6 golem @2.2 >1; 8 harpy @0.7 >1; 14 rift_hound @0.5 +3 >2; 10 shardwing @0.8 +3; 2 dragon @4 +5",
+        "20 wisp @0.2; 14 husk @0.9 +2; 5 voidplate @3.5 +4; 10 wraith @1.3 +3; 12 rift_hound @0.5 +3; 3 dragon @3.5 +5",
+    },
+
+    -- Map 6, the road out: Unbound only
+    whiteveil_pass = {
+        "8 rift_hound @0.7",
+        "8 husk @1.3; 4 rift_hound @0.7 +3",
+        "4 shardwing @1.4; 6 husk @1.3 +2; 4 rift_hound @0.7 +2",
+        "8 husk @1.2; 3 wraith @2.0 +3; 1 voidplate +4",
+        "12 rift_hound @0.6; 4 shardwing @1.2 +2; 1 brood_mother +4",
+        "8 husk @1.1; 5 wraith @1.8 +3; 2 voidplate @4 +3",
+        "12 rift_hound @0.5; 1 hollow_priest +2; 6 shardwing @1.0 +3",
+        "6 wraith @1.6; 3 voidplate @4 +3; 10 husk @1.0 +2; 1 brood_mother +4",
+        "14 rift_hound @0.5; 8 shardwing @0.9 +2; 2 hollow_priest @4 +3; 6 husk @1.0 +3",
+        "4 voidplate @3.5; 8 wraith @1.5 +3; 10 husk @0.9 +2; 2 brood_mother @5 +4",
+        "16 rift_hound @0.45; 10 shardwing @0.8 +2; 2 hollow_priest @4 +3; 2 voidplate @4 +3",
+        "10 wraith @1.4; 5 voidplate @3.5 +3; 3 brood_mother @5 +4; 12 husk @0.8 +2",
+        "18 rift_hound @0.4; 12 shardwing @0.7 +2; 3 hollow_priest @4 +3; 4 voidplate @3.5 +3",
+        "10 wraith @1.3; 6 voidplate @3.0 +3; 3 brood_mother @5 +4; 14 husk @0.8 +2; 2 hollow_priest @4 +3",
+        "20 rift_hound @0.4; 14 shardwing @0.6 +2; 8 voidplate @3.0 +3; 12 wraith @1.2 +3; 4 brood_mother @4 +4; 3 hollow_priest @4 +3; 10 husk @0.7 +2",
     },
 }
 

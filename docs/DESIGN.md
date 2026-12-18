@@ -896,6 +896,7 @@ Found:
 - As lead, Morgana, Lyra and Rowan gain little from levels (level 10 at 10 a level: +29%, +9%, +8%): Auto puts
   points in their main stat, which does nothing for them in a boss fight. **Approved:** their Auto places Haste and
   Stamina (Haste to its 20 point cap, the rest in Stamina; data/heroes.lua `auto`).
+- **Morgana back on the plain build (owner, 2026-12-18):** Haste and Stamina did worse for her, see below.
 - Saves: the champion screen says once that champions now earn 10 points a level and the new points are unspent.
 
 Measured with 10 a level and the new Auto builds (boss power added over level 1, 100 seeds):
@@ -906,7 +907,7 @@ Measured with 10 a level and the new Auto builds (boss power added over level 1,
 | Celestia | +7% | +27% | +88% |
 | Seraphiel | +25% | +32% | +89% |
 | Malachi | +20% | +49% | +66% |
-| Morgana | +6% | +12% | +40% |
+| Morgana (Haste and Stamina, now reverted) | +6% | +12% | +40% |
 | Vesper | +10% | +24% | +49% |
 | Ossian | +8% | +17% | +40% |
 | Zephyr | +14% | +48% | +97% |
@@ -917,6 +918,11 @@ Measured with 10 a level and the new Auto builds (boss power added over level 1,
 Haste and Stamina helped Lyra (level 10 lead +9% to +27%) and Rowan (+8% to +22%) but not Morgana (+29% with the
 plain build, +12% with Haste and Stamina). Likely the same cause as Ossian's Bone Wall, Haste rounding her
 cooldowns into turns the Policy spends badly **(mine, not checked)**.
+
+Thornveil Hollow (owner asked, 2026-12-18): the drop from 18 to 12 lives was not the points. Foes take a random lane
+offset and the game seeds from the clock, so the bot varied run to run (9 to 15 lives with the same code). The bot
+now seeds each field (BOT_SEED, default 1). Over seeds 1 to 4, lives left with points 18 / 15 / 15 / 15, without
+19 / 15 / 12 / 13. The wave 5 dragon leaks in 3 of 4 seeds and costs most of those lives.
 - Bosses are tuned for a level 1 party; at higher rates the later boss maps need their own targets.
 
 ### Questions for the owner

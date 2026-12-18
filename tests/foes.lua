@@ -443,8 +443,12 @@ return function(T)
           do
             local Stats, HL = require 'systems.stats', require 'systems.hero_level'
             local hid = heroes[fac]
-            Stats.save(hid, Stats.autoSpend(require('data.heroes').get(hid), HL.level(hid)))
+            local pts = os.getenv("BOT_NO_POINTS") and {} or Stats.autoSpend(require('data.heroes').get(hid), HL.level(hid))
+            Stats.save(hid, pts)
           end
+          -- Foes take a random lane offset: a fixed seed per field keeps
+          -- runs comparable (BOT_SEED=<n> tries another)
+          love.math.setRandomSeed(tonumber(os.getenv("BOT_SEED") or "1"))
           local game = Game.new()
           game:setup(Selection.resolveFaction(fac), heroes[fac], lv.id)
           Gamestate.switch(game)

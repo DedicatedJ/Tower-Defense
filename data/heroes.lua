@@ -10,9 +10,10 @@
 -- class     tank, healer, bard, melee or ranged (systems/stats.lua); main
 --           names the main stat for Melee and Ranged DPS (agi or int)
 -- auto      the stats Auto places points in, in turn (Stats.autoSpend);
---           unset: main, main, Stamina, Mastery, Crit. Morgana, Lyra and
---           Rowan gain little from their main stat in a boss fight, so
---           theirs is Haste and Stamina (owner, 2026-12-18)
+--           unset: main, main, Stamina, Mastery, Crit. Lyra and Rowan gain
+--           little from their main stat in a boss fight, so theirs is
+--           Haste and Stamina (owner, 2026-12-18; Morgana went back to the
+--           plain build, which suits her better)
 -- health    hit points at level 1 (Stamina adds more, systems/stats.lua)
 -- hold      how many ground foes the hero stops at once when they walk into
 --           it; held foes fight the hero instead of walking on
@@ -176,7 +177,7 @@ Heroes.list = {
     },
     {
         id = "morgana",
-        class = "ranged", main = "int", auto = { "haste", "sta" },
+        class = "ranged", main = "int",
         faction = "shadow",
         name = "Morgana",
         role = "Hexer and binder",

@@ -47,11 +47,13 @@ return function(T)
 
     -- Points a level (owner, 2026-12-18) and Auto
     check(Stats.points(1) == 0 and Stats.points(2) == 10 and Stats.points(10) == 90, "10 points a level, 90 at level 10")
-    for _, id in ipairs({ "morgana", "lyra", "rowan" }) do
+    for _, id in ipairs({ "lyra", "rowan" }) do
         local sp = Stats.autoSpend(Heroes.get(id), 10)
         check(sp.haste == 20 and sp.sta == 70 and Stats.total(sp) == 90,
             id .. ": Auto places Haste to its cap, the rest in Stamina: " .. tostring(sp.haste) .. "/" .. tostring(sp.sta))
     end
+    local msp = Stats.autoSpend(Heroes.get("morgana"), 10)
+    check((msp.int or 0) > 0 and not msp.haste, "Morgana is back on the plain build (owner, 2026-12-18)")
     local gsp = Stats.autoSpend(galahad, 10)
     check(Stats.total(gsp) == 90 and (gsp.str or 0) > (gsp.sta or 0) and (gsp.mastery or 0) <= Stats.SECONDARY_CAP,
         "others keep main, main, Stamina, Mastery, Crit")

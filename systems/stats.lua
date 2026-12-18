@@ -23,7 +23,7 @@
 
 local Stats = {}
 
-Stats.POINTS_PER_LEVEL = 5
+Stats.POINTS_PER_LEVEL = 10     -- owner, 2026-12-18 (was 5)
 Stats.SECONDARY_CAP = 20       -- points one secondary can take
 Stats.CRIT_MULT = 2            -- owner, 2026-12-17
 Stats.DEFENSE_CAP = 0.6        -- Armor and Ward never cut more than this
@@ -265,26 +265,45 @@ function Stats.setAuto(heroId, on)
     return true
 end
 
--- A plain build: main stat and Stamina, then the class's Mastery. Used by
--- tests and the balance bot to stand in for a player who spends points.
+-- A plain build, the stats placed in turn: the champion's own list
+-- (data/heroes.lua auto), else main stat, main stat, Stamina, Mastery,
+-- Crit. A capped secondary's point goes to the list's first stat that is
+-- not a secondary (Stamina for Haste and Stamina, else the main stat).
+-- Used by Auto, tests and the balance bot.
 function Stats.autoSpend(hero, level)
     local spent = {}
     local main = Stats.main(hero)
-    local order = { main, main, "sta", "mastery", "crit" }
+    local order = (hero and hero.auto) or { main, main, "sta", "mastery", "crit" }
+    local spare = main
+    for _, k in ipairs(order) do if not SECONDARY[k] then spare = k; break end end
     local n = Stats.points(level)
     local i = 0
     while n > 0 do
         i = i % #order + 1
         local k = order[i]
-        if not (SECONDARY[k] and (spent[k] or 0) >= Stats.SECONDARY_CAP) then
-            spent[k] = (spent[k] or 0) + 1
-            n = n - 1
-        elseif k == "crit" or k == "mastery" then
-            spent[main] = (spent[main] or 0) + 1
-            n = n - 1
-        end
+        if SECONDARY[k] and (spent[k] or 0) >= Stats.SECONDARY_CAP then k = spare end
+        spent[k] = (spent[k] or 0) + 1
+        n = n - 1
     end
     return spent
+end
+
+-- Points a level changed from 5 to 10 (owner, 2026-12-18). A profile whose
+-- champions levelled before then gets a one-time line on the champion
+-- screen; a profile with no champion past level 1 is marked quietly.
+function Stats.rateNotice()
+    local ok, Save = pcall(require, 'systems.save')
+    local p = ok and Save.getCurrentProfile and Save.getCurrentProfile()
+    if not p or p.pointsRate == Stats.POINTS_PER_LEVEL then return nil end
+    local HeroLevel = require 'systems.hero_level'
+    local levelled = false
+    for _, xp in pairs(type(p.heroXp) == "table" and p.heroXp or {}) do
+        if HeroLevel.fromXp(tonumber(xp) or 0) > 1 then levelled = true end
+    end
+    p.pointsRate = Stats.POINTS_PER_LEVEL
+    Save.saveProfile(p, Save.activeSlot())
+    if not levelled then return nil end
+    return "Champions now earn " .. Stats.POINTS_PER_LEVEL .. " stat points a level; the new points are unspent."
 end
 
 return Stats

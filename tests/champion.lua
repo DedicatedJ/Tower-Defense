@@ -149,7 +149,7 @@ return function(T)
       check(near(GS.killXp({ type = "orc", dmgTotal = 100, dmgHero = 0 }), 0), "orc felled by towers alone: 0")
       h5:gainXp(57)
       check(h5.level == 2 and h5.maxHealth == 480, "level 2 at 60 xp, health stays 480: " .. h5.maxHealth)
-      check(Stats.unspent(h5, h5.level, h5.spent) == 5, "level 2 brings 5 stat points")
+      check(Stats.unspent(h5, h5.level, h5.spent) == 10, "level 2 brings 10 stat points")
       sim(g5, 0.05)
       check(notices(g5):find("reached level 2") ~= nil, "level up notice: " .. notices(g5))
       check(near(h5:power(), 1), "levels alone do not raise damage")
@@ -211,7 +211,11 @@ return function(T)
       local hs = require('states.hero_select').new(); hs:setup("radiant", "galahad", "change")
       check(hs.text.level == 2 and hs.text.tiles[1][2] == "Health" and hs.text.tiles[1][1] == "480",
         "hero select: level 2, health " .. tostring(hs.text.tiles[1][1]))
-      check(hs.text.unspent == 5, "hero select: 5 points to place: " .. tostring(hs.text.unspent))
+      check(hs.text.unspent == 10, "hero select: 10 points to place: " .. tostring(hs.text.unspent))
+      check((hs.text.strikeNote or ""):find("now earn 10 stat points a level") ~= nil,
+        "a save that levelled before 10 a level is told once: " .. tostring(hs.text.strikeNote))
+      local hs2 = require('states.hero_select').new(); hs2:setup("radiant", "galahad", "change")
+      check(not (hs2.text.strikeNote or ""):find("now earn"), "only once: " .. tostring(hs2.text.strikeNote))
     end
 
 

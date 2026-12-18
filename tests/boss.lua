@@ -131,7 +131,7 @@ return function(T)
         s1.boss.force = "slam"
         check(s1:speed() > s1:bossSpeed() and firstText(s1:act({ kind = "attack", target = 0 })) == "champion",
             "Galahad (1.25) acts before the Bone Colossus (0.9)")
-        local s2 = fight("morgana", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0, seed = 3 })
+        local s2 = fight("morgana", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0, seed = 3, level = 1 })
         s2.boss.force = "axe"
         check(s2:speed() < s2:bossSpeed() and firstText(s2:act({ kind = "attack", target = 0 })) == "boss",
             "Grimtusk (1.35) acts before Morgana (1.25)")
@@ -150,7 +150,7 @@ return function(T)
         st1.boss.force = "slam"
         st1:act({ kind = "ability", slot = 3, target = 0 }) -- Judgment stuns
         check(st1.champ.hp == hp1 and st1.boss.immune == BossFight.STUN_IMMUNE, "Galahad first: Judgment cancels this round's Bone Slam")
-        local st2 = fight("morgana", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0, seed = 5 })
+        local st2 = fight("morgana", { boss = "grimtusk", faction = "shadow", towers = {}, lives = 0, seed = 5, level = 1 })
         st2.boss.wallDown = 9 -- keep the wall out of it
         local hp2 = st2.champ.hp
         st2.boss.force = "axe"

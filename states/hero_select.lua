@@ -52,6 +52,7 @@ function HeroSelectState:setup(faction, hero, mode)
     for i, h in ipairs(self.heroes) do
         if h.id == want then self.selectedIndex = i end
     end
+    self.rateNote = require('systems.stats').rateNotice()
     self.background = Theme.image("sprites/ui/backgrounds/faction_select.jpg")
         or Theme.image("assets/backgrounds/hub_background.png")
     self:layout()
@@ -161,6 +162,7 @@ function HeroSelectState:prepareText()
     end
     if t.unspent > 0 then
         local lvNote = t.unspent .. " stat point" .. (t.unspent == 1 and "" or "s") .. " to place."
+        if self.rateNote then lvNote = self.rateNote .. " " .. lvNote end
         t.strikeNote = t.strikeNote and (t.strikeNote .. " " .. lvNote) or lvNote
     end
     self.text = t

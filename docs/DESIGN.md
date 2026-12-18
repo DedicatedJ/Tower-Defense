@@ -803,7 +803,8 @@ shows the boss's Armor and Ward before the fight.
 
 ### Points (the owner's rule, with numbers **(mine)**)
 
-- Each level up gives **5 points**; level 10 has 45. One point is one point of any stat on the sheet.
+- Each level up gives **10 points**; level 10 has 90 (owner, 2026-12-18; was 5). One point is one point of any stat on
+  the sheet.
 - The class sets the level 1 stats and caps any one secondary at 20 points so a build cannot dump everything in
   Crit.
 - The flat 8% health and 6% damage per level goes; points replace it.
@@ -869,7 +870,7 @@ Found while measuring (not changed by this draft):
   extra Bone Walls replace strikes. A Policy or kit issue, not a weight.
 - Battles (tower defense) are not measured here; the boss fight is the yardstick.
 
-### Points per level (draft, 2026-12-18, awaiting the owner's approval)
+### Points per level (approved by the owner and built, 2026-12-18)
 
 The balance bot after the stat weights (2c8caf5): all 12 battlefields and all 3 boss fights won; the champions reach
 level 4 to 6 by their boss and the partner level 2.
@@ -885,7 +886,7 @@ Crit, in turn), 100 seeds, averaged over the 10 default parties. "Partner too" p
 
 For scale: the old flat growth (+8% health, +6% damage a level) gave a level 10 champion +72% health and +54% damage.
 
-- **Proposed (mine): 10 points a level**, 90 at level 10. A level 10 party is then about two thirds stronger than a
+- **Approved: 10 points a level**, 90 at level 10. A level 10 party is then about two thirds stronger than a
   level 1 party, and a level 5 lead about a tenth, so the level 1 boss balance stays meaningful for the first boss.
 - The 20 point cap on each secondary stays.
 - Saves: a champion's unspent points grow with the new rate, and the notice says so (as for the first stats).
@@ -893,8 +894,29 @@ For scale: the old flat growth (+8% health, +6% damage a level) gave a level 10 
 Found:
 
 - As lead, Morgana, Lyra and Rowan gain little from levels (level 10 at 10 a level: +29%, +9%, +8%): Auto puts
-  points in their main stat, which does nothing for them in a boss fight. Auto could favour Haste and Stamina for
-  them **(mine)**; their kit fixes are the other lever.
+  points in their main stat, which does nothing for them in a boss fight. **Approved:** their Auto places Haste and
+  Stamina (Haste to its 20 point cap, the rest in Stamina; data/heroes.lua `auto`).
+- Saves: the champion screen says once that champions now earn 10 points a level and the new points are unspent.
+
+Measured with 10 a level and the new Auto builds (boss power added over level 1, 100 seeds):
+
+| Lead | Level 5, lead only | Level 10, lead only | Level 10, partner too |
+|---|---|---|---|
+| Galahad | +12% | +34% | +88% |
+| Celestia | +7% | +27% | +88% |
+| Seraphiel | +25% | +32% | +89% |
+| Malachi | +20% | +49% | +66% |
+| Morgana | +6% | +12% | +40% |
+| Vesper | +10% | +24% | +49% |
+| Ossian | +8% | +17% | +40% |
+| Zephyr | +14% | +48% | +97% |
+| Lyra | +17% | +27% | +84% |
+| Rowan | +10% | +22% | +76% |
+| Average | +13% | +29% | +72% |
+
+Haste and Stamina helped Lyra (level 10 lead +9% to +27%) and Rowan (+8% to +22%) but not Morgana (+29% with the
+plain build, +12% with Haste and Stamina). Likely the same cause as Ossian's Bone Wall, Haste rounding her
+cooldowns into turns the Policy spends badly **(mine, not checked)**.
 - Bosses are tuned for a level 1 party; at higher rates the later boss maps need their own targets.
 
 ### Questions for the owner

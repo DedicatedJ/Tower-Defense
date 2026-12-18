@@ -45,6 +45,19 @@ return function(T)
     check(near(Stats.effects(malachi, {}).far, 0) and near(Stats.effects(seraphiel, { mastery = 20 }).far, 0),
         "only Ranged Mastery adds damage at range")
 
+    -- Points a level (owner, 2026-12-18) and Auto
+    check(Stats.points(1) == 0 and Stats.points(2) == 10 and Stats.points(10) == 90, "10 points a level, 90 at level 10")
+    for _, id in ipairs({ "morgana", "lyra", "rowan" }) do
+        local sp = Stats.autoSpend(Heroes.get(id), 10)
+        check(sp.haste == 20 and sp.sta == 70 and Stats.total(sp) == 90,
+            id .. ": Auto places Haste to its cap, the rest in Stamina: " .. tostring(sp.haste) .. "/" .. tostring(sp.sta))
+    end
+    local gsp = Stats.autoSpend(galahad, 10)
+    check(Stats.total(gsp) == 90 and (gsp.str or 0) > (gsp.sta or 0) and (gsp.mastery or 0) <= Stats.SECONDARY_CAP,
+        "others keep main, main, Stamina, Mastery, Crit")
+    local g20 = Stats.autoSpend(galahad, 10)
+    check((g20.crit or 0) <= Stats.SECONDARY_CAP and (g20.mastery or 0) <= Stats.SECONDARY_CAP, "Auto keeps under the caps")
+
     -- Boss fight
     local function fight(hero, spent)
         return BossFight.new({ boss = "grimtusk", hero = hero, level = 1, spent = spent,

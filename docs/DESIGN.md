@@ -495,6 +495,40 @@ takes the place of the 14th.
   | Sir Galahad | 20 wins, 10.9 rounds | 20 wins, 7.8 rounds | 20 wins, 11.7 rounds |
   | Lady Celestia | 18 wins, 13.6 rounds | 20 wins, 8.0 rounds | 20 wins, 15.1 rounds |
 
+### Bone Colossus dialog (draft, 2026-12-18, awaiting the owner's approval)
+
+Goes into `data/story.lua` only once approved. Each moment is a short narration line, then one line from the lead,
+written per role like the rest of the champion text (Galahad the tank, Seraphiel damage, Celestia support). Mid-fight
+lines also teach the fight's lesson: kill the adds, Guard the Quake. No em dashes, as everywhere.
+
+| Moment | Narration | Galahad (tank) | Seraphiel (damage) | Celestia (support) |
+|---|---|---|---|---|
+| Fight starts | The Colossus climbs out of the catacombs on a thousand borrowed bones. The bells stop. | Those are Citadel bones. I will give them back to the ground. | Something wears our dead like armor. Strip it. | Each of these was someone's. Forgive us for what we must do. |
+| First Raise Dead | It calls, and the catacombs answer. | More of ours. Put them down quickly. | Clear the risen, then the giant. | Rest. All of you, rest. |
+| First Grave Quake warning | The Colossus lifts both fists. The floor groans. | Brace! Shields up! | It is winding up. Guard! | Hold together. Guard yourselves! |
+| Phase 2 (sheds its plating) | Its bone plating cracks and falls away. It is weaker now, and angrier. | It is open. Press it! | There is the gap. Lances in! | It is breaking. Do not let it break you first. |
+| Phase 3 (reassembles) | The fallen bones crawl back toward it. | It is pulling itself together. Kill the dead first! | It feeds on the risen. Cut them off! | It mends itself with them. Free them first. |
+| Victory | The Colossus comes apart. The bones lie still, and the bells ring once more. | Back to the ground. Rest well. | Fall, and stay fallen. | Sleep now. I will carry your names. |
+| Defeat | The Colossus stands over the broken line. | (none: the Defeat scroll already carries his line) | (none) | (none) |
+
+The partner speaks once, right after the lead at the start:
+
+| Partner | Line |
+|---|---|
+| Galahad | I have the front. Go. |
+| Seraphiel | From above, then. Keep its eyes on you. |
+| Celestia | I will keep you standing. Do not look at their faces. |
+
+How it shows **(mine)**: in the console window's message box, a narration line in plain text and a champion line as
+"Name: line", one beat each (a key or 2.5 seconds moves on), with Skip. Mid-fight lines play once per fight, when the
+moment first happens.
+
+Open questions for the owner:
+
+1. Does the Colossus speak? This draft keeps it silent and lets the narration carry it.
+2. Show the dialog on every attempt, or only the first attempt like the story card (replays and Continue skip it)?
+3. Defeat: narration only, as drafted, or a lead line too?
+
 ### Warlord Grimtusk (Shadow map 3, the Iron Warband)
 
 **Decided (owner, 2026-12-16).**

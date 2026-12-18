@@ -1011,6 +1011,24 @@ Haste and Stamina helped Lyra (level 10 lead +9% to +27%) and Rowan (+8% to +22%
 plain build, +12% with Haste and Stamina). Likely the same cause as Ossian's Bone Wall, Haste rounding her
 cooldowns into turns the Policy spends badly **(mine, not checked)**.
 
+**Checked 2026-12-18 (nothing changed):** Haste and its rounding work as designed; the loss is the test bot's
+choices. Level 1 lead, default partner and tower, 1.5x boss health, 100 seeds, Haste points only:
+
+| Lead | Haste 0 | Haste 5 | Haste 20 | What changes |
+|---|---|---|---|---|
+| Ossian | 72 wins | 56 | 41 | Bone Wall 3 rounds to 2: the bot casts it 4.1 to 5.6 times a fight, Open Graves 1.6 to 0.6 |
+| Morgana | 46 | 47 | 52 | Haste does not hurt her; the guess above was wrong |
+| Malachi | 85 | 80 | 81 | small |
+| Vesper | 65 | 65 | 77 | helps |
+
+- The bot (`tests/boss_policy.lua`) scores Bone Wall's ward as if Ossian took the boss's hit twice; in a party of
+  three he is the target about a third of the time, and most casts land while the boss shrugs off stuns. Scored
+  fairly (ward / living members, the add stun by the adds standing), Haste stops costing Ossian (52 / 52 / 46 wins),
+  but his no-Haste result drops from 72 to 52: the over-scored Bone Wall was helping at 3 rounds.
+- Carrying the rounding remainder from cast to cast (a smoother rule, tried) did not help: Ossian 42 / 45 / 31.
+- Auto builds never put Haste on Ossian, so this only touches a player who picks Haste for him. Changing the bot
+  moves the approved party balance: owner to decide.
+
 Thornveil Hollow (owner asked, 2026-12-18): the drop from 18 to 12 lives was not the points. Foes take a random lane
 offset and the game seeds from the clock, so the bot varied run to run (9 to 15 lives with the same code). The bot
 now seeds each field (BOT_SEED, default 1). Over seeds 1 to 4, lives left with points 18 / 15 / 15 / 15, without

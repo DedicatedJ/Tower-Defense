@@ -115,6 +115,16 @@ Bosses.list = {
         faction = "shadow",
         image = "sprites/bosses/grimtusk.png",
         style = "jrpg",
+        -- Poses (owner, 2026-12-18): with the Shield Wall, then berserk with
+        -- no shield. Cleave shows the Axe Blow pose
+        poses = {
+            { rest = "sprites/bosses/grimtusk/rest.png", warn = "sprites/bosses/grimtusk/warn.png",
+              slam = "sprites/bosses/grimtusk/slam.png", hurt = "sprites/bosses/grimtusk/hurt.png",
+              down = "sprites/bosses/grimtusk/down.png" },
+            { rest = "sprites/bosses/grimtusk/rest2.png", warn = "sprites/bosses/grimtusk/warn2.png",
+              slam = "sprites/bosses/grimtusk/slam2.png", raise = "sprites/bosses/grimtusk/raise2.png",
+              hurt = "sprites/bosses/grimtusk/hurt2.png", down = "sprites/bosses/grimtusk/down.png" },
+        },
         health = 950,
         hitShare = 0.33,
         bigMult = 2,
@@ -146,6 +156,18 @@ Bosses.list = {
         faction = "twilight",
         image = "sprites/bosses/elder_dragon.png",
         style = "jrpg",
+        -- Poses (owner, 2026-12-18): on the ground, airborne, landed and
+        -- enraged. Claw and Tail Sweep show the slam pose; Firestorm its own
+        poses = {
+            { rest = "sprites/bosses/elder_dragon/rest.png", slam = "sprites/bosses/elder_dragon/slam.png",
+              hurt = "sprites/bosses/elder_dragon/hurt.png", down = "sprites/bosses/elder_dragon/down.png" },
+            { rest = "sprites/bosses/elder_dragon/rest2.png", warn = "sprites/bosses/elder_dragon/warn2.png",
+              slam = "sprites/bosses/elder_dragon/slam2.png", big = "sprites/bosses/elder_dragon/big2.png",
+              hurt = "sprites/bosses/elder_dragon/hurt2.png", down = "sprites/bosses/elder_dragon/down.png" },
+            { rest = "sprites/bosses/elder_dragon/rest3.png", slam = "sprites/bosses/elder_dragon/slam3.png",
+              raise = "sprites/bosses/elder_dragon/raise3.png", hurt = "sprites/bosses/elder_dragon/hurt3.png",
+              down = "sprites/bosses/elder_dragon/down.png" },
+        },
         -- Twilight raised through the dragon's numbers (owner, 2026-12-17)
         health = 1225,   -- 1200 before the stat weights (owner, 2026-12-17)
         hitShare = 0.15,

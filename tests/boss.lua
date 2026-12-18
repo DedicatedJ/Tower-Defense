@@ -568,6 +568,52 @@ return function(T)
         local okPose, errPose = pcall(function() fresh:update(0.05); fresh:draw() end)
         check(okPose and fresh.posePrev ~= nil, "the down pose crossfades in and draws: " .. tostring(errPose))
         fresh.fight.boss.hp = hp
+        -- every boss with poses (owner, 2026-12-18): one canvas each, a rest
+        -- and a down pose, and a pose for every move its phases can pick
+        local Bosses = require 'data.bosses'
+        local POSE_OF = { hit = "slam", double = "slam", big = "slam", warn = "warn", raise = "raise" }
+        for _, bd in ipairs(Bosses.list) do
+            if bd.poses then
+                local sz, bad = nil, {}
+                for pi, set in ipairs(bd.poses) do
+                    if not set.rest or not set.down then bad[#bad + 1] = "set " .. pi .. " rest/down" end
+                    for _, path in pairs(set) do
+                        local img = Theme.image(path)
+                        if not img then bad[#bad + 1] = path
+                        else
+                            local wh = img:getWidth() .. "x" .. img:getHeight()
+                            sz = sz or wh
+                            if wh ~= sz then bad[#bad + 1] = path .. " " .. wh end
+                        end
+                    end
+                end
+                for pi, ph in ipairs(bd.phases) do
+                    local set = bd.poses[math.min(pi, #bd.poses)]
+                    for _, id in ipairs(ph.pool) do
+                        local mv = bd.moves[id]
+                        local want = POSE_OF[mv.kind]
+                        if not set[want] then bad[#bad + 1] = "phase " .. pi .. " " .. id .. " needs " .. want end
+                        if mv.kind == "warn" then
+                            local big = bd.moves[mv.big]
+                            if not (set.big or set[POSE_OF[big.kind]]) then bad[#bad + 1] = "phase " .. pi .. " " .. mv.big end
+                        end
+                    end
+                end
+                check(#bad == 0, bd.name .. ": poses on one canvas, one for every move: " .. table.concat(bad, ", "))
+            end
+        end
+        local dragon = BossState.new(nil, { boss = "elder_dragon", hero = "zephyr", level = 1, lives = 15, towers = {},
+            towerPick = 0, faction = "twilight" })
+        dragon:jSkip()
+        dragon.fight.boss.phase = 2
+        dragon:jStartPlayback({ { text = "f", kind = "struck", member = 1, amount = 1, actor = "boss", bossMove = "big" } },
+            { members = { 100, 100 }, boss = dragon.fight.boss.hp, shield = 0 })
+        dragon.posePhase = 2
+        check(dragon:jPoseKey() == "big", "the Elder Dragon's Firestorm has its own pose")
+        dragon:update(0.3)
+        check(dragon.poseCur == Bosses.byId.elder_dragon.poses[2].big, "and the airborne set draws it")
+        local okDr, errDr = pcall(function() dragon:draw() end)
+        check(okDr, "the Elder Dragon draws with its poses: " .. tostring(errDr))
         -- the engine marks the boss's moves and Reassemble
         local f = fresh.fight
         f.boss.force = "raise"

@@ -245,6 +245,8 @@ function BossFightState:jPoseKey()
         end
         if beat.who == "boss" then
             local m = beat.events[1].bossMove
+            -- the big move has its own pose where the boss has one
+            if m == "big" and (self:jPoseSet() or {}).big then return "big" end
             if m == "hit" or m == "double" or m == "big" then return "slam" end
             if m == "warn" then return "warn" end
             if m == "raise" then return "raise" end

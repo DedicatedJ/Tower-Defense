@@ -548,6 +548,27 @@ they draw at one scale (481x600). The plated collapse was not used: the boss fal
 Poses crossfade over 0.15 seconds **(mine)**; with reduced motion they swap at once. The fight engine marks every
 event of the boss's turn with the move's kind (`bossMove`) and Reassemble with `mend`; it changes no numbers.
 
+### Grimtusk and Elder Dragon poses (approved and built, owner, 2026-12-18)
+
+Full option approved (43.13 credits at most): 23 images at 1.25 credits, 28.75 spent, no retry. Each phase's
+first pose came from the boss image; the rest of a later phase from that phase's first pose. One shared canvas per
+boss: Grimtusk 486x600 in `sprites/bosses/grimtusk/`, the Elder Dragon 720x487 in `sprites/bosses/elder_dragon/`.
+
+| Boss | Phase set | Poses |
+|---|---|---|
+| Grimtusk | 1, Shield Wall | rest (shield up), warn (War Cry), slam (Axe Blow, also Cleave), hurt |
+| Grimtusk | 2, Berserk, no shield | rest, warn, slam, raise (Call the Shaman), hurt, down (on his knees) |
+| Elder Dragon | 1, ground | rest, slam (Claw and Tail Sweep), hurt |
+| Elder Dragon | 2, airborne | rest, warn (Draws Breath), slam (diving Claw), big (Firestorm), hurt |
+| Elder Dragon | 3, landed, enraged | rest, slam (Claw), raise (Wisp Swarm), hurt, down (collapsed) |
+
+- A pose set may have `big`, for the big move; without it the big move shows `slam` (the Bone Colossus and Grimtusk).
+- A boss with no pose for a moment shows its phase's rest (no mend pose on Grimtusk or the Dragon).
+- Firestorm's flame ran off the painting's edge; its last 80 px fade out so it does not end in a hard line
+  **(mine)**.
+- A test checks every boss with poses: one canvas, a rest and a down pose in every set, and a pose for every move
+  each phase can pick.
+
 ### Warlord Grimtusk (Shadow map 3, the Iron Warband)
 
 **Decided (owner, 2026-12-16).**

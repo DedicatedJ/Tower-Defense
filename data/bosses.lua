@@ -64,6 +64,23 @@ Bosses.list = {
         faction = "radiant",
         image = "sprites/bosses/bone_colossus.png",
         style = "jrpg",   -- the console RPG layout (owner, 2026-12-17)
+        -- Poses on the JRPG screen (owner, 2026-12-18): one set per phase, a
+        -- later phase uses the last set at or below it. All share one canvas,
+        -- so they draw at one scale. rest: between moves; warn: held until
+        -- the big move lands; slam: hits and the big move; raise; hurt: a
+        -- short flash when struck; mend: Reassemble and the phase 3 entrance;
+        -- down: the fight won
+        poses = {
+            { rest = "sprites/bosses/bone_colossus/idle.png", warn = "sprites/bosses/bone_colossus/warn.png",
+              slam = "sprites/bosses/bone_colossus/slam.png", raise = "sprites/bosses/bone_colossus/raise.png",
+              hurt = "sprites/bosses/bone_colossus/hurt.png", mend = "sprites/bosses/bone_colossus/mend.png",
+              down = "sprites/bosses/bone_colossus/down.png" },
+            -- plating shed: Raise Dead shows the green summoning of the mend pose (mine)
+            { rest = "sprites/bosses/bone_colossus/idle2.png", warn = "sprites/bosses/bone_colossus/warn2.png",
+              slam = "sprites/bosses/bone_colossus/slam2.png", raise = "sprites/bosses/bone_colossus/mend.png",
+              hurt = "sprites/bosses/bone_colossus/hurt2.png", mend = "sprites/bosses/bone_colossus/mend.png",
+              down = "sprites/bosses/bone_colossus/down.png" },
+        },
         -- party balance (2026-12-17): the default party at level 1 with no
         -- points wins in 6 to 8 rounds of an average battle
         health = 1650,

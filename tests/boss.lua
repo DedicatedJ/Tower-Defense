@@ -508,6 +508,77 @@ return function(T)
         local fresh = BossState.new(nil, { boss = "bone_colossus", hero = "seraphiel", level = 1, lives = 15, towers = {},
             towerPick = 0, faction = "radiant" })
         check(not fresh.fight.dialog and not fresh:jPlaying(), "a second attempt has no dialog")
+        -- the poses (owner approved, 2026-12-18): one canvas, the move's pose
+        -- on its beat, the warning held until the Quake, a short hurt flash
+        local def = fresh.fight:bossDef()
+        local size, odd, missing = nil, {}, {}
+        for _, set in ipairs(def.poses or {}) do
+            for _, key in ipairs({ "rest", "warn", "slam", "raise", "hurt", "mend", "down" }) do
+                local img = set[key] and Theme.image(set[key])
+                if not img then missing[#missing + 1] = key
+                else
+                    local wh = img:getWidth() .. "x" .. img:getHeight()
+                    size = size or wh
+                    if wh ~= size then odd[#odd + 1] = set[key] end
+                end
+            end
+        end
+        check(def.poses and #def.poses == 2 and #missing == 0, "both pose sets have every pose: " .. table.concat(missing, ", "))
+        check(#odd == 0, "every pose shares one canvas (" .. tostring(size) .. "): " .. table.concat(odd, ", "))
+        fresh:update(0.2)
+        check(fresh:jPoseKey() == "rest" and fresh.poseCur == def.poses[1].rest, "between rounds it rests in the phase 1 pose")
+        local hp = fresh.fight.boss.hp
+        local function shownAt() return { members = { 100, 100, 100 }, boss = hp, shield = 0 } end
+        fresh:jStartPlayback({
+            { text = "w", kind = "warn", actor = "boss", bossMove = "warn", move = "quake" },
+            { text = "a", kind = "info", actor = 1 },
+            { text = "h", kind = "hurt", target = 0, amount = 5, actor = 2 },
+            { text = "q", kind = "struck", member = 1, amount = 5, actor = "boss", bossMove = "big" },
+            { text = "b", kind = "info", actor = 1 },
+            { text = "r", kind = "raise", count = 2, actor = "boss", bossMove = "raise" },
+            { text = "m", kind = "heal", boss = true, mend = true, amount = 5, actor = "boss", bossMove = "raise" },
+            { text = "p", kind = "phase", phase = 2, actor = 3 },
+        }, shownAt())
+        local seen = {}
+        while fresh:jPlaying() do
+            local k = fresh:jPoseKey()
+            if seen[#seen] ~= k then seen[#seen + 1] = k end
+            fresh:update(0.05)
+        end
+        local want = "warn hurt warn slam rest raise mend rest"
+        check(table.concat(seen, " ") == want, "poses follow the beats: " .. table.concat(seen, " "))
+        fresh:update(0.05)
+        check(fresh.posePhase == fresh.fight.boss.phase, "the frame after playback the pose follows the fight's phase")
+        fresh.posePhase = 2
+        fresh.beats = { { who = 3, events = { { kind = "info" } } } }
+        check(fresh:jPoseSet() == def.poses[2], "phase 2 and later use the plating-shed set")
+        fresh.beats = { { who = 3, events = { { kind = "phase", phase = 3 } } } }
+        check(fresh:jPoseKey() == "mend", "the phase 3 entrance shows the mend pose")
+        fresh.beats = nil
+        fresh.fight.boss.telegraph = "quake"
+        check(fresh:jPoseKey() == "warn", "a warned Quake holds the warning pose at the menu")
+        fresh.fight.boss.telegraph = nil
+        fresh.fight.boss.hp = 0
+        check(fresh:jPoseKey() == "down", "a fallen boss shows the down pose")
+        local okPose, errPose = pcall(function() fresh:update(0.05); fresh:draw() end)
+        check(okPose and fresh.posePrev ~= nil, "the down pose crossfades in and draws: " .. tostring(errPose))
+        fresh.fight.boss.hp = hp
+        -- the engine marks the boss's moves and Reassemble
+        local f = fresh.fight
+        f.boss.force = "raise"
+        local evs = f:act({ { kind = "guard" }, { kind = "guard" }, { kind = "guard" } })
+        local raiseMarked = false
+        for _, e in ipairs(evs) do if e.kind == "raise" and e.bossMove == "raise" then raiseMarked = true end end
+        check(raiseMarked, "Raise Dead events carry the move")
+        f.boss.phase, f.boss.hp = 3, math.floor(f.boss.maxHp * 0.2)
+        f.boss.force = "slam"
+        evs = f:act({ { kind = "guard" }, { kind = "guard" }, { kind = "guard" } })
+        local mended, slamMarked = false, false
+        for _, e in ipairs(evs) do
+            if e.mend and e.kind == "heal" then mended = true end
+            if e.kind == "struck" and e.actor == "boss" and e.bossMove == "hit" then slamMarked = true end
+        end
+        check(mended and slamMarked, "phase 3: the slam carries its move and Reassemble is marked")
         local font = Theme.font("body", 18)
         local long = {}
         for moment, set in pairs(lines) do

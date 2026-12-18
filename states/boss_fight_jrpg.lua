@@ -26,6 +26,8 @@ local FEET = { { 930, 262 }, { 1030, 342 }, { 1130, 422 } } -- party slots: feet
 local FIG_H = 150                                          -- a figure's height on screen
 local BEAT = 0.62                                          -- seconds a beat lasts
 local SAY = 2.5                                            -- seconds a dialog line stays (owner, 2026-12-18)
+local POSE_FADE = 0.15                                     -- seconds a pose crossfades (mine)
+local POSE_HURT = 0.3                                      -- seconds the hurt pose flashes (owner, 2026-12-18)
 
 BossFightState.JRPG = { HELP = HELP, FOES = FOES, CMDS = CMDS, STATUS = STATUS }
 
@@ -105,8 +107,9 @@ function BossFightState:jStartPlayback(events, before)
     local playing = self:jPlaying()
     for _, e in ipairs(events) do
         local who = e.actor or "field"
-        if not cur or cur.who ~= who then
-            cur = { who = who, events = {} }
+        -- Reassemble plays as a beat of its own, for its pose
+        if not cur or cur.who ~= who or e.mend or cur.mend then
+            cur = { who = who, events = {}, mend = e.mend }
             beats[#beats + 1] = cur
         end
         cur.events[#cur.events + 1] = e
@@ -137,11 +140,15 @@ function BossFightState:jBeginBeat()
             end
             if e.thralls then shown.thralls = e.thralls end
         end
+        if e.kind == "hurt" and (e.target or 0) == 0 then self.poseFlash = POSE_HURT end
+        if e.kind == "phase" and e.phase then self.posePhase = e.phase end
+        if e.bossMove == "warn" then self.poseHold = true elseif e.bossMove == "big" then self.poseHold = nil end
     end
     self.beatT = 0
 end
 
 function BossFightState:jUpdate(dt)
+    self:jPoseUpdate(dt)
     if not self.beats or #self.beats == 0 then return end
     self.beatT = self.beatT + dt
     local len = isSay(self.beats[1]) and SAY or (Theme.reduceMotion() and BEAT * 0.6 or BEAT)
@@ -213,11 +220,68 @@ function BossFightState:jAddRect(i)
 end
 
 ------------------------------------------------------------------------
+-- Boss poses (owner, 2026-12-18): a boss with poses in data/bosses.lua
+-- shows the one that fits the beat, crossfading between them
+
+-- The pose set for the phase shown: the last set at or below it
+function BossFightState:jPoseSet()
+    local poses = self.fight:bossDef().poses
+    if not poses then return nil end
+    local phase = self:jPlaying() and self.posePhase or self.fight.boss.phase
+    return poses[math.min(phase or 1, #poses)]
+end
+
+-- The pose's key: down, the boss's move on its beat, mend, hurt, then the
+-- warning held until the big move lands, else rest
+function BossFightState:jPoseKey()
+    local b = self.fight.boss
+    local hp = self.shown and self.shown.boss or b.hp
+    if hp <= 0 then return "down" end
+    local beat = self:jPlaying() and self.beats[1]
+    if beat and not isSay(beat) then
+        if beat.mend then return "mend" end
+        for _, e in ipairs(beat.events) do
+            if e.kind == "phase" and e.phase == 3 then return "mend" end
+        end
+        if beat.who == "boss" then
+            local m = beat.events[1].bossMove
+            if m == "hit" or m == "double" or m == "big" then return "slam" end
+            if m == "warn" then return "warn" end
+            if m == "raise" then return "raise" end
+        end
+    end
+    if (self.poseFlash or 0) > 0 then return "hurt" end
+    local hold
+    if self:jPlaying() then hold = self.poseHold else hold = b.telegraph ~= nil end
+    return hold and "warn" or "rest"
+end
+
+function BossFightState:jPoseUpdate(dt)
+    if not self.fight:bossDef().poses then return end
+    if not self:jPlaying() then
+        self.posePhase, self.poseHold = self.fight.boss.phase, self.fight.boss.telegraph ~= nil or nil
+    end
+    self.poseFlash = math.max(0, (self.poseFlash or 0) - dt)
+    local set = self:jPoseSet()
+    local path = set[self:jPoseKey()] or set.rest
+    if path ~= self.poseCur then
+        self.posePrev, self.poseCur, self.poseFade = self.poseCur, path, 0
+    end
+    self.poseFade = Theme.reduceMotion() and 1 or math.min(1, (self.poseFade or 1) + dt / POSE_FADE)
+    if self.poseFade >= 1 then self.posePrev = nil end
+end
+
+------------------------------------------------------------------------
 -- Drawing
 
 function BossFightState:jDrawBoss()
     local img = self.bossImg
     local bs = self.fight.boss
+    local posed = self.fight:bossDef().poses ~= nil
+    if posed then
+        if not self.poseCur then self:jPoseUpdate(0) end
+        img = Theme.image(self.poseCur) or img
+    end
     if img then
         local s = math.min(BOSS.w / img:getWidth(), BOSS.h / img:getHeight())
         local w, h = img:getWidth() * s, img:getHeight() * s
@@ -231,10 +295,18 @@ function BossFightState:jDrawBoss()
         love.graphics.setColor(0, 0, 0, 0.35)
         love.graphics.ellipse("fill", BOSS.x + BOSS.w / 2 + lunge, BOSS.y + BOSS.h - 4, w * 0.42, 16)
         local hp = self.shown and self.shown.boss or bs.hp
-        if hp <= 0 then love.graphics.setColor(1, 1, 1, 0.35)
-        elseif self.flash.boss > 0 then love.graphics.setColor(1, 0.55, 0.5, 1)
-        else love.graphics.setColor(1, 1, 1, 1) end
+        -- a posed boss shows its fall as the down pose, at full strength
+        local r, g, bl, alpha = 1, 1, 1, 1
+        if hp <= 0 and not posed then alpha = 0.35
+        elseif hp > 0 and self.flash.boss > 0 then r, g, bl = 1, 0.55, 0.5 end
         -- mirrored: the boss faces the party on the right
+        local prev = posed and self.posePrev and Theme.image(self.posePrev)
+        local f = posed and (self.poseFade or 1) or 1
+        if prev then
+            love.graphics.setColor(r, g, bl, alpha * (1 - f))
+            love.graphics.draw(prev, x + w, y, 0, -s, s)
+        end
+        love.graphics.setColor(r, g, bl, alpha * (prev and f or 1))
         love.graphics.draw(img, x + w, y, 0, -s, s)
     end
     for i, a in ipairs(self.fight.adds) do

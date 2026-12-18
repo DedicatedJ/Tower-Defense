@@ -1111,9 +1111,15 @@ function BossFight:bossTurn(ev, id)
             event(ev, def.name .. " raises the Shield Wall again", "phase", { wall = true })
         end
     end
+    local moveKind
     local function done()
         for _, m in ipairs(self.party) do m.guard = false end
-        for k = e0, #ev do ev[k].actor = ev[k].actor or "boss" end
+        -- bossMove: the move's kind on every event of the turn, for the
+        -- screen's boss poses
+        for k = e0, #ev do
+            ev[k].actor = ev[k].actor or "boss"
+            ev[k].bossMove = ev[k].bossMove or moveKind
+        end
     end
     if b.skip then
         b.skip = false
@@ -1134,6 +1140,7 @@ function BossFight:bossTurn(ev, id)
     -- the move picked at the round's start (a phase change since keeps it)
     if not def.moves[id or ""] then id = self:chooseMove() end
     local move = def.moves[id]
+    moveKind = move.kind
     local kind = move.dmg or "physical"
     if move.kind == "hit" then
         strike(self, ev, hit * (move.mult or 1), move.name, kind, move.target)
@@ -1198,7 +1205,8 @@ function BossFight:bossTurn(ev, id)
     if p.reassemble and self:aliveAdds() > 0 and b.hp > 0 then
         local before = b.hp
         b.hp = math.min(b.maxHp, b.hp + math.floor(p.reassemble * b.maxHp + 0.5))
-        event(ev, def.name .. " reassembles: +" .. (b.hp - before), "heal", { amount = b.hp - before, boss = true })
+        event(ev, def.name .. " reassembles: +" .. (b.hp - before), "heal",
+            { amount = b.hp - before, boss = true, mend = true })
     end
     done()
 end

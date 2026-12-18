@@ -327,7 +327,8 @@ Heroes.list = {
         },
     },
     {
-        -- approved by the owner, 2026-12-17, strike 20 every 0.6 s
+        -- approved by the owner, 2026-12-17, strike 20 every 0.6 s; Snare 60
+        -- and Hunter's Mark 15 s (owner, 2026-12-18, draft A)
         -- (docs/DESIGN.md section 2). No art yet: his token in battle.
         id = "rowan",
         class = "ranged", main = "agi", auto = { "haste", "sta" },
@@ -341,14 +342,14 @@ Heroes.list = {
         abilities = {
             {
                 id = "snare", name = "Snare", cooldown = 16,
-                description = "Sets a snare on the road: the first 3 foes to cross it are bound 2 seconds and take 30.",
+                description = "Sets a snare on the road: the first 3 foes to cross it are bound 2 seconds and take 60.",
                 -- Tracker: stealthed foes caught stay revealed for 4 s
-                effects = { { kind = "snare", count = 3, bind = 2, damage = 30, track = 4, time = 20, radius = 24 } },
+                effects = { { kind = "snare", count = 3, bind = 2, damage = 60, track = 4, time = 20, radius = 24 } },
             },
             {
                 id = "hunters_mark", name = "Hunter's Mark", cooldown = 22,
-                description = "The toughest foe in reach takes 40% more damage for 8 seconds.",
-                effects = { { kind = "mark", mult = 1.4, time = 8, range = 260 } },
+                description = "The toughest foe in reach takes 40% more damage for 15 seconds.",
+                effects = { { kind = "mark", mult = 1.4, time = 15, range = 260 } },
             },
             {
                 id = "wild_hunt", name = "Wild Hunt", cooldown = 45,

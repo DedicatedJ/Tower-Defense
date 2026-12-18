@@ -234,8 +234,8 @@ return function(T)
         h.x, h.y = c.x + 100, c.y
         h.cooldowns = { 0, 0, 0 }
         local ok2 = h:cast(2)
-        check(ok2 and c.hexUntil and c.hexUntil > h.time and math.abs(c.hexMult - 1.4) < 1e-6,
-            "Hunter's Mark: the toughest foe takes 40% more for 8 seconds")
+        check(ok2 and c.hexUntil and c.hexUntil > h.time + 14 and math.abs(c.hexMult - 1.4) < 1e-6,
+            "Hunter's Mark: the toughest foe takes 40% more for 15 seconds")
         local hexed = 0
         for _, o in ipairs(g.enemies) do if o ~= c and o.hexUntil and o.hexUntil > h.time then hexed = hexed + 1 end end
         check(hexed == 0, "and only that foe")
@@ -247,6 +247,8 @@ return function(T)
     f5.boss.force = "raise"
     f5:act({ [1] = { kind = "guard" }, [2] = { kind = "guard" } })
     local nAdds = f5:aliveAdds()
+    -- sturdier adds: the 60 of a Snare fells a 50-health zombie outright
+    for _, a in ipairs(f5.adds) do a.hp, a.maxHp = 500, 500 end
     local bossHp = f5.boss.hp
     local sp0 = f5:bossSpeed()
     local ev5 = f5:act({ [1] = { kind = "ability", slot = 1 }, [2] = { kind = "guard" } })
@@ -263,4 +265,10 @@ return function(T)
     local marked
     for _, x in ipairs(ev6) do if x.text and x.text:find("Hunter's Mark: Bone Colossus takes 40% more", 1, true) then marked = true end end
     check(marked, "Hunter's Mark: the boss takes 40% more")
+    -- 15 s is 2 rounds: still on the boss after the round it was cast in
+    -- (an 8 s mark, 1 round, is gone by then)
+    check(f6.boss.hex and f6.boss.hex.turns == 1, "Hunter's Mark lasts into the next round (15 s, 2 rounds): "
+        .. tostring(f6.boss.hex and f6.boss.hex.turns))
+    -- Snare: 60 to the boss (owner, 2026-12-18), before its resistances
+    check(require('data.heroes').get("rowan").abilities[1].effects[1].damage == 60, "Snare deals 60")
 end

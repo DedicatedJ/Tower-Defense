@@ -311,17 +311,20 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
     15 every 0.5 s (30 a second, level with Galahad). Tanks sit at 30, damage champions at 33, Bards and Healers 12
     to 20.
   - Passive **Tracker** *new*: stealthed foes that cross one of his snares stay revealed for 4 s.
-  - Q **Snare** (16 s) *new*: sets a snare on the road; the first 3 foes to cross it are bound 2 s and take 30.
-  - W **Hunter's Mark** (22 s): the toughest foe in reach takes 40% more damage for 8 s (hex on one foe; *new*:
+  - Q **Snare** (16 s) *new*: sets a snare on the road; the first 3 foes to cross it are bound 2 s and take 60 (was 30; owner, 2026-12-18).
+  - W **Hunter's Mark** (22 s): the toughest foe in reach takes 40% more damage for 15 s (was 8 s; owner, 2026-12-18) (hex on one foe; *new*:
     single target).
   - E **Wild Hunt** (45 s): his strikes hit 50% harder and twice as fast for 8 s (empower). Twilight's way to see
     stealth is the snare.
-  - Boss fight (**approved by the owner 2026-12-17**): **Snare**: 30 to the boss and to up to 2 adds; those adds lose
+  - Boss fight (**approved by the owner 2026-12-17**): **Snare**: 60 to the boss and to up to 2 adds; those adds lose
     their next turn; the boss is too big to bind and is 30% slower for 1 round instead.
   - **Built 2026-12-17.** Choices that are mine: the snare lies at his feet, catches ground foes within 24 of it
     (flyers pass over), lasts 20 s, and deals magic damage (the default for abilities); Hunter's Mark reaches 260 (as
     Judgment and Sunfall). Boss fight: the boss's 30% slow covers the next round (a slow that ends with this round
-    would never change the order); Hunter's Mark is a hex on the boss, one round like the other hexes.
+    would never change the order); Hunter's Mark is a hex on the boss, 2 rounds since its 15 s (other hexes 1 round).
+  - **Buff, draft A (owner, 2026-12-18):** at the arrival levels (lead L6, partner L2, specials on) Rowan trailed
+    Twilight: max 180% of the Elder Dragon's health against 234 to 235%. With Snare 60 and Mark 15 s: 195%, 6.3
+    rounds (20 seeds). Wild Hunt 15 s overshot (220%) and is not taken.
   - Lines: question "Who keeps the wild when the wardens are gone?"; battle "Quiet now. Let them come."; victory
     "Tracks end here."; defeat "Back to the trees. We go again." Rowan's story is still open (section 9).
 - **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four

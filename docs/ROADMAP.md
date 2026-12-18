@@ -83,3 +83,9 @@ Measured battle lengths (balance bot run of 2026-12-17, normal speed, with the 1
 Celestial Citadel is the outlier: its necromancers raise 168 skeletons in the bot's run (13 waves, 2026-12-17), which stretches the late waves. Its boss fight then took the bot 10 rounds.
 
 Open items from the owner: credit names; the questions for step 5 when it starts.
+
+## 5. Campaign items logged, not scheduled
+
+| Item | Logged | Note |
+|---|---|---|
+| Ethereal Ruins XP gap | Owner, 2026-12-18 | Ethereal Ruins pays the lead 464 XP in the balance bot's run (128 kills, mostly wisps) against 225 for Crystal Spires and 189 for Obsidian Caves, so Twilight reaches the Elder Dragon at level 6 while the other factions reach their bosses at level 4 (arrival XP: Radiant 566, Shadow 516, Twilight 988). The boss fights are tuned for the levels each faction really arrives at (L4/L2, L4/L2, L6/L2); the gap itself is not fixed yet |

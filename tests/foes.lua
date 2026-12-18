@@ -438,6 +438,13 @@ return function(T)
         for _, lv in ipairs(Levels.list(fac)) do
          -- BOT_LEVEL=<id> plays that one field only (tools/test.sh balance)
          if not os.getenv("BOT_LEVEL") or os.getenv("BOT_LEVEL") == lv.id then
+          -- The lead places its points before each field as Auto would
+          -- (a player who spends them; partners already fight on Auto)
+          do
+            local Stats, HL = require 'systems.stats', require 'systems.hero_level'
+            local hid = heroes[fac]
+            Stats.save(hid, Stats.autoSpend(require('data.heroes').get(hid), HL.level(hid)))
+          end
           local game = Game.new()
           game:setup(Selection.resolveFaction(fac), heroes[fac], lv.id)
           Gamestate.switch(game)

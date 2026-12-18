@@ -869,6 +869,34 @@ Found while measuring (not changed by this draft):
   extra Bone Walls replace strikes. A Policy or kit issue, not a weight.
 - Battles (tower defense) are not measured here; the boss fight is the yardstick.
 
+### Points per level (draft, 2026-12-18, awaiting the owner's approval)
+
+The balance bot after the stat weights (2c8caf5): all 12 battlefields and all 3 boss fights won; the champions reach
+level 4 to 6 by their boss and the partner level 2.
+
+Measured: boss power added over level 1, the lead's points placed by Auto (main stat, main stat, Stamina, Mastery,
+Crit, in turn), 100 seeds, averaged over the 10 default parties. "Partner too" puts the partner at the same level.
+
+| Points a level | Level 10 total | Level 5, lead only | Level 10, lead only | Level 10, partner too |
+|---|---|---|---|---|
+| 5 (today) | 45 | +4% | +11% | +27% |
+| 10 | 90 | +11% | +28% | +65% |
+| 15 | 135 | +16% | +43% | +109% |
+
+For scale: the old flat growth (+8% health, +6% damage a level) gave a level 10 champion +72% health and +54% damage.
+
+- **Proposed (mine): 10 points a level**, 90 at level 10. A level 10 party is then about two thirds stronger than a
+  level 1 party, and a level 5 lead about a tenth, so the level 1 boss balance stays meaningful for the first boss.
+- The 20 point cap on each secondary stays.
+- Saves: a champion's unspent points grow with the new rate, and the notice says so (as for the first stats).
+
+Found:
+
+- As lead, Morgana, Lyra and Rowan gain little from levels (level 10 at 10 a level: +29%, +9%, +8%): Auto puts
+  points in their main stat, which does nothing for them in a boss fight. Auto could favour Haste and Stamina for
+  them **(mine)**; their kit fixes are the other lever.
+- Bosses are tuned for a level 1 party; at higher rates the later boss maps need their own targets.
+
 ### Questions for the owner
 
 1. Answered 2026-12-17: tank, healer and DPS per faction; Healer and Bard; Melee or Ranged DPS by lore, casters

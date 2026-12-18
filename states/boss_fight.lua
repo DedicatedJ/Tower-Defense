@@ -273,7 +273,8 @@ function BossFightState:layout()
                     label = (t.name or "Tower") .. (g.count > 1 and (" x" .. g.count) or ""),
                     sub = "Rank " .. (t.rank or 1) .. " · " .. math.floor((t.dps or 0) + 0.5) .. " a second",
                     text = (t.name or "Tower") .. ", rank " .. (t.rank or 1) .. ": " .. math.floor((t.dps or 0) + 0.5)
-                        .. " " .. (t.kind or "magic") .. " damage a second, " .. hp .. " health in the fight",
+                        .. " " .. (t.kind or "magic") .. " damage a second, " .. hp .. " health in the fight"
+                        .. (BossFight.SPECIALS[t.type or ""] and ("; special: " .. BossFight.SPECIALS[t.type].name) or ""),
                     activate = function() self:pickTower(g.index) end }
             end
             local x, y, CELL_W, CELL_H = cell(#items + 1)
@@ -1046,7 +1047,7 @@ end
 
 local function optionSub(o)
     if not o.ok then return o.reason or "" end
-    if o.kind == "ability" then
+    if o.kind == "ability" or o.kind == "special" then
         return "cooldown " .. o.cooldown .. (o.cooldown == 1 and " turn" or " turns")
     end
     return o.text or ""
@@ -1235,6 +1236,8 @@ end
 -- Input
 
 local SHORTCUT = { a = "attack", q = "ability1", w = "ability2", e = "ability3", i = "item", g = "guard", v = "limit" }
+-- a tower's special sits on Q too
+local SHORTCUT_ALT = { q = "special" }
 
 -- Command member i again (it was on Auto)
 function BossFightState:takeCommand(i)
@@ -1284,7 +1287,7 @@ function BossFightState:keypressed(key)
     end
     if self.mode == "menu" and SHORTCUT[key] then
         for _, it in ipairs(self.items) do
-            if it.id == SHORTCUT[key] then
+            if it.id == SHORTCUT[key] or it.id == SHORTCUT_ALT[key] then
                 self.focus:setById(it.id)
                 self:choose(it.opt)
                 return

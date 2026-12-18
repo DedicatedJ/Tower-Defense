@@ -3801,7 +3801,7 @@ function GameState:bossCarry(boss)
     for _, t in ipairs(self.towers or {}) do
         towers[#towers + 1] = { dps = BossFight.towerDps(t), rank = t.level or 1,
             kind = require('systems.enemy').damageKind(t.projectileType) or "magic",
-            name = t.name, rate = BossFight.towerRate(t), sprite = t.sprite }
+            name = t.name, rate = BossFight.towerRate(t), sprite = t.sprite, type = t.id }
     end
     local faction = self.selectedFaction
     local lead = self.heroData and self.heroData.id

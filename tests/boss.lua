@@ -347,12 +347,227 @@ return function(T)
         check(o.round == 5, "and plays on")
     end
 
+    -- 1c. Tower specials (owner, 2026-12-17): a third command from the
+    -- tower's battle special, in DESIGN's table
+    local function specials()
+        local Tower = require 'systems.tower'
+        if not Tower.initialized then Tower.init() end
+        local want = {
+            archer_tower = "Arrow Storm", cannon_tower = "Breaching Shot", holy_guardian = "Sanctuary",
+            light_bringer = "Smite", magic_tower = "Arcane Lance", frost_tower = "Brittle Frost",
+            soul_harvester = "Soul Siphon", void_walker = "Void Rot", crossbow_tower = "Rapid Bolts",
+            bombard_tower = "Heavy Shell", balance_keeper = "Even the Scales", harmony_weaver = "Resonance",
+        }
+        local turns = { holy_guardian = 4, frost_tower = 4, void_walker = 4, harmony_weaver = 4 }
+        local n = 0
+        for _, fac in ipairs({ Tower.HUMAN, Tower.ELF, Tower.DWARF }) do
+            for id in pairs(fac) do
+                n = n + 1
+                local sp = BossFight.SPECIALS[id]
+                check(sp and sp.name == want[id] and sp.turns == (turns[id] or 3),
+                    id .. ": special " .. tostring(sp and sp.name) .. ", cooldown " .. tostring(sp and sp.turns))
+            end
+        end
+        check(n == 12, "every one of the 12 towers has a special: " .. n)
+
+        -- Galahad and one tower (slot 2); 2 Zombies stand unless told not to
+        local function sf(ttype, o)
+            o = o or {}
+            local f = BossFight.new({ boss = o.boss or "bone_colossus", hero = "galahad", level = 1, spent = {},
+                towers = { { dps = 20, rank = 1, kind = o.kind or "physical", name = "T", type = ttype } },
+                towerPick = 1, lives = 0, faction = "radiant", seed = o.seed or 1 })
+            if not o.noAdds then
+                for _ = 1, 2 do
+                    f.adds[#f.adds + 1] = { id = "zombie", name = "Zombie", hp = 500, maxHp = 500 }
+                end
+            end
+            return f
+        end
+        -- the boss does nothing this round: a raise with no room still
+        -- strikes, so the boss loses its turn instead
+        local function quiet(f) f.boss.skip = true end
+        local function hits(ev, i)
+            local out = { boss = 0, adds = {} }
+            for _, e in ipairs(ev) do
+                if e.kind == "hurt" and e.actor == i then
+                    if (e.target or 0) == 0 then out.boss = out.boss + e.amount
+                    else out.adds[e.target] = (out.adds[e.target] or 0) + e.amount end
+                end
+            end
+            return out
+        end
+        local function near(v, want, why)
+            check(v >= math.floor(want * 0.9) - 1 and v <= math.ceil(want * 1.1) + 1,
+                why .. ": " .. v .. " (about " .. math.floor(want + 0.5) .. ")")
+        end
+
+        -- the menu: Fire, the special, Shield; cooldown in rounds
+        local f = sf("archer_tower")
+        local opts = f:options(2)
+        check(opts[1].label == "Fire" and opts[2].kind == "special" and opts[2].label == "Arrow Storm"
+            and opts[2].key == "Q" and opts[2].ok and opts[3].label == "Shield",
+            "a tower's menu: Fire, Arrow Storm, Shield")
+        check(#f:options(1) > 0 and (function() for _, o in ipairs(f:options(1)) do if o.kind == "special" then return false end end return true end)(),
+            "a champion has no special")
+        local fire = f:attackDamage(2)
+        check(fire == 60, "Fire is 3x the tower's damage a second: " .. fire)
+        quiet(f)
+        local h = hits(f:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } }), 2)
+        near(h.boss, fire * f:resist("physical"), "Arrow Storm on the boss, after Armor")
+        near(h.adds[1] or 0, fire, "Arrow Storm on the first add")
+        near(h.adds[2] or 0, fire, "and on the second")
+        local o2 = f:options(2)[2]
+        check(not o2.ok and o2.turns == 2, "after a round it is ready in 2 turns: " .. tostring(o2.turns))
+        check(not f:allowed({ kind = "special" }, 2), "and cannot be used")
+        quiet(f); f:act({ [1] = { kind = "guard" }, [2] = { kind = "attack", target = 0 } })
+        quiet(f); f:act({ [1] = { kind = "guard" }, [2] = { kind = "attack", target = 0 } })
+        check(f:allowed({ kind = "special" }, 2), "ready again on the fourth round (3 rounds, as abilities count)")
+
+        -- Breaching Shot: 2x Fire, breaks Grimtusk's Shield Wall however small
+        local g = sf("cannon_tower", { boss = "grimtusk", noAdds = true })
+        check(g:wallUp(), "Grimtusk starts behind the Shield Wall")
+        quiet(g)
+        local ev = g:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } })
+        local broke = false
+        for _, e in ipairs(ev) do if e.wall == false then broke = true end end
+        check(broke and not g:wallUp(), "Breaching Shot breaks the Shield Wall")
+        near(hits(ev, 2).boss, 2 * fire * g:resist("physical"), "Breaching Shot: 2x Fire, not halved")
+        local g2 = sf("archer_tower", { boss = "grimtusk", noAdds = true })
+        quiet(g2)
+        g2:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } })
+        check(g2:wallUp(), "a smaller hit leaves the wall up")
+
+        -- Sanctuary: the party takes 20% less this round and the next
+        local function slamOn(ttype, special)
+            local x = sf(ttype, { noAdds = true, seed = 7 })
+            x.boss.force = "slam"
+            local total = 0
+            for _, e in ipairs(x:act({ [1] = { kind = "attack", target = 0 }, [2] = special and { kind = "special" } or { kind = "guard" } })) do
+                if e.kind == "struck" and e.actor == "boss" then total = total + e.amount end
+            end
+            return total, x
+        end
+        local plain = slamOn("holy_guardian", false)
+        local cut, sx = slamOn("holy_guardian", true)
+        check(sx.buffs.sanctuary and sx.buffs.sanctuary.cut == 0.2, "Sanctuary is up")
+        check(cut < plain, "Sanctuary: the slam lands softer: " .. cut .. " vs " .. plain)
+        check(sx.buffs.sanctuary and sx.buffs.sanctuary.turns == 1, "and lasts into the next round")
+        quiet(sx); sx:act({ [1] = { kind = "guard" }, [2] = { kind = "attack", target = 0 } })
+        check(not sx.buffs.sanctuary, "then ends")
+
+        -- Smite: 2.5x Fire on the boss
+        local s = sf("light_bringer", { noAdds = true })
+        quiet(s)
+        near(hits(s:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } }), 2).boss,
+            2.5 * fire * s:resist("physical"), "Smite: 2.5x Fire")
+
+        -- Arcane Lance: 2x Fire that ignores half the Ward
+        local a = sf("magic_tower", { noAdds = true, kind = "magic", boss = "elder_dragon" })
+        quiet(a)
+        local ward = Bosses.byId.elder_dragon.ward
+        near(hits(a:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } }), 2).boss,
+            2 * fire * (1 - ward * 0.5), "Arcane Lance: 2x Fire through half the Ward")
+
+        -- Brittle Frost: Fire, then 15% more for 2 rounds
+        local b = sf("frost_tower", { noAdds = true, kind = "magic" })
+        quiet(b)
+        b:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } })
+        check(b.boss.brittle and b.boss.brittle.mult == 1.15 and b.boss.brittle.turns == 1, "Brittle Frost: the boss is brittle into the next round")
+        quiet(b)
+        near(hits(b:act({ [1] = { kind = "guard" }, [2] = { kind = "attack", target = 0 } }), 2).boss,
+            fire * b:resist("magic") * 1.15, "a hit on a brittle boss deals 15% more")
+        check(not b.boss.brittle, "brittle ends after 2 rounds")
+
+        -- Soul Siphon: the most hurt member heals half of what lands
+        local so = sf("soul_harvester", { noAdds = true, kind = "magic" })
+        so.party[1].hp = 100
+        quiet(so)
+        local sev = so:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } })
+        local landed, healed = hits(sev, 2).boss, 0
+        for _, e in ipairs(sev) do if e.kind == "heal" and e.member == 1 then healed = e.amount end end
+        check(healed == math.floor(landed * 0.5 + 0.5), "Soul Siphon heals Galahad half of " .. landed .. ": " .. healed)
+
+        -- Void Rot: half a Fire a round for 3 rounds
+        local v = sf("void_walker", { noAdds = true, kind = "magic" })
+        local rot = 0
+        for r = 1, 4 do
+            quiet(v)
+            for _, e in ipairs(v:act({ [1] = { kind = "guard" }, [2] = r == 1 and { kind = "special" } or { kind = "guard" } })) do
+                if e.kind == "hurt" and e.text:find("^Void Rot:") then rot = rot + 1 end
+            end
+        end
+        check(rot == 3 and not v.boss.rot, "Void Rot burns 3 rounds: " .. rot)
+
+        -- Rapid Bolts: 3 hits of 0.8x Fire, adds first
+        local c = sf("crossbow_tower")
+        c.adds[1].hp = 30
+        quiet(c)
+        local bolts = {}
+        for _, e in ipairs(c:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } })) do
+            if e.kind == "hurt" and e.actor == 2 then bolts[e.target or 0] = (bolts[e.target or 0] or 0) + 1 end
+        end
+        check(bolts[1] == 1 and bolts[2] == 2 and not bolts[0] and #c.adds == 1,
+            "Rapid Bolts: one fells the first add, two hit the second: " .. tostring(bolts[1]) .. ", " .. tostring(bolts[2]))
+        local c2 = sf("crossbow_tower", { noAdds = true })
+        quiet(c2)
+        near(hits(c2:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } }), 2).boss,
+            3 * 0.8 * fire * c2:resist("physical"), "with no adds, all 3 at the boss")
+
+        -- Heavy Shell: 1.5x on the boss, half a Fire on every add
+        local hs = sf("bombard_tower")
+        quiet(hs)
+        local hh = hits(hs:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } }), 2)
+        near(hh.boss, 1.5 * fire * hs:resist("physical"), "Heavy Shell on the boss")
+        near(hh.adds[1] or 0, 0.5 * fire, "Heavy Shell splash on an add")
+
+        -- Even the Scales: 3x above 70% health, else 1.5x
+        local es = sf("balance_keeper", { noAdds = true, kind = "magic" })
+        quiet(es)
+        near(hits(es:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } }), 2).boss,
+            3 * fire * es:resist("magic"), "Even the Scales on a healthy boss: 3x")
+        local el = sf("balance_keeper", { noAdds = true, kind = "magic" })
+        el.boss.hp = math.floor(el.boss.maxHp * 0.65)
+        el.boss.phase = 2
+        quiet(el)
+        near(hits(el:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } }), 2).boss,
+            1.5 * fire * el:resist("magic") * (Bosses.byId.bone_colossus.phases[2].takenMult or 1),
+            "below 70%: 1.5x")
+
+        -- Resonance: the party's hits deal 15% more this round and the next
+        local rs = sf("harmony_weaver", { noAdds = true, kind = "magic" })
+        local before = rs:attackDamage(1)
+        quiet(rs)
+        rs:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } })
+        check(math.abs(rs:attackDamage(1) - before * 1.15) < 1e-6, "Resonance: Galahad hits 15% harder next round")
+
+        -- Auto: the special when ready; Sanctuary waits for a warned big move
+        local au = sf("archer_tower")
+        check(au:autoAction(2).kind == "special", "a tower on Auto uses its special when ready")
+        local ag = sf("holy_guardian")
+        check(ag:autoAction(2).kind == "attack", "Sanctuary on Auto waits")
+        ag.boss.telegraph = "quake"
+        check(ag:autoAction(2).kind == "special", "and comes up for a warned big move")
+
+        -- a tower from an old save (no type) has no special; a save keeps it
+        local old = sf(nil)
+        check(old:special(2) == nil and #old:options(2) == 2, "a tower with no type: Fire and Shield only")
+        local sv = sf("frost_tower", { noAdds = true })
+        quiet(sv)
+        sv:act({ [1] = { kind = "guard" }, [2] = { kind = "special" } })
+        local rv = BossFight.restore(json.decode(json.encode(sv:snapshot())))
+        check(rv.party[2].type == "frost_tower" and rv.party[2].cooldowns[1] == sv.party[2].cooldowns[1]
+            and rv.boss.brittle and rv.boss.brittle.mult == 1.15, "a save keeps the tower's type, cooldown and brittle")
+    end
+
     -- 2. Party balance (owner, 2026-12-17; 20 seeds each, numbers in
     -- docs/DESIGN.md). Every champion leads its default partner and one
     -- tower at level 1 with no points, an average battle behind them
     -- (15 lives, 20 towers of 18 dps at rank 1.5 from the real armory).
     -- Targets: 6 to 8 rounds for each faction, the factions close, and no
     -- default party beats more than twice the boss's health.
+    -- The towers carry no type, so the party's tower has no special: with
+    -- specials three parties miss these targets (DESIGN, Tower specials),
+    -- owner to decide.
     local function scenarios()
         local Party = require 'systems.party'
         local Heroes = require 'data.heroes'
@@ -732,6 +947,7 @@ return function(T)
 
     rules()
     party()
+    specials()
     scenarios()
     snapshots()
     flow()

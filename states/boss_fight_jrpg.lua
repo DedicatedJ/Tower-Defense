@@ -542,7 +542,7 @@ function BossFightState:jDrawCommands()
         local label, right
         if it.opt then
             label = it.opt.label
-            if it.opt.kind == "ability" and not it.opt.ok then right = (it.opt.turns or 0) .. "T"
+            if (it.opt.kind == "ability" or it.opt.kind == "special") and not it.opt.ok then right = (it.opt.turns or 0) .. "T"
             elseif it.opt.key then right = it.opt.key end
         elseif it.tgt then label, right = it.tgt.name, tostring(it.tgt.hp)
         elseif it.item then label, right = it.item.name, tostring(it.item.stock)

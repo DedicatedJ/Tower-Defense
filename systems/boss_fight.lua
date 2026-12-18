@@ -122,6 +122,29 @@ BossFight.MID_HEALTH = 1.32
 BossFight.MAX_THRALLS = 4     -- Ossian's thralls standing at once
 BossFight.THRALL_BLOCK = 0.5  -- a thrall takes this share of one boss hit, then falls (owner, 2026-12-17)
 
+-- Tower specials (owner, 2026-12-17, DESIGN "Tower specials"): a tower in
+-- the party gets a third command from its battle special, keyed by tower
+-- type. "Fire" is the tower's Attack (3x its battle damage per second),
+-- cut by the boss's Armor or Ward by the tower's kind. turns: the cooldown
+-- in rounds, counted like a champion's ability (mine).
+BossFight.SPECIALS = {
+    archer_tower   = { name = "Arrow Storm", turns = 3, kind = "storm" },
+    cannon_tower   = { name = "Breaching Shot", turns = 3, kind = "shot", mult = 2, breach = true },
+    holy_guardian  = { name = "Sanctuary", turns = 4, kind = "sanctuary", cut = 0.20 },
+    light_bringer  = { name = "Smite", turns = 3, kind = "shot", mult = 2.5, reveal = true },
+    magic_tower    = { name = "Arcane Lance", turns = 3, kind = "shot", mult = 2, pen = 0.5 },
+    frost_tower    = { name = "Brittle Frost", turns = 4, kind = "shot", mult = 1, brittle = 1.15 },
+    soul_harvester = { name = "Soul Siphon", turns = 3, kind = "shot", mult = 1, siphon = 0.5 },
+    void_walker    = { name = "Void Rot", turns = 4, kind = "rot", share = 0.5, rounds = 3 },
+    crossbow_tower = { name = "Rapid Bolts", turns = 3, kind = "bolts", count = 3, mult = 0.8 },
+    bombard_tower  = { name = "Heavy Shell", turns = 3, kind = "shot", mult = 1.5, splash = 0.5 },
+    balance_keeper = { name = "Even the Scales", turns = 3, kind = "scales", high = 3, low = 1.5, at = 0.7 },
+    harmony_weaver = { name = "Resonance", turns = 4, kind = "resonance", mult = 1.15 },
+}
+-- "for 2 rounds" and "this round and the next": counted down at each
+-- round's end, like Bone Wall's ward
+BossFight.SPECIAL_ROUNDS = 2
+
 ------------------------------------------------------------------------
 -- Generator: Park-Miller, exact in doubles (LuaJIT and Lua 5.1 alike)
 
@@ -179,7 +202,7 @@ local function towerMember(t)
     local maxHp = BossFight.TOWER_HP_BASE + BossFight.TOWER_HP_RANK * rank
     return {
         kind = "tower", name = t.name or "Tower", dps = t.dps or 0, rank = rank, dmgKind = t.kind or "magic",
-        rate = t.rate or 1, sprite = t.sprite, hp = maxHp, maxHp = maxHp, guard = false, buffs = {}, cooldowns = {},
+        rate = t.rate or 1, sprite = t.sprite, type = t.type, hp = maxHp, maxHp = maxHp, guard = false, buffs = {}, cooldowns = {},
     }
 end
 
@@ -205,7 +228,7 @@ function BossFight.new(opts)
     self.towers = {}
     for i, t in ipairs(opts.towers or {}) do
         local entry = { dps = t.dps or 0, rank = t.rank or 1, kind = t.kind or "magic", name = t.name, rate = t.rate,
-            sprite = t.sprite }
+            sprite = t.sprite, type = t.type }
         if i == opts.towerPick then
             self.party[#self.party + 1] = towerMember(entry)
         else
@@ -475,8 +498,9 @@ end
 
 -- Damage to the boss (index 0) or add i; returns what landed
 -- kind and pen: a hit on the boss meets its Armor or Ward (the Volley comes
--- in already cut)
-function BossFight:hurt(index, amount, ev, source, kind, pen)
+-- in already cut); breach: the hit counts as big enough to break a Shield
+-- Wall (Breaching Shot)
+function BossFight:hurt(index, amount, ev, source, kind, pen, breach)
     amount = roll(self, amount)
     if index == 0 then
         local b = self.boss
@@ -484,7 +508,7 @@ function BossFight:hurt(index, amount, ev, source, kind, pen)
         if kind then amount = amount * self:resist(kind, pen) end
         -- Shield Wall: half damage, unless this hit is big enough to break it
         if self:wallUp() then
-            if amount >= (self:bossDef().wallBreak or math.huge) then
+            if breach or amount >= (self:bossDef().wallBreak or math.huge) then
                 b.wallDown = BossFight.WALL_DOWN
                 event(ev, (source or "Hit") .. " breaks the Shield Wall", "phase", { wall = false })
             else
@@ -493,6 +517,7 @@ function BossFight:hurt(index, amount, ev, source, kind, pen)
         end
         amount = amount * (self:phaseDef().takenMult or 1)
         if b.hex then amount = amount * b.hex.mult end
+        if b.brittle then amount = amount * b.brittle.mult end
         amount = math.max(1, math.floor(amount + 0.5))
         b.hp = math.max(0, b.hp - amount)
         event(ev, (source or "Hit") .. ": " .. amount .. " to " .. self:bossDef().name, "hurt",
@@ -550,6 +575,8 @@ function BossFight:hurtChampion(amount, ev, name, fromBoss, kind, i)
         name = name .. " (guarded)"
     end
     if m.buffs and m.buffs.ward then amount = amount * (1 - m.buffs.ward.cut) end
+    -- Sanctuary: the whole party, with any ward on top (mine)
+    if self.buffs.sanctuary then amount = amount * (1 - self.buffs.sanctuary.cut) end
     amount = math.max(1, math.floor(amount + 0.5))
     local soaked = math.min(self.shield, amount)
     self.shield = self.shield - soaked
@@ -566,6 +593,137 @@ function BossFight:hurtChampion(amount, ev, name, fromBoss, kind, i)
         m.burn = nil
         event(ev, m.name .. (m.kind == "tower" and " is destroyed" or " falls"), "down", { member = i })
     end
+end
+
+------------------------------------------------------------------------
+-- Tower specials
+
+-- Member i's special, or nil (a champion, or a tower from an old save)
+function BossFight:special(i)
+    local m = self.party[i or 1]
+    return m and m.kind == "tower" and BossFight.SPECIALS[m.type or ""] or nil
+end
+
+-- mult Fires on the boss, after its Armor or Ward (pen: the share of it
+-- ignored); breach: the Shield Wall does not halve it
+function BossFight:specialOnBoss(i, mult, pen, breach)
+    local d = self:attackDamage(i) * mult * self:resist(self:strikeKind(i), pen)
+    if not breach and self:wallUp() and d < (self:bossDef().wallBreak or math.huge) then d = d * 0.5 end
+    return d
+end
+
+-- One plain line: what member i's special does now
+function BossFight:specialText(i)
+    local sp = self:special(i)
+    if not sp then return "" end
+    local fire = self:attackDamage(i)
+    local function n(v) return tostring(math.floor(v + 0.5)) end
+    local k = sp.kind
+    if k == "storm" then
+        return n(self:specialOnBoss(i, 1)) .. " to the boss, " .. n(fire) .. " to every add"
+    elseif k == "shot" then
+        local parts = { n(self:specialOnBoss(i, sp.mult, sp.pen, sp.breach)) .. " to the boss" }
+        if sp.pen then parts[#parts + 1] = "ignores half its Ward" end
+        if sp.breach then parts[#parts + 1] = "breaks a Shield Wall" end
+        if sp.reveal then parts[#parts + 1] = "reveals a hidden boss" end
+        if sp.brittle then
+            parts[#parts + 1] = "then it takes " .. n((sp.brittle - 1) * 100) .. "% more for "
+                .. BossFight.SPECIAL_ROUNDS .. " rounds"
+        end
+        if sp.siphon then parts[#parts + 1] = "the most hurt member heals half of what lands" end
+        if sp.splash then parts[#parts + 1] = n(fire * sp.splash) .. " to every add" end
+        return table.concat(parts, "; ")
+    elseif k == "sanctuary" then
+        return "the party takes " .. n(sp.cut * 100) .. "% less this round and the next"
+    elseif k == "rot" then
+        return "the boss burns " .. n(fire * sp.share * self:resist(self:strikeKind(i))) .. " a round for "
+            .. sp.rounds .. " rounds"
+    elseif k == "bolts" then
+        return sp.count .. " bolts of " .. n(fire * sp.mult) .. ", adds first"
+    elseif k == "scales" then
+        return n(self:specialOnBoss(i, self:scalesMult(sp))) .. " to the boss now; "
+            .. sp.high .. "x Fire above " .. n(sp.at * 100) .. "% health, else " .. sp.low .. "x"
+    elseif k == "resonance" then
+        return "the party's hits deal " .. n((sp.mult - 1) * 100) .. "% more this round and the next"
+    end
+    return ""
+end
+
+-- Even the Scales: its multiplier at the boss's health now
+function BossFight:scalesMult(sp)
+    return self.boss.hp > sp.at * self.boss.maxHp and sp.high or sp.low
+end
+
+-- A tower's hit from its special: no crit; on the boss it meets Armor or
+-- Ward (pen) and can breach the Shield Wall
+local function towerHit(self, index, amount, ev, source, i, pen, breach)
+    local e0 = #ev + 1
+    local kind = index == 0 and self:strikeKind(i) or nil
+    local landed = self:hurt(index, amount, ev, source, kind, pen, breach)
+    for k = e0, #ev do ev[k].actor = ev[k].actor or i end
+    return landed
+end
+
+local mostHurt, healMember
+
+local function useSpecial(self, ev, i)
+    local m = self.party[i]
+    local sp = self:special(i)
+    local name = sp.name
+    local fire = self:attackDamage(i)
+    local b = self.boss
+    local k = sp.kind
+    if k == "storm" then
+        towerHit(self, 0, fire, ev, name, i)
+        for a, add in ipairs(self.adds) do
+            if add.hp > 0 then towerHit(self, a, fire, ev, name, i) end
+        end
+    elseif k == "shot" then
+        local landed = towerHit(self, 0, fire * sp.mult, ev, name, i, sp.pen, sp.breach)
+        -- no foe hides yet (Veil Matron, map 9, is not built); the reveal
+        -- clears the hidden mark when one does
+        if sp.reveal and b.hidden then
+            b.hidden = nil
+            event(ev, name .. ": " .. self:bossDef().name .. " is revealed", "effect")
+        end
+        if sp.brittle and b.hp > 0 then
+            b.brittle = { mult = sp.brittle, turns = BossFight.SPECIAL_ROUNDS }
+            event(ev, name .. ": " .. self:bossDef().name .. " takes " .. math.floor((sp.brittle - 1) * 100 + 0.5)
+                .. "% more for " .. BossFight.SPECIAL_ROUNDS .. " rounds", "effect")
+        end
+        if sp.siphon and landed > 0 then
+            local j = mostHurt(self)
+            if j and self.party[j].hp < self.party[j].maxHp then healMember(self, j, landed * sp.siphon, ev, name) end
+        end
+        if sp.splash then
+            for a, add in ipairs(self.adds) do
+                if add.hp > 0 then towerHit(self, a, fire * sp.splash, ev, name, i) end
+            end
+        end
+    elseif k == "sanctuary" then
+        self.buffs.sanctuary = { cut = sp.cut, turns = BossFight.SPECIAL_ROUNDS }
+        event(ev, name .. ": the party takes " .. math.floor(sp.cut * 100 + 0.5) .. "% less this round and the next",
+            "effect")
+    elseif k == "rot" then
+        b.rot = { dmg = fire * sp.share * self:resist(self:strikeKind(i)), turns = sp.rounds }
+        event(ev, name .. ": " .. self:bossDef().name .. " rots", "effect")
+    elseif k == "bolts" then
+        -- each bolt at the first standing add, else the boss (mine)
+        for _ = 1, sp.count do
+            local t = 0
+            for a, add in ipairs(self.adds) do
+                if add.hp > 0 then t = a; break end
+            end
+            towerHit(self, t, fire * sp.mult, ev, name, i)
+        end
+    elseif k == "scales" then
+        towerHit(self, 0, fire * self:scalesMult(sp), ev, name, i)
+    elseif k == "resonance" then
+        self.buffs.resonance = { mult = sp.mult, turns = BossFight.SPECIAL_ROUNDS }
+        event(ev, name .. ": the party's hits deal " .. math.floor((sp.mult - 1) * 100 + 0.5)
+            .. "% more this round and the next", "effect")
+    end
+    m.cooldowns[1] = sp.turns
 end
 
 ------------------------------------------------------------------------
@@ -642,6 +800,13 @@ function BossFight:options(i)
         end
         out[#out + 1] = { id = "item", kind = "item", label = "Item", ok = true, text = "Satchel supplies" }
     end
+    local sp = self:special(i)
+    if sp then
+        local cd = m.cooldowns[1] or 0
+        out[#out + 1] = { id = "special", kind = "special", label = sp.name, key = "Q", ok = cd <= 0, turns = cd,
+            reason = cd > 0 and ("ready in " .. cd .. (cd == 1 and " turn" or " turns")) or nil,
+            text = self:specialText(i), cooldown = sp.turns }
+    end
     local tank = m.kind == "hero" and Heroes.get(m.heroId).class == "tank"
     out[#out + 1] = { id = "guard", kind = "guard", label = m.kind == "tower" and "Shield" or "Guard", ok = not m.guard,
         reason = m.guard and "already on guard" or nil,
@@ -702,7 +867,7 @@ local function stunBoss(self, ev, what)
 end
 
 -- The most hurt living member (share of health)
-local function mostHurt(self)
+mostHurt = function(self)
     local best, bestF
     for j, m in ipairs(self.party) do
         if self:alive(j) then
@@ -713,7 +878,7 @@ local function mostHurt(self)
     return best
 end
 
-local function healMember(self, j, amount, ev, source)
+healMember = function(self, j, amount, ev, source)
     local m = self.party[j]
     local before = m.hp
     m.hp = math.min(m.maxHp, m.hp + math.floor(amount + 0.5))
@@ -844,6 +1009,11 @@ function BossFight:allowed(action, i)
         if not ab or (m.cooldowns[action.slot] or 0) > 0 then return false, "not ready" end
         return true
     end
+    if kind == "special" then
+        if not self:special(i) then return false, "no special" end
+        if (m.cooldowns[1] or 0) > 0 then return false, "not ready" end
+        return true
+    end
     if kind == "item" then
         if m.kind ~= "hero" then return false, "towers carry no satchel" end
         for _, it in ipairs(self:items()) do
@@ -917,6 +1087,8 @@ function BossFight:championTurn(action, ev, i)
         event(ev, m.name .. " raises a guard", "guard")
     elseif kind == "limit" then
         fireLimit(self, ev)
+    elseif kind == "special" then
+        useSpecial(self, ev, i)
     end
     for k = e0, #ev do ev[k].actor = ev[k].actor or i end
     return true
@@ -928,7 +1100,14 @@ end
 function BossFight:autoAction(i)
     local m = self.party[i]
     if not self:alive(i) then return nil end
-    if m.kind == "tower" then return { kind = "attack", target = 0 } end
+    if m.kind == "tower" then
+        -- its special when ready; Sanctuary waits for a warned big move (mine)
+        local sp = self:special(i)
+        if sp and (m.cooldowns[1] or 0) <= 0 and (sp.kind ~= "sanctuary" or self.boss.telegraph) then
+            return { kind = "special" }
+        end
+        return { kind = "attack", target = 0 }
+    end
     local hero = Heroes.get(m.heroId)
     if self.boss.telegraph and hero.class == "tank" and not m.guard then return { kind = "guard" } end
     local hurt = false
@@ -1011,6 +1190,12 @@ local function tickEffects(self, ev)
         b.burn.turns = b.burn.turns - 1
         if b.burn.turns <= 0 then b.burn = nil end
     end
+    -- Void Rot: its own burn, so a champion's burn does not replace it (mine)
+    if b.rot and b.hp > 0 then
+        self:hurt(0, b.rot.dmg, ev, "Void Rot")
+        b.rot.turns = b.rot.turns - 1
+        if b.rot.turns <= 0 then b.rot = nil end
+    end
     for i, a in ipairs(self.adds) do
         if a.burn and a.hp > 0 then
             self:hurt(i, a.burn.dmg, ev, "Burn")
@@ -1030,7 +1215,7 @@ end
 -- Round end: effects run down, the towers outside the party fill the gauge
 local function endRound(self)
     local b = self.boss
-    for _, k in ipairs({ "hex", "slow" }) do
+    for _, k in ipairs({ "hex", "slow", "brittle" }) do
         if b[k] then
             b[k].turns = b[k].turns - 1
             if b[k].turns <= 0 then b[k] = nil end

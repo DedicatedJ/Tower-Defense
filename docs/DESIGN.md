@@ -391,7 +391,7 @@ it with `style = "jrpg"`). Boss maps: 3 (each faction's mini boss), 9, 12 and 15
     faction earns `HeroLevel.FACTION_SHARE`, 25% of the lead's experience from it (boss experience included), into
     its own levels. Points: a champion on Auto (`Stats.isAuto`, the default **(mine)**) fights as a partner with a
     plain build for its level; how points are earned is an open question for the owner before the stat screen.
-- **Tower specials (approved by the owner 2026-12-17, the two redrafts too; not built yet).** A tower in the party gets a third command
+- **Tower specials (approved by the owner 2026-12-17, the two redrafts too; built 2026-12-18).** A tower in the party gets a third command
   beside Fire and Shield, from its battle special. "Fire" is 3x the tower's battle damage per second, cut by Armor or
   Ward by its kind. Cooldowns in rounds.
 
@@ -409,6 +409,24 @@ it with `style = "jrpg"`). Boss maps: 3 (each faction's mini boss), 9, 12 and 15
   | Twilight | Bombard Tower | Heavy Shell (redraft, approved) | 1.5x Fire on the boss; half a Fire also splashes on every add | 3 |
   | Twilight | Balance Keeper | Even the Scales | 3x Fire while the boss is above 70% health, else 1.5x | 3 |
   | Twilight | Harmony Weaver | Resonance | the party's hits deal 15% more this round and the next | 4 |
+
+  Built in `systems/boss_fight.lua` (`BossFight.SPECIALS`), on Q in both fight screens; the tower picker names each
+  tower's special. Calls the table did not cover, all **(mine)**, for the owner to confirm:
+  - Cooldowns count like a champion's ability: used in round r, ready again in round r + 3 (or r + 4). Specials start
+    ready.
+  - Specials are not Attacks: Airborne's half on Attack does not cut them. Towers never crit.
+  - "For 2 rounds" and "this round and the next" both mean the round used and the next.
+  - Sanctuary stacks with a member's own ward. Resonance, like Rally, also raises the Volley.
+  - Brittle Frost and Void Rot are their own effects, so a champion's hex or burn neither replaces them nor is
+    replaced. Void Rot is cut by Armor or Ward when used.
+  - Rapid Bolts: each bolt at the first standing add, else the boss.
+  - Soul Siphon heals no one when nobody is hurt.
+  - Smite's reveal does nothing yet: no hidden boss exists until the Veil Matron (map 9).
+  - On Auto, a tower uses its special when ready; Sanctuary waits for a warned big move.
+  - **Balance (measured, not tuned):** the party balance test still uses towers with no special. With the real
+    armory's specials on Auto, three default parties break the targets: Malachi + Ossian 4.5 rounds and beat twice
+    the health 13 of 20, Zephyr + Lyra 4.8 rounds and 17 of 20, Ossian + Vesper 11 of 20; Twilight averages 5.8
+    rounds (target 6 to 8). Owner to decide the fix.
 - **Effects** reuse `data/heroes.lua`: nova, strike and smite deal damage (strike also hits adds); stun skips the
   boss's next turn (diminishing when repeated); slow delays the boss; burn deals damage each turn; hex raises damage
   taken; mend and the new heal effect heal the champion; rally and empower boost the champion's next hits and the

@@ -700,7 +700,8 @@ hit) changed no choice, so it moved nothing.
 
 `tests/boss.lua` checks this at fixed health, no bisection (the power search stays in the measurement scripts):
 the faction targets at x1.00, every pick under half its fights at x2.00, each party at least 65% wins and 5 to 10
-rounds **(mine)**, and the floor at 65% wins **(mine)**.
+rounds, and the floor at 65% wins. Accepted (owner, 2026-12-19): 6 to 8 rounds is the target for the faction
+average; 5 to 10 rounds and 65% wins are each party's tripwire, not its target; the floor bar is 65% wins.
 
 **Party balance, history (2026-12-17, the owner's targets: level 1, zero points, 6 to 8 rounds, the factions close,
 no default party beats more than twice the boss's health).** Each champion leads its default partner and one tower (the first in

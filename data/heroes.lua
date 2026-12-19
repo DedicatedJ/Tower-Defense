@@ -170,8 +170,10 @@ Heroes.list = {
             },
             {
                 id = "dark_ritual", name = "Dark Ritual", cooldown = 45,
-                description = "For 8 seconds his strikes hit 3 times as hard, twice as fast, and kills pay double.",
-                effects = { { kind = "empower", damage = 3, rate = 2, time = 8, bounty = 2 } },
+                description = "For 8 seconds his strikes hit twice as hard, twice as fast, and kills pay double.",
+                -- damage 3 to 2 (owner, 2026-12-18, Malachi A): his boss fights ran
+                -- 3.9 rounds at the arrival level, Shadow's others 6 to 8
+                effects = { { kind = "empower", damage = 2, rate = 2, time = 8, bounty = 2 } },
             },
         },
     },
@@ -193,8 +195,9 @@ Heroes.list = {
             },
             {
                 id = "dark_binding", name = "Dark Binding", cooldown = 24,
-                description = "Binds up to 5 foes in place for 2.5 seconds and deals 30 damage.",
-                effects = { { kind = "stun", time = 2.5, radius = 150, count = 5 }, { kind = "strike", damage = 30, radius = 150, count = 5 } },
+                -- 30 to 60 (owner, 2026-12-18, Shadow arrival balance)
+                description = "Binds up to 5 foes in place for 2.5 seconds and deals 60 damage.",
+                effects = { { kind = "stun", time = 2.5, radius = 150, count = 5 }, { kind = "strike", damage = 60, radius = 150, count = 5 } },
             },
             {
                 id = "soul_shackles", name = "Soul Shackles", cooldown = 45,

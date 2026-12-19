@@ -559,49 +559,91 @@ return function(T)
             and rv.boss.brittle and rv.boss.brittle.mult == 1.15, "a save keeps the tower's type, cooldown and brittle")
     end
 
-    -- 2. Party balance (owner, 2026-12-17; 20 seeds each, numbers in
+    -- 2. Arrival-party balance (owner, 2026-12-18; 100-seed numbers in
     -- docs/DESIGN.md). Every champion leads its default partner and one
-    -- tower at level 1 with no points, an average battle behind them
-    -- (15 lives, 20 towers of 18 dps at rank 1.5 from the real armory).
-    -- Targets: 6 to 8 rounds for each faction, the factions close, and no
-    -- default party beats more than twice the boss's health.
-    -- The towers carry no type, so the party's tower has no special: with
-    -- specials three parties miss these targets (DESIGN, Tower specials),
-    -- owner to decide.
+    -- tower at the levels it arrives at the boss (Bone Colossus and
+    -- Grimtusk L4/L2, Elder Dragon L6/L2), points placed by Auto, an
+    -- average battle behind them (15 lives, 20 towers of 18 dps at rank 1.5
+    -- from the real armory, typed, so tower specials are on). Each of the 4
+    -- cheapest towers takes a turn as the party's tower.
+    -- Targets at the boss's health: 6 to 8 rounds for each faction and the
+    -- factions close; at twice its health every tower pick wins under half
+    -- its fights. Floor: a player who skips kills arrives at L4/L2 for every
+    -- boss, and every default party must still win there (owner, 2026-12-18).
+    -- Fixed health only, no bisection (that stays in the measurement
+    -- scripts). SEEDS seeds a pick: 100, as the tuning numbers (the suite
+    -- still runs in about 6 s).
     local function scenarios()
         local Party = require 'systems.party'
         local Heroes = require 'data.heroes'
+        local Stats = require 'systems.stats'
+        local Enemy = require 'systems.enemy'
+        local SEEDS = 100
+        local ARRIVAL = { radiant = { 4, 2 }, shadow = { 4, 2 }, twilight = { 6, 2 } }
+        local FLOOR = { 4, 2 }
         for _, id in ipairs({ "radiant", "shadow", "twilight" }) do
             print("ARMORY " .. id .. ": " .. table.concat(armoryKinds(id), ", "))
         end
         local home = {}
         for _, b in ipairs(Bosses.list) do home[b.faction] = b.id end
-        local function partyFight(lead, seed, scale)
+        -- a faction's armory, cheapest first, with each tower's type id
+        local function armory(faction)
+            local list = {}
+            for id, t in pairs(require('states.game').towersFor(faction)) do
+                list[#list + 1] = { id = id, cost = t.cost or 0, kind = Enemy.damageKind(t.projectileType) or "magic" }
+            end
+            table.sort(list, function(a, b)
+                if a.cost ~= b.cost then return a.cost < b.cost end
+                return a.id < b.id
+            end)
+            return list
+        end
+        local function partyFight(lead, levels, pick, seed, scale)
             local h = Heroes.get(lead)
-            local f = BossFight.new({ boss = home[h.faction], hero = lead, level = 1, spent = {},
-                partner = { hero = Party.default(lead), level = 1, spent = {} },
-                towers = towers(20, 18, 1.5, h.faction), towerPick = 1, lives = 15, faction = h.faction,
+            local partner = Heroes.get(Party.default(lead))
+            local arm = armory(h.faction)
+            local tw = {}
+            for i = 1, 20 do local t = arm[(i - 1) % #arm + 1]; tw[i] = { dps = 18, rank = 1.5, kind = t.kind, type = t.id } end
+            local f = BossFight.new({ boss = home[h.faction], hero = lead, level = levels[1], spent = Stats.autoSpend(h, levels[1]),
+                partner = { hero = partner.id, level = levels[2], spent = Stats.autoSpend(partner, levels[2]) },
+                towers = tw, towerPick = pick, lives = 15, faction = h.faction,
                 supplies = { repair_kit = 1, freeze_potion = 0 }, seed = seed })
             local hp = math.floor(f.boss.maxHp * (scale or 1) + 0.5)
             f.boss.hp, f.boss.maxHp = hp, hp
             return f
         end
+        -- wins and average rounds of the wins over the 4 picks; wins at
+        -- twice the health per pick
+        local function play(lead, levels, twice)
+            local arm = armory(Heroes.get(lead).faction)
+            local wins, rounds, twiceWins = 0, 0, {}
+            for pick = 1, 4 do
+                local tw = 0
+                for seed = 1, SEEDS do
+                    local f = partyFight(lead, levels, pick, seed)
+                    if Policy.play(f, 400) == "win" then wins = wins + 1; rounds = rounds + f.round - 1 end
+                    if twice and Policy.play(partyFight(lead, levels, pick, seed, 2), 400) == "win" then tw = tw + 1 end
+                end
+                twiceWins[pick] = { id = arm[pick].id, wins = tw }
+            end
+            return wins, wins > 0 and rounds / wins or 0, twiceWins
+        end
+        local fights = 4 * SEEDS
         local byFaction = {}
         for _, h in ipairs(Heroes.list) do
-            local wins, rounds, twice = 0, 0, 0
-            for seed = 1, 20 do
-                local f = partyFight(h.id, seed)
-                if Policy.play(f, 400) == "win" then wins = wins + 1; rounds = rounds + f.round - 1 end
-                if Policy.play(partyFight(h.id, seed, 2), 400) == "win" then twice = twice + 1 end
+            local levels = ARRIVAL[h.faction]
+            local name = h.id .. " and " .. Party.default(h.id)
+            local wins, avg, twice = play(h.id, levels, true)
+            local tw = {}
+            for _, t in ipairs(twice) do tw[#tw + 1] = t.id .. " " .. t.wins end
+            print(string.format("PARTY %-13s L%d %-9s + %-9s L%d wins %2d/%d  rounds %.1f  at twice the health %s",
+                home[h.faction], levels[1], h.id, Party.default(h.id), levels[2], wins, fights, avg, table.concat(tw, ", ")))
+            check(wins * 100 >= fights * 65, name .. ": wins " .. wins .. " of " .. fights .. " (needs 65%)")
+            check(avg >= 5 and avg <= 10, name .. ": " .. string.format("%.1f", avg) .. " rounds (5 to 10)")
+            for _, t in ipairs(twice) do
+                check(t.wins * 2 < SEEDS, name .. " with the " .. t.id .. " beat twice the boss's health in "
+                    .. t.wins .. " of " .. SEEDS .. " (under half)")
             end
-            local avg = wins > 0 and rounds / wins or 0
-            print(string.format("PARTY %-13s %-9s + %-9s wins %2d/20  rounds %.1f  at twice the health %2d/20",
-                home[h.faction], h.id, Party.default(h.id), wins, avg, twice))
-            check(wins >= 13, h.id .. " and " .. Party.default(h.id) .. ": wins " .. wins .. " of 20 (needs 13)")
-            check(avg >= 5 and avg <= 10, h.id .. " and " .. Party.default(h.id) .. ": " .. string.format("%.1f", avg)
-                .. " rounds (5 to 10)")
-            check(twice < 10, h.id .. " and " .. Party.default(h.id) .. " beat twice the boss's health in "
-                .. twice .. " of 20 (at most 9)")
             local fa = byFaction[h.faction] or { n = 0, rounds = 0, wins = 0 }
             fa.n, fa.rounds, fa.wins = fa.n + 1, fa.rounds + avg, fa.wins + wins
             byFaction[h.faction] = fa
@@ -609,13 +651,24 @@ return function(T)
         local lo, hi = math.huge, 0
         for id, fa in pairs(byFaction) do
             local r = fa.rounds / fa.n
-            print(string.format("FACTION %-9s rounds %.1f  wins %.1f/20", id, r, fa.wins / fa.n))
+            print(string.format("FACTION %-9s rounds %.1f  wins %.1f/%d", id, r, fa.wins / fa.n, fights))
             check(r >= 6 and r <= 8, id .. ": " .. string.format("%.1f", r) .. " rounds on average (6 to 8)")
             lo, hi = math.min(lo, r), math.max(hi, r)
         end
         check(hi - lo <= 2, "the factions' fights last about as long: " .. string.format("%.1f to %.1f rounds", lo, hi))
+        -- the floor: parties that arrive above L4/L2 replayed there
+        for _, h in ipairs(Heroes.list) do
+            local a = ARRIVAL[h.faction]
+            if a[1] ~= FLOOR[1] or a[2] ~= FLOOR[2] then
+                local wins, avg = play(h.id, FLOOR, false)
+                print(string.format("FLOOR %-13s L%d %-9s + %-9s L%d wins %2d/%d  rounds %.1f",
+                    home[h.faction], FLOOR[1], h.id, Party.default(h.id), FLOOR[2], wins, fights, avg))
+                check(wins * 100 >= fights * 65, h.id .. " and " .. Party.default(h.id) .. " at L4/L2 still win: "
+                    .. wins .. " of " .. fights .. " (needs 65%)")
+            end
+        end
         -- the same seed plays the same fight
-        local a, b = partyFight("celestia", 9), partyFight("celestia", 9)
+        local a, b = partyFight("celestia", ARRIVAL.radiant, 1, 9), partyFight("celestia", ARRIVAL.radiant, 1, 9)
         Policy.play(a); Policy.play(b)
         check(a.result == b.result and a.round == b.round and a.champ.hp == b.champ.hp, "a seed repeats its fight")
     end

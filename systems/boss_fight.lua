@@ -455,6 +455,26 @@ function BossFight:limitReady()
     return self.gauge >= 1 and #self.towers > 0
 end
 
+-- Bone Wall's worth, in damage kept off the party (rescored 2026-12-18,
+-- shared by Auto and the test bot): the ward covers one member, so it saves
+-- that member's share of two rounds of hits; the add stun saves the hit of
+-- each add still standing and not already stunned
+function BossFight:wardWorth(cut)
+    local n = 0
+    for j = 1, #self.party do if self:alive(j) then n = n + 1 end end
+    return self.hit * cut * 2 / math.max(1, n)
+end
+
+function BossFight:addStunWorth()
+    local v = 0
+    local b = self.boss
+    if not b.skip and (b.immune or 0) <= 0 then v = v + self.hit end
+    for _, a in ipairs(self.adds) do
+        if a.hp > 0 and not a.skip then v = v + (self.addHits[a.id] or 0) end
+    end
+    return v
+end
+
 function BossFight:aliveAdds()
     local n = 0
     for _, a in ipairs(self.adds) do if a.hp > 0 then n = n + 1 end end
@@ -1128,8 +1148,8 @@ function BossFight:autoAction(i)
                 elseif e.kind == "thralls" then
                     v = v + self.hit * BossFight.THRALL_BLOCK
                         * math.max(0, math.min(e.bossCount or e.count or 1, BossFight.MAX_THRALLS - (self.thralls or 0)))
-                elseif e.kind == "ward" then v = v + self.hit * e.cut * 2
-                elseif e.kind == "stun" and e.adds then v = v + self.hit
+                elseif e.kind == "ward" and not (m.buffs or {}).ward then v = v + self:wardWorth(e.cut)
+                elseif e.kind == "stun" and e.adds then v = v + self:addStunWorth()
                 elseif e.kind == "snare" then v = v + e.damage * d * math.min(e.count or 1, 1 + self:aliveAdds())
                 elseif e.kind == "mark" then v = v + self:attackOn(0, i) * 1.2
                 end

@@ -435,10 +435,9 @@ it with `style = "jrpg"`). Boss maps: 3 (each faction's mini boss), 9, 12 and 15
   - Soul Siphon heals no one when nobody is hurt.
   - Smite's reveal does nothing yet: no hidden boss exists until the Veil Matron (map 9).
   - On Auto, a tower uses its special when ready; Sanctuary waits for a warned big move.
-  - **Balance (measured, not tuned):** the party balance test still uses towers with no special. With the real
-    armory's specials on Auto, three default parties break the targets: Malachi + Ossian 4.5 rounds and beat twice
-    the health 13 of 20, Zephyr + Lyra 4.8 rounds and 17 of 20, Ossian + Vesper 11 of 20; Twilight averages 5.8
-    rounds (target 6 to 8). Owner to decide the fix.
+  - **Balance:** tuned with specials on, at the arrival levels (Arrival-party balance, section 6). Before that
+    tuning three default parties broke the level 1 targets (Malachi + Ossian 4.5 rounds, Zephyr + Lyra 4.8,
+    Ossian + Vesper beat twice the health 11 of 20).
 - **Effects** reuse `data/heroes.lua`: nova, strike and smite deal damage (strike also hits adds); stun skips the
   boss's next turn (diminishing when repeated); slow delays the boss; burn deals damage each turn; hex raises damage
   taken; mend and the new heal effect heal the champion; rally and empower boost the champion's next hits and the
@@ -658,8 +657,53 @@ win on an average battle.
 
 These solo tables are history: the fight is a party now.
 
-**Party balance (2026-12-17, the owner's targets: level 1, zero points, 6 to 8 rounds, the factions close, no default
-party beats more than twice the boss's health).** Each champion leads its default partner and one tower (the first in
+**Arrival-party balance (owner, 2026-12-18).** The targets stay (6 to 8 rounds for each faction, the factions close,
+no default party beats twice the boss's health), measured at the levels a party arrives with instead of level 1:
+Bone Colossus and Grimtusk L4 lead, L2 partner; Elder Dragon L6/L2. Points placed by Auto, tower specials on (the 20
+towers carry their armory type), each of the 4 cheapest towers taken in turn as the party's tower, 100 seeds a pick.
+Rounds average the 4 picks; "2x" is the best pick's wins in 100 at twice the health; power is the health the best
+pick beats in half its fights.
+
+Changes, all owner-approved:
+- Bone Wall rescored for Auto and the bot (`BossFight:wardWorth`, `BossFight:addStunWorth`): the ward counts the
+  boss's hit split across the living members, the stun counts the boss's hit (unless it is already skipping or
+  immune) plus each standing add's hit.
+- Malachi's Dark Ritual 3x to 2x damage.
+- Morgana's Dark Binding 30 to 60 damage (the Vesper drafts all missed; Shadow did not fit on health alone).
+- Boss health: Bone Colossus 1650 to 2063 (x1.25), Grimtusk 950 to 1064 (x1.12), Elder Dragon 1225 to 1531 (x1.25).
+- Zephyr's Dusk Shift stays at 50%: the 25% draft only shortened his rounds (Zephyr + Lyra 7.6 rounds without it at
+  x1.25) and cost Twilight 1 to 3 lives on its three hardest maps.
+
+| Faction | Lead + partner | Rounds | Wins | 2x (best pick) | Power |
+|---|---|---|---|---|---|
+| Radiant | Galahad + Celestia | 7.2 | 93.5% | 44 (Holy Guardian) | 188% |
+| Radiant | Celestia + Galahad | 8.4 | 95.0% | 41 (Holy Guardian) | 184% |
+| Radiant | Seraphiel + Galahad | 6.9 | 97.0% | 43 (Holy Guardian) | 182% |
+| Shadow | Malachi + Ossian | 7.7 | 99.0% | 43 (Magic Tower) | 186% |
+| Shadow | Morgana + Ossian | 8.0 | 95.3% | 42 (Magic Tower) | 190% |
+| Shadow | Vesper + Ossian | 8.5 | 96.5% | 31 (Magic Tower) | 158% |
+| Shadow | Ossian + Vesper | 7.5 | 96.3% | 47 (Magic Tower) | 197% |
+| Twilight | Zephyr + Lyra | 7.6 | 85.5% | 45 (Crossbow) | 199% |
+| Twilight | Lyra + Zephyr | 6.7 | 100% | 46 (Crossbow) | 193% |
+| Twilight | Rowan + Zephyr | 8.2 | 97.5% | 14 (Crossbow) | 160% |
+
+Faction averages: Radiant 7.5 rounds, Shadow 7.9, Twilight 7.5. Floor (a player who skips kills arrives at L4/L2
+for every boss): the Twilight parties at L4/L2 still win, Zephyr + Lyra 80.5%, Lyra + Zephyr 100%, Rowan + Zephyr
+99.5%. The Crossbow's Rapid Bolts stay flagged: likely the matchup with the Elder Dragon (Armor 0.1, Ward 0.4),
+recheck with later bosses (owner).
+
+Vesper's attack damage (owner asked, 2026-12-19): the fight reads it (`BossFight:attackDamage`), but her basic
+attack never wins the choice. Counted over 400 Shadow fights at x1.12: as lead (the bot) she attacks the boss 0
+times and an add 0.2 times a fight (Wake Song 3.9, Lament 1.7, Last Rites 0.6, Volley 1.8, guard 1.1); as partner
+(Auto) she never attacks (Lament 4.0, Wake Song 3.3, Last Rites 1.0). Raising her attack from 10 to 15 (42 to 63 a
+hit) changed no choice, so it moved nothing.
+
+`tests/boss.lua` checks this at fixed health, no bisection (the power search stays in the measurement scripts):
+the faction targets at x1.00, every pick under half its fights at x2.00, each party at least 65% wins and 5 to 10
+rounds **(mine)**, and the floor at 65% wins **(mine)**.
+
+**Party balance, history (2026-12-17, the owner's targets: level 1, zero points, 6 to 8 rounds, the factions close,
+no default party beats more than twice the boss's health).** Each champion leads its default partner and one tower (the first in
 the party, the other 19 fill the gauge), an average battle behind them (15 lives, 20 towers of 18 dps at rank 1.5,
 the real armory). Power is the boss health the party beats in half of 100 fights; rounds are the average of the wins
 at the boss's own health. Raised Twilight through the Elder Dragon's numbers (owner), not Zephyr's.
@@ -1040,6 +1084,10 @@ choices. Level 1 lead, default partner and tower, 1.5x boss health, 100 seeds, H
 - Carrying the rounding remainder from cast to cast (a smoother rule, tried) did not help: Ossian 42 / 45 / 31.
 - Auto builds never put Haste on Ossian, so this only touches a player who picks Haste for him. Changing the bot
   moves the approved party balance: owner to decide.
+- **Decided (owner, 2026-12-18): the corrected rescore**, the fair split plus the boss's stun valued again (the first
+  fair version dropped it, and Ossian on Auto nearly stopped casting Bone Wall). Haste check on it, level 1 lead,
+  default partner, 1.5x health, 100 seeds, wins at Haste 0 / 5 / 20: Ossian 59 / 55 / 54 (Bone Wall 3.4 to 4.3 a
+  fight; was 72 / 56 / 41), Morgana 57 / 61 / 46, Malachi 77 / 69 / 74, Vesper 44 / 44 / 55.
 
 Thornveil Hollow (owner asked, 2026-12-18): the drop from 18 to 12 lives was not the points. Foes take a random lane
 offset and the game seeds from the clock, so the bot varied run to run (9 to 15 lives with the same code). The bot

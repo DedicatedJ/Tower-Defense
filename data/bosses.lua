@@ -81,9 +81,9 @@ Bosses.list = {
               hurt = "sprites/bosses/bone_colossus/hurt2.png", mend = "sprites/bosses/bone_colossus/mend.png",
               down = "sprites/bosses/bone_colossus/down.png" },
         },
-        -- party balance (2026-12-17): the default party at level 1 with no
-        -- points wins in 6 to 8 rounds of an average battle
-        health = 1650,
+        -- arrival-party balance (owner, 2026-12-18): 1650 x1.25; the default
+        -- party at arrival (L4/L2) wins in 6 to 8 rounds of an average battle
+        health = 2063,
         hitShare = 0.18,
         bigMult = 2.5,
         speed = 0.9,
@@ -125,7 +125,7 @@ Bosses.list = {
               slam = "sprites/bosses/grimtusk/slam2.png", raise = "sprites/bosses/grimtusk/raise2.png",
               hurt = "sprites/bosses/grimtusk/hurt2.png", down = "sprites/bosses/grimtusk/down.png" },
         },
-        health = 950,
+        health = 1064,   -- 950 x1.12, arrival-party balance (owner, 2026-12-18)
         hitShare = 0.33,
         bigMult = 2,
         speed = 1.35,
@@ -169,7 +169,9 @@ Bosses.list = {
               down = "sprites/bosses/elder_dragon/down.png" },
         },
         -- Twilight raised through the dragon's numbers (owner, 2026-12-17)
-        health = 1225,   -- 1200 before the stat weights (owner, 2026-12-17)
+        -- 1225 x1.25, arrival-party balance (owner, 2026-12-18); 1225 after the
+        -- stat weights, 1200 before (owner, 2026-12-17)
+        health = 1531,
         hitShare = 0.15,
         bigMult = 2.5,
         speed = 1.6,

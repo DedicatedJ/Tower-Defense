@@ -256,7 +256,14 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
   window.requestAnimationFrame = cb => raf(t => { frames++; cb(t); });
   const where = e => {
     const file = (e.filename || "").split("/").pop();
-    return file ? " at " + file + ":" + (e.lineno || "?") + (e.colno ? ":" + e.colno : "") : "";
+    const at = file ? " at " + file + ":" + (e.lineno || "?") + (e.colno ? ":" + e.colno : "") : "";
+    // love.js re-throws engine errors from its frame loop, so the location
+    // above is always that loop. The stack says which call actually failed.
+    const stack = e.error && e.error.stack ? String(e.error.stack) : "";
+    const frames = stack.split("\n").slice(1).map(l => l.trim().replace(/^at /, ""))
+      .map(l => l.replace(/https?:\/\/[^\s)]*\//g, "")).filter(Boolean).slice(0, 4);
+    if (stack) console.warn("Uncaught error stack:\n" + stack);
+    return at + (frames.length ? "; via " + frames.join(" < ") : "");
   };
   let pending = null;
   const checkStopped = (msg) => {

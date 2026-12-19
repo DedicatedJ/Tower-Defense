@@ -790,6 +790,17 @@ local function plural(name, n)
     return name .. "s"
 end
 
+local function enemyName(t)
+    local Enemy = require 'systems.enemy'
+    return (Enemy.types and Enemy.types[t] and Enemy.types[t].name) or prettyId(t)
+end
+
+local function joinList(parts)
+    if #parts == 0 then return "" end
+    if #parts == 1 then return parts[1] end
+    return table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts]
+end
+
 local function fmtTime(t)
     t = math.floor(t or 0)
     return string.format("%d:%02d", math.floor(t / 60), t % 60)
@@ -1067,21 +1078,10 @@ function GameState:waveGroups(n)
     return groups, #list
 end
 
-local function enemyName(t)
-    local Enemy = require 'systems.enemy'
-    return (Enemy.types and Enemy.types[t] and Enemy.types[t].name) or prettyId(t)
-end
-
 -- The dragon is the boss-class foe: the wave generator puts it at the end
 -- of waves 8 and later, and it has by far the most health.
 function GameState.isBossType(t)
     return t == "dragon"
-end
-
-local function joinList(parts)
-    if #parts == 0 then return "" end
-    if #parts == 1 then return parts[1] end
-    return table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts]
 end
 
 function GameState:compositionText(groups)

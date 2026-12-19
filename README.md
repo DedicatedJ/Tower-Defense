@@ -136,7 +136,7 @@ git config core.hooksPath .githooks
 ```
 
 - The second command, once per clone, turns on `.githooks/pre-push`: every `git push` runs the check on the tip commit of each pushed branch and stops the push if it fails.
-- `tools/check.sh [commit]` checks HEAD or the given commit in a throwaway clean worktree (uncommitted files never count). Stages: worktree, env (LÖVE must be 11.5), lint (`luac -p` on every Lua file), dash (no em or en dash in owned text files; `Tower Defense assets/`, `libs/`, `fonts/licenses/` and license files are skipped), tests (`tools/test.sh`), build (`tools/build/build.py --verify` and the browser build).
+- `tools/check.sh [commit]` checks HEAD or the given commit in a throwaway clean worktree (uncommitted files never count). Stages: worktree, env (LÖVE must be 11.5), lint (`luac -p` on every Lua file), luacheck (`.luacheckrc`: undefined or stray globals, Lua 5.1 standard; install with `luarocks install --local luacheck`), dash (no em or en dash in owned text files; `Tower Defense assets/`, `libs/`, `fonts/licenses/` and license files are skipped), tests (`tools/test.sh`), build (`tools/build/build.py --verify` and the browser build).
 - `tools/check.sh --balance` adds the bot playthrough of every battlefield (several minutes).
 - The last line is `CHECK PASSED <sha>` or `CHECK FAILED at <stage>`.
 - Pull requests from others are not tested automatically: run the check on their branch before merging.

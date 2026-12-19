@@ -108,6 +108,41 @@ return function(T)
             check(aok, name .. ": the screen after it draws" .. (aok and "" or (": " .. tostring(aerr))))
         end
     end
+    -- Battle HUD hover: the mouse rests on every HUD box for a frame and the
+    -- battle draws. Hover-only text (the next-wave chip's foe names, cards)
+    -- runs only here; a bad call in it used to crash the game on hover.
+    do
+        local g = newBattle()
+        Gamestate.switch(g)
+        tick(2)
+        local ok, err = drawCurrent()
+        check(ok, "battle hover: first frame draws" .. (ok and "" or (": " .. tostring(err))))
+        local names = {}
+        for name, r in pairs(g.ui or {}) do
+            if type(r) == "table" and type(r.x) == "number" and type(r.width) == "number" then
+                names[#names + 1] = name
+            end
+        end
+        table.sort(names)
+        check(#names > 0, "battle hover: the HUD has boxes")
+        local hasNext = false
+        for _, name in ipairs(names) do hasNext = hasNext or name == "next" end
+        check(hasNext, "battle hover: the next-wave chip is among them")
+        local realMouse = g.mouseDesign
+        for _, name in ipairs(names) do
+            local r = g.ui[name]
+            if r and type(r.x) == "number" then
+                local cx, cy = r.x + r.width / 2, r.y + (r.height or 0) / 2
+                g.mouseDesign = function() return cx, cy end
+                local hok, herr = xpcall(function() tick(1) end, debug.traceback)
+                local dok, derr = drawCurrent()
+                local fine = hok and dok
+                check(fine, "battle hover: " .. name .. (fine and "" or (": " .. tostring(herr or derr))))
+            end
+        end
+        g.mouseDesign = realMouse
+    end
+
     -- Leave no battle running for the next suite
     Gamestate.switch(require('states.menu').new())
 end

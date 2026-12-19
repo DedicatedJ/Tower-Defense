@@ -6,12 +6,13 @@
 #   tools/check.sh <commit>        that commit
 #   tools/check.sh --balance       also the bot playthrough (several minutes)
 #
-# Stages: worktree, env, lint, dash, tests, build, balance (only with
+# Stages: worktree, env, lint, luacheck, dash, tests, build, balance (only with
 # --balance). Ends with "CHECK PASSED <sha>" or "CHECK FAILED at <stage>".
 # .githooks/pre-push runs it on the tip of every pushed branch
 # (git config core.hooksPath .githooks).
 #
-# Needs (Fedora): sudo dnf install love xorg-x11-server-Xvfb lua python3
+# Needs (Fedora): sudo dnf install love xorg-x11-server-Xvfb lua python3 luarocks
+# and luacheck: luarocks install --local luacheck (~/.luarocks/bin on PATH)
 # LOVE must be 11.5, the version the tests are written against.
 set -uo pipefail
 
@@ -23,7 +24,7 @@ BALANCE=0
 for arg in "$@"; do
     case "$arg" in
         --balance) BALANCE=1 ;;
-        -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
         -*) echo "unknown option: $arg" >&2; exit 2 ;;
         *) REV="$arg" ;;
     esac
@@ -83,6 +84,7 @@ need() { command -v "$1" >/dev/null || fail "missing $1 ($2)"; }
 need love "sudo dnf install love"
 need luac "sudo dnf install lua"
 need python3 "sudo dnf install python3"
+need luacheck "sudo dnf install luarocks && luarocks install --local luacheck"
 LOVE_VERSION="$(love --version 2>&1 | head -1)"
 echo "   $LOVE_VERSION"
 case "$LOVE_VERSION" in *" 11.5"*) ;; *) fail "the tests need LOVE 11.5" ;; esac
@@ -104,6 +106,14 @@ while IFS= read -r -d '' f; do
 done < <(git ls-files -z -- '*.lua')
 echo "   $count files, $bad with syntax errors"
 [ "$bad" -eq 0 ] || fail
+
+# luac -p only checks syntax. luacheck (rules in .luacheckrc) catches what
+# runs and then crashes, such as a call to a local defined further down
+# (it reads as a nil global).
+stage luacheck "luacheck with .luacheckrc (globals)"
+luacheck --version 2>/dev/null | head -1 | sed 's/^/   /'
+luacheck . --formatter plain 2>&1 | sed 's/^/   /'
+[ "${PIPESTATUS[0]}" -eq 0 ] || fail "luacheck found problems (rules in .luacheckrc)"
 
 # -------------------------------------------------------------------- dash
 # Em dash (U+2014) and en dash (U+2013) are banned in every tracked text

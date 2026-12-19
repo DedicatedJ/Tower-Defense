@@ -47,17 +47,17 @@ FactionArt.portraits = {
     morgana  = "assets/heroes/morgana.jpg",
     zephyr   = "assets/heroes/zephyr.jpg",
     lyra     = "assets/heroes/lyra.jpg",
+    -- painted 2026-12-18 and 2026-12-19 (owner approved)
+    vesper    = "assets/heroes/vesper.jpg",
+    seraphiel = "assets/heroes/seraphiel.jpg",
+    ossian    = "assets/heroes/ossian.jpg",
+    rowan     = "assets/heroes/rowan.jpg",
 }
 
 -- Champions built before their art (owner: no art until a credit count is
 -- approved). Screens draw the faction's sigil, the battle the token with the
--- champion's initial.
-FactionArt.artPending = {
-    vesper = true,
-    seraphiel = true,
-    ossian = true,
-    rowan = true,
-}
+-- champion's initial. None pending since 2026-12-19.
+FactionArt.artPending = {}
 
 -- Display title for a faction id or table ("radiant" -> "Radiant Order").
 function FactionArt.title(faction)

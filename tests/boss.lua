@@ -598,15 +598,42 @@ return function(T)
             end)
             return list
         end
-        local function partyFight(lead, levels, pick, seed, scale)
+        -- The balance bot's real carry at each boss map (2026-12-19, commit
+        -- 49014e1, BOT_SEED 1; owner: a tripwire only, not a tuning target):
+        -- it never upgrades and builds almost only its cheapest tower. A
+        -- snapshot: re-measure it when the bot learns to upgrade and mix
+        -- (docs/ROADMAP.md).
+        local BOT_CARRY = {
+            radiant = { lives = 20, groups = { { type = "archer_tower", kind = "physical", dps = 15, rate = 1, n = 43 } } },
+            shadow = { lives = 20, groups = { { type = "magic_tower", kind = "magic", dps = 50 / 3, rate = 5 / 6, n = 38 } } },
+            twilight = { lives = 11, groups = {
+                { type = "crossbow_tower", kind = "physical", dps = 16, rate = 2, n = 39 },
+                { type = "balance_keeper", kind = "magic", dps = 18, rate = 1, n = 2 },
+                { type = "bombard_tower", kind = "physical", dps = 14, rate = 0.4, n = 1 } } },
+        }
+        -- the party's tower: the first of each carried type in turn
+        local function carryPicks(faction)
+            local picks, i = {}, 1
+            for _, g in ipairs(BOT_CARRY[faction].groups) do picks[#picks + 1] = { i = i, id = g.type }; i = i + g.n end
+            return picks
+        end
+        local function partyFight(lead, levels, pick, seed, scale, bot)
             local h = Heroes.get(lead)
             local partner = Heroes.get(Party.default(lead))
             local arm = armory(h.faction)
-            local tw = {}
-            for i = 1, 20 do local t = arm[(i - 1) % #arm + 1]; tw[i] = { dps = 18, rank = 1.5, kind = t.kind, type = t.id } end
+            local tw, lives = {}, 15
+            if bot then
+                local c = BOT_CARRY[h.faction]
+                for _, g in ipairs(c.groups) do
+                    for _ = 1, g.n do tw[#tw + 1] = { dps = g.dps, rank = 1, kind = g.kind, type = g.type, rate = g.rate } end
+                end
+                lives, pick = c.lives, carryPicks(h.faction)[pick].i
+            else
+                for i = 1, 20 do local t = arm[(i - 1) % #arm + 1]; tw[i] = { dps = 18, rank = 1.5, kind = t.kind, type = t.id } end
+            end
             local f = BossFight.new({ boss = home[h.faction], hero = lead, level = levels[1], spent = Stats.autoSpend(h, levels[1]),
                 partner = { hero = partner.id, level = levels[2], spent = Stats.autoSpend(partner, levels[2]) },
-                towers = tw, towerPick = pick, lives = 15, faction = h.faction,
+                towers = tw, towerPick = pick, lives = lives, faction = h.faction,
                 supplies = { repair_kit = 1, freeze_potion = 0 }, seed = seed })
             local hp = math.floor(f.boss.maxHp * (scale or 1) + 0.5)
             f.boss.hp, f.boss.maxHp = hp, hp
@@ -614,19 +641,20 @@ return function(T)
         end
         -- wins and average rounds of the wins over the 4 picks; wins at
         -- twice the health per pick
-        local function play(lead, levels, twice)
+        local function play(lead, levels, twice, bot)
             local arm = armory(Heroes.get(lead).faction)
             local wins, rounds, twiceWins = 0, 0, {}
-            for pick = 1, 4 do
+            local npick = bot and #carryPicks(Heroes.get(lead).faction) or 4
+            for pick = 1, npick do
                 local tw = 0
                 for seed = 1, SEEDS do
-                    local f = partyFight(lead, levels, pick, seed)
+                    local f = partyFight(lead, levels, pick, seed, 1, bot)
                     if Policy.play(f, 400) == "win" then wins = wins + 1; rounds = rounds + f.round - 1 end
                     if twice and Policy.play(partyFight(lead, levels, pick, seed, 2), 400) == "win" then tw = tw + 1 end
                 end
                 twiceWins[pick] = { id = arm[pick].id, wins = tw }
             end
-            return wins, wins > 0 and rounds / wins or 0, twiceWins
+            return wins, wins > 0 and rounds / wins or 0, twiceWins, npick * SEEDS
         end
         local fights = 4 * SEEDS
         local byFaction = {}
@@ -666,6 +694,19 @@ return function(T)
                 check(wins * 100 >= fights * 65, h.id .. " and " .. Party.default(h.id) .. " at L4/L2 still win: "
                     .. wins .. " of " .. fights .. " (needs 65%)")
             end
+        end
+        -- the bot's real carry, tripwire only (owner, 2026-12-19): each party
+        -- 5 to 10 rounds and 65% wins, no twice-the-health check. Radiant runs
+        -- long here (about 8.6 rounds): physical archers into the Colossus'
+        -- 0.4 Armor, expected
+        for _, h in ipairs(Heroes.list) do
+            local levels = ARRIVAL[h.faction]
+            local name = h.id .. " and " .. Party.default(h.id)
+            local wins, avg, _, n = play(h.id, levels, false, true)
+            print(string.format("BOTCARRY %-13s L%d %-9s + %-9s L%d wins %3d/%d  rounds %.1f",
+                home[h.faction], levels[1], h.id, Party.default(h.id), levels[2], wins, n, avg))
+            check(wins * 100 >= n * 65, name .. " on the bot's carry: wins " .. wins .. " of " .. n .. " (needs 65%)")
+            check(avg >= 5 and avg <= 10, name .. " on the bot's carry: " .. string.format("%.1f", avg) .. " rounds (5 to 10)")
         end
         -- the same seed plays the same fight
         local a, b = partyFight("celestia", ARRIVAL.radiant, 1, 9), partyFight("celestia", ARRIVAL.radiant, 1, 9)

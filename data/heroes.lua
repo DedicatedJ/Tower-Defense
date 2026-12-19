@@ -115,8 +115,8 @@ Heroes.list = {
         },
     },
     {
-        -- approved by the owner, 2026-12-17 (docs/DESIGN.md section 2). No
-        -- art yet: screens draw her faction's sigil, battle her token.
+        -- approved by the owner, 2026-12-17 (docs/DESIGN.md section 2).
+        -- Portrait and walk sheet 2026-12-19.
         id = "seraphiel",
         class = "melee", main = "agi",
         faction = "radiant",
@@ -207,8 +207,8 @@ Heroes.list = {
         },
     },
     {
-        -- approved by the owner, 2026-12-17 (docs/DESIGN.md section 11). No
-        -- art yet: screens draw her faction's sigil, battle her token.
+        -- approved by the owner, 2026-12-17 (docs/DESIGN.md section 11).
+        -- Portrait 2026-12-18, walk sheet 2026-12-19.
         id = "vesper",
         class = "bard",
         faction = "shadow",
@@ -239,7 +239,7 @@ Heroes.list = {
 
     {
         -- approved by the owner, 2026-12-17, E renamed Open Graves
-        -- (docs/DESIGN.md section 2). No art yet: his token in battle.
+        -- (docs/DESIGN.md section 2). Portrait and walk sheet 2026-12-19.
         id = "ossian",
         class = "tank",
         faction = "shadow",
@@ -332,7 +332,8 @@ Heroes.list = {
     {
         -- approved by the owner, 2026-12-17, strike 20 every 0.6 s; Snare 60
         -- and Hunter's Mark 15 s (owner, 2026-12-18, draft A)
-        -- (docs/DESIGN.md section 2). No art yet: his token in battle.
+        -- (docs/DESIGN.md section 2). Portrait and walk sheet 2026-12-19;
+        -- painted as a woman (owner, 2026-12-19).
         id = "rowan",
         class = "ranged", main = "agi", auto = { "haste", "sta" },
         faction = "twilight",
@@ -356,7 +357,7 @@ Heroes.list = {
             },
             {
                 id = "wild_hunt", name = "Wild Hunt", cooldown = 45,
-                description = "His strikes hit 50% harder and twice as fast for 8 seconds.",
+                description = "Her strikes hit 50% harder and twice as fast for 8 seconds.",
                 effects = { { kind = "empower", damage = 1.5, rate = 2, time = 8 } },
             },
         },

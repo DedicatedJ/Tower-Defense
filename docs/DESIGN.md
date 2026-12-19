@@ -310,15 +310,15 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
   - **Owner, 2026-12-17 (approved):** Rowan strikes 20 every 0.6 s (33 a second, level with Seraphiel); Zephyr strikes
     15 every 0.5 s (30 a second, level with Galahad). Tanks sit at 30, damage champions at 33, Bards and Healers 12
     to 20.
-  - Passive **Tracker** *new*: stealthed foes that cross one of his snares stay revealed for 4 s.
+  - Passive **Tracker** *new*: stealthed foes that cross one of her snares stay revealed for 4 s.
   - Q **Snare** (16 s) *new*: sets a snare on the road; the first 3 foes to cross it are bound 2 s and take 60 (was 30; owner, 2026-12-18).
   - W **Hunter's Mark** (22 s): the toughest foe in reach takes 40% more damage for 15 s (was 8 s; owner, 2026-12-18) (hex on one foe; *new*:
     single target).
-  - E **Wild Hunt** (45 s): his strikes hit 50% harder and twice as fast for 8 s (empower). Twilight's way to see
+  - E **Wild Hunt** (45 s): her strikes hit 50% harder and twice as fast for 8 s (empower). Twilight's way to see
     stealth is the snare.
   - Boss fight (**approved by the owner 2026-12-17**): **Snare**: 60 to the boss and to up to 2 adds; those adds lose
     their next turn; the boss is too big to bind and is 30% slower for 1 round instead.
-  - **Built 2026-12-17.** Choices that are mine: the snare lies at his feet, catches ground foes within 24 of it
+  - **Built 2026-12-17.** Choices that are mine: the snare lies at her feet, catches ground foes within 24 of it
     (flyers pass over), lasts 20 s, and deals magic damage (the default for abilities); Hunter's Mark reaches 260 (as
     Judgment and Sunfall). Boss fight: the boss's 30% slow covers the next round (a slow that ends with this round
     would never change the order); Hunter's Mark is a hex on the boss, 2 rounds since its 15 s (other hexes 1 round).
@@ -328,7 +328,9 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
   - Lines: question "Who keeps the wild when the wardens are gone?"; battle "Quiet now. Let them come."; victory
     "Tracks end here."; defeat "Back to the trees. We go again." Rowan's story is still open (section 9).
 - **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four
-  facings and a walk cycle; the portrait token stays as the fallback. The three new champions get sheets in their step.
+  facings and a walk cycle; the portrait token stays as the fallback. The four new champions (Vesper, Seraphiel,
+  Ossian, Rowan) got their portraits and walk sheets on 2026-12-19 (owner approved; Seraphiel and Rowan are
+  women, owner 2026-12-19), cut the same way (`feet` anchor, figure height 96).
 - **Champions keep to the road (owner call 2026-12-16, built):** a click off the road walks to the nearest road point;
   the walk follows the road's bends; a champion changes roads only where road center lines meet (the keep, or a merge
   before it); portals carry foes only (no map has one today). The exception is any skill that flies, ports or moves
@@ -702,6 +704,25 @@ hit) changed no choice, so it moved nothing.
 the faction targets at x1.00, every pick under half its fights at x2.00, each party at least 65% wins and 5 to 10
 rounds, and the floor at 65% wins. Accepted (owner, 2026-12-19): 6 to 8 rounds is the target for the faction
 average; 5 to 10 rounds and 65% wins are each party's tripwire, not its target; the floor bar is 65% wins.
+
+**The bot's real carry, a tripwire only (owner, 2026-12-19).** The balance bot never upgrades and builds almost only
+its cheapest tower, which is not how a player builds, so the bosses stay tuned to the assumed carry above. Its carry
+at the boss maps (commit 49014e1, seed 1): Celestial Citadel 20 lives, 43 Archer Towers at 15 dps; Necropolis 20
+lives, 38 Magic Towers at 16.7 dps; Nexus of Balance 11 lives, 39 Crossbows at 16 dps, 2 Balance Keepers, 1 Bombard;
+all rank 1. `tests/boss.lua` replays the 10 default parties on it (a fixed snapshot, each carried tower type taking a
+turn as the party's tower): each party 5 to 10 rounds and 65% wins, no twice-the-health check.
+
+| Party | Rounds | Wins | Party | Rounds | Wins |
+|---|---|---|---|---|---|
+| Galahad + Celestia | 8.3 | 94% | Ossian + Vesper | 6.4 | 99% |
+| Celestia + Galahad | 9.7 | 88% | Zephyr + Lyra | 7.4 | 99.7% |
+| Seraphiel + Galahad | 7.8 | 97% | Lyra + Zephyr | 6.6 | 100% |
+| Malachi + Ossian | 6.9 | 100% | Rowan + Zephyr | 7.0 | 100% |
+| Morgana + Ossian | 7.5 | 100% | | | |
+| Vesper + Ossian | 7.1 | 98% | | | |
+
+Radiant averages 8.6 rounds on this carry: every tower is a physical Archer into the Colossus' 0.4 Armor. Expected,
+not a bug. The bot's own Nexus fight took 10 rounds, one seed; over 100 seeds the same party averages 7.4.
 
 **Party balance, history (2026-12-17, the owner's targets: level 1, zero points, 6 to 8 rounds, the factions close,
 no default party beats more than twice the boss's health).** Each champion leads its default partner and one tower (the first in

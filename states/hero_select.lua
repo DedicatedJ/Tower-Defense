@@ -403,7 +403,8 @@ function HeroSelectState:drawDetails(mx, my)
     love.graphics.setColor(0.08, 0.055, 0.035, 0.8)
     love.graphics.rectangle("fill", lx - barW, r.y + 70, barW, 5, 2, 2)
     Theme.setColor(Theme.colors.goldLight)
-    love.graphics.rectangle("fill", lx - barW, r.y + 70, t.need > 0 and barW * t.into / t.need or barW, 5, 2, 2)
+    local fill = t.need > 0 and barW * t.into / t.need or barW
+    if fill > 0 then love.graphics.rectangle("fill", lx - barW, r.y + 70, fill, 5, 2, 2) end
 
     self:drawTabs(accent, mx, my)
     if self.tab == "stats" then return self.panel:draw(accent, mx, my) end

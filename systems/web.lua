@@ -64,11 +64,13 @@ end
 -- screen. The one-source methods (Source:stop() etc.) work, so go through
 -- them.
 -- Every Source made, weakly held, so "all sources" can be walked (LOVE
--- 11.4 has no love.audio.getActiveSources)
-local known = setmetatable({}, { __mode = "k" })
+-- 11.4 has no love.audio.getActiveSources). Weak values too: Lua drops
+-- them before it frees a Source; a weak key alone stays for a while and
+-- stopping it raises "Cannot use object after it has been released"
+local known = setmetatable({}, { __mode = "kv" })
 
 local function track(src)
-    if type(src) == "userdata" then known[src] = true end
+    if type(src) == "userdata" then known[src] = src end
     return src
 end
 

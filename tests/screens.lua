@@ -108,6 +108,42 @@ return function(T)
             check(aok, name .. ": the screen after it draws" .. (aok and "" or (": " .. tostring(aerr))))
         end
     end
+    -- Choose a Battlefield, every faction map at every text size: the name shows
+    -- whole on its card, the panel's best result stays clear of the key hints
+    -- and the March button, and every foe has its plural name (not its id)
+    do
+        local LevelSelect = require 'states.level_select'
+        local Prefs = require 'systems.prefs'
+        local Theme = require 'systems.theme'
+        local Waves = require 'data.waves'
+        local was = Prefs.get("textSize")
+        for _, size in ipairs({ "standard", "large", "largest" }) do
+            Prefs.set("textSize", size)
+            for _, f in ipairs({ "radiant", "shadow", "twilight" }) do
+                local st = LevelSelect.new()
+                st:setup(f)
+                Gamestate.switch(st)
+                check(#st.levelCards == 6, f .. ": six battlefield cards (" .. #st.levelCards .. ")")
+                for _, card in ipairs(st.levelCards) do
+                    local l = card.level
+                    st:selectLevel(l, true)
+                    local ok, err = drawCurrent()
+                    local limit = st:panelLimit(st.panelNoHints)
+                    check(ok and st.panelBottom <= limit, l.name .. " panel fits, text " .. size .. " ("
+                        .. tostring(ok and st.panelBottom or err) .. " of " .. limit .. ")")
+                    if size ~= "largest" then check(st.panelCut == 0, l.name .. ": every foe's powers show, text " .. size) end
+                    local room = st:cardRect(card).width - 28 - 6
+                        - Theme.font("caps", 13):getWidth(Theme.roman(l.index) .. ".")
+                    check(LevelSelect.nameFont(l.name, room, 16, 14):getWidth(l.name) <= room, l.name .. " fits its card")
+                    for _, foe in ipairs(size == "standard" and Waves.roster(l.id, l.waves) or {}) do
+                        check(LevelSelect.FOE_STYLE[foe.type] ~= nil, l.name .. ": " .. foe.type .. " has a panel name")
+                    end
+                end
+            end
+        end
+        Prefs.set("textSize", was)
+    end
+
     -- Battle HUD hover: the mouse rests on every HUD box for a frame and the
     -- battle draws. Hover-only text (the next-wave chip's foe names, cards)
     -- runs only here; a bad call in it used to crash the game on hover.

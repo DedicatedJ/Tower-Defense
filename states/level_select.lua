@@ -26,6 +26,7 @@ local Plate = require 'systems.plate'
 local GRID = { x = 40, y = 92, width = 800, height = 600, gap = 16 }
 local PANEL = { x = 860, y = 92, width = 380, height = 600 }
 local CARD_TEXT_H = 54
+local BEST_H = 40 -- the panel's best result box
 -- Where each card's picture looks on the campaign map when the level has
 -- no thumbnail of its own (fx, fy focus)
 local MAP_FOCUS = { { 0.2, 0.45 }, { 0.5, 0.28 }, { 0.8, 0.2 }, { 0.3, 0.7 }, { 0.65, 0.6 }, { 0.85, 0.75 } }
@@ -48,7 +49,17 @@ local FOE_STYLE = {
     wisp = { name = "Wisps", color = { Theme.hex("#DDF5A0"), Theme.hex("#6A8A2A") } },
     golem = { name = "Stone Golems", color = { Theme.hex("#B8B4A4"), Theme.hex("#5A5648") } },
     harpy = { name = "Harpies", color = { Theme.hex("#D89A6A"), Theme.hex("#7A3E1E") } },
+    -- The Unbound
+    wraith = { name = "Wraiths", color = { Theme.hex("#C9D6E6"), Theme.hex("#4A5A78") } },
+    rift_sapper = { name = "Rift Sappers", color = { Theme.hex("#B08AE0"), Theme.hex("#3E2468") } },
+    husk = { name = "Husks", color = { Theme.hex("#C4BCB0"), Theme.hex("#5C544A") } },
+    rift_hound = { name = "Rift Hounds", color = { Theme.hex("#A0B4F0"), Theme.hex("#343E86") } },
+    voidplate = { name = "Voidplates", color = { Theme.hex("#8A90A0"), Theme.hex("#23262E") } },
+    shardwing = { name = "Shardwings", color = { Theme.hex("#A8F0F0"), Theme.hex("#2E7A8A") } },
+    brood_mother = { name = "Brood Mothers", color = { Theme.hex("#E09AB8"), Theme.hex("#6E2446") } },
+    hollow_priest = { name = "Hollow Priests", color = { Theme.hex("#F0E2B0"), Theme.hex("#7A6430") } },
 }
+LevelSelectState.FOE_STYLE = FOE_STYLE
 
 local function levelFoes(level)
     local list = {}
@@ -432,6 +443,15 @@ end
 -- Drawing
 ------------------------------------------------------------------------
 
+-- The font for a map name: `size`, or the first smaller one down to `least`
+-- that shows the whole name in `room` pixels
+function LevelSelectState.nameFont(name, room, size, least)
+    for s = size, least, -1 do
+        local font = Theme.font("caps", s)
+        if font:getWidth(name) <= room or s == least then return font end
+    end
+end
+
 function LevelSelectState:drawCard(card, hover)
     local r = self:cardRect(card)
     local level = card.level
@@ -477,21 +497,27 @@ function LevelSelectState:drawCard(card, hover)
         Theme.giltTag("NEW", r.x + 10, r.y + 10)
     end
 
-    -- Roman numeral + name, stars on the right
-    local tx = r.x + 14
+    -- Roman numeral + name, then the subline with the stars on its right: a
+    -- three-column card is too narrow for a long name and the stars in one row
+    local tx, inner = r.x + 14, r.width - 28
     local nameY = r.y + th + 8
     local numFont = Theme.font("caps", 13)
     Theme.setColor(Theme.colors.gold, level.unlocked and 1 or 0.6)
     local nw = Theme.print(Theme.roman(level.index) .. ".", tx, nameY + 2, numFont)
     Theme.setColor(level.unlocked and Theme.colors.text or Theme.colors.textMuted)
-    Theme.print(level.name or "?", tx + nw + 6, nameY, Theme.font("caps", 16))
+    local name, room = level.name or "?", inner - nw - 6
+    local nameFont = LevelSelectState.nameFont(name, room, 16, 14)
+    local drop = Theme.font("caps", 16):getAscent() - nameFont:getAscent()
+    Theme.print(Theme.ellipsize(name, nameFont, room), tx + nw + 6, nameY + drop, nameFont)
+    local subFont = Theme.font("italic", 15)
+    local subY = math.min(nameY + 22, r.y + r.height - subFont:getHeight() + 1)
+    local subW = inner
     if level.unlocked then
-        starRow(r.x + r.width - 14, nameY + 10, 7, level.stars, Theme.colors.goldLight, { 0.94, 0.82, 0.48, 0.55 })
+        subW = inner - 8 - starRow(r.x + r.width - 14, subY + subFont:getHeight() / 2, 6, level.stars,
+            Theme.colors.goldLight, { 0.94, 0.82, 0.48, 0.55 })
     end
     Theme.setColor(Theme.colors.textMuted)
-    local subFont = Theme.font("italic", 15)
-    Theme.print(Theme.ellipsize(self:cardSubline(level), subFont, r.width - 28), tx,
-        math.min(nameY + 22, r.y + r.height - subFont:getHeight() + 1), subFont)
+    Theme.print(Theme.ellipsize(self:cardSubline(level), subFont, subW), tx, subY, subFont)
 
     -- Outline on top of the picture
     if selected then
@@ -532,6 +558,47 @@ function LevelSelectState:drawHeader(mx, my)
     Theme.print("stars", px + 16 + 18 + 8 + numFont:getWidth(num) + 8, py + (ph - wordFont:getHeight()) / 2, wordFont)
 end
 
+-- The panel's foe block: a wrapping row of dots and names, then what each foe
+-- can do (systems/enemy.lua powers), whole entries per line. Measured before
+-- drawing, because the picture above it takes what height is left.
+-- wide: rows after the first, and the powers, use the panel's full width.
+function LevelSelectState:foeLayout(level, w, wide)
+    local font, noteFont = Theme.font("body", 15), Theme.font("italic", 14)
+    local first, rowPitch, linePitch = 50, 25, Theme.pitch(18, 14)
+    local indent = wide and 0 or first
+    local dots, lines, cur = {}, {}, nil
+    local fx, row = first, 0
+    local Enemy = require('systems.enemy')
+    for _, f in ipairs(levelFoes(level)) do
+        local note = f.note and (" (" .. f.note .. ")") or nil
+        local iw = 22 + font:getWidth(f.name) + (note and noteFont:getWidth(note) or 0)
+        if fx > indent and fx + iw > w then fx, row = indent, row + 1 end
+        dots[#dots + 1] = { x = fx, y = row * rowPitch, name = f.name, color = f.color, note = note }
+        fx = fx + iw + 14
+        local names = {}
+        for _, pw in ipairs(Enemy.powers(f.type)) do names[#names + 1] = pw.name:lower() end
+        if #names > 0 then
+            local part = Enemy.types[f.type].name .. ": " .. table.concat(names, ", ")
+            local try = cur and (cur .. "  ·  " .. part) or part
+            if cur and noteFont:getWidth(try) > w - indent then
+                lines[#lines + 1] = cur
+                cur = part
+            else
+                cur = try
+            end
+        end
+    end
+    if cur then lines[#lines + 1] = cur end
+    return { dots = dots, lines = lines, total = #lines, rows = row + 1, font = font, noteFont = noteFont, indent = indent,
+        rowPitch = rowPitch, linePitch = linePitch, height = (row + 1) * rowPitch + #lines * linePitch }
+end
+
+-- The lowest the best result may reach: just above the key hints, or above
+-- the March button when the panel has no room for the hints
+function LevelSelectState:panelLimit(noHints)
+    return self.marchRect.y - (noHints and 10 or 36)
+end
+
 function LevelSelectState:drawPanel(mx, my)
     local p = PANEL
     local level = self.selectedLevel
@@ -541,21 +608,38 @@ function LevelSelectState:drawPanel(mx, my)
     local x, w = p.x + 18, p.width - 36
     local y = p.y + 18
 
-    -- Picture
-    local th = 108
-    self:drawThumb(level, x, y, w, th, 12, 2.0)
-    if not level.unlocked then
-        love.graphics.setColor(20 / 255, 14 / 255, 8 / 255, 0.55)
-        love.graphics.rectangle("fill", x, y, w, th, 12, 12)
-        Theme.padlock(x + w / 2, y + th / 2 - 4, 30, Theme.hex("#E9DCC0"))
+    -- A long foe list (or large text) takes room in steps: the picture gives
+    -- up height (the card shows the whole map anyway), the foes use the full
+    -- width, the key hints go, and last the foes' power lines are cut
+    local descN = math.min(3, #(self.descLines or {}))
+    local fixed = 52 + descN * Theme.pitch(21, 16) + 10 + 62 + 14 + BEST_H
+    local foes = self:foeLayout(level, w)
+    local noHints = false
+    local function room() return self:panelLimit(noHints) - y - fixed - foes.height end
+    if room() < 60 + 12 then foes = self:foeLayout(level, w, true) end
+    if room() < 0 then noHints = true end
+    while room() < 0 and #foes.lines > 0 do
+        foes.lines[#foes.lines] = nil
+        foes.height = foes.height - foes.linePitch
     end
-    Theme.outline(x, y, w, th, 12, { 0.24, 0.16, 0.08, 0.4 }, 1)
-    y = y + th + 12
+    self.panelNoHints, self.panelCut = noHints, foes.total - #foes.lines
+    local th = math.min(108, room() - 12)
+    if th >= 24 then
+        self:drawThumb(level, x, y, w, th, 12, 2.0)
+        if not level.unlocked then
+            love.graphics.setColor(20 / 255, 14 / 255, 8 / 255, 0.55)
+            love.graphics.rectangle("fill", x, y, w, th, 12, 12)
+            Theme.padlock(x + w / 2, y + th / 2 - 4, math.min(30, th - 10), Theme.hex("#E9DCC0"))
+        end
+        Theme.outline(x, y, w, th, 12, { 0.24, 0.16, 0.08, 0.4 }, 1)
+        y = y + th + 12
+    end
 
     -- Name, difficulty pips
-    local nameFont = Theme.font("caps", 22)
+    local name = level.name or "?"
+    local nameFont = LevelSelectState.nameFont(name, w - 64, 22, 18)
     Theme.setColor(Theme.colors.ink)
-    Theme.print(level.name or "?", x, y, nameFont)
+    Theme.print(name, x, y + Theme.font("caps", 22):getAscent() - nameFont:getAscent(), nameFont)
     local d = level.difficulty or 1
     for i = 1, 3 do
         local dx = x + w - 8 - (3 - i) * 17
@@ -574,7 +658,7 @@ function LevelSelectState:drawPanel(mx, my)
     -- Description
     local descFont = Theme.font("italic", 16)
     Theme.setColor(INK_SOFT)
-    for i = 1, math.min(3, #(self.descLines or {})) do
+    for i = 1, descN do
         Theme.print(self.descLines[i], x, y, descFont)
         y = y + Theme.pitch(21, 16)
     end
@@ -603,64 +687,29 @@ function LevelSelectState:drawPanel(mx, my)
     y = y + 48 + 14
 
     -- Foes (wrapping row of dots and names)
-    local foeFont, noteFont = Theme.font("body", 15), Theme.font("italic", 14)
     Theme.setColor(Theme.colors.inkMuted)
-    Theme.print("Foes:", x, y, foeFont)
-    local indent = x + 50
-    local fx, fy = indent, y
-    if not self.foeList or self.foeList.id ~= level.id then
-        self.foeList = { id = level.id, foes = levelFoes(level) }
-        self.powerParts = nil
-    end
-    for _, list in ipairs({ self.foeList.foes }) do
-        for _, f in ipairs(list) do
-            local iw = 22 + foeFont:getWidth(f.name) + (f.note and noteFont:getWidth(" (" .. f.note .. ")") or 0)
-            if fx > indent and fx + iw > x + w then fx, fy = indent, fy + 25 end
-            foeDot(fx + 9, fy + 10, f.color)
-            Theme.setColor(Theme.colors.ink)
-            local tx = fx + 22 + Theme.print(f.name, fx + 22, fy, foeFont)
-            if f.note then
-                Theme.setColor(Theme.colors.inkMuted)
-                Theme.print(" (" .. f.note .. ")", tx, fy + 1, noteFont)
-            end
-            fx = fx + iw + 14
+    Theme.print("Foes:", x, y, foes.font)
+    for _, f in ipairs(foes.dots) do
+        local fx, fy = x + f.x, y + f.y
+        foeDot(fx + 9, fy + 10, f.color)
+        Theme.setColor(Theme.colors.ink)
+        local tx = fx + 22 + Theme.print(f.name, fx + 22, fy, foes.font)
+        if f.note then
+            Theme.setColor(Theme.colors.inkMuted)
+            Theme.print(f.note, tx, fy + 1, foes.noteFont)
         end
     end
-    y = fy + 25
-
-    -- What each foe can do (systems/enemy.lua powers), one wrapped line
-    local Enemy = require('systems.enemy')
-    if not self.powerParts then
-        local parts = {}
-        for _, f in ipairs(self.foeList.foes) do
-            local id = f.type
-            local names = {}
-            for _, pw in ipairs(Enemy.powers(id)) do names[#names + 1] = pw.name:lower() end
-            if #names > 0 then parts[#parts + 1] = Enemy.types[id].name .. ": " .. table.concat(names, ", ") end
-        end
-        self.powerParts = parts
-    end
-    -- whole entries per line, so no foe's powers split across lines
-    local lines, cur = {}, nil
-    for _, part in ipairs(self.powerParts) do
-        local try = cur and (cur .. "  ·  " .. part) or part
-        if cur and noteFont:getWidth(try) > x + w - indent then
-            lines[#lines + 1] = cur
-            cur = part
-        else
-            cur = try
-        end
-    end
-    if cur then lines[#lines + 1] = cur end
+    y = y + foes.rows * foes.rowPitch
     Theme.setColor(Theme.colors.inkMuted)
-    for _, line in ipairs(lines) do
-        Theme.print(line, indent, y, noteFont)
-        y = y + Theme.pitch(18, 14)
+    for _, line in ipairs(foes.lines) do
+        Theme.print(line, x + foes.indent, y, foes.noteFont)
+        y = y + foes.linePitch
     end
     y = y + 14
+    self.panelBottom = y + BEST_H
 
     -- Best result, or why it is locked
-    local bh = 40
+    local bh = BEST_H
     Theme.outline(x, y, w, bh, 12, { 0.54, 0.42, 0.2, 0.45 }, 1)
     local label = Theme.font("body", 15)
     local ty = y + (bh - label:getHeight()) / 2
@@ -690,8 +739,10 @@ function LevelSelectState:drawPanel(mx, my)
 
     -- Key hints
     local m = self.marchRect
-    Theme.keyHints({ { "ARROWS", "choose" }, { "ENTER", "marches" }, { "ESC", "camp" } }, x + w / 2, m.y - 28,
-        { font = Theme.font("italic", 14), color = Theme.colors.inkMuted, light = true, gap = 5, spacing = 14 })
+    if not noHints then
+        Theme.keyHints({ { "ARROWS", "choose" }, { "ENTER", "marches" }, { "ESC", "camp" } }, x + w / 2, m.y - 28,
+            { font = Theme.font("italic", 14), color = Theme.colors.inkMuted, light = true, gap = 5, spacing = 14 })
+    end
 
     -- March
     local enabled = self:canBegin()

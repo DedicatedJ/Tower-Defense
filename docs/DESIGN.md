@@ -141,6 +141,9 @@ painted twice. Until then, no map paintings are made.
   waves; map 6 is Unbound only, with the Brood Mother and Hollow Priest. Start gold 280 and 300, foe health 160% and
   170%, difficulty 4 **(mine, first numbers)**. Story cards and after lines are in `data/story.lua` (section 7).
   Choose a Battlefield shows 3 columns once a faction has more than 4 maps.
+  Its cards carry the stars on the subline row, so a long name has its own row, and its panel makes room for a long
+  foe list in steps: a shorter picture, foes at full width, no key hints, and last (Largest text only) fewer foe
+  power lines. Dot colors of the Unbound there are **(mine)** (2026-12-22).
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated

@@ -132,6 +132,7 @@ return function(T)
                     check(ok and st.panelBottom <= limit, l.name .. " panel fits, text " .. size .. " ("
                         .. tostring(ok and st.panelBottom or err) .. " of " .. limit .. ")")
                     if size ~= "largest" then check(st.panelCut == 0, l.name .. ": every foe's powers show, text " .. size) end
+                    check(LevelSelect.DIFFICULTY_WORDS[l.difficulty or 1] ~= nil, l.name .. " has a difficulty word")
                     local room = st:cardRect(card).width - 28 - 6
                         - Theme.font("caps", 13):getWidth(Theme.roman(l.index) .. ".")
                     check(LevelSelect.nameFont(l.name, room, 16, 14):getWidth(l.name) <= room, l.name .. " fits its card")

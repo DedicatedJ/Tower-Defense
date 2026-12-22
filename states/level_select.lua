@@ -30,7 +30,7 @@ local BEST_H = 40 -- the panel's best result box
 -- Where each card's picture looks on the campaign map when the level has
 -- no thumbnail of its own (fx, fy focus)
 local MAP_FOCUS = { { 0.2, 0.45 }, { 0.5, 0.28 }, { 0.8, 0.2 }, { 0.3, 0.7 }, { 0.65, 0.6 }, { 0.85, 0.75 } }
-local DIFFICULTY_WORDS = { "Gentle", "Hardened", "Deadly" }
+local DIFFICULTY_WORDS = { "Gentle", "Hardened", "Deadly", "Merciless" }
 
 -- Waves, gold, lives and foe health come from data/levels.lua. The foe
 -- mix comes from GameState:generateWaveEnemies, the same on every field.
@@ -60,6 +60,7 @@ local FOE_STYLE = {
     hollow_priest = { name = "Hollow Priests", color = { Theme.hex("#F0E2B0"), Theme.hex("#7A6430") } },
 }
 LevelSelectState.FOE_STYLE = FOE_STYLE
+LevelSelectState.DIFFICULTY_WORDS = DIFFICULTY_WORDS
 
 local function levelFoes(level)
     local list = {}

@@ -35,6 +35,7 @@ Run.RUNS = {
     { "heroes:rowan", "heroes", "rowan" },
     { "third", "third" },
     { "stats", "stats" },
+    { "stat_tab", "stat_tab" },
     { "foes", "foes" },
     { "economy", "economy" },
     { "tiers", "tiers" },

@@ -404,7 +404,7 @@ it with `style = "jrpg"`). Boss maps: 3 (each faction's mini boss), 9, 12 and 15
   - **Experience (owner, changed 2026-12-17):** after every battle, won or lost, every other champion of the
     faction earns `HeroLevel.FACTION_SHARE`, 25% of the lead's experience from it (boss experience included), into
     its own levels. Points: a champion on Auto (`Stats.isAuto`, the default **(mine)**) fights as a partner with a
-    plain build for its level; how points are earned is an open question for the owner before the stat screen.
+    plain build for its level; points come with levels (section 11).
 - **Tower specials (approved by the owner 2026-12-17, the two redrafts too; built 2026-12-18).** A tower in the party gets a third command
   beside Fire and Shield, from its battle special. "Fire" is 3x the tower's battle damage per second, cut by Armor or
   Ward by its kind. Cooldowns in rounds.
@@ -994,7 +994,15 @@ shows the boss's Armor and Ward before the fight.
 
 ### Screens
 
-- Champion screen: stat sheet, class, points to spend, respec.
+- Champion screen: stat sheet, class, points to spend, respec. **Built (owner, 2026-12-22)** as a Stats tab beside
+  Overview (`systems/stat_panel.lua`, `tests/stat_tab.lua`):
+  - Nine stats serve the class: its main stat, Stamina, the secondaries, Armor and Ward. **Show all** adds the other
+    two main stats and says what they do for this champion. Of those only Galahad's Intellect does anything
+    (healing); one with no effect takes no points **(mine)**, and one with points in it always shows **(mine)**.
+  - Auto on: Auto's build, no plus or minus. Turned off for the first time it starts from Auto's build; after that
+    the player's own build comes back. Take back all returns every point.
+  - Plus and minus repeat while held (mouse, Enter, gamepad A); Shift moves 5. No Apply button: changes save 0.8 s
+    after the last one and on every way out of the tab.
 - Battle: the champion card shows main stat, Armor and Ward. A tower's info card shows its stat line.
 - Foe cards (Bestiary and battle) show Armor and Ward as numbers, as now, plus the strike's type.
 - Boss fight: boss Armor and Ward chips; the volley line shows physical and magic parts.

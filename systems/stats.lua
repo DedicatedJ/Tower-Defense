@@ -52,22 +52,28 @@ Stats.info = {
 -- Classes (owner, 2026-12-17). base: the level 1 sheet, 20 points of
 -- main / Stamina / Crit / Haste / Mastery each, then Armor and Ward. main:
 -- the stat a champion of this class grows from (Melee and Ranged DPS name
--- it per hero). The main stat raises all of the champion's damage.
+-- it per hero). The main stat raises all of the champion's damage. each:
+-- what one Mastery point does, for the Stats tab (systems/stat_panel.lua).
 Stats.classes = {
     tank = { name = "Tank", main = "str",
         mastery = "Block: chance to take no damage from a hit; holds 1 more foe at 25 Mastery",
+        each = "+1% chance to block a hit; at 25, holds one more foe",
         base = { main = 5, sta = 10, crit = 0, haste = 0, mastery = 5, armor = 20, ward = 5 } },
     healer = { name = "Healer", main = "int",
         mastery = "Healing and mending +2% each",
+        each = "+2% healing and mending",
         base = { main = 8, sta = 4, crit = 0, haste = 4, mastery = 4, armor = 5, ward = 20 } },
     bard = { name = "Bard", main = "int",
         mastery = "+1% to tower buffs and foe weakening: strength and length",
+        each = "+1% strength and length of buffs and hexes",
         base = { main = 6, sta = 4, crit = 0, haste = 4, mastery = 6, armor = 5, ward = 15 } },
     melee = { name = "Melee DPS", main = "agi",
         mastery = "+1% damage to foes within 100 of the champion",
+        each = "+1% damage to foes within 3 tiles",
         base = { main = 8, sta = 4, crit = 4, haste = 4, mastery = 0, armor = 10, ward = 5 } },
     ranged = { name = "Ranged DPS", main = "agi",
         mastery = "+1% damage to foes beyond 100 of the champion, +0.5% range",
+        each = "+1% damage to foes past 3 tiles, +0.5% reach",
         base = { main = 10, sta = 2, crit = 8, haste = 0, mastery = 0, armor = 5, ward = 10 } },
 }
 
@@ -81,6 +87,20 @@ end
 -- The stat this champion grows from
 function Stats.main(hero)
     return hero and hero.main or Stats.class(hero).main
+end
+
+-- Does a point in this stat do anything for this champion? Strength and
+-- Agility only count as the main stat; Intellect also adds healing, for
+-- champions with an ability that mends.
+function Stats.helps(hero, stat)
+    if Stats.info[stat].kind ~= "main" or stat == Stats.main(hero) then return true end
+    if stat ~= "int" then return false end
+    for _, a in ipairs(hero and hero.abilities or {}) do
+        for _, e in ipairs(a.effects or {}) do
+            if e.kind == "mend" or e.kind == "heal" then return true end
+        end
+    end
+    return false
 end
 
 -- Physical for STR and AGI champions, magic for INT (their strike)
@@ -227,6 +247,13 @@ function Stats.spent(heroId)
         if v > 0 then out[k] = v end
     end
     return out
+end
+
+-- Has the player ever kept a build of their own for this champion?
+function Stats.hasBuild(heroId)
+    local ok, Save = pcall(require, 'systems.save')
+    local p = ok and Save.getCurrentProfile and Save.getCurrentProfile()
+    return p ~= nil and type(p.heroStats) == "table" and type(p.heroStats[heroId]) == "table"
 end
 
 function Stats.save(heroId, spent)

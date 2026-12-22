@@ -1,6 +1,7 @@
 -- Champion select: the faction's heroes on the left, everything about the
 -- highlighted one on the right (role, story, strike numbers and the three
--- abilities with keys and cooldowns), then March.
+-- abilities with keys and cooldowns), then March. The Stats tab swaps the
+-- details for the stat sheet and its points (systems/stat_panel.lua).
 --
 -- Two ways in:
 --   "new"    from Choose Your Allegiance; Back returns there, March saves
@@ -19,12 +20,22 @@ local FactionArt = require 'data.faction_art'
 local Heroes = require 'data.heroes'
 local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
+local StatPanel = require 'systems.stat_panel'
+local Input = require 'systems.input'
 
 local LEFT = { x = 88, y = 120, width = 340, height = 500 }
 local RIGHT = { x = 448, y = 120, width = 744, height = 500 }
 local BODY = Theme.hex("#D6C4A4")
 local GAP = 16
 local CELL = 32 -- one map tile in battle pixels
+local TABS = {
+    { id = "tab:overview", tab = "overview", name = "Overview" },
+    { id = "tab:stats", tab = "stats", name = "Stats" },
+}
+for i, t in ipairs(TABS) do
+    t.width, t.height, t.radius = 92, 26, 13
+    t.x, t.y = RIGHT.x + RIGHT.width - 24 - t.width - (#TABS - i) * (t.width + 6), RIGHT.y + 82
+end
 
 function HeroSelectState.new()
     local self = setmetatable({}, HeroSelectState)
@@ -34,6 +45,8 @@ function HeroSelectState.new()
     self.mode = "new"
     self.selectedIndex = 1
     self.heroes = {}
+    self.tab = "overview"
+    self.panel = StatPanel.new(RIGHT, function() self:setFocusItems() end)
     return self
 end
 
@@ -62,7 +75,15 @@ function HeroSelectState:init()
     if not self.isSetUp then self:setup() end
 end
 
-function HeroSelectState:update(dt) end
+function HeroSelectState:update(dt)
+    if self.tab == "stats" then self.panel:update(dt) end
+end
+
+-- Points placed are kept however the screen is left
+function HeroSelectState:leave()
+    self.panel:release()
+    self.panel:save()
+end
 
 function HeroSelectState:resize()
     self:layout()
@@ -83,6 +104,14 @@ function HeroSelectState:layout()
     local btnW = 440
     self.marchRect = { x = (Theme.DESIGN_W - btnW) / 2, y = 634, width = btnW, height = 52 }
 
+    self:setFocusItems()
+    self.focus:setById("hero:" .. self.selectedIndex)
+    self:prepareText()
+end
+
+-- What the keys and the gamepad can reach: champions, tabs, the Stats tab's
+-- buttons, March, Back
+function HeroSelectState:setFocusItems()
     local items = {}
     for i, c in ipairs(self.cards) do
         items[#items + 1] = { id = "hero:" .. i, hero = i, x = c.x, y = c.y, width = c.width, height = c.height,
@@ -91,14 +120,35 @@ function HeroSelectState:layout()
                 self.focus:setById("march")
             end }
     end
+    if #self.heroes > 0 then
+        for _, t in ipairs(TABS) do
+            items[#items + 1] = { id = t.id, x = t.x, y = t.y, width = t.width, height = t.height, radius = t.radius,
+                activate = function() self:setTab(t.tab) end }
+        end
+        if self.tab == "stats" then
+            for _, it in ipairs(self.panel:items()) do items[#items + 1] = it end
+        end
+    end
     local m, b = self.marchRect, self.backRect
     items[#items + 1] = { id = "march", x = m.x, y = m.y, width = m.width, height = m.height,
         activate = function() self:confirm() end }
     items[#items + 1] = { id = "back", x = b.x, y = b.y, width = b.width, height = b.height,
         activate = function() self:goBack() end }
     self.focus:setItems(items)
-    self.focus:setById("hero:" .. self.selectedIndex)
-    self:prepareText()
+end
+
+function HeroSelectState:setTab(tab)
+    if tab == self.tab or not self.text then return end
+    Sfx.play("select")
+    self.panel:release()
+    self.panel:save()
+    self.tab = tab
+    if tab == "stats" then
+        self.panel:setHero(self.heroes[self.selectedIndex], self.text.level)
+    else
+        self:prepareText()
+        self:setFocusItems()
+    end
 end
 
 -- Wrapped text for the highlighted champion (changes only on pick)
@@ -164,7 +214,7 @@ function HeroSelectState:prepareText()
     if t.auto and Stats.points(level) > 0 then
         lvNote = Stats.points(level) .. " stat points, placed by Auto."
     elseif t.unspent > 0 then
-        lvNote = t.unspent .. " stat point" .. (t.unspent == 1 and "" or "s") .. " to place."
+        lvNote = t.unspent .. " stat point" .. (t.unspent == 1 and "" or "s") .. " to place in Stats."
         if self.rateNote then lvNote = self.rateNote .. " " .. lvNote end
     end
     if lvNote then
@@ -181,8 +231,11 @@ function HeroSelectState:pick(i)
     if not self.heroes[i] then return end
     if i ~= self.selectedIndex then
         Sfx.play("select")
+        self.panel:release()
+        self.panel:save()
         self.selectedIndex = i
         self:prepareText()
+        if self.tab == "stats" then self.panel:setHero(self.heroes[i], self.text.level) end
     end
 end
 
@@ -193,6 +246,7 @@ function HeroSelectState:confirm()
         return
     end
     Sfx.play("click")
+    self.panel:save()
     local Save = require('systems.save')
     if self.mode == "new" then Save.updateFactionSelection(self.factionId) end
     Save.updateHeroSelection(hero.id)
@@ -203,6 +257,7 @@ end
 
 function HeroSelectState:goBack()
     Sfx.play("back")
+    self.panel:save()
     if self.mode == "change" then
         local Save = require('systems.save')
         local p = Save.getCurrentProfile()
@@ -295,7 +350,6 @@ function HeroSelectState:drawCard(i, mx, my)
 
     -- Ability keys along the card's foot, when the card is tall enough (with
     -- three champions a faction the details panel lists them instead)
-    local Input = require 'systems.input'
     local ky = c.y + c.height - 46
     local abilityFont = Theme.font("italic", 13)
     local roomy = ky - (#(hero.abilities or {}) - 1) * 22 >= y + 4
@@ -312,7 +366,18 @@ function HeroSelectState:drawCard(i, mx, my)
     end
 end
 
-function HeroSelectState:drawDetails()
+function HeroSelectState:drawTabs(accent, mx, my)
+    local font = Theme.font("italic", 14)
+    for _, t in ipairs(TABS) do
+        local on, hover = t.tab == self.tab, Theme.hit(t, mx, my)
+        Theme.solid(t.x, t.y, t.width, t.height, t.radius, on and { accent[1], accent[2], accent[3], 0.22 } or { 0.08, 0.055, 0.035, 0.5 })
+        Theme.outline(t.x, t.y, t.width, t.height, t.radius, on and accent or { 0.83, 0.67, 0.31, hover and 0.7 or 0.35 }, on and 1.5 or 1)
+        Theme.setColor((on or hover) and Theme.colors.textBright or Theme.colors.textMuted)
+        Theme.print(t.name, t.x + t.width / 2, t.y + (t.height - font:getHeight()) / 2, font, "center")
+    end
+end
+
+function HeroSelectState:drawDetails(mx, my)
     local r = RIGHT
     local hero = self.heroes[self.selectedIndex]
     local accent = self:accent()
@@ -339,6 +404,9 @@ function HeroSelectState:drawDetails()
     love.graphics.rectangle("fill", lx - barW, r.y + 70, barW, 5, 2, 2)
     Theme.setColor(Theme.colors.goldLight)
     love.graphics.rectangle("fill", lx - barW, r.y + 70, t.need > 0 and barW * t.into / t.need or barW, 5, 2, 2)
+
+    self:drawTabs(accent, mx, my)
+    if self.tab == "stats" then return self.panel:draw(accent, mx, my) end
 
     local y = r.y + 108
     local descFont = Theme.font("italic", 17)
@@ -389,7 +457,6 @@ function HeroSelectState:drawDetails()
     local bh = r.y + r.height - 16 - y
     Theme.solid(bx, y, bw, bh, 14, { 0.08, 0.055, 0.035, 0.45 })
     Theme.outline(bx, y, bw, bh, 14, { 0.94, 0.82, 0.48, 0.3 }, 1.5)
-    local Input = require 'systems.input'
     local nameFont, lineFont = Theme.font("caps", 15), Theme.font("italic", 15)
     local count = math.max(1, #t.abilities)
     local rowH = (bh - 16) / count
@@ -426,7 +493,7 @@ function HeroSelectState:draw()
         .. (self.mode == "change" and "War Camp" or "New Campaign"), "Choose Your Champion")
 
     for i = 1, #self.heroes do self:drawCard(i, mx, my) end
-    self:drawDetails()
+    self:drawDetails(mx, my)
 
     local hero = self.heroes[self.selectedIndex]
     local m = self.marchRect
@@ -448,7 +515,8 @@ function HeroSelectState:draw()
     self.focus:draw()
 
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print("Arrows choose   ·   Enter marches   ·   Esc " .. (self.mode == "change" and "camp" or "factions"),
+    Theme.print((self.tab == "stats" and "Arrows move   ·   Enter presses   ·   Space marches" or "Arrows choose   ·   Enter marches")
+        .. "   ·   Esc " .. (self.mode == "change" and "camp" or "factions"),
         Theme.DESIGN_W / 2, 698, Theme.font("italic", 14), "center")
 
     love.graphics.pop()
@@ -467,6 +535,12 @@ function HeroSelectState:mousemoved(x, y)
     end
     self.hoverTick(id)
     if id then self.focus:hover(id) end
+    -- sliding off a held plus or minus lets go of it
+    local held = self.panel.held
+    if held and Input.lastDevice == "mouse" then
+        local b = self.panel:hit(mx, my)
+        if not b or b.id ~= held.id then self.panel:release() end
+    end
 end
 
 function HeroSelectState:mousepressed(x, y, button)
@@ -474,6 +548,21 @@ function HeroSelectState:mousepressed(x, y, button)
     local mx, my = Theme.toDesign(x, y)
     if Theme.hit(self.backRect, mx, my) then return self:goBack() end
     if Theme.hit(self.marchRect, mx, my) then return self:confirm() end
+    if self.text then
+        for _, t in ipairs(TABS) do
+            if Theme.hit(t, mx, my) then
+                self:setTab(t.tab)
+                self.focus:hover(t.id)
+                return
+            end
+        end
+        local b = self.tab == "stats" and self.panel:hit(mx, my)
+        if b then
+            self.panel:press(b.id)
+            self.focus:hover(b.id)
+            return
+        end
+    end
     for i, c in ipairs(self.cards) do
         if Theme.hit(c, mx, my) then
             self:pick(i)
@@ -483,7 +572,16 @@ function HeroSelectState:mousepressed(x, y, button)
     end
 end
 
+function HeroSelectState:mousereleased()
+    self.panel:release()
+end
+
+function HeroSelectState:keyreleased(key)
+    if key == "return" or key == "kpenter" then self.panel:release() end
+end
+
 function HeroSelectState:keypressed(key)
+    if key ~= "return" and key ~= "kpenter" and not key:find("shift") then self.panel:release() end
     if key == "escape" then return self:goBack() end
     if key == "space" then return self:confirm() end
     self.focus:keypressed(key)

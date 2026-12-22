@@ -219,8 +219,8 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
         arguments: ["/game"],
         INITIAL_MEMORY: 536870912,
         canvas,
-        print: t => console.log(t),
-        printErr: t => console.warn(t),
+        print: t => { console.log(t); noteCause(t); },
+        printErr: t => { console.warn(t); noteCause(t); },
         preRun: [() => {
           mount(Module, files);
           files = null;
@@ -258,6 +258,27 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
     const file = (e.filename || "").split("/").pop();
     return file ? " at " + file + ":" + (e.lineno || "?") + (e.colno ? ":" + e.colno : "") : "";
   };
+  // What really went wrong. A Lua error ends in LOVE's error handler, which
+  // stops all audio; love.js's alSourceStopv throws there, and that second
+  // error is the one the browser reports. The engine prints the first one:
+  //   Error: states/x.lua:12: message, then its traceback line by line
+  // and, for an error in love.js, "exception thrown: ..." with the stack.
+  let cause = null, trace = null;
+  const noteCause = text => {
+    const t = String(text).trim();
+    if (t.startsWith("Error: ")) { cause = t.split("\n")[0].slice(0, 300); trace = []; }
+    else if (cause && trace) {
+      const at = /^(\S+\.lua:\d+): in /.exec(t);
+      if (at && trace.length < 4 && !cause.includes(at[1] + ":")) trace.push(at[1]);
+    }
+    if (!cause && t.startsWith("exception thrown: ")) {
+      const names = [...t.matchAll(/^\s*at (?:Object\.)?([\w$]+) \(/gm)].map(m => m[1]);
+      if (names.length) { cause = "in " + names.slice(0, 4).join(" < "); trace = null; }
+    }
+  };
+  const because = msg => cause
+    ? cause + (trace && trace.length ? ", from " + trace.join(" < ") : "") + (trace ? "" : "; " + msg)
+    : msg;
   let pending = null;
   const checkStopped = (msg) => {
     const before = frames;
@@ -266,7 +287,7 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
         document.addEventListener("visibilitychange", () => checkStopped(msg), { once: true });
         return;
       }
-      if (frames === before && overlay.hidden) fail(new Error("The game stopped (" + msg + ")."));
+      if (frames === before && overlay.hidden) fail(new Error("The game stopped (" + because(msg) + ")."));
       else pending = null;
     }, 1500);
   };

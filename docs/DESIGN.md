@@ -125,14 +125,21 @@ painted twice. Until then, no map paintings are made.
   before the keep (no extra credits). Roads traced on the paintings; all three clear every HUD box.
 - Done so far: the road model (the 12 layouts converted from the 24 x 18 grid by the 4:3 to 16:9 stretch of their
   paintings, `x = (cell - 0.5) * 4/3`, `y = cell - 0.5`).
-- **Maps 5 and 6 wired (2026-12-18, roadmap step 8):** the 6 paintings from step 8 under their working names. Map 5 is
-  each pair's two-road painting, map 6 its long single road **(mine)**: Radiant Cinder Flats and Ashen Causeway,
-  Shadow Fenwatch Crossing and Drowned Road, Twilight Rimeglass Ford and Whiteveil Pass. Roads traced on the
-  paintings (the curb stones, measured with `tools/maps/curbs.py`); Rimeglass Ford and Whiteveil Pass were traced
+- **Maps 5 and 6 wired (2026-12-18, roadmap step 8):** the 6 paintings from step 8. Map 5 is each pair's two-road
+  painting, map 6 its long single road (approved, owner, 2026-12-22). Names approved 2026-12-22, with the working
+  names they replace; the level ids, waves and art files keep the working names:
+
+  | Faction | Map 5 | Id | Map 6 | Id |
+  |---|---|---|---|---|
+  | Radiant | The Pilgrim Road | `cinder_flats` | The Scorched Approach | `ashen_causeway` |
+  | Shadow | Blackwater Crossing | `fenwatch_crossing` | The Sunken Graves | `drowned_road` |
+  | Twilight | Rimeglass Mere | `rimeglass_ford` | The Silent Pass | `whiteveil_pass` |
+
+  Roads traced on the paintings (the curb stones, measured with `tools/maps/curbs.py`); Rimeglass Mere and The Silent Pass were traced
   where they were painted, not on their guides. Each map blocks its pool, pit or boulder field. Map 5 mixes the
   faction's invaders with Unbound (Husk, Rift Hound, Voidplate, Wraith, Rift Sapper, Shardwing), rising through the
   waves; map 6 is Unbound only, with the Brood Mother and Hollow Priest. Start gold 280 and 300, foe health 160% and
-  170%, difficulty 4 **(mine, first numbers)**. No story card until the owner approves the map 5 and 6 text.
+  170%, difficulty 4 **(mine, first numbers)**. Story cards and after lines are in `data/story.lua` (section 7).
   Choose a Battlefield shows 3 columns once a faction has more than 4 maps.
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
@@ -784,7 +791,9 @@ Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the
 - **Approved text (owner, 2026-12-16):** from the lore bible, as written, in `data/story.lua`: faction select lines,
   maps 1 to 3 cards and after lines, the six built champions' questions and lines, victory and defeat lines, prestige
   wording, Quartermaster flavor, and bestiary entries for the 13 home foes plus Wraith and Rift Sapper. Map 4 names,
-  cards and after lines approved as written (owner, 2026-12-17). Awaiting review: maps 5 to 15, the six new Unbound
+  cards and after lines approved as written (owner, 2026-12-17). Map 5 and 6 names, cards and after lines approved
+  (owner, 2026-12-22): the bible's text where the painting fits it, reworked where it does not (no bridge, wood or
+  lanterns are painted). Awaiting review: maps 7 to 15, the six new Unbound
   entries, the biome boss tie-ins and Rowan's story. `tests/story.lua`
   checks ids, dashes and the placements below.
 - **Fixes (owner, 2026-12-16):** Power Core's flavor says every tower hits harder; the Rift Sapper goes for a tower
@@ -981,7 +990,7 @@ shows the boss's Armor and Ward before the fight.
 - Respec: free on the champion screen, outside a battle.
 - **Auto in every battle (owner, 2026-12-22):** on by default for every champion, in normal battles and boss fights,
   lead and partner alike (`Stats.build`). Until then a level's points only counted for a boss fight partner. Balance
-  bot lives without points, then with Auto (one seed): Whiteveil Pass 2 to 13, Drowned Road 17 to 19, Thornveil
+  bot lives without points, then with Auto (one seed): The Silent Pass 2 to 13, The Sunken Graves 17 to 19, Thornveil
   Hollow 19 to 18, the other 15 fields unchanged.
 - Saves made before stats: a champion gets the points for its current level, unspent, and a notice says so.
 

@@ -6,8 +6,10 @@
 -- plus Wraith and Rift Sapper.
 --
 -- Map 4 names, cards and after lines approved as written (owner, 2026-12-17).
+-- Map 5 and 6 names, cards and after lines approved (owner, 2026-12-22): from
+-- the bible where the painting fits it, reworked where it does not.
 --
--- Not here until approved: maps 5 to 15, the six new Unbound entries, the
+-- Not here until approved: maps 7 to 15, the six new Unbound entries, the
 -- biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
 --
 -- Keys are the ids in data/levels.lua, data/heroes.lua, data/factions.lua,
@@ -51,6 +53,14 @@ Story.levels = {
         before = "For the first time in thirty years, a Radiant company marches out. The dead follow, and with them come shapes that never lived.",
         after = "Some of today's foes had no faces at all.",
     },
+    cinder_flats = {
+        before = "The old pilgrim road runs through open ash now, and the embers still glow. Fewer of our dead now; more of the Rift's own.",
+        after = "The roots here are black, burned from beneath.",
+    },
+    ashen_causeway = {
+        before = "The meadows are gone, and so are our dead. Only the Rift's creatures walk this burned road north.",
+        after = "Ahead, smoke from other fires. Someone else is marching on the ruins.",
+    },
     -- Shadow
     haunted_forest = {
         before = "Iron drums in the forest: the Warband has turned its spears inward. Hold the trail.",
@@ -68,6 +78,14 @@ Story.levels = {
         before = "The road north runs past our oldest tombs. The Warband follows us out, and with it come shapes that belong to no army.",
         after = "The covenant-keepers count the fallen and come up short. Some were never alive.",
     },
+    fenwatch_crossing = {
+        before = "Black water and an old causeway. The Warband thins; the Rift's own thicken.",
+        after = "Our bargains mean nothing out here. The Rift does not trade.",
+    },
+    drowned_road = {
+        before = "The fen has taken the last graves on this road. The Warband is gone; only the Rift's creatures walk here.",
+        after = "Banners on the horizon: the gold of the dawn, the green of the Veilwood. Neither is a friend.",
+    },
     -- Twilight
     misty_borderlands = {
         before = "The wisps are leading the wild out of the fog toward the keep. They used to lead travelers home.",
@@ -84,6 +102,14 @@ Story.levels = {
     thornveil_hollow = {
         before = "The Veilwood thins into frosted thorn on the road north. The wild still follows, and now the Rift's own come too.",
         after = "A warden found tracks in the frost that leave no prints.",
+    },
+    rimeglass_ford = {
+        before = "Two old roads meet beside a frozen pond. Fewer of our wild; more of the Rift.",
+        after = "The ice cracked from below. No one was on it.",
+    },
+    whiteveil_pass = {
+        before = "No birds, no wind, no song: only snow and the Rift's creatures.",
+        after = "Two armies are camped at the ruins ahead. We have stood between them before.",
     },
 }
 

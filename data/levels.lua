@@ -129,8 +129,8 @@ local LIST = {
         blocked = { {10.0,6.0,12.3,9.5} },
     },
     {
-        -- Map 5, the road out: the Emberwaste (working name)
-        id = "cinder_flats", faction = "radiant", name = "Cinder Flats",
+        -- Map 5, the road out: the Emberwaste
+        id = "cinder_flats", faction = "radiant", name = "The Pilgrim Road",
         description = "Two roads cross the cinders: one zigzags past a rubble pit, one runs straight east. They meet and climb to the keep.",
         difficulty = 4, waves = 15, startGold = 280, hpScale = 1.6,
         roadWidth = 42, painted = true, plate = "cinder_flats", grade = "ember", seed = 173,
@@ -141,8 +141,8 @@ local LIST = {
         blocked = { {13.5,5.9,16.1,9.2} },
     },
     {
-        -- Map 6, the road out: the Emberwaste (working name)
-        id = "ashen_causeway", faction = "radiant", name = "Ashen Causeway",
+        -- Map 6, the road out: the Emberwaste
+        id = "ashen_causeway", faction = "radiant", name = "The Scorched Approach",
         description = "One long causeway snakes north and south across the ash before it reaches the keep.",
         difficulty = 4, waves = 15, startGold = 300, hpScale = 1.7,
         roadWidth = 42, painted = true, plate = "ashen_causeway", grade = "ember", seed = 179,
@@ -196,8 +196,8 @@ local LIST = {
         blocked = { {11.2,10.8,15.3,15.0} },
     },
     {
-        -- Map 5, the road out: the Mirefen (working name)
-        id = "fenwatch_crossing", faction = "shadow", name = "Fenwatch Crossing",
+        -- Map 5, the road out: the Mirefen
+        id = "fenwatch_crossing", faction = "shadow", name = "Blackwater Crossing",
         description = "A road from the north and one from the west meet below a black pool and wind east to the keep.",
         difficulty = 4, waves = 15, startGold = 280, hpScale = 1.6,
         roadWidth = 44, painted = true, plate = "fenwatch_crossing", grade = "grave", seed = 151,
@@ -208,8 +208,8 @@ local LIST = {
         blocked = { {15.6,6.9,19.5,10.9} },
     },
     {
-        -- Map 6, the road out: the Mirefen (working name)
-        id = "drowned_road", faction = "shadow", name = "Drowned Road",
+        -- Map 6, the road out: the Mirefen
+        id = "drowned_road", faction = "shadow", name = "The Sunken Graves",
         description = "One causeway loops north and south across the drowned fen, past a sunken pool, to the keep.",
         difficulty = 4, waves = 15, startGold = 300, hpScale = 1.7,
         roadWidth = 44, painted = true, plate = "drowned_road", grade = "grave", seed = 157,
@@ -263,8 +263,8 @@ local LIST = {
         blocked = { {5.9,7.4,11.75,11.0} },
     },
     {
-        -- Map 5, the road out: the Frostmarch (working name)
-        id = "rimeglass_ford", faction = "twilight", name = "Rimeglass Ford",
+        -- Map 5, the road out: the Frostmarch
+        id = "rimeglass_ford", faction = "twilight", name = "Rimeglass Mere",
         description = "A road from the north and one from the west meet beside a frozen pond and wind east to the keep.",
         difficulty = 4, waves = 15, startGold = 280, hpScale = 1.6,
         roadWidth = 44, painted = true, plate = "rimeglass_ford", grade = "mist", seed = 163,
@@ -275,8 +275,8 @@ local LIST = {
         blocked = { {5.7,7.3,11.3,11.1} },
     },
     {
-        -- Map 6, the road out: the Frostmarch (working name)
-        id = "whiteveil_pass", faction = "twilight", name = "Whiteveil Pass",
+        -- Map 6, the road out: the Frostmarch
+        id = "whiteveil_pass", faction = "twilight", name = "The Silent Pass",
         description = "A road comes down from the north, around a boulder field, and winds back and forth east to the keep.",
         difficulty = 4, waves = 15, startGold = 300, hpScale = 1.7,
         roadWidth = 48, painted = true, plate = "whiteveil_pass", grade = "mist", seed = 167,

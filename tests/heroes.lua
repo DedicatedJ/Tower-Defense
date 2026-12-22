@@ -6,6 +6,7 @@ return function(T)
     local check = T.check
 
     local heroId = T.arg or "galahad"
+    local g -- the battle under test (set in run)
 
     local function sim(seconds) for _ = 1, math.floor(seconds * 60) do g:simulate(1 / 60); if g.isGameOver then return end end end
     local function roadScreen(f) return g:worldToScreen(T.roadPoint(g, f)) end

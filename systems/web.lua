@@ -56,6 +56,63 @@ local function guardFile(module, name)
     end
 end
 
+-- love.js 11.4.1's OpenAL passes a source id where a source object is
+-- expected in alSourceStopv/Pausev/Playv, so love.audio.stop(),
+-- love.audio.pause() and love.audio.play(a, b) throw a JS TypeError
+-- ("reading 'length'") that kills the page. LOVE's error screen calls
+-- love.audio.stop(), so any Lua error ended there instead of on the error
+-- screen. The one-source methods (Source:stop() etc.) work, so go through
+-- them.
+-- Every Source made, weakly held, so "all sources" can be walked (LOVE
+-- 11.4 has no love.audio.getActiveSources)
+local known = setmetatable({}, { __mode = "k" })
+
+local function track(src)
+    if type(src) == "userdata" then known[src] = true end
+    return src
+end
+
+local function sourcesOf(...)
+    if select("#", ...) == 0 then
+        local list = {}
+        for s in pairs(known) do list[#list + 1] = s end
+        return list
+    end
+    local first = ...
+    if type(first) == "table" then return first end
+    return { ... }
+end
+
+local function patchAudioLists()
+    if not love.audio then return end
+    local newSource = love.audio.newSource
+    love.audio.newSource = function(...) return track(newSource(...)) end
+    local mt = getmetatable(track(newSource(love.sound.newSoundData(1))))
+    local methods = mt and mt.__index
+    if type(methods) == "table" and methods.clone then
+        local clone = methods.clone
+        methods.clone = function(self, ...) return track(clone(self, ...)) end
+    end
+    love.audio.stop = function(...)
+        for _, s in ipairs(sourcesOf(...)) do s:stop() end
+    end
+    love.audio.pause = function(...)
+        local paused = {}
+        for _, s in ipairs(sourcesOf(...)) do
+            if s:isPlaying() then
+                s:pause()
+                paused[#paused + 1] = s
+            end
+        end
+        if select("#", ...) == 0 then return paused end
+    end
+    love.audio.play = function(...)
+        local ok = true
+        for _, s in ipairs(sourcesOf(...)) do ok = s:play() and ok end
+        return ok
+    end
+end
+
 function Web.install()
     if not Web.isBrowser() or Web.installed then return end
     Web.installed = true
@@ -78,6 +135,8 @@ function Web.install()
     guardFile(love.sound, "newSoundData")
     guardFile(love.sound, "newDecoder")
     guardFile(love.filesystem, "load")
+
+    patchAudioLists()
 
     local newShader = love.graphics.newShader
     love.graphics.newShader = function(code, ...)

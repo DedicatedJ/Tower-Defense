@@ -240,13 +240,11 @@ function GameState:initHero(selectedHero)
     self.hero.dmgMult = 1 + (b.heroDamage or 0)
     self.hero.cdMult = math.max(0.3, 1 - (b.heroCooldown or 0))
     self.hero.speedMult = 1 + (b.heroSpeed or 0)
-    -- Level from the experience banked in the profile, stats from the
-    -- points placed on the champion screen (systems/stats.lua)
+    -- Level from the experience banked in the profile, stats from Auto or
+    -- the points placed on the champion screen (systems/stats.lua)
     local okXp, banked = pcall(HeroLevel.xp, data.id)
     self.hero:setXp(okXp and banked or 0, 0)
-    local spent = self.heroSpent or Stats.spent(data.id)
-    if Stats.total(spent) > Stats.points(self.hero.level) then spent = {} end
-    self.hero:setStats(spent)
+    self.hero:setStats(Stats.build(data, self.hero.level))
     self.hero.health = self.hero.maxHealth
 end
 
@@ -260,7 +258,7 @@ function GameState:handleHeroEvents()
         if ev.kind == "levelup" then
             self.fx:label(hero.x, hero.y - 44, "LEVEL " .. ev.level, Theme.colors.goldLight)
             local n = self:showError(hero.name .. " reached level " .. ev.level .. ": +" .. Stats.POINTS_PER_LEVEL
-                .. " stat points to place after the battle", "gold")
+                .. " stat points " .. (Stats.isAuto(hero.data.id) and "after the battle" or "to place after the battle"), "gold")
             n.timer = 4
             Sfx.play("upgrade")
         elseif ev.kind == "fall" then

@@ -131,15 +131,15 @@ function HeroSelectState:prepareText()
     local HeroLevel = require 'systems.hero_level'
     local okXp, xp = pcall(HeroLevel.xp, hero.id)
     local level, into, need = HeroLevel.fromXp(okXp and xp or 0)
-    -- Stats from the points placed (systems/stats.lua)
+    -- Stats from Auto or the points placed (systems/stats.lua)
     local Stats = require 'systems.stats'
-    local spent = Stats.spent(hero.id)
-    if Stats.total(spent) > Stats.points(level) then spent = {} end
+    local spent = Stats.build(hero, level)
     local fx = Stats.effects(hero, spent)
     local kind = Stats.strikeKind(hero)
     local hpMult, dmgMult = fx.health, Stats.dealt(fx, kind)
     t.stats, t.spent, t.fx = Stats.sheet(hero, spent), spent, fx
     t.unspent = Stats.unspent(hero, level, spent)
+    t.auto = Stats.isAuto(hero.id)
     t.className = Stats.class(hero).name
     t.strikeKind = kind
     t.level, t.into, t.need = level, into, need
@@ -160,9 +160,14 @@ function HeroSelectState:prepareText()
         t.strikeNote = "Each strike slows the foe " .. math.floor(atk.slow * 100 + 0.5) .. "% for "
             .. num(atk.slowTime or 1) .. " seconds."
     end
-    if t.unspent > 0 then
-        local lvNote = t.unspent .. " stat point" .. (t.unspent == 1 and "" or "s") .. " to place."
+    local lvNote
+    if t.auto and Stats.points(level) > 0 then
+        lvNote = Stats.points(level) .. " stat points, placed by Auto."
+    elseif t.unspent > 0 then
+        lvNote = t.unspent .. " stat point" .. (t.unspent == 1 and "" or "s") .. " to place."
         if self.rateNote then lvNote = self.rateNote .. " " .. lvNote end
+    end
+    if lvNote then
         t.strikeNote = t.strikeNote and (t.strikeNote .. " " .. lvNote) or lvNote
     end
     self.text = t

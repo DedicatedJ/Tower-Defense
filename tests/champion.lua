@@ -208,6 +208,25 @@ return function(T)
       check(#g9.hero.held == 1, "Celestia holds one")
 
       -- 13. hero select shows level and health
+      -- Auto (the default) places the level's points, here and in battle
+      local Stats = require 'systems.stats'
+      local auto = require('states.hero_select').new(); auto:setup("radiant", "galahad", "change")
+      check(auto.text.level == 2 and auto.text.auto and auto.text.unspent == 0 and auto.text.tiles[1][1] == "489",
+        "Auto: level 2 Galahad shows 489 health: " .. tostring(auto.text.tiles[1][1]))
+      check((auto.text.strikeNote or ""):find("10 stat points, placed by Auto") ~= nil, "Auto says so: " .. tostring(auto.text.strikeNote))
+      local ga = newGame("sunlit_meadows", "galahad")
+      check(Stats.total(ga.hero.spent) == 10 and ga.hero.maxHealth == 489 and ga.hero.health == 489,
+        "Auto's points count in a normal battle: " .. Stats.total(ga.hero.spent) .. " points, " .. ga.hero.maxHealth .. " health")
+      -- Auto off: the placed points only
+      Stats.save("galahad", { sta = 10 })
+      check(newGame("sunlit_meadows", "galahad").hero.maxHealth == 489, "placed points wait while Auto is on")
+      Stats.setAuto("galahad", false)
+      check(newGame("sunlit_meadows", "galahad").hero.maxHealth == 524, "Auto off: 10 Stamina placed gives 524 health")
+      check(Stats.total(require('systems.party').spec("galahad").spent) == 10, "a boss fight partner uses the same points")
+      Stats.save("galahad", { sta = 50 })
+      check(Stats.total(Stats.build(require('data.heroes').get("galahad"), 2)) == 10, "more placed than the level grants: Auto's build")
+      Stats.save("galahad", {})
+      require('systems.save').getCurrentProfile().pointsRate = nil
       local hs = require('states.hero_select').new(); hs:setup("radiant", "galahad", "change")
       check(hs.text.level == 2 and hs.text.tiles[1][2] == "Health" and hs.text.tiles[1][1] == "480",
         "hero select: level 2, health " .. tostring(hs.text.tiles[1][1]))

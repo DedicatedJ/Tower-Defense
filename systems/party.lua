@@ -74,14 +74,7 @@ function Party.spec(heroId)
     local hero = Heroes.get(heroId)
     if not hero then return nil end
     local level = HeroLevel.level(heroId)
-    local spent
-    if Stats.isAuto(heroId) then
-        spent = Stats.autoSpend(hero, level)
-    else
-        spent = Stats.spent(heroId)
-        if Stats.total(spent) > Stats.points(level) then spent = Stats.autoSpend(hero, level) end
-    end
-    return { hero = heroId, level = level, spent = spent }
+    return { hero = heroId, level = level, spent = Stats.build(hero, level) }
 end
 
 return Party

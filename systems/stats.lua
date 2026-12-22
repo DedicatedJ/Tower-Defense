@@ -12,6 +12,8 @@
 --   Stats.spent(heroId) / Stats.save(heroId, spent)   profile storage
 --   Stats.autoSpend(hero, level) a plain build (tests, the balance bot, Auto)
 --   Stats.isAuto(heroId) / Stats.setAuto(heroId, on)   Auto, kept per champion
+--   Stats.build(hero, level)     the points a champion fights with: Auto's
+--                                build, or the ones the player placed
 --
 -- Layers (owner, 2026-12-17): champion (data/heroes.lua) -> class base ->
 -- points spent. The champion's health, damage, strike speed and cooldowns
@@ -246,7 +248,8 @@ end
 -- Auto (owner, 2026-12-17: "have an auto option if the player doesn't want
 -- to manage them"): a champion on Auto fights with Stats.autoSpend for its
 -- level instead of placed points. Kept per champion in the profile
--- (heroAuto); unset means Auto (mine). Used for party partners.
+-- (heroAuto); unset means Auto. Used in every battle and boss fight
+-- (owner, 2026-12-22), see Stats.build.
 function Stats.isAuto(heroId)
     local ok, Save = pcall(require, 'systems.save')
     local p = ok and Save.getCurrentProfile and Save.getCurrentProfile()
@@ -286,6 +289,16 @@ function Stats.autoSpend(hero, level)
         n = n - 1
     end
     return spent
+end
+
+-- The points a champion of this level fights with. More placed than the
+-- level grants (a damaged or edited save) falls back to Auto's build.
+function Stats.build(hero, level)
+    if not Stats.isAuto(hero.id) then
+        local spent = Stats.spent(hero.id)
+        if total(spent) <= Stats.points(level) then return spent end
+    end
+    return Stats.autoSpend(hero, level)
 end
 
 -- Points a level changed from 5 to 10 (owner, 2026-12-18). A profile whose

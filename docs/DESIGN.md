@@ -979,6 +979,10 @@ shows the boss's Armor and Ward before the fight.
   Crit.
 - The flat 8% health and 6% damage per level goes; points replace it.
 - Respec: free on the champion screen, outside a battle.
+- **Auto in every battle (owner, 2026-12-22):** on by default for every champion, in normal battles and boss fights,
+  lead and partner alike (`Stats.build`). Until then a level's points only counted for a boss fight partner. Balance
+  bot lives without points, then with Auto (one seed): Whiteveil Pass 2 to 13, Drowned Road 17 to 19, Thornveil
+  Hollow 19 to 18, the other 15 fields unchanged.
 - Saves made before stats: a champion gets the points for its current level, unspent, and a notice says so.
 
 ### Balance targets **(mine)**

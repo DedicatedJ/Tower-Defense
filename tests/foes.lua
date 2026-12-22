@@ -445,6 +445,7 @@ return function(T)
             local hid = heroes[fac]
             local pts = os.getenv("BOT_NO_POINTS") and {} or Stats.autoSpend(require('data.heroes').get(hid), HL.level(hid))
             Stats.save(hid, pts)
+            Stats.setAuto(hid, not os.getenv("BOT_NO_POINTS"))
           end
           -- Foes take a random lane offset: a fixed seed per field keeps
           -- runs comparable (BOT_SEED=<n> tries another)

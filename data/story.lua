@@ -10,7 +10,10 @@
 -- the bible where the painting fits it, reworked where it does not.
 -- The other six Unbound entries and the Mite approved (owner, 2026-12-23).
 --
--- Not here until approved: maps 7 to 15, the biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
+-- Map 7 to 15 names, cards and after lines approved (owner, 2026-12-23).
+--
+-- Not here until approved: the ending, the champions' lines on maps 7 to 15,
+-- the biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
 --
 -- Keys are the ids in data/levels.lua, data/heroes.lua, data/factions.lua,
 -- data/wares.lua and systems/enemy.lua (tests/story.lua checks them).
@@ -136,6 +139,61 @@ Story.factions = {
 Story.world = {
     victory = "The line holds.",
     defeat = "The line breaks. Hold it again.",
+}
+
+-- Names, cards and after lines of maps 7 to 15 (approved by the owner,
+-- 2026-12-23), by map number. Data only: each moves to Story.levels under
+-- its level id when the map is built. Not under the ids ancient_ruins and
+-- wilderness yet, those are still the old practice fields. Map 15 leads to
+-- the ending, which is not approved yet, so it has no after line.
+Story.world.maps = {
+    -- Frostmarch
+    [7] = {
+        name = "Ancient Ruins",
+        before = "Three armies reach the ruins of the old kingdom at once. Each believes another opened the Rift; the Unbound do not wait for them to decide.",
+        after = "They held the same line by accident. Tomorrow they must do it on purpose.",
+    },
+    [8] = {
+        name = "Wilderness",
+        before = "North of the ruins the road climbs through open snowfield, and the Unbound hold every mile of it.",
+        after = "Three banners flew over one keep tonight. No one spoke of it.",
+    },
+    [9] = {
+        name = "The Veiled Heights",
+        before = "White veils hang over the high passes, and no one who went up has come back. Something up there is keeping them.",
+        after = "The snow settles. Beyond the passes, the sky glows red.",
+    },
+    -- Emberwaste
+    [10] = {
+        name = "The Cinder Fields",
+        before = "The snow ends at a line of ash. Past it the plains are burned black, and the Unbound walk out of the smoke.",
+        after = "The ground is warm, like something breathing.",
+    },
+    [11] = {
+        name = "The Cairn of Kings",
+        before = "The royal tombs of Eldreth, sealed in black stone that would not burn. Every king is said to lie here.",
+        after = "The last king's tomb is empty. It was always empty.",
+    },
+    [12] = {
+        name = "The Broken Wardline",
+        before = "The old kingdom's last line of wardstones crosses the Emberwaste, and something is eating them one by one.",
+        after = "The Riftbreaker is cold stone now. North, the land sinks into black water.",
+    },
+    -- Mirefen
+    [13] = {
+        name = "Reedwater Causeway",
+        before = "A half-sunk causeway is the only road north over the black water. The Unbound come at it from both sides.",
+        after = "Under the water, rooftops. Highcrown is down there.",
+    },
+    [14] = {
+        name = "The Drowned Streets",
+        before = "Highcrown's streets climb out of the black water toward the palace. The Unbound are thicker here than anywhere in the world.",
+        after = "At the top of the streets stands a throne. Someone is sitting on it.",
+    },
+    [15] = {
+        name = "The Hollow Throne",
+        before = "The last king of Eldreth waits at the edge of the Rift. He wants back what he lost.",
+    },
 }
 
 -- question: the one the campaign answers for them; unique: a line that

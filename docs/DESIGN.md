@@ -59,6 +59,11 @@ waits for the owner.
 
 The biome names are working names.
 
+Map names (owner, 2026-12-23): 7 Ancient Ruins, 8 Wilderness, 9 The Veiled Heights, 10 The Cinder Fields, 11 The Cairn of
+Kings, 12 The Broken Wardline, 13 Reedwater Causeway, 14 The Drowned Streets, 15 The Hollow Throne. Map 13's card has foes
+coming from both sides, so its layout needs a road in from each side. A color grade cannot put snow on the green Ancient
+Ruins painting; whether map 7 gets a snowy repaint is **open**.
+
 ### Waves
 
 **Decided.** Battles are capped at 18 waves. Boss maps get one or two fewer, since the boss fight follows.
@@ -845,7 +850,10 @@ Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the
   lanterns are painted). The six other Unbound entries and the Mite
   approved (owner, 2026-12-23): the bible's lines for Husk, Voidplate, Shardwing and Hollow Priest; the Rift Hound and
   Brood Mother reworded, since the painted hound is black with crystals and runs the road, and the Mites come out when
-  she dies; the Mite line is new. Awaiting review: maps 7 to 15, the biome boss tie-ins and Rowan's story. `tests/story.lua`
+  she dies; the Mite line is new. Map 7 to 15 names, cards and after lines approved
+  (owner, 2026-12-23), in `Story.world.maps` until the maps are built: reworked from the bible where it named foes or
+  towers the game does not show, gave away its own after line, or leaned on a backstory still on hold. Awaiting review:
+  the ending, the champions' lines on maps 7 to 15 (three per faction), the biome boss tie-ins and Rowan's story. `tests/story.lua`
   checks ids, dashes and the placements below.
 - **Fixes (owner, 2026-12-16):** Power Core's flavor says every tower hits harder; the Rift Sapper goes for a tower
   beside the road; the young dragon stays "Dragon" (no "Drake"); champion world lines are three per faction (this

@@ -45,6 +45,24 @@ return function(T)
     end
     check(said(Story.world.victory) and said(Story.world.defeat), "world victory and defeat lines")
 
+    -- Maps 7 to 15: a name and a card each, an after line on all but the
+    -- last (it leads to the ending), no name used twice in the campaign, and
+    -- the card short enough to read in a few seconds (4 lines)
+    local Theme = require 'systems.theme'
+    local names, twice, long = {}, {}, {}
+    for _, level in ipairs(Levels.all()) do
+        if level.faction ~= "default" then names[level.name] = true end
+    end
+    for n = 7, 15 do
+        local m = Story.world.maps[n]
+        check(m and said(m.name) and said(m.before) and (n == 15 or said(m.after)), "world map " .. n .. " has its name and text")
+        if names[m.name] then twice[#twice + 1] = m.name end
+        names[m.name] = true
+        if #Theme.wrap(m.before, Theme.font("italic", 21), 620 - 96) > 4 then long[#long + 1] = m.name end
+    end
+    check(#twice == 0, "no campaign map name is used twice: " .. table.concat(twice, ", "))
+    check(#long == 0, "every world card fits 4 lines: " .. table.concat(long, ", "))
+
     -- Champions: every key built, every built champion written
     local built = {}
     for _, h in ipairs(Heroes.list) do built[h.id] = true end

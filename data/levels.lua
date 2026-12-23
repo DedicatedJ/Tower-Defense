@@ -320,6 +320,39 @@ local LIST = {
     },
 }
 
+-- The world maps, 7 to 15, by map number (docs/DESIGN.md section 2). Only the
+-- painted ground so far: the roads are traced on the paintings. They are not
+-- in LIST, so nothing offers them to the player until they have waves, gold,
+-- foe health and the world map screen. Names and cards: Story.world.maps.
+Levels.WORLD = {
+    [7] = {
+        id = "world_ancient_ruins", biome = "frostmarch",
+        roadWidth = 44, painted = true, plate = "world_ancient_ruins", grade = "mist",
+        paths = {
+            { {-1,14.42}, {6.34,14.42}, {6.34,8.42}, {17.26,8.42}, {17.26,13.3}, {25.32,13.3}, {25.32,4.55}, {31.4,4.55} },
+            { {-1,2.64}, {9.92,2.64}, {9.92,8.42}, {17.26,8.42}, {17.26,13.3}, {25.32,13.3}, {25.32,4.55}, {31.4,4.55} },
+        },
+        blocked = { {19.8,0,23.5,8.0}, {0,3.8,3.65,13.3}, {0,15.7,8.15,18}, {26.0,15.6,32,18} },
+    },
+    [8] = {
+        id = "world_wilderness", biome = "frostmarch",
+        roadWidth = 43, painted = true, plate = "world_wilderness", grade = "mist",
+        paths = {
+            { {22.07,-1}, {22.07,4.08}, {3.95,4.08}, {3.95,8.95}, {17.95,8.95}, {17.95,13.66}, {23.88,13.66}, {23.88,8.58}, {28.08,8.58}, {28.08,12.08}, {31.4,12.08} },
+        },
+        blocked = { {6.4,10.7,15.1,14.4} },
+    },
+    [9] = {
+        id = "world_veiled_heights", biome = "frostmarch",
+        roadWidth = 44, painted = true, plate = "world_veiled_heights", grade = "mist",
+        paths = {
+            { {8.46,-1}, {8.46,5.99}, {3.55,5.99}, {3.55,12.7}, {9.38,12.7}, {9.38,8.0}, {16.06,8.0}, {16.06,12.98}, {23.6,12.98}, {23.6,9.66}, {28.3,9.66}, {28.3,12.38}, {31.4,12.38} },
+            { {22.25,-1}, {22.25,3.13}, {27.45,3.13}, {27.45,6.32}, {16.06,6.32}, {16.06,8.0}, {16.06,12.98}, {23.6,12.98}, {23.6,9.66}, {28.3,9.66}, {28.3,12.38}, {31.4,12.38} },
+        },
+        blocked = { {4.7,7.1,8.35,11.6} },
+    },
+}
+
 local BY_ID = {}
 local BY_FACTION = {}
 for _, level in ipairs(LIST) do

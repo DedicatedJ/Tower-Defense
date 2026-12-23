@@ -169,6 +169,14 @@ return function(T)
         local got = table.concat(Levels.hudConflicts(lv), " ")
         check(got == (HUD_PENDING[lv.id] or ""), lv.id .. " roads under the HUD: '" .. got .. "'")
       end
+      -- the world maps painted so far (7 to 15): ground only, not offered yet
+      for n, lv in pairs(Levels.WORLD) do
+        local ok, why = Levels.validate(lv)
+        check(n >= 7 and n <= 15 and ok, "world map " .. n .. " level data is valid" .. (why and (": " .. why) or ""))
+        check(#Levels.hudConflicts(lv) == 0, "world map " .. n .. " roads clear the HUD")
+        check(love.filesystem.getInfo("sprites/maps/" .. lv.plate .. ".jpg") ~= nil, "world map " .. n .. " has its painting")
+        check(Levels.get(lv.id) == nil, "world map " .. n .. " is not offered to the player yet")
+      end
       check(Level.canBuild(Level.build(Levels.get("haunted_forest")), 640 / 1.25, 26 / 1.25) == false,
         "no tower under the status box")
       check(Level.canBuild(Level.build(Levels.get("haunted_forest")), 1100 / 1.25, 670 / 1.25) == false,

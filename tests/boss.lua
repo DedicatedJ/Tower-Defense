@@ -798,6 +798,7 @@ return function(T)
         check(towerItems == 2, "the 4 towers show as 2 kinds: " .. towerItems)
         s.items[1].activate()
         check(s.mode == "menu" and #s.fight.party == 3, "the party: Galahad, Celestia and a tower")
+        check(s.scene and s.scene == Theme.image(s.def.scene), "the Colossus fight shows its painted scene")
         check(s.carry.towerPick and s.carry.towerPick > 0, "the pick stays in the carry")
         -- the dialog (owner approved, 2026-12-18): first attempt only, the
         -- boss silent, a narration line then the lead's, then the partner's
@@ -847,6 +848,13 @@ return function(T)
         end
         check(def.poses and #def.poses == 2 and #missing == 0, "both pose sets have every pose: " .. table.concat(missing, ", "))
         check(#odd == 0, "every pose shares one canvas (" .. tostring(size) .. "): " .. table.concat(odd, ", "))
+        -- painted scenes: 16:9, and on the screen of the boss that has one
+        for _, bd in ipairs(Bosses.list) do
+            local img = bd.scene and Theme.image(bd.scene)
+            if bd.scene then
+                check(img and math.abs(img:getWidth() / img:getHeight() - 16 / 9) < 0.01, bd.id .. " has a 16:9 scene")
+            end
+        end
         fresh:update(0.2)
         check(fresh:jPoseKey() == "rest" and fresh.poseCur == def.poses[1].rest, "between rounds it rests in the phase 1 pose")
         local hp = fresh.fight.boss.hp

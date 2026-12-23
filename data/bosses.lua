@@ -17,6 +17,9 @@
 --   armor, ward share of physical and of magic damage the boss shrugs off
 --               (owner, 2026-12-17: Colossus and Grimtusk armored, the
 --               Dragon warded; pick the towers to suit)
+--   scene       the painted backdrop of the fight, 16:9, its floor from about
+--               a third down (party feet: states/boss_fight_jrpg.lua FEET);
+--               without one the map's plate stands in, darkened
 --   phases      list, from full health down: { below = fraction, ... }
 --               the phase starts when health drops under `below` of max
 --               health (phase 1 is 1.0)
@@ -63,6 +66,7 @@ Bosses.list = {
         level = "celestial_citadel",
         faction = "radiant",
         image = "sprites/bosses/bone_colossus.png",
+        scene = "sprites/bosses/scenes/bone_colossus.jpg",
         style = "jrpg",   -- the console RPG layout (owner, 2026-12-17)
         -- Poses on the JRPG screen (owner, 2026-12-18): one set per phase, a
         -- later phase uses the last set at or below it. All share one canvas,

@@ -295,7 +295,9 @@ function BossFightState:jDrawBoss()
         local bob = Theme.reduceMotion() and 0 or math.sin(self.t * 1.6) * 3
         local x, y = BOSS.x + (BOSS.w - w) / 2 + lunge, BOSS.y + BOSS.h - h + bob
         love.graphics.setColor(0, 0, 0, 0.35)
-        love.graphics.ellipse("fill", BOSS.x + BOSS.w / 2 + lunge, BOSS.y + BOSS.h - 4, w * 0.42, 16)
+        -- the poses stand on a painted patch of ground: on a scene the shadow
+        -- lies under it, not below it
+        love.graphics.ellipse("fill", BOSS.x + BOSS.w / 2 + lunge, BOSS.y + BOSS.h - ((self.scene and posed) and 16 or 4), w * 0.42, 16)
         local hp = self.shown and self.shown.boss or bs.hp
         -- a posed boss shows its fall as the down pose, at full strength
         local r, g, bl, alpha = 1, 1, 1, 1
@@ -305,10 +307,11 @@ function BossFightState:jDrawBoss()
         local prev = posed and self.posePrev and Theme.image(self.posePrev)
         local f = posed and (self.poseFade or 1) or 1
         if prev then
-            love.graphics.setColor(r, g, bl, alpha * (1 - f))
+            -- halfway through both poses are solid, so no scene shows through
+            love.graphics.setColor(r, g, bl, alpha * math.min(1, 2 * (1 - f)))
             love.graphics.draw(prev, x + w, y, 0, -s, s)
         end
-        love.graphics.setColor(r, g, bl, alpha * (prev and f or 1))
+        love.graphics.setColor(r, g, bl, alpha * (prev and math.min(1, 2 * f) or 1))
         love.graphics.draw(img, x + w, y, 0, -s, s)
     end
     for i, a in ipairs(self.fight.adds) do
@@ -346,7 +349,11 @@ function BossFightState:jDrawParty()
         local active = (self.mode == "menu" or self.mode == "target" or self.mode == "item") and self.actor == i
             and not self:jPlaying()
         love.graphics.setColor(0, 0, 0, 0.35)
-        love.graphics.ellipse("fill", x, y - 2, 34, 9)
+        if m.down and m.kind == "hero" then  -- lying to the right of its feet
+            love.graphics.ellipse("fill", x + FIG_H * 0.5, y + 6, FIG_H * 0.46, 9)
+        else
+            love.graphics.ellipse("fill", x, y - 2, 34, 9)
+        end
         local alpha = m.down and 0.35 or 1
         local fl = self.flash.members[i] or 0
         local tint = fl > 0 and { 1, 0.5, 0.45, alpha } or { 1, 1, 1, alpha }
@@ -454,7 +461,12 @@ function BossFightState:jDrawHelp()
     end
     if self:jSaying() then
         local small = Theme.font("body", 13)
-        text("Enter: next  ·  Esc: skip", HELP.x + HELP.w - 16, HELP.y + HELP.h + 4, small, DIM, "right")
+        local str = "Enter: next  ·  Esc: skip"
+        local hx, hy, hw = HELP.x + HELP.w - 16, HELP.y + HELP.h + 4, small:getWidth(str)
+        if self.scene then  -- a painted sky is bright: the hint gets its own ground
+            Theme.solid(hx - hw - 10, hy, hw + 20, small:getHeight() + 2, 9, { 0.05, 0.07, 0.18, 0.78 })
+        end
+        text(str, hx, hy, small, self.scene and WHITE or DIM, "right")
     end
 end
 
@@ -608,13 +620,15 @@ function BossFightState:jDrawStatus()
 end
 
 function BossFightState:jDraw()
-    -- the battlefield: the map plate dimmed further, a darker floor
-    local b = Theme.designBounds()
-    love.graphics.setColor(0.02, 0.02, 0.05, 0.45)
-    love.graphics.rectangle("fill", b.left, b.top, b.right - b.left, b.bottom - b.top)
-    for k = 0, 11 do
-        love.graphics.setColor(0, 0, 0, 0.04 * k)
-        love.graphics.rectangle("fill", b.left, 260 + k * 20, b.right - b.left, 20)
+    -- without a painted scene: the map plate dimmed further, a darker floor
+    if not self.scene then
+        local b = Theme.designBounds()
+        love.graphics.setColor(0.02, 0.02, 0.05, 0.45)
+        love.graphics.rectangle("fill", b.left, b.top, b.right - b.left, b.bottom - b.top)
+        for k = 0, 11 do
+            love.graphics.setColor(0, 0, 0, 0.04 * k)
+            love.graphics.rectangle("fill", b.left, 260 + k * 20, b.right - b.left, 20)
+        end
     end
     self:jDrawBoss()
     self:jDrawThralls()

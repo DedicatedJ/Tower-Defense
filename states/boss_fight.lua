@@ -136,6 +136,7 @@ function BossFightState:enter()
         local okImg, img = pcall(Plate.get, self.level.id)
         if okImg then self.backdrop = img end
     end
+    self.scene = self.def.scene and Theme.image(self.def.scene) or nil
     self.bossImg = Theme.image(self.def.image)
     -- each kind of add: a walk sheet (tools/artcut), drawn by its
     -- front-facing standing frame
@@ -793,10 +794,13 @@ function BossFightState:draw()
     local b = Theme.designBounds()
     love.graphics.setColor(0.06, 0.05, 0.04, 1)
     love.graphics.rectangle("fill", b.left, b.top, b.right - b.left, b.bottom - b.top)
-    if self.backdrop then
-        Theme.drawCover(self.backdrop, b.left, b.top, b.right - b.left, b.bottom - b.top, 0.5, 0.5, 1)
+    local back = self.scene or self.backdrop
+    if back then
+        Theme.drawCover(back, b.left, b.top, b.right - b.left, b.bottom - b.top, 0.5, 0.5, 1)
     end
-    love.graphics.setColor(0.04, 0.03, 0.02, 0.62)
+    -- a scene is painted for the fight and only takes a light tint (mine);
+    -- the map plate is dimmed until the fighters stand out
+    love.graphics.setColor(0.04, 0.03, 0.02, self.scene and 0.2 or 0.62)
     love.graphics.rectangle("fill", b.left, b.top, b.right - b.left, b.bottom - b.top)
 
     if self.jrpg then
@@ -1166,9 +1170,17 @@ function BossFightState:drawPopups()
     local font = Theme.font("capsSemi", 22)
     for _, pop in ipairs(self.popups) do
         if pop.age >= 0 then
-            local a = math.max(0, 1 - pop.age / 1.1)
-            local rise = Theme.reduceMotion() and 0 or pop.age * 40
-            Theme.printShadowed(pop.text, pop.x, pop.y - rise, font, { pop.color[1], pop.color[2], pop.color[3], a }, "center")
+            -- full strength for the first half, then it fades; a dark rim keeps
+            -- it readable on bone and pale stone
+            local a = math.max(0, math.min(1, (1.1 - pop.age) / 0.55))
+            local x, y = pop.x, pop.y - (Theme.reduceMotion() and 0 or pop.age * 40)
+            love.graphics.setColor(0.05, 0.03, 0.02, 0.45 * a)
+            for k = 0, 7 do
+                local r = k * math.pi / 4
+                Theme.print(pop.text, x + math.cos(r) * 2, y + math.sin(r) * 2, font, "center")
+            end
+            love.graphics.setColor(pop.color[1], pop.color[2], pop.color[3], a)
+            Theme.print(pop.text, x, y, font, "center")
         end
     end
 end

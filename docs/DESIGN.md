@@ -474,7 +474,10 @@ it with `style = "jrpg"`). Boss maps: 3 (each faction's mini boss), 9, 12 and 15
 - **Tests:** deterministic fights. A mid-level champion with average carry-over wins in a reasonable number of turns; a
   level 1 champion with a strong defense can win; a high-level champion with a weak defense can win; a save in the
   middle of a fight resumes exactly.
-- **Art:** one battle image per boss; the champion portraits; a backdrop from the map plate.
+- **Art:** one battle image per boss; the champion portraits; a painted scene behind the fight (`scene` in
+  `data/bosses.lua`; owner, 2026-12-23: "an actual background"). The Bone Colossus has its scene: the Citadel
+  courtyard at sunset, the burst catacomb gate behind it. A boss without one keeps the darkened map plate. A scene
+  takes a 20% dark tint, damage numbers a dark rim **(mine)**.
 
 ### Fight scale
 

@@ -202,6 +202,30 @@ Bosses.list = {
     },
 }
 
+-- The three world bosses (maps 9, 12 and 15): art only, painted 2026-12-23.
+-- Their fights are not built yet, so they are not in `list` and no screen
+-- offers them. first: the pose set until the last phase; last: the set of the
+-- last phase. big: the great move; devour: the Riftbreaker eats a ward.
+local function set(id, names, suffix)
+    local t = { down = "sprites/bosses/" .. id .. "/down.png" }
+    for _, n in ipairs(names) do t[n] = "sprites/bosses/" .. id .. "/" .. n .. suffix .. ".png" end
+    return t
+end
+Bosses.upcoming = {
+    veil_matron = { name = "Veil Matron", map = 9, image = "sprites/bosses/veil_matron.png",
+        scene = "sprites/bosses/scenes/veil_matron.jpg",
+        first = set("veil_matron", { "rest", "warn", "slam", "big", "hurt", "raise" }, ""),
+        last = set("veil_matron", { "rest", "warn", "slam", "big", "hurt" }, "3") },
+    riftbreaker = { name = "Riftbreaker", map = 12, image = "sprites/bosses/riftbreaker.png",
+        scene = "sprites/bosses/scenes/riftbreaker.jpg",
+        first = set("riftbreaker", { "rest", "warn", "slam", "big", "hurt", "devour" }, ""),
+        last = set("riftbreaker", { "rest", "warn", "slam", "big", "hurt" }, "3") },
+    hollow_king = { name = "Hollow King", map = 15, image = "sprites/bosses/hollow_king.png",
+        scene = "sprites/bosses/scenes/hollow_king.jpg",
+        first = set("hollow_king", { "rest", "warn", "slam", "big", "hurt", "raise" }, ""),
+        last = set("hollow_king", { "rest", "warn", "slam", "big", "hurt" }, "4") },
+}
+
 Bosses.byId, Bosses.byLevel = {}, {}
 for _, b in ipairs(Bosses.list) do
     Bosses.byId[b.id] = b

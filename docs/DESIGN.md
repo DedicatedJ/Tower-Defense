@@ -845,6 +845,16 @@ weights (Armor and Ward on a curve) Zephyr + Lyra beat twice the health in 11 of
 
 Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the last wave, or she cannot be found.
 
+### World boss art (2026-12-23)
+
+- The Veil Matron, the Riftbreaker and the Hollow King each have a boss image, a fight background and 12 poses:
+  six for the main phases, five for the last phase and one defeat. Data: `Bosses.upcoming` in `data/bosses.lua`;
+  no fight uses it yet. 57.25 credits with the world map screen background, 1 more for the ally's walk sheet, no retry.
+- **Assumed (mine), from the lore bible:** the looks; the Riftbreaker's "devours a ward" pose; the last-phase looks (torn
+  veils, a white-hot body with one gate piece left, a robe with light pouring out). The Riftbreaker's and the Hollow
+  King's moves are not decided, so their poses follow the shared kinds: rest, warning, hit, great move, hurt, defeat.
+- **Assumed (mine):** the ally of the healer objective is a Wardkeeper, a watchman with a lantern staff and no weapon.
+
 ## 7. Story
 
 **Decided as a direction.**

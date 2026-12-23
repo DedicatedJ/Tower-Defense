@@ -677,7 +677,7 @@ These solo tables are history: the fight is a party now.
 
 **Arrival-party balance (owner, 2026-12-18).** The targets stay (6 to 8 rounds for each faction, the factions close,
 no default party beats twice the boss's health), measured at the levels a party arrives with instead of level 1:
-Bone Colossus and Grimtusk L4 lead, L2 partner; Elder Dragon L6/L2. Points placed by Auto, tower specials on (the 20
+Bone Colossus and Grimtusk L4 lead, L2 partner; Elder Dragon L6/L2 (Radiant now L5/L2, see the recheck below). Points placed by Auto, tower specials on (the 20
 towers carry their armory type), each of the 4 cheapest towers taken in turn as the party's tower, 100 seeds a pick.
 Rounds average the 4 picks; "2x" is the best pick's wins in 100 at twice the health; power is the health the best
 pick beats in half its fights.
@@ -715,6 +715,19 @@ attack never wins the choice. Counted over 400 Shadow fights at x1.12: as lead (
 times and an add 0.2 times a fight (Wake Song 3.9, Lament 1.7, Last Rites 0.6, Volley 1.8, guard 1.1); as partner
 (Auto) she never attacks (Lament 4.0, Wake Song 3.3, Last Rites 1.0). Raising her attack from 10 to 15 (42 to 63 a
 hit) changed no choice, so it moved nothing.
+
+**Bone Colossus recheck at level 5 (owner, 2026-12-23: "leave the health and switch the test to level 5").** The balance
+bot brings Radiant to the Bone Colossus at L5/L2 on all 5 seeds. Same method, health unchanged at 2063:
+
+| Lead + partner | Rounds, L4 / L5 | Wins, L4 / L5 | 2x (Holy Guardian), L4 / L5 | Power, L4 / L5 |
+|---|---|---|---|---|
+| Galahad + Celestia | 7.2 / 7.1 | 93.5% / 95.8% | 44 / 43 | 188% / 192% |
+| Celestia + Galahad | 8.4 / 8.3 | 95.0% / 95.8% | 41 / 45 | 184% / 186% |
+| Seraphiel + Galahad | 6.9 / 6.7 | 97.0% / 96.3% | 43 / 49 | 181% / 198% |
+
+Radiant averages 7.4 rounds at L5 (7.5 at L4), inside 6 to 8. Seraphiel with the Holy Guardian sits one win under the
+2x limit (43% on 300 other seeds), so a small buff to either can trip that check. The test plays Radiant at L5/L2 and
+keeps L4/L2 as its floor.
 
 `tests/boss.lua` checks this at fixed health, no bisection (the power search stays in the measurement scripts):
 the faction targets at x1.00, every pick under half its fights at x2.00, each party at least 65% wins and 5 to 10
@@ -757,15 +770,15 @@ and 65% wins, no twice-the-health check.
 
 | Party | Rounds | Wins | Party | Rounds | Wins |
 |---|---|---|---|---|---|
-| Galahad + Celestia | 6.4 | 99% | Ossian + Vesper | 5.4 | 100% |
+| Galahad + Celestia | 6.3 | 99% | Ossian + Vesper | 5.4 | 100% |
 | Celestia + Galahad | 7.2 | 97% | Zephyr + Lyra | 5.9 | 100% |
-| Seraphiel + Galahad | 6.1 | 99% | Lyra + Zephyr | 5.5 | 100% |
+| Seraphiel + Galahad | 6.0 | 99% | Lyra + Zephyr | 5.5 | 100% |
 | Malachi + Ossian | 5.4 | 100% | Rowan + Zephyr | 6.1 | 100% |
 | Morgana + Ossian | 6.1 | 96% | | | |
 | Vesper + Ossian | 5.9 | 99% | | | |
 
-Replayed at the tuned arrival levels (L4/L2, L4/L2, L6/L2). The bot itself now arrives at L5/L2 for Radiant (all 5
-seeds), L4/L2 for Shadow, and L6 with a level 2 or 3 partner for Twilight.
+Replayed at the arrival levels (Radiant L5/L2, Shadow L4/L2, Twilight L6/L2). The bot arrives at L5/L2 for Radiant (all
+5 seeds), L4/L2 for Shadow, and L6 with a level 2 or 3 partner for Twilight.
 
 **Party balance, history (2026-12-17, the owner's targets: level 1, zero points, 6 to 8 rounds, the factions close,
 no default party beats more than twice the boss's health).** Each champion leads its default partner and one tower (the first in

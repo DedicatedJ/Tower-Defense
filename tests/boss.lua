@@ -561,8 +561,9 @@ return function(T)
 
     -- 2. Arrival-party balance (owner, 2026-12-18; 100-seed numbers in
     -- docs/DESIGN.md). Every champion leads its default partner and one
-    -- tower at the levels it arrives at the boss (Bone Colossus and
-    -- Grimtusk L4/L2, Elder Dragon L6/L2), points placed by Auto, an
+    -- tower at the levels it arrives at the boss (Bone Colossus L5/L2 since
+    -- 2026-12-23, L4/L2 before; Grimtusk L4/L2, Elder Dragon L6/L2), points
+    -- placed by Auto, an
     -- average battle behind them (15 lives, 20 towers of 18 dps at rank 1.5
     -- from the real armory, typed, so tower specials are on). Each of the 4
     -- cheapest towers takes a turn as the party's tower.
@@ -579,7 +580,7 @@ return function(T)
         local Stats = require 'systems.stats'
         local Enemy = require 'systems.enemy'
         local SEEDS = 100
-        local ARRIVAL = { radiant = { 4, 2 }, shadow = { 4, 2 }, twilight = { 6, 2 } }
+        local ARRIVAL = { radiant = { 5, 2 }, shadow = { 4, 2 }, twilight = { 6, 2 } }
         local FLOOR = { 4, 2 }
         for _, id in ipairs({ "radiant", "shadow", "twilight" }) do
             print("ARMORY " .. id .. ": " .. table.concat(armoryKinds(id), ", "))
@@ -709,9 +710,7 @@ return function(T)
             end
         end
         -- the bot's real carry, tripwire only (owner, 2026-12-19): each party
-        -- 5 to 10 rounds and 65% wins, no twice-the-health check. Radiant runs
-        -- long here (about 8.6 rounds): physical archers into the Colossus'
-        -- 0.4 Armor, expected
+        -- 5 to 10 rounds and 65% wins, no twice-the-health check
         for _, h in ipairs(Heroes.list) do
             local levels = ARRIVAL[h.faction]
             local name = h.id .. " and " .. Party.default(h.id)

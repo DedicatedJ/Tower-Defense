@@ -556,7 +556,9 @@ end
 -- Map markers at the path ends
 ------------------------------------------------------------------------
 
-function Fx.spawnMarker(cx, cy, t)
+-- dx, dy: the way the road runs from here (default east); the arrow follows it
+function Fx.spawnMarker(cx, cy, t, dx, dy)
+    dx, dy = dx or 1, dy or 0
     local spin = reduce() and 0 or (t or 0) * 0.6
     love.graphics.setColor(0.63, 0.24, 0.78, 0.18)
     love.graphics.circle("fill", cx, cy, 24, 40)
@@ -573,7 +575,8 @@ function Fx.spawnMarker(cx, cy, t)
     love.graphics.circle("line", cx, cy, 15, 32)
     love.graphics.setColor(1, 0.95, 1, 1)
     love.graphics.setLineWidth(2.5)
-    love.graphics.line(cx - 5, cy - 6, cx + 6, cy, cx - 5, cy + 6)
+    love.graphics.line(cx - 5 * dx + 6 * dy, cy - 5 * dy - 6 * dx, cx + 6 * dx, cy + 6 * dy,
+        cx - 5 * dx - 6 * dy, cy - 5 * dy + 6 * dx)
     love.graphics.setLineWidth(1)
     love.graphics.setColor(1, 1, 1, 1)
 end

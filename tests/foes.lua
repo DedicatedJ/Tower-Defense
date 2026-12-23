@@ -177,6 +177,14 @@ return function(T)
         check(love.filesystem.getInfo("sprites/maps/" .. lv.plate .. ".jpg") ~= nil, "world map " .. n .. " has its painting")
         check(Levels.get(lv.id) == nil, "world map " .. n .. " is not offered to the player yet")
       end
+      -- the spawn arrow follows its road, from every side of the map
+      local function arrow(lv, i) local s = g.spawns[i]; return lv.id .. " spawn " .. i .. " points " .. s.dx .. "," .. s.dy end
+      for _, c in ipairs({ { 11, 1, 1, 0 }, { 11, 2, -1, 0 }, { 8, 1, 0, 1 } }) do
+        local lv = Levels.WORLD[c[1]]
+        g:loadMap(lv)
+        check(g.spawns[c[2]].dx == c[3] and g.spawns[c[2]].dy == c[4], arrow(lv, c[2]))
+      end
+      g:loadMap("sunlit_meadows")
       check(Level.canBuild(Level.build(Levels.get("haunted_forest")), 640 / 1.25, 26 / 1.25) == false,
         "no tower under the status box")
       check(Level.canBuild(Level.build(Levels.get("haunted_forest")), 1100 / 1.25, 670 / 1.25) == false,

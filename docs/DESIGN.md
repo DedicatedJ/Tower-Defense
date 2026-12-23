@@ -156,16 +156,17 @@ painted twice. Until then, no map paintings are made.
   | 7 | Ancient Ruins | 2, west | 49 / 49 | The road it always had, repainted as snow |
   | 8 | Wilderness | 1, north | 65 | One long road past a frozen lake |
   | 9 | The Veiled Heights | 2, north | 57 / 48 | Both share one long stretch, so detecting towers there cover both |
-  | 10 | The Cinder Fields | 2, west | 55 / 54 | Two mirrored roads that stay apart until late |
+  | 10 | The Cinder Fields | 2, west | 55 / 53 | Two mirrored roads that stay apart until late |
   | 11 | The Cairn of Kings | 2, west and east | 60 / 62 | Two roads spiral in to a tomb mid-field |
-  | 12 | The Broken Wardline | 1, west | 83 | Back and forth past two old wardstones |
+  | 12 | The Broken Wardline | 1, west | 84 | Back and forth past two old wardstones |
   | 13 | Reedwater Causeway | 2, west and east | 61 / 61 | Foes from both sides, then one winding road |
   | 14 | The Drowned Streets | 3, two north and one west | 44 / 49 / 44 | City streets, houses take up building room |
   | 15 | The Hollow Throne | 1, the Rift mid-field | 81 | Spirals outward to the keep in the west |
 
-  Maps 7 to 9 are painted (2026-12-23, GPT Image 2.6, 5.25 credits, no retry), traced on the paintings and kept in
+  Maps 7 to 12 are painted (2026-12-23, GPT Image 2.6, 10.5 credits, no retry), traced on the paintings and kept in
   `Levels.WORLD`; their lengths above are the traced ones. Nothing offers them to the player until they have waves,
-  gold, foe health and the world map screen. The old Ancient Ruins and Wilderness fields stay as they were.
+  gold, foe health and the world map screen. The spawn marker's arrow follows its road since map 11 has the first
+  entrance on the east edge. The old Ancient Ruins and Wilderness fields stay as they were.
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated

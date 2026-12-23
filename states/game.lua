@@ -3389,8 +3389,9 @@ function GameState:drawWorld()
     local kx, ky = self.map.keep.x, self.map.keep.y
     for _, sp in ipairs(self.spawns) do
         local sx, sy = sp.x, sp.markY or sp.y
-        Fx.spawnMarker(sx, sy, self.clock)
-        Fx.tag("SPAWN", sx + 30, sy + 26, Theme.hex("#E8CCFA"))
+        Fx.spawnMarker(sx, sy, self.clock, sp.dx, sp.dy)
+        -- on the map side of a marker near the right edge
+        Fx.tag("SPAWN", sx + (sx + 60 > self.map.width and -30 or 30), sy + 26, Theme.hex("#E8CCFA"))
     end
     local shx, shy = self.fx:keepShake()
     Fx.keepMarker(kx + shx, ky + shy)
@@ -3514,21 +3515,24 @@ function GameState:drawWorld()
             local below = sy + 104 + 26 <= mapH
             local bx = math.min(math.max(4, sx - 10), mapW - w - 4)
             local by = below and sy + 104 or sy - 62
+            -- the arrow sits at the end nearer the spawn
+            local atRight = sx > bx + w / 2
+            local ax = atRight and bx + w - 16 or bx + 16
             love.graphics.setColor(0.157, 0.118, 0.086, 0.82 * a)
             love.graphics.rectangle("fill", bx, by, w, 26, 13, 13)
             love.graphics.setColor(0.94, 0.82, 0.48, 0.38 * a)
             love.graphics.rectangle("line", bx + 0.5, by + 0.5, w - 1, 25, 12.5, 12.5)
             love.graphics.setColor(0.91, 0.8, 0.98, a)
             love.graphics.setLineWidth(2)
-            love.graphics.line(bx + 16, by + 20, bx + 16, by + 7)
+            love.graphics.line(ax, by + 20, ax, by + 7)
             if below then
-                love.graphics.line(bx + 11, by + 12, bx + 16, by + 7, bx + 21, by + 12)
+                love.graphics.line(ax - 5, by + 12, ax, by + 7, ax + 5, by + 12)
             else
-                love.graphics.line(bx + 11, by + 15, bx + 16, by + 20, bx + 21, by + 15)
+                love.graphics.line(ax - 5, by + 15, ax, by + 20, ax + 5, by + 15)
             end
             love.graphics.setLineWidth(1)
             Theme.setColor(Theme.colors.text, a)
-            Theme.print(text, bx + 30, by + 13 - f:getHeight() / 2 - 1, f)
+            Theme.print(text, bx + (atRight and 10 or 30), by + 13 - f:getHeight() / 2 - 1, f)
         end
     end
 
@@ -3770,8 +3774,9 @@ function GameState:loadMap(level)
     -- HUD row (status, next wave chip, controls), not under it
     local topRow = (Levels.HUD.controls[2] + Levels.HUD.controls[4]) / Levels.DESIGN_SCALE + 22
     for i in ipairs(self.map.roads) do
-        local x, y = Level.entrance(self.map, i)
-        self.spawns[i] = { x = x, y = y, markY = math.max(y, topRow) }
+        local x, y, s = Level.entrance(self.map, i)
+        local _, _, _, _, dx, dy = self.map.roads[i]:pointAt(s or 0)
+        self.spawns[i] = { x = x, y = y, markY = math.max(y, topRow), dx = dx, dy = dy }
     end
     self.spawnTurn = 0
     self.grassRGB = nil

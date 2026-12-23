@@ -435,7 +435,7 @@ function BossFightState:jDrawHelp()
         line = parts[1]
         if #parts > 1 then line = line .. "  ·  " .. parts[#parts] end
         for _, e in ipairs(beat.events) do
-            if e.kind == "warn" or e.kind == "struck" or e.kind == "down" then color = { 1, 0.78, 0.7, 1 } end
+            if e.kind == "warn" or e.kind == "struck" or e.kind == "burning" or e.kind == "down" then color = { 1, 0.78, 0.7, 1 } end
             if e.kind == "say" then color = e.narration and Theme.colors.goldPale or WHITE end
         end
     else

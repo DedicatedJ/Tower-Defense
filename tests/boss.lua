@@ -944,6 +944,44 @@ return function(T)
         check(dragon.poseCur == Bosses.byId.elder_dragon.poses[2].big, "and the airborne set draws it")
         local okDr, errDr = pcall(function() dragon:draw() end)
         check(okDr, "the Elder Dragon draws with its poses: " .. tostring(errDr))
+        -- every boss fight played to its end on the real screen, with every
+        -- move of the boss landing at least once: the rules alone passed while
+        -- the screen crashed on Firestorm's burn (2026-12-23)
+        for _, bd in ipairs(Bosses.list) do
+            local hero = ({ radiant = "galahad", shadow = "malachi", twilight = "zephyr" })[bd.faction]
+            local scr = BossState.new(nil, { boss = bd.id, hero = hero, level = 4, lives = 15, towers = {},
+                towerPick = 0, faction = bd.faction })
+            local seen, frames = {}, 0
+            local okPlay, errPlay = pcall(function()
+                scr:enter()
+                scr:jSkip()
+                for pi, ph in ipairs(bd.phases) do
+                    local ids = {}
+                    for _, id in ipairs(ph.pool) do
+                        ids[#ids + 1] = id
+                        if bd.moves[id].big then ids[#ids + 1] = bd.moves[id].big end
+                    end
+                    for _, id in ipairs(ids) do
+                        local fi = scr.fight
+                        fi.boss.phase, fi.boss.hp = pi, math.floor(fi.boss.maxHp * ph.below * 0.95)
+                        for _, m in ipairs(fi.party) do m.hp, m.down = m.maxHp, false end
+                        fi.boss.telegraph, fi.boss.force = nil, id
+                        local bars = { members = {}, boss = fi.boss.hp, shield = fi.shield }
+                        for mi, m in ipairs(fi.party) do bars.members[mi] = m.hp end
+                        local evs = fi:act({ { kind = "guard" }, { kind = "guard" }, { kind = "guard" } })
+                        seen[id] = true
+                        scr:jStartPlayback(evs, bars)
+                        while scr:jPlaying() and frames < 5000 do scr:update(0.3); scr:draw(); frames = frames + 1 end
+                    end
+                end
+            end)
+            local n = 0
+            for _ in pairs(seen) do n = n + 1 end
+            check(okPlay and n > 0 and frames < 5000, bd.name .. ": all " .. n .. " moves play on the screen: " .. tostring(errPlay))
+        end
+        dragon.popups = {}
+        dragon:react({ { text = "h", kind = "heal", amount = 32, boss = true } })
+        check(#dragon.popups == 1 and dragon.popups[1].x == (dragon:targetPos(0)), "a boss's heal number shows over the boss")
         -- the engine marks the boss's moves and Reassemble
         local f = fresh.fight
         f.boss.force = "raise"

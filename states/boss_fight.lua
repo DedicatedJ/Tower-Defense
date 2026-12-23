@@ -561,7 +561,8 @@ function BossFightState:react(events)
                 color = Theme.colors.danger, age = -0.08 * n }
             self.flash.members[e.member or 1] = 0.3
         elseif e.kind == "heal" and e.amount and e.boss then
-            self.popups[#self.popups + 1] = { x = BOSSIMG.x + BOSSIMG.w / 2, y = BOSSIMG.y + 60, text = "+" .. e.amount,
+            local hx, hy = self:targetPos(0)
+            self.popups[#self.popups + 1] = { x = hx, y = hy - 20, text = "+" .. e.amount,
                 color = Theme.colors.success, age = 0 }
         elseif e.kind == "warn" then
             Sfx.play("horn")

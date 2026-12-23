@@ -1366,7 +1366,8 @@ function BossFight:bossTurn(ev, id)
                 local m = self.party[j]
                 if self:alive(j) then
                     m.burn = { dmg = math.floor(self.hit * move.burn.share + 0.5), turns = move.burn.turns }
-                    event(ev, m.name .. " is burning", "struck", { burn = true, member = j })
+                    -- not "struck": no damage yet, so no number to show
+                    event(ev, m.name .. " is burning", "burning", { member = j })
                 end
             end
         end

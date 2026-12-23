@@ -475,9 +475,10 @@ it with `style = "jrpg"`). Boss maps: 3 (each faction's mini boss), 9, 12 and 15
   level 1 champion with a strong defense can win; a high-level champion with a weak defense can win; a save in the
   middle of a fight resumes exactly.
 - **Art:** one battle image per boss; the champion portraits; a painted scene behind the fight (`scene` in
-  `data/bosses.lua`; owner, 2026-12-23: "an actual background"). The Bone Colossus has its scene: the Citadel
-  courtyard at sunset, the burst catacomb gate behind it. A boss without one keeps the darkened map plate. A scene
-  takes a 20% dark tint, damage numbers a dark rim **(mine)**.
+  `data/bosses.lua`; owner, 2026-12-23: "an actual background"). All three bosses have
+  one: the Bone Colossus in the Citadel courtyard at sunset, the burst catacomb gate behind it; Warlord Grimtusk in a
+  burial court under the moon; the Elder Dragon on a stone terrace where night meets dawn. A boss without one keeps the
+  darkened map plate. A scene takes a 20% dark tint, damage numbers a dark rim **(mine)**.
 
 ### Fight scale
 

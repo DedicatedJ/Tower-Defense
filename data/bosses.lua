@@ -118,6 +118,7 @@ Bosses.list = {
         level = "necropolis",
         faction = "shadow",
         image = "sprites/bosses/grimtusk.png",
+        scene = "sprites/bosses/scenes/grimtusk.jpg",
         style = "jrpg",
         -- Poses (owner, 2026-12-18): with the Shield Wall, then berserk with
         -- no shield. Cleave shows the Axe Blow pose
@@ -159,6 +160,7 @@ Bosses.list = {
         level = "nexus_of_balance",
         faction = "twilight",
         image = "sprites/bosses/elder_dragon.png",
+        scene = "sprites/bosses/scenes/elder_dragon.jpg",
         style = "jrpg",
         -- Poses (owner, 2026-12-18): on the ground, airborne, landed and
         -- enraged. Claw and Tail Sweep show the slam pose; Firestorm its own

@@ -63,24 +63,31 @@ Done so far: batch A, B and C foe sheets (Banshee, Goblin, Shaman, Troll, Wisp, 
 | 8 | Built: Warlord Grimtusk and the Elder Dragon fights (`docs/DESIGN.md` section 6), Necropolis and Nexus of Balance at 13 waves; the six Unbound foes with walk sheets (section 3); maps 5 and 6 for each faction (2026-12-18; names, story text and order approved 2026-12-22): Radiant The Pilgrim Road and The Scorched Approach, Shadow Blackwater Crossing and The Sunken Graves, Twilight Rimeglass Mere and The Silent Pass, roads traced on the paintings (`tools/maps/curbs.py`), 15-wave scripts, Choose a Battlefield at 3 columns. The balance bot wins all 18 fields (The Sunken Graves 19 lives, The Silent Pass 13, the rest 19 or 20) |
 | 9 to 14 | Not started |
 
-Measured battle lengths (balance bot run of 2026-12-17, normal speed, with the 12 s auto-call wait before each wave after the first; the bot never upgrades, so a player may be faster):
+Measured battle lengths (balance bot run of 2026-12-23, seed 1, normal speed, with the 12 s auto-call wait before each
+wave after the first; the bot raises and mixes towers, `docs/DESIGN.md` section 6):
 
 | Map | Waves | Played | With waits |
 |---|---|---|---|
-| Thornveil Hollow | 14 | 20:07 | 22:43 |
-| Celestial Citadel | 13, then the boss fight | 16:53 | 19:17 |
-| Nexus of Balance | 13, then the Elder Dragon fight (was 15) | 14:25 | 16:49 |
-| The Dawnward Pass | 14 | 14:10 | 16:46 |
-| The Ossuary Road | 14 | 13:35 | 16:11 |
-| Ethereal Ruins | 12 | 12:39 | 14:51 |
-| Necropolis | 13, then the Grimtusk fight (was 15) | 9:22 | 11:46 |
-| Sunlit Meadows | 10 | 11:07 | 12:55 |
-| Misty Borderlands | 10 | 10:08 | 11:56 |
-| Obsidian Caves | 12 | 9:06 | 11:18 |
-| Crystal Spires | 12 | 9:05 | 11:17 |
-| Haunted Forest | 10 | 8:49 | 10:37 |
+| The Sunken Graves | 15 | 23:48 | 26:36 |
+| The Silent Pass | 15 | 22:39 | 25:27 |
+| Thornveil Hollow | 14 | 20:54 | 23:30 |
+| The Scorched Approach | 15 | 17:44 | 20:32 |
+| Rimeglass Mere | 15 | 17:11 | 19:59 |
+| Blackwater Crossing | 15 | 16:11 | 18:59 |
+| Nexus of Balance | 13, then the boss fight | 16:04 | 18:28 |
+| The Pilgrim Road | 15 | 15:29 | 18:17 |
+| Celestial Citadel | 13, then the boss fight | 15:42 | 18:06 |
+| The Dawnward Pass | 14 | 14:22 | 16:58 |
+| The Ossuary Road | 14 | 14:10 | 16:46 |
+| Ethereal Ruins | 12 | 13:27 | 15:39 |
+| Necropolis | 13, then the boss fight | 11:05 | 13:29 |
+| Sunlit Meadows | 10 | 10:54 | 12:42 |
+| Misty Borderlands | 10 | 10:35 | 12:23 |
+| Crystal Spires | 12 | 9:50 | 12:02 |
+| Haunted Forest | 10 | 10:09 | 11:57 |
+| Obsidian Caves | 12 | 9:25 | 11:37 |
 
-Celestial Citadel is the outlier: its necromancers raise 168 skeletons in the bot's run (13 waves, 2026-12-17), which stretches the late waves. Its boss fight then took the bot 10 rounds.
+The Sunken Graves and The Silent Pass run past 25 minutes with the waits.
 
 Open items from the owner: credit names; the questions for step 5 when it starts.
 
@@ -88,6 +95,6 @@ Open items from the owner: credit names; the questions for step 5 when it starts
 
 | Item | Logged | Note |
 |---|---|---|
-| Ethereal Ruins XP gap | Owner, 2026-12-18 | Ethereal Ruins pays the lead 464 XP in the balance bot's run (128 kills, mostly wisps) against 225 for Crystal Spires and 189 for Obsidian Caves, so Twilight reaches the Elder Dragon at level 6 while the other factions reach their bosses at level 4 (arrival XP: Radiant 566, Shadow 516, Twilight 988). The boss fights are tuned for the levels each faction really arrives at (L4/L2, L4/L2, L6/L2); the gap itself is not fixed yet |
+| Ethereal Ruins XP gap | Owner, 2026-12-18 | Ethereal Ruins pays the lead 464 XP in the balance bot's run (128 kills, mostly wisps) against 225 for Crystal Spires and 189 for Obsidian Caves, so Twilight reaches the Elder Dragon at level 6 while the other factions reach their bosses at level 4 (arrival XP with the first bot: Radiant 566, Shadow 516, Twilight 988; with the bot of 2026-12-23: 637, 542, 1169, so Radiant arrives at level 5). The boss fights are tuned for the levels each faction really arrives at (L4/L2, L4/L2, L6/L2); the gap itself is not fixed yet |
 | Non-default leads on the regular maps | Owner, 2026-12-19 | A lead other than the bot's default can be far weaker on the tower-defense maps. One bot pass with Morgana leading Shadow (Dark Binding 60, 2026-12-18): Blackwater Crossing 12 lives against Malachi's 19, The Sunken Graves 16 against 19, Ossuary Road 18 against 20; Haunted Forest, Obsidian Caves and Necropolis 20 either way. Not scheduled |
-| Balance bot builds like a player | Owner, 2026-12-19 | The bot never upgrades and builds almost only its cheapest tower (43 Archers into the Bone Colossus, 38 Magic Towers, 39 Crossbows). Make it upgrade and build a faction mix. This re-measures the tower-defense lives on all 18 maps and the XP log the arrival levels come from (L4/L2, L4/L2, L6/L2), and the bot-carry snapshot in `tests/boss.lua`. Not scheduled |
+| Balance bot builds like a player | Owner, 2026-12-19 | Done 2026-12-23: it buys ranks with crowns, raises towers and mixes types (`tests/build_bot.lua`, results in `docs/DESIGN.md` section 6). Open for the owner: Radiant now reaches the Bone Colossus at level 5 (the fight is tuned for L4), and the cheapest tower is still the best value |

@@ -361,67 +361,10 @@ return function(T)
       check(tw.aim == "close", "with no tower selected nothing changes")
     end
 
-
-    -- Balance bot: builds greedily, never upgrades, posts the champion on the
-    -- road and casts whenever it can; calls each wave as soon as the last
-    -- one is over (no early-call gold).
-    --
-    -- Where it builds: the open spot (16 px lattice) whose tower reach
-    -- covers the most foe health-seconds still to come. Every foe of the
-    -- remaining waves adds its health / speed (time spent per 32 px) to each
-    -- road sample it will cross: walkers on their road from their entrance,
-    -- flyers on their straight line to the keep (one sample per 32 px).
-    -- Flyers count double: the champion never holds them, so towers alone
-    -- must kill them (tried 1, 1.5, 2 and 3: 1 leaks 12 flyers over the 9
-    -- maps, 2 leaks 1). Only the remaining waves count, as a player who
-    -- knows the map plans for them; nearer horizons (2 or 4 waves) leaked more.
-    -- Maps without flyers put nothing on the flight line.
-    local BOT_AIR_WEIGHT = 2
-    local function botPlan(g, levelId, from)
-      local Enemy = require 'systems.enemy'
-      local Waves = require 'data.waves'
-      local Level = require 'systems.level'
-      local spawns = g.map.roads
-      local ground, air, hidden = {}, {}, {}
-      for i = 1, #spawns do ground[i], air[i], hidden[i] = 0, 0, 0 end
-      local turn = 0
-      for w = 1, g.maxWaves do
-        local step = 1 + require('states.game').WAVE_HP_STEP * math.max(0, w - 1)
-        for _, e in ipairs(Waves.queue(levelId, w)) do
-          local def = Enemy.types[e.t]
-          local lane = e.l
-          if not lane then turn = turn % #spawns + 1; lane = turn end -- as GameState:spawnEnemy
-          if def and w >= from then
-            local hs = def.health * step / math.max(1, def.speed)
-            if def.flying then air[lane] = air[lane] + hs
-            elseif def.stealth then hidden[lane] = hidden[lane] + hs
-            else ground[lane] = ground[lane] + hs end
-          end
-        end
-      end
-      local samples, totalAir, total = {}, 0, 0
-      for i, road in ipairs(spawns) do
-        -- w: foes any tower can hit; s: stealth foes, hit only where seen
-        if ground[i] > 0 or hidden[i] > 0 then
-          for d = 0, road:length(), 32 do
-            local x, y = road:pointAt(d)
-            samples[#samples + 1] = { x = x, y = y, w = ground[i], s = hidden[i], lane = i }
-          end
-        end
-        if air[i] > 0 then
-          local line = Level.straight(g.map, i)
-          local len = line:length() / 32
-          local n = math.max(1, math.ceil(len))
-          for k = 0, n do
-            local x, y = line:pointAt(line:length() * k / n)
-            samples[#samples + 1] = { x = x, y = y, w = air[i] * BOT_AIR_WEIGHT * len / (n + 1) }
-          end
-        end
-        totalAir, total = totalAir + air[i], total + air[i] + ground[i] + hidden[i]
-      end
-      return samples, total > 0 and totalAir / total or 0
-    end
-
+    -- Balance bot: builds, raises towers and shops for ranks by
+    -- tests/build_bot.lua, posts the champion on the road and casts whenever
+    -- it can; calls each wave as soon as the last one is over (no early-call
+    -- gold).
     local function play()
       setup()
       local Enemy = require 'systems.enemy'
@@ -429,12 +372,21 @@ return function(T)
       local Save = require 'systems.save'
       local Selection = require 'utils.selection'
       local Game = require 'states.game'
+      local Bot = require 'tests.build_bot'
+      local Achievement = require 'systems.achievement'
       local heroes = { radiant = "galahad", shadow = "malachi", twilight = "zephyr" }
       local totals = {}
-      for _, fac in ipairs({ "radiant", "shadow", "twilight" }) do
+      for slot, fac in ipairs({ "radiant", "shadow", "twilight" }) do
        -- BOT_FACTION=<id> plays that faction's fields only
        if not os.getenv("BOT_FACTION") or os.getenv("BOT_FACTION") == fac then
+        -- Each faction is a new campaign: its own slot and crowns, and the
+        -- deeds earned again (the tests' own save folder), so a faction
+        -- played alone matches the full run
+        Save.setCurrentSlot(slot)
+        love.filesystem.remove(Achievement.FILE)
+        Achievement.reload()
         Save.updateFactionSelection(fac); Save.updateHeroSelection(heroes[fac])
+        local spent = {} -- gold per tower type in the last battle
         for _, lv in ipairs(Levels.list(fac)) do
          -- BOT_LEVEL=<id> plays that one field only (tools/test.sh balance)
          if not os.getenv("BOT_LEVEL") or os.getenv("BOT_LEVEL") == lv.id then
@@ -447,6 +399,11 @@ return function(T)
             Stats.save(hid, pts)
             Stats.setAuto(hid, not os.getenv("BOT_NO_POINTS"))
           end
+          -- The Workshop, with the crowns of the battles before (BOT_NO_RANKS=1
+          -- never shops)
+          local bought = os.getenv("BOT_NO_RANKS") and {} or Bot.shop(spent)
+          print("SHOP " .. lv.id .. " " .. (#bought > 0 and table.concat(bought, ", ") or "nothing")
+            .. " | crowns left " .. require('systems.treasury').balance())
           -- Foes take a random lane offset: a fixed seed per field keeps
           -- runs comparable (BOT_SEED=<n> tries another)
           love.math.setRandomSeed(tonumber(os.getenv("BOT_SEED") or "1"))
@@ -454,81 +411,8 @@ return function(T)
           game:setup(Selection.resolveFaction(fac), heroes[fac], lv.id)
           Gamestate.switch(game)
           g = game
-          -- The plan for the waves still to come, rebuilt when a wave starts
-          local plan, planFrom
-          local function road()
-            local from = g.wave + (g.waveInProgress and 0 or 1)
-            if planFrom ~= from then plan = botPlan(g, lv.id, from); planFrom = from end
-            return plan
-          end
-          local _, airAll = botPlan(g, lv.id, 1)
-          local ids = {}
-          for id, t in pairs(g.towerData) do ids[#ids + 1] = { id = id, cost = t.cost, range = t.range } end
-          table.sort(ids, function(a, b) return a.cost < b.cost end)
-          local turn = 0
-          local Level = require 'systems.level'
-          local open = Level.openSpots(g.map, 16)
-          -- Stealth: a player who reads "unseen until a detecting tower is
-          -- near" keeps a detector on every road stealth foes walk, and one
-          -- more for every 8 towers, saving up for it when one is due. Other
-          -- towers count a stealth foe only where a detector sees it.
-          local detector
-          for _, t in ipairs(ids) do if g.towerData[t.id].special and g.towerData[t.id].special.detects then detector = t end end
-          local function seen(c)
-            for _, t in ipairs(g.towers) do
-              if t.detects then
-                local cx, cy = t:getCenter()
-                local r = (t.currentRange or t.range or 0) + 70
-                if (c.x - cx) ^ 2 + (c.y - cy) ^ 2 <= r * r then return true end
-              end
-            end
-            return false
-          end
-          local function detectorDue()
-            if not detector then return false end
-            local lanes, have = {}, 0
-            for _, c in ipairs(road()) do if (c.s or 0) > 0 then lanes[c.lane] = true end end
-            local need = 0
-            for _ in pairs(lanes) do need = need + 1 end
-            if need == 0 then return false end
-            for _, t in ipairs(g.towers) do if t.detects then have = have + 1 end end
-            return have < math.max(need, math.ceil(#g.towers / 8))
-          end
-          local function build()
-            while true do
-              turn = turn % #ids + 1
-              local pick = ids[turn]
-              local due = detectorDue()
-              if due then
-                if g.resources < detector.cost then return end
-                pick = detector
-              elseif g.resources < pick.cost then
-                if g.resources < ids[1].cost then return end
-                pick = ids[1]
-              end
-              local detects = pick == detector
-              local best, bestN
-              for _, p in ipairs(open) do
-                local cx, cy = p[1], p[2]
-                local free = true
-                for _, t in ipairs(g.towers) do
-                  if (t.x - cx) ^ 2 + (t.y - cy) ^ 2 < Level.TOWER_SPACING ^ 2 then free = false; break end
-                end
-                if free then
-                  local n = 0
-                  for _, c in ipairs(road()) do
-                    if (c.x - cx) ^ 2 + (c.y - cy) ^ 2 <= pick.range ^ 2 then
-                      n = n + c.w
-                      if (c.s or 0) > 0 and (detects or seen(c)) then n = n + c.s end
-                    end
-                  end
-                  if not bestN or n > bestN then best, bestN = { cx, cy }, n end
-                end
-              end
-              if not best then return end
-              g:placeTower(best[1], best[2], pick.id)
-            end
-          end
+          local bot = Bot.new(g, lv.id)
+          local _, airAll = Bot.lines(g, lv.id, 1)
           -- champion post: 10 units (320 px) before the keep on the first
           -- entrance's road. On most maps with two entrances this stretch is
           -- shared; on The Dawnward Pass the roads share only the last 5.5
@@ -539,9 +423,9 @@ return function(T)
           end
           local guard = 0
           while not g.isGameOver and not g.bossPending and guard < 60 * 60 * 40 do
-            if not g.waveInProgress then build(); g:startNextWave() end
+            if not g.waveInProgress then bot:spend(); g:startNextWave() end
             if guard % 60 == 0 then
-              build()
+              bot:spend()
               if g.hero then for i = 1, 3 do if not g.hero:blocked(i) then g.hero:cast(i) end end end
             end
             g:simulate(1 / 60); guard = guard + 1
@@ -562,9 +446,13 @@ return function(T)
           local flyLeaks = 0
           for t, n in pairs(g.stats.leaks or {}) do if Enemy.types[t] and Enemy.types[t].flying then flyLeaks = flyLeaks + n end end
           local kinds = {}
-          for _, t in ipairs(g.towers) do kinds[t.id or t.type or "?"] = (kinds[t.id or t.type or "?"] or 0) + 1 end
+          for _, t in ipairs(g.towers) do
+            local k = kinds[t.id] or { 0, 0, 0 }
+            kinds[t.id] = k
+            k[t.level or 1] = k[t.level or 1] + 1
+          end
           local kl = {}
-          for k, n in pairs(kinds) do kl[#kl + 1] = k .. "=" .. n end
+          for k, n in pairs(kinds) do kl[#kl + 1] = k .. "=" .. table.concat(n, "/") end -- at rank I/II/III
           table.sort(kl)
           print("TOWERS " .. lv.id .. " " .. table.concat(kl, " "))
           print(string.format("PLAY %-8s %-18s %-7s wave %2d/%2d lives %2d towers %2d raised %3d scorched %3d",
@@ -589,10 +477,24 @@ return function(T)
             print(string.format("BOSS %-18s %s in %d rounds: level %d with %s, lives %d, towers %d, volley %d, health left %d/%d",
               lv.id, tostring(r), f.round - 1, c.level, p2 and (p2.name .. " level " .. (p2.level or 1)) or "no partner",
               c.lives, #c.towers, math.floor(f:volley() + 0.5), f.champ.hp, f.champ.maxHp))
+            -- what it brought, as tests/boss.lua BOT_CARRY keeps it
+            local groups, order = {}, {}
+            for _, tw in ipairs(c.towers) do
+              local key = tw.type .. " " .. tw.rank
+              if not groups[key] then groups[key] = { t = tw, n = 0 }; order[#order + 1] = key end
+              groups[key].n = groups[key].n + 1
+            end
+            for _, key in ipairs(order) do
+              local tw = groups[key].t
+              print(string.format("CARRY %-18s %s x%d %s dps %.2f rate %.3f", lv.id, key, groups[key].n, tw.kind, tw.dps, tw.rate))
+            end
             check(r == "win", "bot beats the boss after " .. lv.id)
+            -- as BossFightState:claimWin: the map's victory and the boss's own pay
             g.bossPending = nil
             Gamestate.switch(g)
+            g:gameOver(r == "win", f:bossDef())
           end
+          spent = bot.spent
           if g.hero then print(string.format("HERO %-18s falls %d level %d xp %d kills %d", lv.id, g.hero.falls or 0, g.hero.level or 1, g.hero.xpGained or 0, g.hero.kills or 0)) end
          end
         end

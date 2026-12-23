@@ -4,7 +4,7 @@
 #
 #   tools/check.sh                 HEAD
 #   tools/check.sh <commit>        that commit
-#   tools/check.sh --balance       also the bot playthrough (several minutes)
+#   tools/check.sh --balance       also the bot playthrough (about half a minute)
 #
 # Stages: worktree, env, lint, luacheck, dash, tests, build, balance (only with
 # --balance). Ends with "CHECK PASSED <sha>" or "CHECK FAILED at <stage>".

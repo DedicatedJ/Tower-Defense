@@ -69,8 +69,7 @@ The biome names are working names.
 
 The three existing map 3s (Celestial Citadel 14, Necropolis 15, Nexus of Balance 15) drop to 13. Battle length is fine
 as it is: a 15-wave map takes up to about 21 to 23 minutes at normal speed (an upper bound). Measured by the balance bot
-(roadmap step 3): the 15-wave maps take 14 to 17 minutes with auto-call waits; Celestial Citadel (14 waves) takes about
-24, because its necromancers raise skeletons. Pause, mid-battle save and autosave cover long maps.
+(2026-12-23): the 15-wave maps take 18 to 27 minutes with auto-call waits (`docs/ROADMAP.md`). Pause, mid-battle save and autosave cover long maps.
 
 ### Data checks
 
@@ -715,24 +714,51 @@ the faction targets at x1.00, every pick under half its fights at x2.00, each pa
 rounds, and the floor at 65% wins. Accepted (owner, 2026-12-19): 6 to 8 rounds is the target for the faction
 average; 5 to 10 rounds and 65% wins are each party's tripwire, not its target; the floor bar is 65% wins.
 
-**The bot's real carry, a tripwire only (owner, 2026-12-19).** The balance bot never upgrades and builds almost only
-its cheapest tower, which is not how a player builds, so the bosses stay tuned to the assumed carry above. Its carry
-at the boss maps (commit 49014e1, seed 1): Celestial Citadel 20 lives, 43 Archer Towers at 15 dps; Necropolis 20
-lives, 38 Magic Towers at 16.7 dps; Nexus of Balance 11 lives, 39 Crossbows at 16 dps, 2 Balance Keepers, 1 Bombard;
-all rank 1. `tests/boss.lua` replays the 10 default parties on it (a fixed snapshot, each carried tower type taking a
-turn as the party's tower): each party 5 to 10 rounds and 65% wins, no twice-the-health check.
+**The balance bot (2026-12-23, owner: "Make it upgrade and build a faction mix").** `tests/build_bot.lua` spends the gold and
+crowns, `tests/foes.lua` plays. Rules marked (mine) are first choices:
+
+- **Buys by lives saved per gold:** for each wave still to come, the damage the towers can deal while it passes against
+  its health, with Armor, Ward, slow, blessing, splash, chains and blight counted. A covered wave is worth little.
+- **Mix (mine):** no tower type takes more than half of a battle's gold, after the first 500.
+- **Workshop (mine):** between maps, crowns go to the rank of the tower type with the most gold in the last battle per
+  crown of the price. It never buys relics or supplies.
+- **Boss wins now pay** the map's victory and the boss's XP and crowns, as in the game. Before, the bot skipped them, so
+  maps 4 to 6 were measured with a weaker champion.
+- **Each faction is its own new campaign** (crowns, deeds), so one faction alone plays the same as the full run.
+- `BOT_MIX=1` lifts the mix rule, `BOT_NO_RANKS=1` skips the Workshop. With `BOT_LEVEL` the map starts with no crowns.
+
+All 18 battlefields and all 3 boss fights won on seeds 1 to 5. Lives left where any were lost (first bot: seed 1):
+
+| Map | First bot | Mixed, seeds 1 to 5 | No mix rule, seeds 1 to 5 |
+|---|---|---|---|
+| Thornveil Hollow | 18 | 5, 10, 13, 9, 5 | 18, 14, 15, 14, 12 |
+| The Silent Pass | 13 | 14, 11, 13, 14, 14 | 16, 16, 13, 20, 16 |
+| Rimeglass Mere | 20 | 20, 14, 20, 20, 20 | 20 on all |
+| Blackwater Crossing | 19 | 20, 17, 18, 20, 19 | 20 on all |
+| Nexus of Balance | 11 | 20 on all | 20 on all |
+| The Sunken Graves | 19 | 20 on all | 20 on all |
+
+Without the mix rule nearly all gold still goes to the cheapest tower (Archer, Magic Tower, Crossbow): it is the best
+value on most maps.
+
+**The bot's real carry, a tripwire only (owner, 2026-12-19).** The bosses stay tuned to the assumed carry above. The
+bot's carry at the boss maps (2026-12-23, seed 1), 20 lives each: Celestial Citadel 23 towers (12 Archers, 6 Light
+Bringers, 4 Cannons, 1 Holy Guardian), Necropolis 24 (12 Magic Towers, 9 Soul Harvesters, 3 Frost), Nexus of Balance 23
+(13 Crossbows, 7 Balance Keepers, 2 Bombards, 1 Harmony Weaver); ranks I and II. `tests/boss.lua` replays the 10 default
+parties on it (a fixed snapshot, each carried tower type taking a turn as the party's tower): each party 5 to 10 rounds
+and 65% wins, no twice-the-health check.
 
 | Party | Rounds | Wins | Party | Rounds | Wins |
 |---|---|---|---|---|---|
-| Galahad + Celestia | 8.3 | 94% | Ossian + Vesper | 6.4 | 99% |
-| Celestia + Galahad | 9.7 | 88% | Zephyr + Lyra | 7.4 | 99.7% |
-| Seraphiel + Galahad | 7.8 | 97% | Lyra + Zephyr | 6.6 | 100% |
-| Malachi + Ossian | 6.9 | 100% | Rowan + Zephyr | 7.0 | 100% |
-| Morgana + Ossian | 7.5 | 100% | | | |
-| Vesper + Ossian | 7.1 | 98% | | | |
+| Galahad + Celestia | 6.4 | 99% | Ossian + Vesper | 5.4 | 100% |
+| Celestia + Galahad | 7.2 | 97% | Zephyr + Lyra | 5.9 | 100% |
+| Seraphiel + Galahad | 6.1 | 99% | Lyra + Zephyr | 5.5 | 100% |
+| Malachi + Ossian | 5.4 | 100% | Rowan + Zephyr | 6.1 | 100% |
+| Morgana + Ossian | 6.1 | 96% | | | |
+| Vesper + Ossian | 5.9 | 99% | | | |
 
-Radiant averages 8.6 rounds on this carry: every tower is a physical Archer into the Colossus' 0.4 Armor. Expected,
-not a bug. The bot's own Nexus fight took 10 rounds, one seed; over 100 seeds the same party averages 7.4.
+Replayed at the tuned arrival levels (L4/L2, L4/L2, L6/L2). The bot itself now arrives at L5/L2 for Radiant (all 5
+seeds), L4/L2 for Shadow, and L6 with a level 2 or 3 partner for Twilight.
 
 **Party balance, history (2026-12-17, the owner's targets: level 1, zero points, 6 to 8 rounds, the factions close,
 no default party beats more than twice the boss's health).** Each champion leads its default partner and one tower (the first in

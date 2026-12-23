@@ -598,23 +598,36 @@ return function(T)
             end)
             return list
         end
-        -- The balance bot's real carry at each boss map (2026-12-19, commit
-        -- 49014e1, BOT_SEED 1; owner: a tripwire only, not a tuning target):
-        -- it never upgrades and builds almost only its cheapest tower. A
-        -- snapshot: re-measure it when the bot learns to upgrade and mix
-        -- (docs/ROADMAP.md).
+        -- The balance bot's real carry at each boss map (its CARRY lines,
+        -- 2026-12-23, BOT_SEED 1; owner: a tripwire only, not a tuning
+        -- target): raised and mixed towers (tests/build_bot.lua). A snapshot,
+        -- highest rank of each type first.
         local BOT_CARRY = {
-            radiant = { lives = 20, groups = { { type = "archer_tower", kind = "physical", dps = 15, rate = 1, n = 43 } } },
-            shadow = { lives = 20, groups = { { type = "magic_tower", kind = "magic", dps = 50 / 3, rate = 5 / 6, n = 38 } } },
-            twilight = { lives = 11, groups = {
-                { type = "crossbow_tower", kind = "physical", dps = 16, rate = 2, n = 39 },
-                { type = "balance_keeper", kind = "magic", dps = 18, rate = 1, n = 2 },
-                { type = "bombard_tower", kind = "physical", dps = 14, rate = 0.4, n = 1 } } },
+            radiant = { lives = 20, groups = {
+                { type = "light_bringer", kind = "magic", dps = 16.36, rate = 0.909, rank = 1, n = 6 },
+                { type = "archer_tower", kind = "physical", dps = 26.67, rate = 1.111, rank = 2, n = 9 },
+                { type = "cannon_tower", kind = "physical", dps = 35.14, rate = 0.541, rank = 2, n = 4 },
+                { type = "holy_guardian", kind = "magic", dps = 12.73, rate = 0.909, rank = 1, n = 1 },
+                { type = "archer_tower", kind = "physical", dps = 15, rate = 1, rank = 1, n = 3 } } },
+            shadow = { lives = 20, groups = {
+                { type = "magic_tower", kind = "magic", dps = 29.09, rate = 0.909, rank = 2, n = 11 },
+                { type = "soul_harvester", kind = "magic", dps = 21.18, rate = 1.176, rank = 2, n = 9 },
+                { type = "frost_tower", kind = "magic", dps = 10, rate = 1, rank = 1, n = 3 },
+                { type = "magic_tower", kind = "magic", dps = 16.67, rate = 0.833, rank = 1, n = 1 } } },
+            twilight = { lives = 20, groups = {
+                { type = "crossbow_tower", kind = "physical", dps = 26.67, rate = 2.222, rank = 2, n = 11 },
+                { type = "balance_keeper", kind = "magic", dps = 27.37, rate = 1.053, rank = 2, n = 7 },
+                { type = "harmony_weaver", kind = "magic", dps = 12.73, rate = 0.909, rank = 1, n = 1 },
+                { type = "bombard_tower", kind = "physical", dps = 14, rate = 0.4, rank = 1, n = 2 },
+                { type = "crossbow_tower", kind = "physical", dps = 16, rate = 2, rank = 1, n = 2 } } },
         }
         -- the party's tower: the first of each carried type in turn
         local function carryPicks(faction)
-            local picks, i = {}, 1
-            for _, g in ipairs(BOT_CARRY[faction].groups) do picks[#picks + 1] = { i = i, id = g.type }; i = i + g.n end
+            local picks, i, had = {}, 1, {}
+            for _, g in ipairs(BOT_CARRY[faction].groups) do
+                if not had[g.type] then picks[#picks + 1] = { i = i, id = g.type } end
+                had[g.type], i = true, i + g.n
+            end
             return picks
         end
         local function partyFight(lead, levels, pick, seed, scale, bot)
@@ -625,7 +638,7 @@ return function(T)
             if bot then
                 local c = BOT_CARRY[h.faction]
                 for _, g in ipairs(c.groups) do
-                    for _ = 1, g.n do tw[#tw + 1] = { dps = g.dps, rank = 1, kind = g.kind, type = g.type, rate = g.rate } end
+                    for _ = 1, g.n do tw[#tw + 1] = { dps = g.dps, rank = g.rank, kind = g.kind, type = g.type, rate = g.rate } end
                 end
                 lives, pick = c.lives, carryPicks(h.faction)[pick].i
             else

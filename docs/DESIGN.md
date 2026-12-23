@@ -845,6 +845,19 @@ weights (Armor and Ward on a curve) Zephyr + Lyra beat twice the health in 11 of
 
 Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the last wave, or she cannot be found.
 
+### Sound (2026-12-23)
+
+- **Decided:** the owner listened to 11 tracks and 41 sounds and kept 8 tracks and 10 sounds. In use: menu, battle,
+  boss fight and defeat music; build, upgrade, victory, defeat, arrow and cannon sounds; Grave Quake and Cleave share
+  the boss slam, and every raise has its sound. Waiting for their fights and maps: the World bosses, Hollow King,
+  Emberwaste and Mirefen tracks, and the Veil Matron's fade and ice sounds.
+- **Decided:** Settings > Audio > Vintage sounds plays the original music and effects. New cues that had no original
+  stay silent then, and boss fights use the original battle track. Off by default **(mine)**.
+- **Open:** the owner is unsure about the Frostmarch, World map and Victory tracks and the bone slam, sword, guard,
+  heal and Limit Break sounds; they are not in the game. 26 more sounds are being made again.
+- **Assumed (mine):** the volume of each new track and sound, matched by measurement and not by ear.
+- **Open:** the source and license of the original audio are not recorded anywhere; settle this before any release.
+
 ### World boss art (2026-12-23)
 
 - The Veil Matron, the Riftbreaker and the Hollow King each have a boss image, a fight background and 12 poses:

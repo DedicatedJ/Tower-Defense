@@ -1387,6 +1387,8 @@ function BossFight:bossTurn(ev, id)
             strike(self, ev, hit, other and other.name or move.name, other and other.dmg or "physical")
         end
     end
+    -- cue: the sound of the move (data/bosses.lua), on the turn's first event
+    if move.cue and ev[e0] then ev[e0].cue = move.cue end
     -- the adds strike too, each at a member; healers mend the boss
     for _, a in ipairs(self.adds) do
         local ad = def.adds[a.id] or {}

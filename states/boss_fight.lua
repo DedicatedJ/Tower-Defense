@@ -37,7 +37,7 @@ local Levels = require 'data.levels'
 
 local BossFightState = {}
 BossFightState.__index = BossFightState
-BossFightState.music = "game"
+BossFightState.music = "boss_home"
 
 local LOG_LINES = 7
 local KIND_COLOR = {
@@ -566,7 +566,10 @@ function BossFightState:react(events)
                 color = Theme.colors.success, age = 0 }
         elseif e.kind == "warn" then
             Sfx.play("horn")
+        elseif e.kind == "raise" then
+            Sfx.play("boss_raise")
         end
+        if e.cue then Sfx.play(e.cue) end
     end
 end
 

@@ -53,4 +53,50 @@ return function(T)
     check(not Sfx.play("kill"), "effects volume 0: nothing plays")
     Prefs.set("effectsVolume", vol)
     check(Sfx.play("no_such_cue") == false, "an unknown cue plays nothing")
+
+    -- Every audio file named in the code is in the game
+    local Music = require 'systems.music'
+    local missing = {}
+    local function need(path)
+        if not love.filesystem.getInfo(path) then missing[#missing + 1] = path end
+    end
+    for _, f in pairs(Sfx._files) do need(f[1]) end
+    for _, f in pairs(Sfx._vintage) do if f then need(f[1]) end end
+    for _, t in pairs(Music.TRACKS) do
+        need(t.file)
+        if t.old and not Music.TRACKS[t.old] then missing[#missing + 1] = "track " .. t.old end
+    end
+    check(#missing == 0, "every sound and track file is there: " .. table.concat(missing, ", "))
+    for _, b in ipairs(require('data.bosses').list) do
+        for id, mv in pairs(b.moves) do
+            if mv.cue then check(Sfx._files[mv.cue] ~= nil, b.name .. " " .. id .. ": its sound exists") end
+        end
+    end
+
+    -- Vintage sounds (owner, 2026-12-23): the originals play, new cues are
+    -- silent, and the music changes over at once
+    local was = Prefs.get("vintageSound")
+    check(Prefs.defaults.vintageSound == false, "vintage sounds are off by default")
+    Prefs.set("vintageSound", false)
+    check(Sfx.play("boss_slam") and Sfx.play("build"), "new sounds: the boss slam and the build sound play")
+    Music.stopAll()
+    Music.play("boss_home")
+    local name, real = Music.current()
+    check(name == "boss_home" and real == "boss_home", "a boss fight has its own track")
+    Prefs.set("vintageSound", true)
+    Music.update(1 / 60)
+    name, real = Music.current()
+    check(name == "boss_home" and real == "old_game", "vintage: the original battle track takes over: " .. tostring(real))
+    check(not Sfx.play("boss_slam") and not Sfx.play("boss_raise"), "vintage: cues that did not exist stay silent")
+    check(Sfx.play("build") and Sfx.play("horn"), "vintage: old cues play, replaced or not")
+    Music.play("victory")
+    name, real = Music.current()
+    check(real == "victory", "vintage: a track that was never replaced plays as it is")
+    Prefs.set("vintageSound", false)
+    Music.play("menu")
+    Music.update(1 / 60)
+    name, real = Music.current()
+    check(real == "menu", "switched off: the new menu track: " .. tostring(real))
+    Music.stopAll()
+    Prefs.set("vintageSound", was)
 end

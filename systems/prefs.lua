@@ -18,7 +18,7 @@ local FILE = "settings.json"
 -- Groups match the tabs of the settings screen.
 Prefs.groups = {
     display = { "windowMode", "resolution", "uiScale", "frameCap", "vsync", "pauseOnFocusLoss" },
-    audio = { "masterVolume", "musicVolume", "effectsVolume", "interfaceVolume", "muteInBackground" },
+    audio = { "masterVolume", "musicVolume", "effectsVolume", "interfaceVolume", "vintageSound", "muteInBackground" },
     controls = { "keybinds" },
     accessibility = { "textSize", "colorVision", "reduceMotion", "showBuildGrid", "holdToSell", "focusOutline" },
     gameplay = { "autoCallWaves", "showTutorial" },
@@ -37,6 +37,7 @@ Prefs.defaults = {
     musicVolume = 0.6,
     effectsVolume = 0.75,
     interfaceVolume = 0.5,
+    vintageSound = false,         -- true: the music and effects from before 2026-12-23
     muteInBackground = true,
     -- controls (filled by systems/input.lua defaults when empty)
     keybinds = {},

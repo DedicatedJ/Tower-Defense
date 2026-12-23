@@ -51,15 +51,9 @@ A Tower Defense game built with Lua and the LÖVE framework, featuring a faction
 Tower Defense/
 ├── fonts/            (Cinzel, EB Garamond, main.ttf; licenses/)
 ├── sounds/
-│   ├── music/
-│   │   ├── defeat.mp3
-│   │   ├── game.mp3
-│   │   ├── menu.mp3
-│   │   └── victory.mp3
-│   └── sfx/
-│       ├── button_click.wav
-│       ├── enemy_die.wav
-│       └── ...
+│   ├── Music/        (.ogg)
+│   ├── sfx/          (.wav)
+│   └── vintage/      (the original audio, for Settings > Audio > Vintage sounds)
 ├── sprites/
 │   ├── enemies/
 │   │   ├── air/
@@ -156,6 +150,6 @@ What is broken or missing, with file references and suggested order of work: [do
 ## Credits
 
 - Game assets created by [Your Name/Team]
-- Sound effects from [Source]
-- Music from [Source]
+- Music made with ElevenLabs Music v2.5 and sound effects made with Mirelo, both through Higgsfield (list in `art/manifest.md`)
+- The original audio (`sounds/vintage/`, `sounds/Music/victory.ogg`, and the files in `sounds/sfx/` that the manifest does not list): source and license not recorded
 - Built with LÖVE framework 

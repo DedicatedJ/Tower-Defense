@@ -8,7 +8,11 @@
 --
 -- Cues: hover, click, back, error, build, sell, coin, horn, bell,
 --       fanfare, dirge, select, cast, upgrade, kill,
---       shot_light, shot_heavy, shot_magic, shot_bolt
+--       shot_light, shot_heavy, shot_magic, shot_bolt, boss_slam, boss_raise
+--
+-- Vintage sounds (Prefs "vintageSound"; owner, 2026-12-23): cues in VINTAGE
+-- play their original recording, and cues that are new stay silent, so the
+-- game sounds as it did before the new audio.
 
 local Prefs = require 'systems.prefs'
 
@@ -22,6 +26,7 @@ local channelOf = {
     fanfare = "effects", dirge = "effects", cast = "effects",
     upgrade = "effects", kill = "effects",
     shot_light = "effects", shot_heavy = "effects", shot_magic = "effects", shot_bolt = "effects",
+    boss_slam = "effects", boss_raise = "effects",
 }
 local lastPlay = {}
 
@@ -29,18 +34,34 @@ local lastPlay = {}
 -- sounding at once. Shots and kills are capped so a full field of towers
 -- does not turn into noise.
 local FILES = {
-    build = { "sounds/sfx/tower_place.wav", 0.8 },
+    build = { "sounds/sfx/tower_place.wav", 0.45 },
     sell = { "sounds/sfx/tower_sell.wav", 0.7 },
-    upgrade = { "sounds/sfx/tower_upgrade.wav", 0.7 },
+    upgrade = { "sounds/sfx/tower_upgrade.wav", 0.9 },
     horn = { "sounds/sfx/wave_start.wav", 0.8 },
-    fanfare = { "sounds/sfx/victory.wav", 0.8 },
-    dirge = { "sounds/sfx/game_over.wav", 0.6 },
+    fanfare = { "sounds/sfx/victory.wav", 1 },
+    dirge = { "sounds/sfx/game_over.wav", 1 },
     kill = { "sounds/sfx/enemy_die.wav", 0.35, 0.07, 3 },
     shot_light = { "sounds/sfx/shot_basic.wav", 0.22, 0.08, 3 },
-    shot_heavy = { "sounds/sfx/shot_cannon.wav", 0.3, 0.12, 2 },
+    shot_heavy = { "sounds/sfx/shot_cannon.wav", 0.7, 0.12, 2 },
     shot_magic = { "sounds/sfx/shot_magic.wav", 0.25, 0.08, 3 },
     shot_bolt = { "sounds/sfx/shot_sniper.wav", 0.22, 0.07, 3 },
+    boss_slam = { "sounds/sfx/boss_slam.wav", 0.9 },
+    boss_raise = { "sounds/sfx/boss_raise.wav", 0.8 },
 }
+-- The original of a replaced cue: file, gain (gap and cap stay the cue's);
+-- false: the cue is new, so it is silent with vintage sounds on
+local VINTAGE = {
+    build = { "sounds/vintage/sfx/tower_place.wav", 0.8 },
+    upgrade = { "sounds/vintage/sfx/tower_upgrade.wav", 0.7 },
+    fanfare = { "sounds/vintage/sfx/victory.wav", 0.8 },
+    dirge = { "sounds/vintage/sfx/game_over.wav", 0.6 },
+    shot_light = { "sounds/vintage/sfx/shot_basic.wav", 0.22 },
+    shot_heavy = { "sounds/vintage/sfx/shot_cannon.wav", 0.3 },
+    boss_slam = false,
+    boss_raise = false,
+}
+local vintage = {} -- name -> { src, gain }
+Sfx._vintage, Sfx._files = VINTAGE, FILES
 local gainOf, gapOf, capOf = {}, { hover = 0.06 }, {}
 local voices = {} -- name -> list of playing clones (capped cues only)
 -- Seen by tests/sound.lua only: the voice lists and last play times
@@ -132,6 +153,12 @@ local function build()
             end
         end
     end
+    for name, f in pairs(VINTAGE) do
+        if f and love.filesystem.getInfo(f[1]) then
+            local ok, src = pcall(love.audio.newSource, f[1], "static")
+            if ok then vintage[name] = { src, f[2] } else print("Sfx: cannot load " .. f[1] .. ": " .. tostring(src)) end
+        end
+    end
     if not sources.upgrade then sources.upgrade = sources.build end
 end
 
@@ -144,13 +171,17 @@ end
 -- Plays a cue; returns true when it sounded (false: unknown cue, muted,
 -- too soon after the last one, or its cap of copies is already playing)
 function Sfx.play(name)
-    local src = sources[name]
+    local src, gain = sources[name], gainOf[name] or 1
+    if Prefs.get("vintageSound") and VINTAGE[name] ~= nil then
+        local v = vintage[name]
+        src, gain = v and v[1], v and v[2]
+    end
     if not src then return false end
     -- hover ticks are throttled so sweeping across buttons is not noisy
     local now = love.timer and love.timer.getTime() or 0
     local gap = gapOf[name]
     if gap and lastPlay[name] and now - lastPlay[name] < gap then return false end
-    local vol = Prefs.volume(channelOf[name] or "effects") * (gainOf[name] or 1)
+    local vol = Prefs.volume(channelOf[name] or "effects") * gain
     if vol <= 0 then return false end
     local cap = capOf[name]
     if cap then

@@ -43,6 +43,7 @@
 --               for next turn (warnText: what the log says he does);
 --               the boss's next turn is that big move, whatever its pool
 --               or phase (a stun or freeze only puts it off)
+--     cue       the sound played as the move lands (systems/sfx.lua)
 --     target    "all": the move hits every living party member (first
 --               drafts, mine: Grave Quake and Firestorm); else one member at
 --               random, and a Tank on Guard covers the others
@@ -108,7 +109,7 @@ Bosses.list = {
             double = { name = "Bone Slam", kind = "double" },
             raise = { name = "Raise Dead", kind = "raise", add = "zombie", count = 2, cap = 4 },
             warn = { name = "Bone Slam", kind = "warn", big = "quake" },
-            quake = { name = "Grave Quake", kind = "big", target = "all" },   -- only after a warn
+            quake = { name = "Grave Quake", kind = "big", target = "all", cue = "boss_slam" },   -- only after a warn
         },
         adds = { zombie = { name = "Zombie", sprite = "sprites/enemies/zombie.png", health = 50, hitShare = 0.03 } },
     },
@@ -147,7 +148,7 @@ Bosses.list = {
         moves = {
             axe = { name = "Axe Blow", kind = "hit", mult = 1 },
             warcry = { name = "War Cry", kind = "warn", noHit = true, big = "cleave", warnText = "lets out a War Cry" },
-            cleave = { name = "Cleave", kind = "big", mult = 2 },   -- only after a War Cry: his next hit deals double
+            cleave = { name = "Cleave", kind = "big", mult = 2, cue = "boss_slam" },   -- only after a War Cry: his next hit deals double
             call = { name = "Call the Shaman", kind = "raise", add = "shaman", count = 1, cap = 1, alsoHit = true,
                      hit = "axe", verb = "answers" },
         },

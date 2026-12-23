@@ -227,3 +227,28 @@ Replace the Grok-watermarked portraits and menu backdrops (removed from the repo
 | `33_hollow_king_down_6277a6ad` | boss_hollow_king_down | job 6277a6ad; reference: job fb6f5c3c | accepted, fight not built yet, 2026-12-23 | Boss pose. GPT Image 2.6 1k, 1:1, high, transparent, 1.25 credits, no retry. Runtime: `sprites/bosses/hollow_king/down.png` 602x600 (shared crop). |
 | `33_world_map_184fe285` | bg_world_map | bg_level_select_v2 (job ac143e24, style) | accepted, screen not built yet, 2026-12-23 | World map screen: Frostmarch, Emberwaste and Mirefen side by side with the Rift at the right edge; the middle is calm for the map markers. No lettering. GPT Image 2.6 2K, 16:9, 1.75 credits, no retry. Runtime: `sprites/ui/backgrounds/world_map.jpg` 1600x900 q88. |
 | `33_wardkeeper_d1054c0c` | ally_wardkeeper | job d1054c0c; zombie runtime sheet, upscaled 3x (media 267df637) | accepted, objective not built yet, 2026-12-23 | Ally the healer objective protects: a watchman in a sky-blue cloak with a lantern staff. Seedream 5.5 via auto, 3:4, 1 credit, no retry. Cut with the `feet` anchor. Height spread 9.8%. Runtime: `sprites/allies/wardkeeper.png` 285x396 and `wardkeeper.lua`. |
+
+## Audio
+
+Made 2026-12-23, kept by the owner after listening. Music: ElevenLabs Music v2.5, 90 s, 13.08 credits, cut to a loop on whole beats, -17 LUFS (defeat: 55 s, 8 credits, no loop). Sounds: Mirelo Text to Audio, 0.25 credits a second, trimmed, 70 Hz high pass, loudest 50 ms at about -13 dB.
+
+| File | Job | Use |
+|---|---|---|
+| `sounds/Music/boss_home.ogg` | f499a11b | Home boss fights; in use |
+| `sounds/Music/boss_world.ogg` | 1a27bcb3 | Veil Matron and Riftbreaker; waiting |
+| `sounds/Music/boss_king.ogg` | d24af668 | Hollow King; waiting |
+| `sounds/Music/map_ember.ogg` | 59df4297 | Maps 10 to 12; waiting |
+| `sounds/Music/map_mire.ogg` | 639f38fe | Maps 13 to 15; waiting |
+| `sounds/Music/menu.ogg` | c2884493 | Menus; in use |
+| `sounds/Music/game.ogg` | 3c431178 | Battles; in use |
+| `sounds/Music/defeat.ogg` | 9c633eed | Defeat; in use |
+| `sounds/sfx/boss_slam.wav` | 12714e3f | Grave Quake and Cleave |
+| `sounds/sfx/boss_raise.wav` | 4f00f282 | A boss raises help |
+| `sounds/sfx/veil_fade.wav` | 8974cfc3 | Veil Matron; waiting |
+| `sounds/sfx/ice_strike.wav` | be32f8b2 | Veil Matron; waiting |
+| `sounds/sfx/tower_place.wav` | 0f1644b0 | Build |
+| `sounds/sfx/tower_upgrade.wav` | ee08f942 | Upgrade |
+| `sounds/sfx/victory.wav` | 0336a3fd | Victory sting |
+| `sounds/sfx/game_over.wav` | 3c8976c7 | Defeat sting (ElevenLabs Music v2.5, 4 s) |
+| `sounds/sfx/shot_basic.wav` | f81b37bc | Arrow shots |
+| `sounds/sfx/shot_cannon.wav` | c95d677a | Cannon and bomb shots |

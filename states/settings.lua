@@ -171,6 +171,7 @@ local function rowDefs(tab, self)
             { id = "musicVolume", kind = "volume", label = "Music", note = "Battle and menu themes" },
             { id = "effectsVolume", kind = "volume", label = "Effects", note = "Towers, foes, spells" },
             { id = "interfaceVolume", kind = "volume", label = "Interface", note = "Clicks, banners, coins" },
+            { id = "vintageSound", kind = "toggle", label = "Vintage sounds", note = "Plays the game's original music and effects" },
             { id = "muteInBackground", kind = "toggle", label = "Mute in background", note = "Silence when the window is not in front" },
             { id = "testSound", kind = "button", label = "Test sound", note = "Plays the war horn at current levels",
               button = "Play", action = function() Sfx.play("horn") end },

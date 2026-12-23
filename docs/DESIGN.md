@@ -245,7 +245,7 @@ and the faction select screen labels the trait.
   | Mite | 22 | 56 | 2 | Swarm; drawn small from the Brood Mother's sheet |
   | Hollow Priest | 200 | 26 | 35 | Mends foes within 80 px by 10% every 4 s; raises a Husk every 7 s (60% health, at most 4) |
 
-  Bestiary lines are plain descriptions of the powers until the owner approves the Unbound entries. Biome color grades
+  Bestiary lines approved (owner, 2026-12-23), section 7. Biome color grades
   on Unbound sheets are not built yet (they come with the world maps).
 
 ## 4. Champions
@@ -842,8 +842,10 @@ Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the
   wording, Quartermaster flavor, and bestiary entries for the 13 home foes plus Wraith and Rift Sapper. Map 4 names,
   cards and after lines approved as written (owner, 2026-12-17). Map 5 and 6 names, cards and after lines approved
   (owner, 2026-12-22): the bible's text where the painting fits it, reworked where it does not (no bridge, wood or
-  lanterns are painted). Awaiting review: maps 7 to 15, the six new Unbound
-  entries, the biome boss tie-ins and Rowan's story. `tests/story.lua`
+  lanterns are painted). The six other Unbound entries and the Mite
+  approved (owner, 2026-12-23): the bible's lines for Husk, Voidplate, Shardwing and Hollow Priest; the Rift Hound and
+  Brood Mother reworded, since the painted hound is black with crystals and runs the road, and the Mites come out when
+  she dies; the Mite line is new. Awaiting review: maps 7 to 15, the biome boss tie-ins and Rowan's story. `tests/story.lua`
   checks ids, dashes and the placements below.
 - **Fixes (owner, 2026-12-16):** Power Core's flavor says every tower hits harder; the Rift Sapper goes for a tower
   beside the road; the young dragon stays "Dragon" (no "Drake"); champion world lines are three per faction (this

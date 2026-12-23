@@ -8,9 +8,9 @@
 -- Map 4 names, cards and after lines approved as written (owner, 2026-12-17).
 -- Map 5 and 6 names, cards and after lines approved (owner, 2026-12-22): from
 -- the bible where the painting fits it, reworked where it does not.
+-- The other six Unbound entries and the Mite approved (owner, 2026-12-23).
 --
--- Not here until approved: maps 7 to 15, the six new Unbound entries, the
--- biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
+-- Not here until approved: maps 7 to 15, the biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
 --
 -- Keys are the ids in data/levels.lua, data/heroes.lua, data/factions.lua,
 -- data/wares.lua and systems/enemy.lua (tests/story.lua checks them).
@@ -302,14 +302,15 @@ Story.bestiary = {
     -- The Unbound
     wraith = "What is left of a citizen of Highcrown: a shape you see only when a detector's light falls on it.",
     rift_sapper = "A thing of the Rift that eats wards. It crawls to a tower beside the road and gnaws until it goes dark.",
-    -- Plain lines until the owner approves the Unbound entries (2026-12-17)
-    husk = "A hollow shell that walks the road. Nothing special alone; it comes in numbers.",
-    rift_hound = "A fast, frail hound. Slows and towers spread along the road catch it.",
-    voidplate = "Empty armor behind a great shield. Its shield blocks the first hits and its plate turns arrows, bolts and shot.",
-    shardwing = "A flyer with crystal wings that turn magic. It flies straight to the keep.",
-    brood_mother = "A slow, swollen crawler. Slay it and it bursts into a swarm of Mites.",
-    mite = "One of the Brood Mother's swarm. Frail alone; splash and chains clear them.",
-    hollow_priest = "Heals the foes around it and raises Husks as it walks. Kill it early.",
+    -- Approved 2026-12-23: the bible's lines, Rift Hound and Brood Mother
+    -- reworded to fit their art and powers, Mite new
+    husk = "The plainest of the Unbound: a body the Rift has emptied and set walking. There are always more.",
+    rift_hound = "A lean, dark shape with Rift crystal growing from its back. It hunts in packs, following the scent of wards down the road.",
+    voidplate = "Old kingdom armor with nothing inside it. It still remembers how to march in step.",
+    shardwing = "A splinter of the Rift's broken sky, given wings and a hunger for high places.",
+    brood_mother = "Swollen with what the Rift has not finished making. Where she falls, the ground keeps moving.",
+    mite = "One of the things she was carrying: not quite finished, already walking.",
+    hollow_priest = "Once a priest of the One Crown's court. He still speaks the old rites, and the Unbound around him answer.",
 }
 
 return Story

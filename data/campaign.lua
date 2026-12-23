@@ -32,6 +32,8 @@ Campaign.ROSTERS = {
 -- Mix rules for the road out (shares are of scripted foes, by count)
 Campaign.MAP4_UNBOUND = { 0.15, 0.35 } -- and none in the first third of the waves
 Campaign.MAP5_UNBOUND = { 0.35, 0.65 }
+-- Waves of each world map (docs/DESIGN.md section 1, "Waves")
+Campaign.WORLD_WAVES = { [7] = 16, [8] = 16, [9] = 15, [10] = 17, [11] = 17, [12] = 16, [13] = 18, [14] = 18, [15] = 16 }
 
 local ROSTER_OF = {}
 for roster, list in pairs(Campaign.ROSTERS) do
@@ -57,9 +59,10 @@ function Campaign.mapOf(level, indexInFaction)
 end
 
 -- Every rule in docs/DESIGN.md section 1 over a list of levels and a waves
--- module (Waves.count, Waves.types). Returns a list of problems; empty when
--- the plan holds.
-function Campaign.check(levels, Waves)
+-- module (Waves.count, Waves.types), with the foe types (Enemy.types) for the
+-- Armored and Warded rule. Returns a list of problems; empty when the plan
+-- holds.
+function Campaign.check(levels, Waves, foeTypes)
     local problems = {}
     local function bad(fmt, ...) problems[#problems + 1] = string.format(fmt, ...) end
 
@@ -163,6 +166,30 @@ function Campaign.check(levels, Waves)
                 bad("%s: map %d is a world map; world maps are shared (faction = \"%s\")", level.id, map, Campaign.WORLD)
             elseif f == Campaign.WORLD and (map < 7 or map > 15) then
                 bad("%s: world map number %d is outside 7 to 15", level.id, map)
+            elseif f == Campaign.WORLD then
+                -- Group 3: Unbound only, a chosen mix (not every kind on
+                -- one map), with both Armored and Warded foes
+                local seen, armored, warded, missing = {}, false, false, false
+                for w, types in ipairs(waveList) do
+                    for _, t in ipairs(types) do
+                        seen[t] = true
+                        if ROSTER_OF[t] and ROSTER_OF[t] ~= "unbound" then
+                            bad("%s (map %d): %s in wave %d is not an Unbound", level.id, map, t, w)
+                        end
+                        local def = foeTypes and foeTypes[t] or {}
+                        armored = armored or (def.armor or 0) > 0
+                        warded = warded or (def.magicResist or 0) > 0
+                    end
+                end
+                for _, t in ipairs(Campaign.ROSTERS.unbound) do
+                    if t ~= "mite" and not seen[t] then missing = true end -- mites only come out of a Brood Mother
+                end
+                if not missing then bad("%s (map %d): every Unbound walks it, want a chosen mix", level.id, map) end
+                if foeTypes and not armored then bad("%s (map %d): no Armored foe", level.id, map) end
+                if foeTypes and not warded then bad("%s (map %d): no Warded foe", level.id, map) end
+                if level.waves and level.waves ~= Campaign.WORLD_WAVES[map] then
+                    bad("%s (map %d): %d waves, want %d", level.id, map, level.waves, Campaign.WORLD_WAVES[map])
+                end
             end
         end
     end

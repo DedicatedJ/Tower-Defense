@@ -11,7 +11,10 @@ return function(T)
     Enemy.init()
 
     -- Real data --------------------------------------------------------
-    local problems = Campaign.check(Levels.all(), Waves)
+    local real = {}
+    for _, level in ipairs(Levels.all()) do real[#real + 1] = level end
+    for _, level in ipairs(Levels.world()) do real[#real + 1] = level end
+    local problems = Campaign.check(real, Waves, Enemy.types)
     check(#problems == 0, "every level follows the campaign plan" ..
         (#problems > 0 and (": " .. table.concat(problems, "; ")) or ""))
 
@@ -37,13 +40,13 @@ return function(T)
     local function rep(t, n) local out = {} for i = 1, n do out[i] = t end return out end
     local function wave(...) local out = {} for _, part in ipairs({ ... }) do for _, t in ipairs(part) do out[#out + 1] = t end end return out end
     local function caught(levels, scripts, pattern, label)
-        local p = Campaign.check(levels, fake(scripts))
+        local p = Campaign.check(levels, fake(scripts), Enemy.types)
         local hit = false
         for _, msg in ipairs(p) do if msg:find(pattern, 1, true) then hit = true end end
         check(hit, label .. (hit and "" or (": got " .. (#p > 0 and table.concat(p, "; ") or "no problems"))))
     end
     local function clean(levels, scripts, label)
-        local p = Campaign.check(levels, fake(scripts))
+        local p = Campaign.check(levels, fake(scripts), Enemy.types)
         check(#p == 0, label .. (#p > 0 and (": " .. table.concat(p, "; ")) or ""))
     end
 
@@ -73,6 +76,15 @@ return function(T)
     caught({ { id = "rx", faction = "radiant", map = 8 } }, { rx = { rep("husk", 3) } }, "world maps are shared", "a faction's own map 8 is caught")
     caught({ w7, { id = "w7b", faction = "world", map = 7 } }, { w7 = { rep("husk", 3) }, w7b = { rep("husk", 3) } },
         "want one shared level", "two world map 7s are caught")
+    -- and a world map: Unbound only, a chosen mix, Armored and Warded foes,
+    -- as many waves as the plan
+    caught({ w7 }, { w7 = { wave(rep("voidplate", 3), rep("shardwing", 2), { "orc" }) } }, "not an Unbound", "a world map with an orc is caught")
+    caught({ w7 }, { w7 = { wave(rep("husk", 3), rep("shardwing", 2)) } }, "no Armored foe", "a world map without Armored foes is caught")
+    caught({ w7 }, { w7 = { wave(rep("husk", 3), rep("voidplate", 2)) } }, "no Warded foe", "a world map without Warded foes is caught")
+    caught({ w7 }, { w7 = { { "wraith", "rift_sapper", "husk", "rift_hound", "voidplate", "shardwing", "brood_mother", "hollow_priest" } } },
+        "want a chosen mix", "a world map with every Unbound is caught")
+    caught({ { id = "w9", faction = "world", map = 9, waves = 16 } }, { w9 = { wave(rep("voidplate", 3), rep("shardwing", 2)) } },
+        "want 15", "a world map with the wrong number of waves is caught")
     -- 5. each map 4 to 6 belongs to exactly one level per faction
     caught({ m4, { id = "r4b", faction = "radiant", map = 4 } }, { r4 = good4, r4b = good4 }, "want one", "two radiant map 4s are caught")
     caught({ m5 }, { r5 = { wave(rep("husk", 3), rep("orc", 3)) } }, "another faction's invader", "an orc on Radiant's road is caught")

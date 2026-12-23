@@ -56,6 +56,8 @@ return function(T)
     for n = 7, 15 do
         local m = Story.world.maps[n]
         check(m and said(m.name) and said(m.before) and (n == 15 or said(m.after)), "world map " .. n .. " has its name and text")
+        local built = Levels.WORLD[n] and Levels.WORLD[n].name
+        check(built == nil or built == m.name, "world map " .. n .. " goes by its approved name")
         if names[m.name] then twice[#twice + 1] = m.name end
         names[m.name] = true
         if #Theme.wrap(m.before, Theme.font("italic", 21), 620 - 96) > 4 then long[#long + 1] = m.name end

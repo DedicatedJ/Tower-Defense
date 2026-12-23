@@ -83,7 +83,10 @@ return function(T)
     -- 4. Every map: from the champion's start, the on-map end of every
     --    road can be reached unless a portal cuts it off; every walk stays
     --    on the road
-    for _, level in ipairs(Levels.all()) do
+    local every = {}
+    for _, level in ipairs(Levels.all()) do every[#every + 1] = level end
+    for _, level in ipairs(Levels.world()) do every[#every + 1] = level end
+    for _, level in ipairs(every) do
         local gl = newGame(level.id)
         local hl = gl.hero
         local fails, portals = 0, #gl.map.portals

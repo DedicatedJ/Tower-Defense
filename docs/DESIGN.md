@@ -89,6 +89,8 @@ proves each rule catches a bad map.
 6. Map 4: Unbound are 15 to 35% of foes, and none appear in the first third of the waves.
 7. Map 5: Unbound are 35 to 65% of foes.
 8. Maps 4 and 5: the Unbound share in the second half of the waves is higher than in the first half.
+9. World maps (2026-12-23): Unbound only, a chosen mix (never every kind on one map), both Armored and Warded foes, and
+   as many waves as the table above.
 
 Also checked: every foe the game knows, and every foe a script names, belongs to a roster.
 
@@ -165,8 +167,28 @@ painted twice. Until then, no map paintings are made.
 
   All nine are painted (2026-12-23, GPT Image 2.6, 15.75 credits, no retry), traced on the paintings and kept in
   `Levels.WORLD`; the lengths above are the traced ones. Nothing offers them to the player until they have waves,
-  gold, foe health and the world map screen. The spawn marker's arrow follows its road since map 11 has the first
+  gold, foe health (maps 7 to 9 do, below) and the world map screen. The spawn marker's arrow follows its road since map 11 has the first
   entrance on the east edge. The old Ancient Ruins and Wilderness fields stay as they were.
+- **Maps 7 to 9 have their waves (2026-12-23, all numbers and foe mixes (mine)).** One script each in `data/waves.lua`,
+  the same for every faction. No screen offers them until the world map screen is built; the Veil Matron fight is not
+  built either, so map 9 ends with its last wave for now.
+
+  | Map | Waves | Gold | Foe health | Foes | Left out |
+  |---|---|---|---|---|---|
+  | 7 Ancient Ruins | 16 | 320 | 180% | Husk, Rift Hound, Voidplate, Shardwing, Rift Sapper, Hollow Priest | Wraith, Brood Mother |
+  | 8 Wilderness | 16 | 340 | 200% | Husk, Rift Hound, Voidplate, Shardwing, Brood Mother | Wraith, Rift Sapper, Hollow Priest |
+  | 9 The Veiled Heights | 15 | 360 | 230% | Husk, Wraith, Voidplate, Shardwing, Hollow Priest | Rift Hound, Rift Sapper, Brood Mother |
+
+  Map 7 is a siege on two roads, map 8 fast packs on one long road, map 9 hidden foes on both roads from wave 1. The
+  balance bot wins all three with every faction on seeds 1 to 5, going on from its own maps 1 to 6. Lives left:
+
+  | Map | Radiant | Shadow | Twilight | Length with waits, seed 1 (Radiant, Shadow, Twilight) |
+  |---|---|---|---|---|
+  | 7 | 20 on all | 19, 20, 19, 20, 18 | 19, 17, 16, 19, 15 | 23:12, 23:52, 24:18 |
+  | 8 | 20 on all | 19, 18, 20, 19, 20 | 19, 20, 19, 19, 20 | 23:45, 27:05, 27:57 |
+  | 9 | 20 on all | 18 on all | 19, 17, 19, 17, 20 | 24:43, 25:28, 25:30 |
+
+  The lead reaches level 10, the cap, on map 9 (Radiant, Shadow) or by the end of map 6 (Twilight).
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated

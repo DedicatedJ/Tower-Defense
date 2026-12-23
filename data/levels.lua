@@ -320,13 +320,17 @@ local LIST = {
     },
 }
 
--- The world maps, 7 to 15, by map number (docs/DESIGN.md section 2). Only the
--- painted ground, for all nine: the roads are traced on the paintings. They are not
--- in LIST, so nothing offers them to the player until they have waves, gold,
--- foe health and the world map screen. Names and cards: Story.world.maps.
+-- The world maps, 7 to 15, by map number (docs/DESIGN.md section 2): one
+-- shared level each, the same for every faction (faction = "world"). All nine
+-- are painted, their roads traced on the paintings. Maps with waves, gold and
+-- foe health (7 to 9) can be played by id (Levels.get, Levels.world), but
+-- they are not in LIST, so no screen offers them until the world map screen
+-- is built. Names and cards: Story.world.maps.
 Levels.WORLD = {
     [7] = {
-        id = "world_ancient_ruins", biome = "frostmarch",
+        id = "world_ancient_ruins", faction = "world", map = 7, biome = "frostmarch", name = "Ancient Ruins",
+        description = "Two roads from the west meet among the snowbound ruins and wind east to the keep.",
+        difficulty = 4, waves = 16, startGold = 320, hpScale = 1.8,
         roadWidth = 44, painted = true, plate = "world_ancient_ruins", grade = "mist",
         paths = {
             { {-1,14.42}, {6.34,14.42}, {6.34,8.42}, {17.26,8.42}, {17.26,13.3}, {25.32,13.3}, {25.32,4.55}, {31.4,4.55} },
@@ -335,7 +339,9 @@ Levels.WORLD = {
         blocked = { {19.8,0,23.5,8.0}, {0,3.8,3.65,13.3}, {0,15.7,8.15,18}, {26.0,15.6,32,18} },
     },
     [8] = {
-        id = "world_wilderness", biome = "frostmarch",
+        id = "world_wilderness", faction = "world", map = 8, biome = "frostmarch", name = "Wilderness",
+        description = "One long road comes down from the north, past a frozen lake, and winds east to the keep.",
+        difficulty = 4, waves = 16, startGold = 340, hpScale = 2.0,
         roadWidth = 43, painted = true, plate = "world_wilderness", grade = "mist",
         paths = {
             { {22.07,-1}, {22.07,4.08}, {3.95,4.08}, {3.95,8.95}, {17.95,8.95}, {17.95,13.66}, {23.88,13.66}, {23.88,8.58}, {28.08,8.58}, {28.08,12.08}, {31.4,12.08} },
@@ -343,7 +349,9 @@ Levels.WORLD = {
         blocked = { {6.4,10.7,15.1,14.4} },
     },
     [9] = {
-        id = "world_veiled_heights", biome = "frostmarch",
+        id = "world_veiled_heights", faction = "world", map = 9, biome = "frostmarch", name = "The Veiled Heights",
+        description = "Two roads come down from the north and share one long stretch before the keep.",
+        difficulty = 4, waves = 15, startGold = 360, hpScale = 2.3,
         roadWidth = 44, painted = true, plate = "world_veiled_heights", grade = "mist",
         paths = {
             { {8.46,-1}, {8.46,5.99}, {3.55,5.99}, {3.55,12.7}, {9.38,12.7}, {9.38,8.0}, {16.06,8.0}, {16.06,12.98}, {23.6,12.98}, {23.6,9.66}, {28.3,9.66}, {28.3,12.38}, {31.4,12.38} },
@@ -416,6 +424,18 @@ for _, level in ipairs(LIST) do
     level.image = "assets/levels/" .. level.id .. "_thumb.png"
 end
 
+-- World maps that can be played, in map order
+local WORLD_LIST = {}
+for n = 7, 15 do
+    local level = Levels.WORLD[n]
+    if level and level.waves then
+        BY_ID[level.id] = level
+        WORLD_LIST[#WORLD_LIST + 1] = level
+        level.index = #WORLD_LIST
+        level.lives = Levels.LIVES
+    end
+end
+
 -- Faction id (or table with .id) to territory key, accepting the loose
 -- names older code passes ("light", "dark", "balance").
 local function territory(faction)
@@ -442,10 +462,16 @@ function Levels.all()
     return LIST
 end
 
--- The level after this one in its territory, or nil.
+-- World maps with waves, the same list for every faction.
+function Levels.world()
+    return WORLD_LIST
+end
+
+-- The level after this one in its territory, or nil. World maps have none:
+-- the world map screen will say what comes next.
 function Levels.nextAfter(id)
     local level = BY_ID[tostring(id)]
-    if not level then return nil end
+    if not level or not BY_FACTION[level.faction] then return nil end
     return BY_FACTION[level.faction][level.index + 1]
 end
 

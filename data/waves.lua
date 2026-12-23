@@ -319,6 +319,73 @@ Waves.SCRIPTS = {
         "10 wraith @1.3; 6 voidplate @3.0 +3; 3 brood_mother @5 +4; 14 husk @0.8 +2; 2 hollow_priest @4 +3",
         "20 rift_hound @0.4; 14 shardwing @0.6 +2; 8 voidplate @3.0 +3; 12 wraith @1.2 +3; 4 brood_mother @4 +4; 3 hollow_priest @4 +3; 10 husk @0.7 +2",
     },
+
+    -- The world: Frostmarch, maps 7 to 9 (Levels.WORLD). One script for every
+    -- faction. Unbound only, a chosen mix on each map, always with Armored
+    -- (Voidplate) and Warded (Shardwing) foes (docs/DESIGN.md section 1).
+
+    -- Map 7: a siege on two roads. Sappers and Hollow Priests behind the line;
+    -- no Wraith, no Brood Mother
+    world_ancient_ruins = {
+        "3 husk @1.5 >1; 3 husk @1.5 >2",
+        "7 husk @1.3; 3 rift_hound @0.9 +3",
+        "6 rift_hound @0.8; 6 husk @1.3 +2; 2 shardwing @1.5 +3",
+        "8 husk @1.2; 2 rift_sapper @3.0 +3; 1 voidplate +4",
+        "4 rift_hound @0.7 >1; 4 rift_hound @0.7 >2; 8 husk @1.1 +2; 1 hollow_priest +3",
+        "1 voidplate; 10 husk @1.1 +2; 3 shardwing @1.3 +3",
+        "8 rift_hound @0.7; 3 rift_sapper @2.5 +3; 8 husk @1.1 +2; 1 hollow_priest +3",
+        "2 voidplate @5 >1; 2 voidplate @5 >2; 10 husk @1.0 +2",
+        "5 shardwing @1.2; 9 rift_hound @0.7 +3; 10 husk @1.0 +2; 2 hollow_priest @4 +3",
+        "3 voidplate @4; 4 rift_sapper @2.5 +2; 12 husk @1.0 +2; 1 hollow_priest +3",
+        "6 rift_hound @0.6 >1; 6 rift_hound @0.6 >2; 12 husk @0.9 +2; 7 shardwing @1.0 +3; 3 voidplate @4",
+        "4 voidplate @4; 15 husk @0.9 +2; 1 hollow_priest +3; 5 rift_sapper @2.5 +2",
+        "18 rift_hound @0.45; 4 voidplate @4 +2; 13 shardwing @0.8 +2; 16 husk @0.8 +2",
+        "9 husk @0.8 >1; 9 husk @0.8 >2; 7 voidplate @3.5 +2; 8 rift_sapper @2.0 +2; 3 hollow_priest @4 +3",
+        "9 voidplate @3.0; 22 rift_hound @0.35 +2; 16 shardwing @0.7 +2; 16 husk @0.8 +2; 4 hollow_priest @4 +3",
+        "10 husk @0.7 >1; 10 husk @0.7 >2; 11 voidplate @2.8 +2; 8 rift_sapper @2.0 +2; 24 rift_hound @0.35 +3; 4 hollow_priest @4 +3; 16 shardwing @0.7 +3",
+    },
+
+    -- Map 8: packs on one long road over open snow. Rift Hounds and Brood
+    -- Mothers lead; no Wraith, Rift Sapper or Hollow Priest
+    world_wilderness = {
+        "6 rift_hound @0.9",
+        "8 husk @1.3; 3 rift_hound @0.8 +3",
+        "6 rift_hound @0.9; 7 husk @1.2 +2; 1 shardwing +3",
+        "1 voidplate; 8 husk @1.2 +2; 1 brood_mother +3; 6 rift_hound @0.6 +3",
+        "2 voidplate @4; 9 rift_hound @0.7 +2; 7 husk @1.2 +2",
+        "2 brood_mother @5; 10 husk @1.1 +2; 3 shardwing @1.3 +3",
+        "3 voidplate @4; 13 rift_hound @0.6 +2; 8 husk @1.1 +2",
+        "3 brood_mother @5; 12 husk @1.0 +2; 8 rift_hound @0.5 +3; 4 shardwing @1.0 +2",
+        "4 voidplate @3.5; 14 rift_hound @0.55 +2; 6 shardwing @1.1 +2",
+        "5 voidplate @3.5; 4 brood_mother @4 +2; 14 husk @0.9 +2",
+        "3 voidplate @4; 17 rift_hound @0.5 +2; 9 shardwing @1.0 +2; 14 husk @0.9 +2",
+        "7 voidplate @3.0; 5 brood_mother @4 +2; 16 husk @0.8 +2; 8 shardwing @0.9 +2",
+        "5 voidplate @3.0; 23 rift_hound @0.4 +2; 16 shardwing @0.7 +2; 3 brood_mother @5 +2",
+        "9 voidplate @2.8; 7 brood_mother @4 +2; 18 husk @0.7 +2; 12 rift_hound @0.4 +2",
+        "9 voidplate @2.8; 30 rift_hound @0.3 +2; 20 shardwing @0.6 +2; 18 husk @0.7 +2",
+        "12 voidplate @2.5; 24 rift_hound @0.35 +2; 9 brood_mother @3.0 +3; 20 shardwing @0.6 +2; 22 husk @0.6 +2; 14 rift_hound @0.3 +2",
+    },
+
+    -- Map 9: what the veils hide. Wraiths from the first waves, on both
+    -- roads; no Rift Hound, Rift Sapper or Brood Mother
+    world_veiled_heights = {
+        "8 husk @1.4; 2 wraith @2.0 +3",
+        "8 husk @1.3; 4 wraith @2.0 +3",
+        "6 wraith @1.8; 8 husk @1.2 +2; 2 shardwing @1.5 +3",
+        "1 voidplate; 10 husk @1.2 +2; 4 shardwing @1.2 +3",
+        "9 wraith @1.6; 1 hollow_priest +2; 8 husk @1.1 +2; 2 voidplate @4",
+        "3 voidplate @4; 12 husk @1.0 +2; 6 shardwing @1.1 +3",
+        "5 wraith @1.6 >1; 5 wraith @1.6 >2; 2 hollow_priest @4 +2; 10 husk @1.0 +2",
+        "5 voidplate @3.5; 14 husk @0.9 +2; 9 shardwing @1.0 +3",
+        "4 voidplate @3.5; 12 wraith @1.4 +2; 2 hollow_priest @4 +2; 12 husk @0.9 +2",
+        "6 voidplate @3.5; 14 husk @0.9 +2; 13 shardwing @0.8 +2; 8 wraith @1.4 +2",
+        "4 voidplate @3.5; 8 wraith @1.3 >1; 8 wraith @1.3 >2; 3 hollow_priest @4 +2; 16 husk @0.8 +2",
+        "9 voidplate @3.0; 18 husk @0.8 +2; 15 shardwing @0.7 +2; 8 wraith @1.3 +2",
+        "8 voidplate @3.0; 20 wraith @1.1 +2; 4 hollow_priest @4 +2; 18 husk @0.7 +2",
+        "11 voidplate @2.8; 18 shardwing @0.6 +2; 16 wraith @1.1 +2; 18 husk @0.7 +2; 4 hollow_priest @4 +2",
+        "13 voidplate @2.5; 14 wraith @1.0 >1; 14 wraith @1.0 >2; 5 hollow_priest @3.5 +2; 22 husk @0.6 +2; 20 shardwing @0.6 +2",
+        -- 15 waves: the Veil Matron fight comes after the last once it is built
+    },
 }
 
 -- One group: "6 zombie @0.8 +3 >2" -> { type, count, gap, wait, lane }

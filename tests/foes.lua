@@ -176,7 +176,21 @@ return function(T)
         check(n >= 7 and n <= 15 and ok, "world map " .. n .. " level data is valid" .. (why and (": " .. why) or ""))
         check(#Levels.hudConflicts(lv) == 0, "world map " .. n .. " roads clear the HUD")
         check(love.filesystem.getInfo("sprites/maps/" .. lv.plate .. ".jpg") ~= nil, "world map " .. n .. " has its painting")
-        check(Levels.get(lv.id) == nil, "world map " .. n .. " is not offered to the player yet")
+        check((Levels.get(lv.id) ~= nil) == (lv.waves ~= nil), "world map " .. n .. " can be played once it has waves")
+      end
+      -- world maps have waves, gold and foe health, and no screen offers them
+      -- yet: not in a faction's list, not the map after another
+      local offered = {}
+      for _, lv in ipairs(Levels.all()) do
+        offered[lv.id] = true
+        local nxt = Levels.nextAfter(lv.id)
+        if nxt then offered[nxt.id] = true end
+      end
+      check(#Levels.world() == 3, "maps 7 to 9 can be played: " .. #Levels.world())
+      for i, lv in ipairs(Levels.world()) do
+        check(lv.map == 6 + i and Levels.WORLD[lv.map] == lv and lv.faction == "world", lv.id .. " is world map " .. 6 + i)
+        check(Waves.hasScript(lv.id) and lv.startGold and lv.hpScale and lv.lives == 20, lv.id .. " has waves, gold and foe health")
+        check(not offered[lv.id] and Levels.nextAfter(lv.id) == nil, lv.id .. " is not offered to the player yet")
       end
       -- the spawn arrow follows its road, from every side of the map
       local function arrow(lv, i) local s = g.spawns[i]; return lv.id .. " spawn " .. i .. " points " .. s.dx .. "," .. s.dy end
@@ -404,7 +418,11 @@ return function(T)
         Achievement.reload()
         Save.updateFactionSelection(fac); Save.updateHeroSelection(heroes[fac])
         local spent = {} -- gold per tower type in the last battle
-        for _, lv in ipairs(Levels.list(fac)) do
+        -- the faction's own maps, then the shared world maps built so far
+        local fields = {}
+        for _, lv in ipairs(Levels.list(fac)) do fields[#fields + 1] = lv end
+        for _, lv in ipairs(Levels.world()) do fields[#fields + 1] = lv end
+        for _, lv in ipairs(fields) do
          -- BOT_LEVEL=<id> plays that one field only (tools/test.sh balance)
          if not os.getenv("BOT_LEVEL") or os.getenv("BOT_LEVEL") == lv.id then
           -- The lead places its points before each field as Auto would

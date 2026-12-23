@@ -872,6 +872,8 @@ Already painted (the level's road was fitted to the painting, so no blockout): `
 
 ### map_celestial_citadel
 
+Done (2026-12-23): painted at 16:9 from `tools/maps/guides.py`, see `art/manifest.md`. The 4:3 prompt below was not used.
+
 - Save as: `art/incoming/map_celestial_citadel_v1.png` (next try `_v2`; never overwrite). Format: png.
 - Model: GPT Image 2.6; if it moves the road again, try Nano Banana Pro. Aspect 4:3. Background: opaque.
 - Draft: quality low, 1K. Final: quality high, 2K (4K if offered).

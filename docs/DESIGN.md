@@ -146,7 +146,10 @@ painted twice. Until then, no map paintings are made.
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated
-  plates keep the 64 px road.
+  plates keep the 64 px road, and so does Celestial Citadel: it was painted (2026-12-23, GPT Image 2.6, 1.75 credits, no
+  retry) from a guide of the road it already had, and the painting was moved onto that road (`tools/maps/align.py`),
+  so its road, tower spots and balance did not change. Its painted road is about 43 wide **(mine)**. All 18 campaign
+  maps are painted now.
 - The battle HUD is built (`states/game.lua` Layout): PR #4's boxes (`Levels.HUD`, 1280x720 design px) plus the
   satchel box left of the towers box. Owner calls (2026-12-16): box backgrounds are see-through at 40% and solid under
   the pointer; the next wave is a small chip at the top just left of pause (orbs and counts, names on hover; auto-call

@@ -121,7 +121,7 @@ battle: H or click the champion, click the field to move it; Q / W / E cast abil
 - Level thumbnails: none needed; level select and the menu draw each level's plate in small, so cards show the real road. The thumbnail prompts in `art/prompts.md` section 5 are now optional.
 - Faction tower sprites (`holy_guardian`, `light_bringer`, `soul_harvester`, `void_walker`, `balance_keeper`, `harmony_weaver`) and faction hero sprites in `data/factions.lua`.
 - `sprites/heroes/`, `sprites/abilities/` (hero.lua).
-- Painted map plates for celestial_citadel, training_grounds and wilderness (optional: generated plates are used until then; prompt and blockout for celestial_citadel are in `art/prompts.md` section 8 and `art/guides/`). The other levels are painted (`art/manifest.md`, Higgsfield project section).
+- Painted map plates for training_grounds and wilderness (optional: generated plates are used until then). The other levels are painted (`art/manifest.md`, Higgsfield project section).
 - Unused Higgsfield art waiting on features: archangel portrait (no archangel hero), holy shrine tower (no holy tower type), angel walk sheet (no angel unit). See `art/manifest.md`.
 - Shop item icons `assets/items/*.png` (the shop draws glyphs instead and will use the files automatically if added).
 - Tutorial images `sprites/ui/tutorial/tutorial_N.png` (optional overrides; pages draw their own illustrations).

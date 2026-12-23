@@ -9,7 +9,7 @@ targets; `docs/HANDOFF.md` describes what is built.
 |---|---|---|---|
 | 1. Home | 1 to 3 | All 9 (3 per faction) | Map 3s drop to 13 waves; three mini boss fights |
 | 2. The road out | 4 to 6 | None | 9 maps (3 per faction) |
-| 3. The world | 7 to 15, shared | Layouts for all nine; maps 7 to 12 painted and traced (2026-12-23) | Paintings for 13 to 15, waves for all nine, the world map screen, per-faction world results, three boss fights |
+| 3. The world | 7 to 15, shared | All nine painted and traced (2026-12-23) | Waves for all nine, the world map screen, per-faction world results, three boss fights |
 
 27 campaign maps plus Training Grounds; 15 battles per faction; 6 boss fights. Rules and checks: `docs/DESIGN.md`
 section 1, `data/campaign.lua`, `tests/campaign.lua`.

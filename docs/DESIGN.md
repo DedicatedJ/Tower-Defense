@@ -159,12 +159,12 @@ painted twice. Until then, no map paintings are made.
   | 10 | The Cinder Fields | 2, west | 55 / 53 | Two mirrored roads that stay apart until late |
   | 11 | The Cairn of Kings | 2, west and east | 60 / 62 | Two roads spiral in to a tomb mid-field |
   | 12 | The Broken Wardline | 1, west | 84 | Back and forth past two old wardstones |
-  | 13 | Reedwater Causeway | 2, west and east | 61 / 61 | Foes from both sides, then one winding road |
-  | 14 | The Drowned Streets | 3, two north and one west | 44 / 49 / 44 | City streets, houses take up building room |
-  | 15 | The Hollow Throne | 1, the Rift mid-field | 81 | Spirals outward to the keep in the west |
+  | 13 | Reedwater Causeway | 2, west and east | 62 / 62 | Foes from both sides, then one winding road |
+  | 14 | The Drowned Streets | 3, two north and one west | 43 / 48 / 44 | City streets, houses take up building room |
+  | 15 | The Hollow Throne | 1, the Rift mid-field | 80 | Spirals outward to the keep in the west |
 
-  Maps 7 to 12 are painted (2026-12-23, GPT Image 2.6, 10.5 credits, no retry), traced on the paintings and kept in
-  `Levels.WORLD`; their lengths above are the traced ones. Nothing offers them to the player until they have waves,
+  All nine are painted (2026-12-23, GPT Image 2.6, 15.75 credits, no retry), traced on the paintings and kept in
+  `Levels.WORLD`; the lengths above are the traced ones. Nothing offers them to the player until they have waves,
   gold, foe health and the world map screen. The spawn marker's arrow follows its road since map 11 has the first
   entrance on the east edge. The old Ancient Ruins and Wilderness fields stay as they were.
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,

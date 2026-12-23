@@ -321,7 +321,7 @@ local LIST = {
 }
 
 -- The world maps, 7 to 15, by map number (docs/DESIGN.md section 2). Only the
--- painted ground so far: the roads are traced on the paintings. They are not
+-- painted ground, for all nine: the roads are traced on the paintings. They are not
 -- in LIST, so nothing offers them to the player until they have waves, gold,
 -- foe health and the world map screen. Names and cards: Story.world.maps.
 Levels.WORLD = {
@@ -375,6 +375,33 @@ Levels.WORLD = {
             { {-1,2.99}, {26.17,2.99}, {26.17,8.36}, {5.02,8.36}, {5.02,13.74}, {31.4,13.74} },
         },
         blocked = { {14.5,4.1,17.5,7.2}, {14.5,9.5,17.5,12.6} },
+    },
+    [13] = {
+        id = "world_reedwater_causeway", biome = "mirefen",
+        roadWidth = 43, painted = true, plate = "world_reedwater_causeway", grade = "grave",
+        paths = {
+            { {-1,2.98}, {3.75,2.98}, {3.75,13.6}, {8.75,13.6}, {8.75,2.98}, {16.04,2.98}, {16.04,6.54}, {12.07,6.54}, {12.07,10.22}, {19.93,10.22}, {19.93,13.86}, {14.45,13.86} },
+            { {33,2.98}, {28.25,2.98}, {28.25,13.6}, {23.24,13.6}, {23.24,2.98}, {16.04,2.98}, {16.04,6.54}, {12.07,6.54}, {12.07,10.22}, {19.93,10.22}, {19.93,13.86}, {14.45,13.86} },
+        },
+        blocked = { {5.0,5.7,7.4,10.5}, {24.6,5.7,27.0,10.6} },
+    },
+    [14] = {
+        id = "world_drowned_streets", biome = "mirefen",
+        roadWidth = 47, painted = true, plate = "world_drowned_streets", grade = "grave",
+        paths = {
+            { {9.08,-1}, {9.08,8.66}, {15.55,8.66}, {15.55,13.48}, {21.57,13.48}, {21.57,6.74}, {27.26,6.74}, {27.26,9.98}, {31.4,9.98} },
+            { {-1,13.48}, {9.08,13.48}, {9.08,8.66}, {15.55,8.66}, {15.55,13.48}, {21.57,13.48}, {21.57,6.74}, {27.26,6.74}, {27.26,9.98}, {31.4,9.98} },
+            { {22.3,-1}, {22.3,3.06}, {15.55,3.06}, {15.55,8.66}, {15.55,13.48}, {21.57,13.48}, {21.57,6.74}, {27.26,6.74}, {27.26,9.98}, {31.4,9.98} },
+        },
+        blocked = { {0,0,6.0,6.2}, {10.9,1.7,13.7,6.6}, {17.2,4.8,19.8,8.9}, {11.0,10.9,13.6,15.3}, {23.1,12.0,31.7,15.8} },
+    },
+    [15] = {
+        id = "world_hollow_throne", biome = "mirefen",
+        roadWidth = 44, painted = true, plate = "world_hollow_throne", grade = "grave",
+        paths = {
+            { {18.3,8.8}, {21.57,8.8}, {21.57,11.94}, {10.56,11.94}, {10.56,5.62}, {25.32,5.62}, {25.32,14.73}, {5.19,14.73}, {5.19,2.76}, {1.5,2.76} },
+        },
+        blocked = { {11.8,6.8,18.25,10.8} },
     },
 }
 

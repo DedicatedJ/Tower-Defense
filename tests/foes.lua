@@ -169,7 +169,8 @@ return function(T)
         local got = table.concat(Levels.hudConflicts(lv), " ")
         check(got == (HUD_PENDING[lv.id] or ""), lv.id .. " roads under the HUD: '" .. got .. "'")
       end
-      -- the world maps painted so far (7 to 15): ground only, not offered yet
+      -- the world maps (7 to 15): all painted, ground only, not offered yet
+      for n = 7, 15 do check(Levels.WORLD[n] ~= nil, "world map " .. n .. " is there") end
       for n, lv in pairs(Levels.WORLD) do
         local ok, why = Levels.validate(lv)
         check(n >= 7 and n <= 15 and ok, "world map " .. n .. " level data is valid" .. (why and (": " .. why) or ""))

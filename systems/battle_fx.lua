@@ -18,7 +18,7 @@ local INK = hex("#2A1A08")
 local function reduce() return Theme.reduceMotion() end
 
 function Fx.new()
-    return setmetatable({ numbers = {}, sparks = {}, bounties = {}, flights = {}, assaults = {} }, Fx)
+    return setmetatable({ numbers = {}, sparks = {}, hits = {}, bounties = {}, flights = {}, assaults = {} }, Fx)
 end
 
 ------------------------------------------------------------------------
@@ -242,6 +242,14 @@ function Fx:spark(x, y)
     table.insert(self.sparks, { x = x, y = y, age = 0, life = reduce() and 0.1 or 0.18 })
 end
 
+-- A tower's shot lands: the burst of its kind (systems/shots.lua)
+function Fx:hit(type, x, y, angle, smite)
+    if #self.hits > 30 then table.remove(self.hits, 1) end
+    self.hitCount = (self.hitCount or 0) + 1
+    table.insert(self.hits, { type = type, x = x, y = y, angle = angle, smite = smite, seed = self.hitCount % 7, age = 0,
+        life = require('systems.shots').HIT_TIME * (reduce() and 0.5 or 1) })
+end
+
 -- +gold at a kill: text pops at the enemy, then a coin flies to the purse
 -- (screen space; game.lua supplies both ends when drawing).
 function Fx:bounty(x, y, amount)
@@ -332,7 +340,7 @@ function Fx:drawAssaults()
 end
 
 function Fx:update(dt)
-    for _, list in ipairs({ self.numbers, self.sparks, self.bounties, self.assaults }) do
+    for _, list in ipairs({ self.numbers, self.sparks, self.hits, self.bounties, self.assaults }) do
         for i = #list, 1, -1 do
             local it = list[i]
             it.age = it.age + dt
@@ -345,6 +353,9 @@ function Fx:update(dt)
 end
 
 function Fx:drawWorld()
+    for _, h in ipairs(self.hits) do
+        require('systems.shots').hit(h.type, h.x, h.y, h.angle, h.age / h.life, 1, h.seed, h.smite)
+    end
     local font = Theme.font("caps", 13)
     for _, n in ipairs(self.numbers) do
         local t = n.age / n.life
@@ -436,43 +447,15 @@ function Fx.styleSplash(effect)
     -- the tower system grows `radius` from 0; our draw uses maxRadius
 end
 
-------------------------------------------------------------------------
--- Projectile trails
-------------------------------------------------------------------------
-
-local TRAIL = {
-    arrow = { 1, 0.97, 0.9 }, bolt = { 1, 0.97, 0.9 },
-    cannonball = { 0.86, 0.82, 0.75 }, bomb = { 0.86, 0.82, 0.75 },
-    magic = { 0.85, 0.69, 0.96 }, frost = { 0.78, 0.9, 1 },
-}
-
+-- Where a shot was seen lately, newest first (systems/shots.lua draws it)
 function Fx.trackTrail(p)
     p._trail = p._trail or {}
     local tr = p._trail
     local x, y = p.x, p.y
     if p.seenAt then x, y = p:seenAt() end
     table.insert(tr, 1, { x, y })
-    local maxN = reduce() and 3 or 6
+    local maxN = require('systems.shots').tail(p.type)
     while #tr > maxN do table.remove(tr) end
-end
-
-function Fx.drawTrail(p)
-    local tr = p._trail
-    if not tr or #tr < 2 then return end
-    local c = TRAIL[p.type] or { 1, 0.97, 0.9 }
-    local smoke = p.type == "cannonball" or p.type == "bomb"
-    for i = 1, #tr - 1 do
-        local a = (1 - i / #tr) * 0.7
-        love.graphics.setColor(c[1], c[2], c[3], a)
-        if smoke then
-            love.graphics.circle("fill", tr[i + 1][1], tr[i + 1][2], 2 + i * 0.6, 10)
-        else
-            love.graphics.setLineWidth(math.max(1, 3 - i * 0.4))
-            love.graphics.line(tr[i][1], tr[i][2], tr[i + 1][1], tr[i + 1][2])
-        end
-    end
-    love.graphics.setLineWidth(1)
-    love.graphics.setColor(1, 1, 1, 1)
 end
 
 ------------------------------------------------------------------------
@@ -739,7 +722,7 @@ function Fx.pillar(x, foot, w, h, t, color)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- What a champion's strike or a tower's shot looks like between the weapon
+-- What a champion's strike looks like between the weapon
 -- and the foe. t 0..1: things that fly arrive at Fx.FLY, then burst.
 -- (x1, y1) the weapon's end, (x2, y2) the foe, r the size of the hit.
 Fx.FLY = 0.35
@@ -778,6 +761,8 @@ local function ball(x, y, r, c, a)
     soft(x, y, r * 0.85, r * 0.85)
 end
 
+Fx.soft, Fx.streak = soft, streak
+
 local Flying = {}
 
 -- A mote of magic with a tail
@@ -811,19 +796,6 @@ function Flying.arrow(x1, y1, x, y, r, _, c)
     love.graphics.polygon("fill", -46, 0, -51, -3.5, -39, -3, -35, 0)
     love.graphics.polygon("fill", -46, 0, -35, 0, -39, 3, -51, 3.5)
     love.graphics.pop()
-end
-
--- A round shot trailing smoke
-function Flying.shell(x1, y1, x, y, r, p)
-    for k = 1, 4 do
-        local q = math.max(0, 1 - k * 0.14 / math.max(0.14, p))
-        love.graphics.setColor(0.8, 0.77, 0.72, 0.3 - k * 0.05)
-        love.graphics.circle("fill", x1 + (x - x1) * q, y1 + (y - y1) * q, r * (0.12 + 0.03 * k), 14)
-    end
-    love.graphics.setColor(0.16, 0.15, 0.15, 1)
-    love.graphics.circle("fill", x, y, r * 0.16, 18)
-    love.graphics.setColor(0.5, 0.48, 0.46, 1)
-    love.graphics.circle("fill", x - r * 0.05, y - r * 0.05, r * 0.05, 10)
 end
 
 -- A lance of light driven through the foe

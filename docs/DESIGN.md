@@ -451,7 +451,14 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
   - **Towers** (`Tower.MOUTHS`): a firing tower leans back from its shot and flashes at its mouth (powder, bowstring or
     glow) for 0.3 s. The shot is drawn leaving the mouth and sinks to its true path; what it hits is unchanged. In the
     boss fight the tower fires across the field and its number lands with the shot, a third into the beat.
-  - **Reduced motion** keeps the poses and flashes and drops the steps, sweeps and recoil.
+  - **Tower shots (owner asked 2026-12-24: more than a dot)** (`systems/shots.lua`, drawn in code, no art): each of the
+    12 has its own shot, trail and burst, on the map and larger in the boss fight. Archer a feathered arrow, Crossbow a
+    heavy bolt, Cannon an iron ball with smoke, Bombard a lobbed bomb with a lit fuse, Holy Guardian a turning sun, Light
+    Bringer a lance of light (greater when it smites), Magic a violet orb with circling sparks, Frost an ice shard that
+    opens as a snowflake, Soul Harvester a green spirit, Void Walker a hole that snaps shut, Balance Keeper a sun and moon
+    disc, Harmony Weaver three braided threads. The foe struck gets the burst; foes caught by splash or a leap a spark.
+  - **Reduced motion** keeps the poses and flashes and drops the steps, sweeps and recoil; shots do not
+    spin, sway or rise, and trails are short.
 - **Champions keep to the road (owner call 2026-12-16, built):** a click off the road walks to the nearest road point;
   the walk follows the road's bends; a champion changes roads only where road center lines meet (the keep, or a merge
   before it); portals carry foes only (no map has one today). The exception is any skill that flies, ports or moves

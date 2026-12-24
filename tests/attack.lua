@@ -157,6 +157,66 @@ return function(T)
     check(not Tower.kick("cannon_tower", 0, 0.2), "reduced motion: no kick")
     Prefs.set("reduceMotion", false)
 
+    -- What they shoot: a look of its own for each tower, in flight and landing
+    local Shots = require 'systems.shots'
+    local taken = {}
+    for _, set in ipairs({ "HUMAN", "ELF", "DWARF" }) do
+        for id, def in pairs(Tower[set]) do
+            local k = def.projectileType
+            check(Shots.KINDS[k] and not taken[k] and Tower.MOUTHS[id].fx == k, id .. " shoots its own shot: " .. tostring(k))
+            taken[k] = true
+        end
+    end
+    for _, reduced in ipairs({ false, true }) do
+        Prefs.set("reduceMotion", reduced)
+        for k in pairs(Shots.KINDS) do
+            local points = {}
+            for i = 1, Shots.tail(k) do points[i] = { 300 - i * 5, 300 + i } end
+            local ok, err = pcall(function()
+                love.graphics.setCanvas({ canvas, stencil = true })
+                for i = 0, 10 do
+                    for _, smite in ipairs({ false, true }) do
+                        Shots.drawTrail(k, points, i / 10, 1, smite)
+                        Shots.draw(k, 300, 300, i, i / 10, 1, smite)
+                        Shots.hit(k, 300, 300, i, i / 10, 1, i, smite)
+                    end
+                end
+                Shots.drawTrail(k, { { 5, 5 }, { 5, 5 } }, 0, 1)
+            end)
+            local mode, width = love.graphics.getBlendMode(), love.graphics.getLineWidth()
+            love.graphics.reset()
+            check(ok and mode == "alpha" and width == 1, k .. (reduced and " (reduced motion)" or "") .. " draws and leaves no settings behind " .. tostring(err or ""))
+        end
+    end
+    check(Shots.lob("bomb", 100, 0.5) == 0, "reduced motion: a bomb flies straight")
+    Prefs.set("reduceMotion", false)
+    check(Shots.lob("bomb", 100, 0.5) > 20 and Shots.lob("bomb", 100, 0) == 0 and Shots.lob("bomb", 100, 1) == 0,
+        "a bomb is lobbed, and leaves and lands on its path")
+
+    -- One burst for the foe a shot struck, a spark for those the splash caught
+    local w2 = battle()
+    w2.waveEnemies = { "orc" }; w2:spawnEnemy()
+    w2.hero.x, w2.hero.y = 100, 600
+    for i = 1, 2 do
+        local e = w2.enemies[i]
+        e.x, e.y, e.health, e.maxHealth, e.update = 720 + i * 14, 400, 9999, 9999, function() end
+    end
+    local bt = Tower.create("bombard_tower", 640, 390)
+    w2.towers = { bt }
+    bt.target = w2.enemies[1]; bt:attack(w2)
+    local shot = w2.projectiles[1]
+    w2:wrapProjectile(shot)
+    for _ = 1, 90 do
+        if shot.destroyed then break end
+        shot:update(1 / 60, w2); Fx.trackTrail(shot)
+        love.graphics.setCanvas({ canvas, stencil = true }); shot:draw(); love.graphics.reset()
+    end
+    check(shot.destroyed and #w2.fx.hits == 1 and w2.fx.hits[1].type == "bomb" and #w2.fx.sparks == 1,
+        "a bomb bursts on the foe it hit and sparks on the one beside it")
+    check(draws(w2), "  and it draws")
+    w2.fx:update(1)
+    check(#w2.fx.hits == 0, "  then it is gone")
+
     -- Boss fight
     local guardian = { type = "holy_guardian", name = "Holy Guardian", kind = "magic", dps = 20, rank = 1,
         sprite = "sprites/towers/holy_guardian.png" }
@@ -254,8 +314,11 @@ return function(T)
         act(s, { kind = "attack", target = 0 }, 3)
         struck = {}
         check(s:jSwing(s.beats[1]) == "fire" and #s.popups == 0, id .. " fires in the boss fight: the shot is in the air")
+        local kind, flying, draw = nil, 0, Shots.draw
+        Shots.draw = function(k, ...) kind, flying = k, flying + 1; return draw(k, ...) end
         s:update(0.05)
-        check(draws(s) and #struck == 1, "  it draws (" .. tostring(struck[1]) .. ")")
+        check(draws(s) and flying == 1 and kind == Tower.MOUTHS[id].fx, "  its own shot flies (" .. tostring(kind) .. ")")
+        Shots.draw = draw
         for _ = 1, 12 do s:update(1 / 60) end
         check(#s.popups == 1 and s.shown.boss == s.fight.boss.hp, "  and its number lands with it")
         for _ = 1, 40 do s:update(1 / 60) end

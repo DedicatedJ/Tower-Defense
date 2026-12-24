@@ -2542,7 +2542,10 @@ function GameState:wrapProjectile(p)
         local wasDead = enemy.dead
         orig(proj, enemy, gs, ...)
         if not wasDead then
-            game.fx:spark(enemy.x, enemy.y - 6)
+            -- the foe it struck gets the shot's own burst, splash and leaps a spark
+            if proj.landed then game.fx:spark(enemy.x, enemy.y - 6)
+            else game.fx:hit(proj.type, enemy.x, enemy.y - 6, proj.angle, proj.smite) end
+            proj.landed = true
             if enemy.dead and proj.source then
                 proj.source.kills = (proj.source.kills or 0) + 1
             end
@@ -3484,9 +3487,8 @@ function GameState:drawWorld()
         end
     end
 
-    -- Projectiles with trails
+    -- Projectiles (each draws its own trail)
     for _, projectile in ipairs(self.projectiles) do
-        Fx.drawTrail(projectile)
         projectile:draw()
     end
 

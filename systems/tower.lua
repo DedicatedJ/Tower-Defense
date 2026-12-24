@@ -210,22 +210,6 @@ function Tower.init()
         end
     end
 
-    -- Create default projectile sprites
-    Tower.projectileSprites = {
-        arrow = Tower.createDefaultProjectileSprite({1, 0.8, 0}),
-        cannonball = Tower.createDefaultProjectileSprite({0.3, 0.3, 0.3}),
-        magic = Tower.createDefaultProjectileSprite({0.5, 0, 0.8}),
-        frost = Tower.createDefaultProjectileSprite({0, 0.7, 1}),
-        bolt = Tower.createDefaultProjectileSprite({0.8, 0.5, 0}),
-        bomb = Tower.createDefaultProjectileSprite({1, 0.3, 0}),
-        holy = Tower.createDefaultProjectileSprite({1, 0.86, 0.4}),
-        light = Tower.createDefaultProjectileSprite({1, 0.95, 0.7}),
-        soul = Tower.createDefaultProjectileSprite({0.45, 0.95, 0.55}),
-        void = Tower.createDefaultProjectileSprite({0.6, 0.3, 0.9}),
-        balance = Tower.createDefaultProjectileSprite({1, 0.93, 0.75}),
-        harmony = Tower.createDefaultProjectileSprite({0.35, 0.9, 0.85})
-    }
-    
     Tower.initialized = true
 end
 
@@ -278,30 +262,6 @@ function Tower.createDefaultSprite(tower)
         love.graphics.setColor(0.8, 0.8, 1.0)
         love.graphics.polygon("fill", 16, 4, 12, 10, 20, 10)
     end
-    
-    -- Reset canvas
-    love.graphics.setCanvas()
-    
-    return canvas
-end
-
--- Create a default projectile sprite
-function Tower.createDefaultProjectileSprite(color)
-    -- Create a new canvas for the projectile sprite
-    local size = 16
-    local canvas = love.graphics.newCanvas(size, size)
-    
-    -- Draw to canvas
-    love.graphics.setCanvas(canvas)
-    love.graphics.clear(0, 0, 0, 0)
-    
-    -- Draw projectile
-    love.graphics.setColor(color)
-    love.graphics.circle("fill", 8, 8, 4)
-    
-    -- Draw outline
-    love.graphics.setColor(0, 0, 0)
-    love.graphics.circle("line", 8, 8, 4)
     
     -- Reset canvas
     love.graphics.setCanvas()
@@ -672,25 +632,22 @@ function TowerInstance:attack(gameState)
             end
         end,
         
-        -- Draw projectile
+        -- Draw projectile (systems/shots.lua: each tower's own)
         draw = function(self)
-            love.graphics.setColor(1, 1, 1, 1)
-            
-            local sprite = Tower.projectileSprites[self.type]
+            local Shots = require('systems.shots')
             local x, y = self:seenAt()
-            local angle = self.angle
-            if self.flown < self.reach then
-                angle = math.atan2(math.sin(angle) + self.lift / self.reach, math.cos(angle))
+            local age = self.flown / self.speed
+            local f = self.flown / self.reach
+            local dy = math.sin(self.angle)
+            if f < 1 then
+                -- it points along the path it is seen on: down from the mouth, over the lob
+                dy = dy + self.lift / self.reach - (Shots.lob(self.type, 1, f + 0.01) - Shots.lob(self.type, 1, f)) / 0.01
+                Shots.shadow(self.type, self.x, self.y)
             end
-            if sprite then
-                local sc = self.smite and 0.9 or 0.5
-                love.graphics.draw(sprite, x, y, angle, sc, sc, sprite:getWidth() / 2, sprite:getHeight() / 2)
-            else
-                -- Fallback if sprite is missing
-                love.graphics.circle("fill", x, y, 5)
-            end
+            Shots.drawTrail(self.type, self._trail, age, 1, self.smite)
+            Shots.draw(self.type, x, y, math.atan2(dy, math.cos(self.angle)), age, 1, self.smite)
         end,
-        
+
         -- Damage a single enemy
         -- `scale` (splash) reduces the hit; nil means a full hit
         damageEnemy = function(self, enemy, gameState, scale)
@@ -917,21 +874,21 @@ end
 --   mouth  where the shot leaves the picture, as a share of its height
 --   kind   Fx.muzzle: powder, string or glow
 --   kick   how far the top leans, in map pixels
---   fx     how the shot flies in a boss fight (Fx.strike)
+--   fx     its shot in a boss fight (systems/shots.lua)
 Tower.SHOT_TIME = 0.3
 Tower.MOUTHS = {
     archer_tower = { mouth = 0.24, kind = "string", kick = 1.8, fx = "arrow", color = { 1, 0.97, 0.88 } },
-    cannon_tower = { mouth = 0.06, kind = "powder", kick = 4, fx = "shell", color = { 1, 0.7, 0.35 } },
-    crossbow_tower = { mouth = 0.33, kind = "string", kick = 2.2, fx = "arrow", color = { 1, 0.97, 0.88 } },
-    bombard_tower = { mouth = 0.06, kind = "powder", kick = 5, fx = "shell", color = { 1, 0.6, 0.3 } },
-    holy_guardian = { mouth = 0.15, kind = "glow", kick = 1.5, fx = "bolt", color = { 1, 0.86, 0.4 } },
-    light_bringer = { mouth = 0.3, kind = "glow", kick = 1.5, fx = "bolt", color = { 1, 0.93, 0.6 } },
-    magic_tower = { mouth = 0.14, kind = "glow", kick = 1.5, fx = "bolt", color = { 0.72, 0.4, 1 } },
-    frost_tower = { mouth = 0.18, kind = "glow", kick = 1.5, fx = "bolt", color = { 0.45, 0.8, 1 } },
-    soul_harvester = { mouth = 0.27, kind = "glow", kick = 1.5, fx = "bolt", color = { 0.45, 0.95, 0.55 } },
-    void_walker = { mouth = 0.19, kind = "glow", kick = 1.5, fx = "bolt", color = { 0.65, 0.35, 0.98 } },
-    balance_keeper = { mouth = 0.2, kind = "glow", kick = 1.5, fx = "bolt", color = { 1, 0.9, 0.62 } },
-    harmony_weaver = { mouth = 0.18, kind = "glow", kick = 1.5, fx = "bolt", color = { 0.35, 0.9, 0.85 } },
+    cannon_tower = { mouth = 0.06, kind = "powder", kick = 4, fx = "cannonball", color = { 1, 0.7, 0.35 } },
+    crossbow_tower = { mouth = 0.33, kind = "string", kick = 2.2, fx = "bolt", color = { 1, 0.97, 0.88 } },
+    bombard_tower = { mouth = 0.06, kind = "powder", kick = 5, fx = "bomb", color = { 1, 0.6, 0.3 } },
+    holy_guardian = { mouth = 0.15, kind = "glow", kick = 1.5, fx = "holy", color = { 1, 0.86, 0.4 } },
+    light_bringer = { mouth = 0.3, kind = "glow", kick = 1.5, fx = "light", color = { 1, 0.93, 0.6 } },
+    magic_tower = { mouth = 0.14, kind = "glow", kick = 1.5, fx = "magic", color = { 0.72, 0.4, 1 } },
+    frost_tower = { mouth = 0.18, kind = "glow", kick = 1.5, fx = "frost", color = { 0.45, 0.8, 1 } },
+    soul_harvester = { mouth = 0.27, kind = "glow", kick = 1.5, fx = "soul", color = { 0.45, 0.95, 0.55 } },
+    void_walker = { mouth = 0.19, kind = "glow", kick = 1.5, fx = "void", color = { 0.65, 0.35, 0.98 } },
+    balance_keeper = { mouth = 0.2, kind = "glow", kick = 1.5, fx = "balance", color = { 1, 0.9, 0.62 } },
+    harmony_weaver = { mouth = 0.18, kind = "glow", kick = 1.5, fx = "harmony", color = { 0.35, 0.9, 0.85 } },
 }
 
 -- How high above the cell center the mouth is, drawn `drawWidth` wide
@@ -950,9 +907,11 @@ function Tower.kick(id, angle, t, size)
     return { lean = -math.cos(angle) * m.kick * k * (size or 1), squash = 1 - m.kick * 0.012 * k }
 end
 
--- Where a shot is seen: it leaves the mouth and sinks to its true path
+-- Where a shot is seen: it leaves the mouth, sinks to its true path and
+-- rises over it when it is lobbed
 function Tower.shotSeenAt(p)
-    return p.x, p.y - p.lift * math.max(0, 1 - p.flown / p.reach)
+    local f = math.min(1, p.flown / p.reach)
+    return p.x, p.y - p.lift * (1 - f) - require('systems.shots').lob(p.type, p.reach, f)
 end
 
 -- Draw a tower type as an icon fitted inside a box (UI panels)

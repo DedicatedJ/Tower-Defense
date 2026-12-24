@@ -522,7 +522,7 @@ function BossFightState:jDrawStrike()
     local t, look, c
     if act == "fire" then
         local mouth = Tower.MOUTHS[m.type]
-        look, c = mouth.fx, mouth.color
+        look = mouth.fx
         t = self.beatT < lands and Fx.FLY * self.beatT / lands or Fx.FLY + (1 - Fx.FLY) * (self.beatT - lands) / STRIKE_FX
         y1 = y1 - FIG_H * 0.9 * (1 - mouth.mouth)
     else
@@ -543,7 +543,8 @@ function BossFightState:jDrawStrike()
                 local r = self:jAddRect(k)
                 x, y, foot, size = r.x + r.w / 2, r.y + r.h * 0.5, r.y + r.h, 40
             end
-            if act == "attack" and MELEE[look] then Fx.strike(look, x + size, y, x, y, size, t, c, k)
+            if act == "fire" then self:jDrawShot(look, x1, y1, x, y, size, t, k)
+            elseif act == "attack" and MELEE[look] then Fx.strike(look, x + size, y, x, y, size, t, c, k)
             elseif act ~= "ability" then Fx.strike(look, x1, y1, x, y, size, t, c, k)
             else
                 Fx.cast(faction, x, foot, size * 1.5, faction == "radiant" and foot or size * 3.2, t, c)
@@ -561,6 +562,25 @@ function BossFightState:jDrawStrike()
             end
         end
     end
+end
+
+-- A tower's shot across the field, larger than on the map, then its burst
+function BossFightState:jDrawShot(kind, x1, y1, x2, y2, size, t, seed)
+    local Shots, FLY = require('systems.shots'), require('systems.battle_fx').FLY
+    local dx, dy = x2 - x1, y2 - y1
+    if t >= FLY then
+        return Shots.hit(kind, x2, y2, math.atan2(dy, dx), (t - FLY) / (1 - FLY), size / 26, seed)
+    end
+    local reach = math.sqrt(dx * dx + dy * dy)
+    local function at(f) return { x1 + dx * f, y1 + dy * f - Shots.lob(kind, reach, f) * 0.6 } end
+    local f, points = Theme.reduceMotion() and 1 or t / FLY, {}
+    for i = 0, Shots.tail(kind) - 1 do
+        if f - i * 0.03 >= 0 then points[#points + 1] = at(f - i * 0.03) end
+    end
+    local here, ahead = at(f), at(f + 0.01)
+    if f == 1 then ahead = { x2 + dx, y2 + dy } end
+    Shots.drawTrail(kind, points, self.beatT, 2.6)
+    Shots.draw(kind, here[1], here[2], math.atan2(ahead[2] - here[2], ahead[1] - here[1]), self.beatT, 2.6)
 end
 
 -- Ossian's thralls: the skeleton foe's figure, pale green, in front of the

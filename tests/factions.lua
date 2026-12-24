@@ -75,7 +75,7 @@ return function(T)
           check(#t == 2 and t[2].rank == 3, id .. " has ranks II and III")
           check(Tiers.special(t[1]) ~= nil, id .. " tier note: " .. tostring(Tiers.special(t[1])))
           check(Tiers.specialStat(Tower[set][id]) ~= nil, id .. " special stat: " .. Tiers.specialStat(Tower[set][id]).label)
-          check(Tower.projectileSprites[Tower[set][id].projectileType] ~= nil, id .. " projectile sprite")
+          check(require('systems.shots').KINDS[Tower[set][id].projectileType] ~= nil, id .. " has its own shot")
         end
       end
 

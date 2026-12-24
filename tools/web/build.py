@@ -4,7 +4,7 @@
 # love.js, love.wasm and its license come from the npm package love.js
 # (node_modules/love.js/src/compat/); copy them into <outdir> beside index.html.
 # Only files tracked by git ship, so `git add` new Lua files before building.
-import sys, os, json, subprocess, shutil, hashlib
+import sys, os, json, subprocess, shutil, hashlib, base64
 repo, out = sys.argv[1], sys.argv[2]
 INCLUDE = ["main.lua", "conf.lua", "data", "states", "systems", "utils", "libs",
            "sprites", "sounds", "assets", "fonts"]
@@ -25,9 +25,13 @@ for f in files:
 files = expanded
 # Artifact hosts serve only web types, so assets ship one file each at their own
 # type under game/, and Lua and text files go into code.json. The page mounts
-# them all as a directory and starts LOVE on it.
+# them all as a directory and starts LOVE on it. One artifact version holds at
+# most 512 files, so assets under SMALL bytes travel together, as base64, in
+# small.json.
 CODE = (".lua", ".txt")
-code, assets, h = {}, [], hashlib.sha256()
+SMALL = 16384
+MOST = 512 - 4      # love.js, love.wasm, its license and index.html
+code, small, assets, h = {}, {}, [], hashlib.sha256()
 gamedir = os.path.join(out, "game")
 shutil.rmtree(gamedir, ignore_errors=True)
 for f in sorted(files):
@@ -38,6 +42,8 @@ for f in sorted(files):
     h.update(f.encode() + b"\0" + data)
     if f.lower().endswith(CODE):
         code[f] = data.decode("utf-8")
+    elif len(data) < SMALL:
+        small[f] = base64.b64encode(data).decode()
     else:
         dst = os.path.join(gamedir, f)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -46,10 +52,15 @@ for f in sorted(files):
 os.makedirs(out, exist_ok=True)
 codejson = json.dumps(code, ensure_ascii=False, separators=(",", ":")).encode()
 open(os.path.join(out, "code.json"), "wb").write(codejson)
+smalljson = json.dumps(small, separators=(",", ":")).encode()
+open(os.path.join(out, "small.json"), "wb").write(smalljson)
 rev = subprocess.run(["git", "-C", repo, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-size = len(codejson) + sum(n for _, n in assets)
-json.dump({"code": ["code.json", len(codejson)], "assets": assets, "size": size, "files": len(files),
+size = len(codejson) + len(smalljson) + sum(n for _, n in assets)
+json.dump({"code": ["code.json", len(codejson)], "small": ["small.json", len(smalljson)], "assets": assets, "size": size, "files": len(files),
            "commit": rev, "sha": h.hexdigest()[:16]}, open(os.path.join(out, "game.json"), "w"))
-print(f"{len(files)} files ({len(code)} in code.json, {len(assets)} assets), {size/1e6:.1f} MB, commit {rev}")
+print(f"{len(files)} files ({len(code)} in code.json, {len(small)} in small.json, {len(assets)} assets), {size/1e6:.1f} MB, commit {rev}")
 
 shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), os.path.join(out, "index.html"))
+served = len(assets) + 3
+if served > MOST:
+    sys.exit(f"{served} files to serve, the most is {MOST}: raise SMALL in tools/web/build.py")

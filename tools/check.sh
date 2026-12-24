@@ -158,12 +158,12 @@ SDL_AUDIODRIVER=dummy python3 tools/build/build.py --verify 2>&1 | sed 's/^/   /
 [ -s dist/TowerDefense.love ] || fail "dist/TowerDefense.love missing"
 python3 tools/web/build.py . "$WT/build/web" 2>&1 | sed 's/^/   /'
 [ "${PIPESTATUS[0]}" -eq 0 ] || fail "browser build failed"
-for f in game.json code.json index.html; do
+for f in game.json code.json small.json index.html; do
     [ -s "$WT/build/web/$f" ] || fail "browser build is missing $f"
 done
-python3 -c 'import json,sys; json.load(open(sys.argv[1])); json.load(open(sys.argv[2]))' \
-    "$WT/build/web/game.json" "$WT/build/web/code.json" || fail "browser build wrote bad JSON"
-echo "   browser build: game.json, code.json, index.html"
+python3 -c 'import json,sys; [json.load(open(p)) for p in sys.argv[1:]]' \
+    "$WT/build/web/game.json" "$WT/build/web/code.json" "$WT/build/web/small.json" || fail "browser build wrote bad JSON"
+echo "   browser build: game.json, code.json, small.json, index.html"
 
 # ----------------------------------------------------------------- balance
 if [ "$BALANCE" -eq 1 ]; then

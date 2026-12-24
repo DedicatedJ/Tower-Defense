@@ -16,7 +16,8 @@
   COLOUR and TYPE: the game's own dark stone and gold, Cinzel titles, EB Garamond text (the game's fonts).
   LAYOUT: title row, stage, then controls and browser notes side by side (stacked on phones).
   Browser build: LOVE 11.4 in WebAssembly (love.js 11.4.1 compat, MIT). game.json lists the
-  game's files: assets under game/ at their own types, Lua and text in code.json. The page
+  game's files: assets under game/ at their own types, Lua and text in code.json, small assets
+  as base64 in small.json. The page
   downloads them, mounts them as the folder /game and starts LOVE on it.
 */
 :root{color-scheme:dark;--bg:#120f0b;--stone:#1d1812;--edge:#3a2f22;--ink:#efe4cc;--muted:#a99a80;--gold:#d9a441;--danger:#e0685a;
@@ -162,10 +163,10 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
     return manifest;
   };
 
-  // The game's files: code.json plus each asset, 8 downloads at a time
+  // The game's files: code.json, small.json and each larger asset, 8 downloads at a time
   const download = async () => {
     const m = await getManifest();
-    const jobs = [[m.code[0], m.code[1], null]].concat(m.assets.map(([p, n]) => ["game/" + p, n, p]));
+    const jobs = [[m.code[0], m.code[1], "code"], [m.small[0], m.small[1], "small"]].concat(m.assets.map(([p, n]) => ["game/" + p, n, null, p]));
     const out = { code: null, assets: [] };
     let done = 0, next = 0;
     const tick = () => {
@@ -175,13 +176,19 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
     const url = path => path.split("/").map(encodeURIComponent).join("/");
     const worker = async () => {
       while (next < jobs.length) {
-        const [src, size, path] = jobs[next++];
+        const [src, size, bundle, path] = jobs[next++];
         let r = null;
         for (let tries = 0; tries < 3 && !(r && r.ok); tries++) r = await fetch(url(src)).catch(() => null);
         if (!r || !r.ok) throw new Error("Download of " + src + " failed" + (r ? " (HTTP " + r.status + ")." : "."));
         const data = new Uint8Array(await r.arrayBuffer());
         if (data.length !== size) throw new Error(src + " arrived incomplete.");
-        if (path === null) out.code = JSON.parse(new TextDecoder().decode(data));
+        const parsed = bundle && JSON.parse(new TextDecoder().decode(data));
+        if (bundle === "code") out.code = parsed;
+        else if (bundle) {
+          for (const [p, b64] of Object.entries(parsed)) {
+            out.assets.push([p, Uint8Array.from(atob(b64), c => c.charCodeAt(0))]);
+          }
+        }
         else out.assets.push([path, data]);
         done += size; tick();
       }

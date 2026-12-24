@@ -410,15 +410,15 @@ Heroes.list = {
         name = "Torren",
         role = "Thornblade",
         description = "A greatsword fighter sworn to the old wood, who lets the enemy come close and regret it.",
-        health = 360, hold = 0,
-        attack = { damage = 34, range = 75, interval = 1.0 },
+        health = 360, hold = 1,
+        attack = { damage = 34, range = 110, interval = 1.0 },
         color = { 0.72, 0.6, 0.95 },
         strike = "slash",
         abilities = {
             {
                 id = "rending_arc", name = "Rending Arc", cooldown = 14,
-                description = "A full swing: 50 damage to every foe close to him.",
-                effects = { { kind = "nova", damage = 50, radius = 100 } },
+                description = "A full swing: 50 damage to every foe close to him, slowed 40% for 3 seconds.",
+                effects = { { kind = "nova", damage = 50, radius = 140 }, { kind = "slow", amount = 0.4, time = 3, radius = 140 } },
             },
             {
                 id = "thornblood", name = "Thornblood", cooldown = 22,
@@ -427,8 +427,8 @@ Heroes.list = {
             },
             {
                 id = "duskfall", name = "Duskfall", cooldown = 45,
-                description = "280 damage to the toughest foe in reach and stuns it for 1 second.",
-                effects = { { kind = "smite", damage = 280, range = 180, stun = 1 } },
+                description = "240 damage to the toughest foe in reach and stuns it for 1 second.",
+                effects = { { kind = "smite", damage = 240, range = 180, stun = 1 } },
             },
         },
     },

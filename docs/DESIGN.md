@@ -445,20 +445,19 @@ Shadow keeps Morgana; Radiant and Twilight got Cassia and Torren (owner, 2026-12
   - Measured: leads the balance bot to a win on all 15 Radiant and world maps (19 or 20 lives); Bone Colossus with
     Galahad (L5/L2) 6.1 rounds, 98% wins, 174% power.
 
-  **Torren, the Thornblade** (Twilight, Melee DPS, STR, physical strike). Health 360, holds none. Strike 34, reach 75,
+  **Torren, the Thornblade** (Twilight, Melee DPS, STR, physical strike). Health 360, holds 1. Strike 34, reach 110,
   every 1.0 s.
-  - Q **Rending Arc** (14 s): 50 damage to every foe close to him.
+  - Q **Rending Arc** (14 s): 50 damage to every foe close to him (radius 140), slowed 40% for 3 s.
   - W **Thornblood** (22 s): his strikes hit 80% harder and 20% faster for 6 s.
-  - E **Duskfall** (45 s): 280 damage to the toughest foe in reach and a 1 s stun.
+  - E **Duskfall** (45 s): 240 damage to the toughest foe in reach and a 1 s stun.
   - Lines: question "What do you guard when the wood no longer knows you?"; battle "Close enough."; victory "The wood
     can breathe."; defeat "Roots hold. I'll be back."
-  - **(mine)** Rending Arc radius 100, Duskfall reach 180.
-  - Measured as drafted: too weak on the maps, slightly too strong at the boss. The balance bot wins 9 of 15 maps with
-    him (Zephyr and Lyra 15, Rowan 14); he never falls, he just has too little time on each foe. Elder Dragon with Zephyr
-    (L6/L2) 6.6 rounds, 96% wins, twice its health in 55 of 100 fights (the rule is under about 50), 205% power.
-  - **Waiting for the owner, not built:** hold 1 foe, reach 110, Rending Arc radius 140 with a 40% slow for 3 s, Duskfall
-    240. Measured: 29 of 30 maps over two seeds (Rowan 28), boss 7.1 rounds, 95% wins, twice its health in 39 of 100,
-    195% power.
+  - **(mine)** Duskfall reach 180.
+  - **Changed before release (owner, 2026-12-24).** As drafted (holds none, reach 75, Rending Arc radius 100 without a
+    slow, Duskfall 280) the balance bot won 9 of 15 maps with Torren (Zephyr and Lyra 15, Rowan 14), and with Zephyr he
+    beat twice the Elder Dragon's health in 55 of 100 fights (the rule is under half). The numbers above win all 15
+    maps on three seeds (45 of 45); Elder Dragon with Zephyr (L6/L2) 7.1 rounds, 95% wins, twice its health in 39 of
+    100, 195% power.
   - Neither has lines for the Bone Colossus dialog yet: the narration plays without theirs.
 - **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four
   facings and a walk cycle; the portrait token stays as the fallback. The four new champions (Vesper, Seraphiel,

@@ -68,6 +68,9 @@ return function(T)
     local arc = Heroes.get("torren").abilities[1].effects[1]
     _, h, f = battle("torren", { { arc.radius - 20 }, { 20 - arc.radius }, { arc.radius + 40 } })
     check(h:cast(1) and hurt(f[1], 1) and hurt(f[2], 2) and not hurt(f[3], 3), "Rending Arc strikes all close foes, no others")
+    local slowed = f[1].effects.slowed
+    check(slowed and math.abs(slowed.amount - 0.4) < 1e-6 and not f[3].effects.slowed, "and slows them 40%, no others")
+    check(h.hold == 1, "Torren holds one foe")
     _, h = battle("torren", { { 40 } })
     check(h:cast(2) and h.empower and h.empower.damage == 1.8 and h.empower.rate == 1.2, "Thornblood: 80% harder, 20% faster")
     _, h, f = battle("torren", { { 40 }, { 60 } })

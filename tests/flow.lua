@@ -17,7 +17,7 @@ return function(T)
     local M = {}
     for _, n in ipairs({ "splash", "menu", "load_game", "onboarding", "faction_select", "hero_select", "hub",
         "level_select", "shop", "tower_upgrade", "prestige", "settings", "tutorial", "achievement", "credits",
-        "confirm", "game", "pause", "story_card", "boss_fight" }) do
+        "confirm", "game", "pause", "story_card", "boss_fight", "world_map" }) do
         M[require('states.' .. n)] = n
     end
     local function name() return M[getmetatable(Gamestate.current())] or "?" end
@@ -216,14 +216,89 @@ return function(T)
     end, "game")
     require('systems.battle_save').clear()
 
+    -- World map: closed until map 6 is won, then maps 7 to 9 one by one
+    local Levels = require 'data.levels'
+    local WorldMap = require 'states.world_map'
+    local worldMap = new("world_map", fac, "galahad")
+    local function win(id) Save.recordLevelResult(id, { victory = true, lives = 20, time = 60 }) end
+    local function results(levelId, victory, id)
+        return function()
+            local g = require('states.game').new()
+            g:setup(fac, "galahad", levelId)
+            Gamestate.switch(g)
+            g:gameOver(victory); tick(200)
+            for _, b in ipairs(R.buttons(g)) do
+                if b.id == id then b.action(); return b.label end
+            end
+            error("no button " .. id)
+        end
+    end
+    for _, l in ipairs(Levels.list("radiant")) do if l.index <= 5 then win(l.id) end end
+    route("Hub: World map closed before map 6", hub, function(s) s:keypressed("w") end, "hub")
+    check(not Gamestate.current().worldRect, "  no World Map button before map 6 is won")
+    route("Victory on map 6: World Map", game, results("ashen_causeway", true, "next"), "world_map")
+    local s = Gamestate.current()
+    check(s.selectedLevel.map == 7 and s.selectedLevel.isNew and s:canBegin(), "  map 7 is highlighted and open")
+    check(not s.levels[2].unlocked and s.levels[2].lockReason == "Win Ancient Ruins first", "  map 8 waits for map 7")
+    route("Hub: World Map", hub, function(st) st:keypressed("w") end, "world_map")
+    route("World map: Back", worldMap, function(st) st:goBack() end, "hub")
+    route("World map: homeland", worldMap, function(st) st.focus:setById("home"); st:keypressed("return") end, "level_select")
+    route("World map: map 10 has no battle", worldMap, function(st)
+        st:selectLevel(st.levels[4], true)
+        check(st.levels[4].lockReason == "Not built yet", "  map 10 says it is not built yet")
+        st:tryStart()
+    end, "world_map")
+    route("World map: start (first attempt)", function() forgetStory(); return worldMap() end,
+        function(st) st:startLevel() end, "story_card")
+    route("  Story card: March to map 7", nil, function(st) st:keypressed("return") end, "game")
+    check(Gamestate.current().levelId == "world_ancient_ruins", "  the battle is map 7")
+    route("Pause on map 7: Abandon chosen", function()
+        local g = require('states.game').new()
+        g:setup(fac, "galahad", "world_ancient_ruins")
+        Gamestate.switch(g); tick()
+        return require('states.pause').new(g)
+    end, function(st)
+        pushPause(st); tick()
+        check(Gamestate.current().opts.body:find("the World map", 1, true) ~= nil, "  the dialog names the World map")
+        Gamestate.current():choose(true)
+    end, "world_map")
+    route("Defeat on map 7: World Map", game, function()
+        check(results("world_ancient_ruins", false, "battlefields")() == "World Map", "  the button says World Map")
+    end, "world_map")
+    route("Victory on map 7: World Map", game, results("world_ancient_ruins", true, "next"), "world_map")
+    check(Gamestate.current().selectedLevel.map == 8, "  map 8 is next")
+
+    -- Results on the shared maps are kept per faction, their story cards too
+    check(Save.isLevelCompleted("world_ancient_ruins"), "Radiant has won map 7")
+    Save.updateFactionSelection("shadow")
+    check(not Save.isLevelCompleted("world_ancient_ruins") and Save.getLevelResult("world_ancient_ruins") == nil,
+        "the same map is not won for Shadow")
+    check(not Save.storySeen("world_ancient_ruins"), "nor its story card seen")
+    check(not WorldMap.isOpen("shadow"), "Shadow's World map waits for its own map 6")
+    for _, l in ipairs(Levels.list("shadow")) do win(l.id) end
+    local sh = new("world_map", "shadow", "malachi")()
+    check(WorldMap.isOpen("shadow") and sh.levels[1].isNew and not sh.levels[2].unlocked, "Shadow starts the world at map 7")
+    Save.updateFactionSelection("radiant")
+    check(Save.isLevelCompleted("world_ancient_ruins") and Save.isLevelCompleted("sunlit_meadows"), "Radiant's results are still there")
+
+    -- A saved world battle: a map of the homeland asks before discarding it
+    local saved = require('states.game').new()
+    saved:setup(fac, "galahad", "world_wilderness")
+    Gamestate.switch(saved)
+    require('systems.battle_save').write(saved)
+    route("Battlefield: start with a world battle saved", new("level_select", fac, "galahad"),
+        function(st) st:startLevel() end, "confirm")
+    route("World map: resume the saved battle", worldMap, function(st)
+        check(st.selectedLevel.id == "world_wilderness", "  the World map starts on the saved map")
+        st:startLevel()
+    end, "game")
+    require('systems.battle_save').clear()
+
     print(string.format("  %d routes walked", routes))
     -- Designed in docs/DESIGN.md, not built yet; walked once they exist
     for _, p in ipairs({
-        "World map (homeland node, faction roads 4 to 6, maps 7 to 15, Back to Hub)",
+        "World maps 10 to 15 (no waves yet)",
         "Boss fights on maps 9, 12 and 15 (bosses not made yet)",
-        "Story card between World map and Battle (maps 7 and later)",
-        "Map 6 Victory -> World map with map 7 highlighted",
-        "Abandon on maps 7 and later -> World map",
     }) do
         print("  planned, not walked: " .. p)
     end

@@ -79,12 +79,14 @@ local function replay(game)
     end
 end
 
+-- Choose a Battlefield, or the World map: on maps 7 and later, and after a
+-- win on map 6 (docs/DESIGN.md section 1). Also returns whether it is the
+-- World map, for the button's label.
 local function toBattlefields(game)
+    local WorldMap = require('states.world_map')
     return function()
-        local ls = require('states.level_select').new()
-        ls:setup(game.selectedFaction, game.selectedHero)
-        Gamestate.switch(ls)
-    end
+        Gamestate.switch((WorldMap.screenFor(game.levelId, game.selectedFaction, game.selectedHero, game.victory)))
+    end, WorldMap.leadsToWorld(game.levelId, game.selectedFaction, game.victory)
 end
 
 -- Build the content and layout once, at game over.
@@ -227,16 +229,17 @@ function Results.prepare(game)
     -- Buttons (design coords)
     local by = d.top + d.buttonsY
     local buttons
+    local onward, toWorld = toBattlefields(game)
     if victory then
         buttons = {
-            { id = "next", label = "Next Battlefield", x = X0, y = by, width = 240, height = 50, action = toBattlefields(game) },
+            { id = "next", label = toWorld and "World Map" or "Next Battlefield", x = X0, y = by, width = 240, height = 50, action = onward },
             { id = "replay", label = "Replay", x = X0 + 250, y = by, width = 110, height = 50, action = replay(game) },
             { id = "hub", label = "Hub", x = X0 + 370, y = by, width = 90, height = 50, action = toHub(game) },
         }
     else
         buttons = {
             { id = "retry", label = "Try Again", x = X0, y = by, width = 150, height = 50, action = replay(game) },
-            { id = "battlefields", label = "Choose a Battlefield", x = X0 + 160, y = by, width = 210, height = 50, action = toBattlefields(game) },
+            { id = "battlefields", label = toWorld and "World Map" or "Choose a Battlefield", x = X0 + 160, y = by, width = 210, height = 50, action = onward },
             { id = "hub", label = "Hub", x = X0 + 380, y = by, width = 80, height = 50, action = toHub(game) },
         }
     end

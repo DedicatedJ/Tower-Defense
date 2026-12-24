@@ -523,7 +523,10 @@ function Enemy.createDefaultSprite(enemy)
         color = {0.8, 0.4, 0.1} -- Orange for dragon
     end
     
-    -- Draw to canvas
+    -- Draw to canvas; push/pop keeps the target a screen is being drawn to
+    -- (the first call can come from the middle of a draw)
+    love.graphics.push("all")
+    love.graphics.origin()
     love.graphics.setCanvas(canvas)
     love.graphics.clear(0, 0, 0, 0)
     
@@ -540,8 +543,7 @@ function Enemy.createDefaultSprite(enemy)
     love.graphics.setColor(0, 0, 0)
     love.graphics.circle("line", size/2, size/2, size/3)
     
-    -- Reset canvas
-    love.graphics.setCanvas()
+    love.graphics.pop()
     
     return canvas
 end

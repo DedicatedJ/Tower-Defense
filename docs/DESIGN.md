@@ -28,7 +28,11 @@ waits for the owner.
 
 - **World map:** opens from the Hub once map 6 is won. Each faction's homeland is a node on it; the homeland node
   opens Choose a Battlefield (maps 1 to 6). Each faction's road (maps 4 to 6) is drawn as the path from its homeland
-  node to map 7. Back returns to the Hub.
+  node to map 7. Back returns to the Hub. **Built 2026-12-24** (`states/world_map.lua`); it shares the details panel,
+  saved battle and start of Choose a Battlefield. The rest is (mine): the Hub's March row splits in two, with
+  World Map (or W) starting focused; the homelands are three cards under the map and only the player's own opens; maps
+  open one by one; maps 10 to 15 show locked as "Not built yet". Results and story cards of maps 7 to 15 are stored as
+  `<level id>@<faction>` (`Save.resultKey`).
 - **Map 6 Victory** goes to the World map with map 7 highlighted.
 - **Abandon Battle** (pause, with a confirm): maps 1 to 6 return to Choose a Battlefield, maps 7 and later to the
   World map. Save and Quit still goes to the Main Menu.
@@ -44,6 +48,8 @@ waits for the owner.
 - The three homelands sit on the south edge of the world: Radiant southwest, Twilight south, Shadow southeast.
 - Their roads meet at a crossroads where the three biomes touch: Emberwaste to the northwest, Frostmarch to the north,
   Mirefen to the northeast. From there one fixed path climbs north to the Rift.
+- The painted World map lays the biomes side by side instead, Frostmarch west to Mirefen east with the Rift at the
+  east edge, so on screen the path runs west to east and the three roads meet at map 7 in the Frostmarch (mine).
 
 | Faction | Leaves by | Maps 4 to 6 look like |
 |---|---|---|
@@ -166,12 +172,11 @@ painted twice. Until then, no map paintings are made.
   | 15 | The Hollow Throne | 1, the Rift mid-field | 80 | Spirals outward to the keep in the west |
 
   All nine are painted (2026-12-23, GPT Image 2.6, 15.75 credits, no retry), traced on the paintings and kept in
-  `Levels.WORLD`; the lengths above are the traced ones. Nothing offers them to the player until they have waves,
-  gold, foe health (maps 7 to 9 do, below) and the world map screen. The spawn marker's arrow follows its road since map 11 has the first
+  `Levels.WORLD`; the lengths above are the traced ones. The World map shows all nine and opens those with waves, gold
+  and foe health (maps 7 to 9, below). The spawn marker's arrow follows its road since map 11 has the first
   entrance on the east edge. The old Ancient Ruins and Wilderness fields stay as they were.
 - **Maps 7 to 9 have their waves (2026-12-23, all numbers and foe mixes (mine)).** One script each in `data/waves.lua`,
-  the same for every faction. No screen offers them until the world map screen is built; the Veil Matron fight is not
-  built either, so map 9 ends with its last wave for now.
+  the same for every faction. The Veil Matron fight is not built yet, so map 9 ends with its last wave for now.
 
   | Map | Waves | Gold | Foe health | Foes | Left out |
   |---|---|---|---|---|---|

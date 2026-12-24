@@ -10,6 +10,7 @@ Line numbers are approximate (files moved during the restyle). Function names ar
 first launch (no profile) -> load_game -> onboarding (name, optional manual + guided first battle) -> faction_select -> hero_select -> hub
 menu -> Continue -> hub (or straight into a saved battle)            menu -> New/Load -> load_game (delete / overwrite ask first)
 hub -> level_select -> game -> (pause) -> results scroll -> Victory: next battlefield / replay / hub; Defeat: try again / choose a battlefield / hub
+hub (once map 6 is won) -> world_map -> story_card -> game; its homeland -> level_select; map 6 Victory, and Victory, Defeat and Abandon on maps 7+ -> world_map
 hub -> tower_upgrade | shop        menu/pause/hub gear -> settings (overlay)
 menu Quit / Esc and pause Abandon Battle -> confirm dialog (overlay); Abandon -> level_select
 every route above is walked by tests/flow.lua

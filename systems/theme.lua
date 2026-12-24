@@ -791,9 +791,10 @@ function Theme.scrollRoll(cx, cy, width)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Small roman numerals for prestige levels.
+-- Small roman numerals: prestige levels, map numbers (1 to 15).
 function Theme.roman(n)
-    local numerals = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" }
+    local numerals = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
+        "XI", "XII", "XIII", "XIV", "XV" }
     return numerals[n] or tostring(n)
 end
 

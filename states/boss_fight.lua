@@ -734,7 +734,8 @@ function BossFightState:pauseChoice(id)
         Gamestate.push(require('states.confirm').new({
             eyebrow = "Boss fight · round " .. self.fight.round,
             title = "Abandon this battle?",
-            body = "You return to Choose a Battlefield. The campaign keeps everything earned before this battle began.",
+            body = "You return to " .. (require('data.levels').isWorld(self.game and self.game.levelId) and "the World map"
+                or "Choose a Battlefield") .. ". The campaign keeps everything earned before this battle began.",
             facts = {
                 { text = "Lose this battle's win: no stars, crowns or experience from it", kind = "loss" },
                 { text = "The saved copy of this battle is discarded", kind = "loss" },
@@ -746,9 +747,8 @@ function BossFightState:pauseChoice(id)
             onConfirm = function()
                 BattleSave.clear()
                 local g = self.game
-                local ls = require('states.level_select').new()
-                ls:setup(g and g.selectedFaction, g and g.selectedHero)
-                Gamestate.switch(ls)
+                Gamestate.switch((require('states.world_map').screenFor(g and g.levelId,
+                    g and g.selectedFaction, g and g.selectedHero)))
             end,
         }))
     end

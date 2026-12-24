@@ -1,5 +1,5 @@
 -- Story card: the short card before a battle (docs/DESIGN.md section 7).
--- Shown by Choose a Battlefield on a map's first attempt only, when
+-- Shown by Choose a Battlefield and the World map on a map's first attempt only, when
 -- data/story.lua has a card for it; replays and Continue go straight to the
 -- battle. March and Skip both start the battle (Enter marches, Esc skips).
 --

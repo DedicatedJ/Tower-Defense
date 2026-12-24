@@ -142,8 +142,8 @@ Story.world = {
 }
 
 -- Names, cards and after lines of maps 7 to 15 (approved by the owner,
--- 2026-12-23), by map number. Data only: each moves to Story.levels under
--- its level id when the map is built. Not under the ids ancient_ruins and
+-- 2026-12-23), by map number. Maps that can be played are in Story.levels
+-- too, under their level id (below this table). Not under the ids ancient_ruins and
 -- wilderness yet, those are still the old practice fields. Map 15 leads to
 -- the ending, which is not approved yet, so it has no after line.
 Story.world.maps = {
@@ -195,6 +195,11 @@ Story.world.maps = {
         before = "The last king of Eldreth waits at the edge of the Rift. He wants back what he lost.",
     },
 }
+-- The world maps that can be played show their card and after line like the
+-- rest (states/story_card.lua, systems/battle_results.lua)
+Story.levels.world_ancient_ruins = Story.world.maps[7]
+Story.levels.world_wilderness = Story.world.maps[8]
+Story.levels.world_veiled_heights = Story.world.maps[9]
 
 -- question: the one the campaign answers for them; unique: a line that
 -- replaces the map's after line on a win there (owner approved the three

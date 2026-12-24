@@ -323,9 +323,9 @@ local LIST = {
 -- The world maps, 7 to 15, by map number (docs/DESIGN.md section 2): one
 -- shared level each, the same for every faction (faction = "world"). All nine
 -- are painted, their roads traced on the paintings. Maps with waves, gold and
--- foe health (7 to 9) can be played by id (Levels.get, Levels.world), but
--- they are not in LIST, so no screen offers them until the world map screen
--- is built. Names and cards: Story.world.maps.
+-- foe health (7 to 9) can be played: Levels.get, Levels.world, and the World
+-- map screen (states/world_map.lua). They are not in LIST or any faction's
+-- list. Names and cards: Story.world.maps.
 Levels.WORLD = {
     [7] = {
         id = "world_ancient_ruins", faction = "world", map = 7, biome = "frostmarch", name = "Ancient Ruins",
@@ -467,12 +467,19 @@ function Levels.world()
     return WORLD_LIST
 end
 
--- The level after this one in its territory, or nil. World maps have none:
--- the world map screen will say what comes next.
+-- True for the shared world maps, 7 to 15 (by level id)
+function Levels.isWorld(id)
+    local level = BY_ID[tostring(id)]
+    return level ~= nil and level.faction == "world"
+end
+
+-- The level after this one in its campaign, or nil: a faction's map 6 leads
+-- to map 7, the first world map.
 function Levels.nextAfter(id)
     local level = BY_ID[tostring(id)]
-    if not level or not BY_FACTION[level.faction] then return nil end
-    return BY_FACTION[level.faction][level.index + 1]
+    if not level then return nil end
+    if level.faction == "world" then return WORLD_LIST[level.index + 1] end
+    return BY_FACTION[level.faction][level.index + 1] or (level.faction ~= "default" and WORLD_LIST[1] or nil)
 end
 
 -- Waypoints (units, "portal" markers) to pieces of world-pixel points

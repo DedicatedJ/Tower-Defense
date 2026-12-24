@@ -145,13 +145,23 @@ Save.STAR_RULES = {
     { id = "nosell", text = "No tower sold" },
 }
 
+-- The key a level's result and story card are kept under: its id, and on the
+-- shared world maps (7 to 15) the faction with it, so clearing one with one
+-- faction does not clear it for the others (docs/DESIGN.md section 1).
+function Save.resultKey(levelId)
+    levelId = tostring(levelId)
+    if not require('data.levels').isWorld(levelId) then return levelId end
+    local profile = Save.getCurrentProfile()
+    return levelId .. "@" .. tostring(profile and profile.selectedFaction or "none")
+end
+
 -- result = { victory, lives, maxLives, time, kills, bounty, soldTower, wave, totalWaves }
 -- Returns { stars, earned = {victory=bool, lives=bool, nosell=bool},
 --           firstClear, newBest, best = stored best }
 function Save.recordLevelResult(levelId, result)
     local profile = Save.getCurrentProfile()
     if not profile or not levelId then return nil end
-    levelId = tostring(levelId)
+    levelId = Save.resultKey(levelId)
     local earned = {
         victory = result.victory == true,
         lives = result.victory == true and (result.lives or 0) >= 15,
@@ -194,7 +204,7 @@ end
 function Save.getLevelResult(levelId)
     local profile = Save.getCurrentProfile()
     if not profile or not profile.levelResults or not levelId then return nil end
-    return profile.levelResults[tostring(levelId)]
+    return profile.levelResults[Save.resultKey(levelId)]
 end
 
 function Save.isLevelCompleted(levelId)
@@ -206,14 +216,14 @@ end
 -- Kept through a prestige (systems/prestige.lua resets results, not this).
 function Save.storySeen(levelId)
     local profile = Save.getCurrentProfile()
-    return profile ~= nil and profile.storySeen ~= nil and profile.storySeen[tostring(levelId)] == true
+    return profile ~= nil and profile.storySeen ~= nil and profile.storySeen[Save.resultKey(levelId)] == true
 end
 
 function Save.markStorySeen(levelId)
     local profile = Save.getCurrentProfile()
     if not profile or not levelId then return end
     profile.storySeen = profile.storySeen or {}
-    profile.storySeen[tostring(levelId)] = true
+    profile.storySeen[Save.resultKey(levelId)] = true
     Save.saveProfile(profile, currentSlot)
 end
 

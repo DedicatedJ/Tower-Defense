@@ -383,14 +383,15 @@ function PauseState:battleFacts()
 end
 
 -- Ask first; then pop back to the battle and replace it with Choose a
--- Battlefield (owner, 2026-12-16). Switching from the pushed pause state
+-- Battlefield, on maps 7 and later the World map (owner, 2026-12-16). Switching from the pushed pause state
 -- would leave the abandoned battle on the state stack.
 function PauseState:confirmAbandon()
     local eyebrow, facts = self:battleFacts()
+    local world = self.previousState and require('data.levels').isWorld(self.previousState.levelId)
     Gamestate.push(require('states.confirm').new({
         eyebrow = eyebrow,
         title = "Abandon this battle?",
-        body = "You return to Choose a Battlefield. The campaign keeps everything earned before this battle began.",
+        body = "You return to " .. (world and "the World map" or "Choose a Battlefield") .. ". The campaign keeps everything earned before this battle began.",
         facts = facts,
         safe = "Keep Fighting", risky = "Abandon",
         escHint = "keeps fighting",
@@ -404,9 +405,8 @@ end
 function PauseState:returnToBattlefields()
     if Gamestate.current() == self then Gamestate.pop() end
     local game = self.previousState
-    local ls = require('states.level_select').new()
-    ls:setup(game and game.selectedFaction, game and game.selectedHero)
-    Gamestate.switch(ls)
+    Gamestate.switch((require('states.world_map').screenFor(game and game.levelId,
+        game and game.selectedFaction, game and game.selectedHero)))
 end
 
 function PauseState:returnToMenu()

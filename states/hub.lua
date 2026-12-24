@@ -1,5 +1,5 @@
 -- War camp hub between battles: champion card on the left; faction,
--- campaign progress, actions and the faction's Armory on the right.
+-- campaign progress, actions (the World map once map 6 is won) and the faction's Armory on the right.
 -- Laid out at 1280 x 720 (Theme.designTransform scales it to the window).
 
 local HubState = {}
@@ -54,6 +54,12 @@ function HubState:layout()
     self.factionRect = { x = RIGHT_X, y = 124, width = RIGHT_W, height = 196 }
     self.battleRect = { x = RIGHT_X, y = 334, width = RIGHT_W, height = 64 }
     local half = (RIGHT_W - 16) / 2
+    -- Once map 6 is won the World map takes half of the March row
+    self.worldOpen = require('states.world_map').isOpen(self.selectedFaction)
+    if self.worldOpen then
+        self.battleRect.width = half
+        self.worldRect = { x = RIGHT_X + half + 16, y = 334, width = half, height = 64 }
+    end
     self.upgradeRect = { x = RIGHT_X, y = 410, width = half, height = 50 }
     self.shopRect = { x = RIGHT_X + half + 16, y = 410, width = half, height = 50 }
     self.armoryRect = { x = RIGHT_X, y = 474, width = RIGHT_W, height = 178 }
@@ -74,6 +80,9 @@ function HubState:layout()
         { id = "settings", rect = self.gearRect, action = self.openSettings },
         { id = "back", rect = self.backRect, action = self.goBack, back = true },
     }
+    if self.worldOpen then
+        table.insert(self.targets, 2, { id = "world", rect = self.worldRect, action = self.goToWorldMap })
+    end
     local items = {}
     for _, t in ipairs(self.targets) do
         local r = t.rect
@@ -81,7 +90,7 @@ function HubState:layout()
             activate = function() self:activate(t) end }
     end
     self.focus:setItems(items)
-    self.focus:setById("battle")
+    self.focus:setById(self.worldOpen and "world" or "battle")
 
     -- Champion text that only changes with the selection
     local hero = self.selectedHero
@@ -169,6 +178,14 @@ function HubState:goToLevelSelect()
     end
 end
 
+-- Maps 7 to 15; opens once map 6 is won
+function HubState:goToWorldMap()
+    if not self.worldOpen then return end
+    local wm = require('states.world_map').new()
+    wm:setup(self.selectedFaction, self.selectedHero)
+    Gamestate.switch(wm)
+end
+
 function HubState:goToTowerUpgrades()
     local TowerUpgradeState = require('states.tower_upgrade')
     if TowerUpgradeState then
@@ -225,7 +242,9 @@ function HubState:enter()
     self.stars = Save.totalStars()
     self.prestigeReady = require('systems.prestige').canAscend(self.profile)
     local BattleSave = require('systems.battle_save')
-    self.savedLine = BattleSave.describe(BattleSave.read())
+    local snap = BattleSave.read()
+    self.savedLine = BattleSave.describe(snap)
+    self.savedInWorld = snap ~= nil and require('data.levels').isWorld(snap.levelId)
 end
 
 function HubState:update(dt)
@@ -494,6 +513,11 @@ function HubState:draw()
 
     -- Actions
     local b = self.battleRect
+    local saved = self.savedLine and ("Saved battle: " .. self.savedLine) or nil
+    if self.worldOpen then
+        Theme.giltButton(self.worldRect, "World Map", { hover = Theme.hit(self.worldRect, mx, my), size = 17,
+            sub = self.savedInWorld and saved or "Maps VII to XV" })
+    end
     Theme.giltButton(b, "", { hover = Theme.hit(b, mx, my) })
     local font, subFont = Theme.font("caps", 17), Theme.font("italic", 14)
     local label = "MARCH TO BATTLE"
@@ -504,7 +528,7 @@ function HubState:draw()
     Theme.setColor(Theme.colors.inkButton)
     Theme.printTracked(label, gx + 30, ty, font, 2)
     love.graphics.setColor(0.29, 0.2, 0.06, 1)
-    Theme.print(self.savedLine and ("Saved battle: " .. self.savedLine) or "Choose a battlefield",
+    Theme.print(Theme.ellipsize(saved and not (self.worldOpen and self.savedInWorld) and saved or "Choose a battlefield", subFont, b.width - 24),
         b.x + b.width / 2, ty + font:getHeight() - 4, subFont, "center")
 
     Theme.ghostButton(self.upgradeRect, "Tower Upgrades", { hover = Theme.hit(self.upgradeRect, mx, my), size = 14 })
@@ -514,7 +538,7 @@ function HubState:draw()
     self.focus:draw()
 
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print("Arrows choose  ·  Enter opens  ·  C  champion  ·  U  upgrades  ·  S  shop  ·  P  prestige  ·  Esc  menu",
+    Theme.print("Arrows choose  ·  Enter opens  ·  " .. (self.worldOpen and "W  world map  ·  " or "") .. "C  champion  ·  U  upgrades  ·  S  shop  ·  P  prestige  ·  Esc  menu",
         Theme.DESIGN_W / 2, 686, Theme.font("italic", 15), "center")
 
     love.graphics.pop()
@@ -554,6 +578,9 @@ function HubState:keypressed(key)
     elseif key == "space" then
         Sfx.play("click")
         self:goToLevelSelect()
+    elseif key == "w" and self.worldOpen then
+        Sfx.play("click")
+        self:goToWorldMap()
     elseif key == "u" then
         Sfx.play("click")
         self:goToTowerUpgrades()

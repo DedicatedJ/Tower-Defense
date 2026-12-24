@@ -100,12 +100,18 @@ local function continueSubtitle(profile)
     return table.concat(parts, " · ")
 end
 
--- The faction's battlefields (data/levels.lua).
+-- The faction's battlefields: its own maps, then the shared world maps that
+-- can be played (data/levels.lua).
 local function factionLevels(faction)
     local id = faction and faction.id
     if not id then return nil end
     local list = require('data.levels').list(id)
-    return (list and #list > 0) and list or nil
+    if not list or #list == 0 then return nil end
+    if id == "default" then return list end
+    local all = {}
+    for _, l in ipairs(list) do all[#all + 1] = l end
+    for _, l in ipairs(require('data.levels').world()) do all[#all + 1] = l end
+    return all
 end
 
 function MenuState:campaignInfo()

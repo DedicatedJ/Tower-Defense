@@ -64,6 +64,7 @@ return function(T)
         { "hero_select",    function() return require('states.hero_select').new() end },
         { "hub",            function() return require('states.hub').new() end },
         { "level_select",   function() return require('states.level_select').new() end },
+        { "world_map",      function() return require('states.world_map').new() end },
         { "shop",           function() return require('states.shop').new() end },
         { "tower_upgrade",  function() return require('states.tower_upgrade').new() end },
         { "achievement",    function() return require('states.achievement').new() end },
@@ -140,6 +141,27 @@ return function(T)
                         check(LevelSelect.FOE_STYLE[foe.type] ~= nil, l.name .. ": " .. foe.type .. " has a panel name")
                     end
                 end
+            end
+        end
+        -- The World map: labels clear of each other and inside the painting,
+        -- and the panel fits, on every map at every text size
+        for _, size in ipairs({ "standard", "large", "largest" }) do
+            Prefs.set("textSize", size)
+            local st = require('states.world_map').new()
+            st:setup("radiant")
+            Gamestate.switch(st)
+            check(#st.levelCards == 9, "world map: nine maps (" .. #st.levelCards .. ")")
+            for i, card in ipairs(st.levelCards) do
+                st:selectLevel(card.level, true)
+                local ok, err = drawCurrent()
+                check(ok and st.panelBottom <= st:panelLimit(st.panelNoHints), card.level.name .. " panel fits, text " .. size
+                    .. " (" .. tostring(ok and st.panelBottom or err) .. ")")
+                for j = i + 1, #st.levelCards do
+                    local a, b = card.label, st.levelCards[j].label
+                    check(a and b and not (a.x < b.x + b.width and b.x < a.x + a.width and a.y < b.y + b.height and b.y < a.y + a.height),
+                        card.level.name .. " and " .. st.levelCards[j].level.name .. ": labels apart, text " .. size)
+                end
+                check(card.label.x >= 40 and card.label.x + card.label.width <= 840, card.level.name .. " label inside the map")
             end
         end
         Prefs.set("textSize", was)

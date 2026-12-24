@@ -169,7 +169,7 @@ return function(T)
         local got = table.concat(Levels.hudConflicts(lv), " ")
         check(got == (HUD_PENDING[lv.id] or ""), lv.id .. " roads under the HUD: '" .. got .. "'")
       end
-      -- the world maps (7 to 15): all painted, ground only, not offered yet
+      -- the world maps (7 to 15): all painted
       for n = 7, 15 do check(Levels.WORLD[n] ~= nil, "world map " .. n .. " is there") end
       for n, lv in pairs(Levels.WORLD) do
         local ok, why = Levels.validate(lv)
@@ -178,19 +178,21 @@ return function(T)
         check(love.filesystem.getInfo("sprites/maps/" .. lv.plate .. ".jpg") ~= nil, "world map " .. n .. " has its painting")
         check((Levels.get(lv.id) ~= nil) == (lv.waves ~= nil), "world map " .. n .. " can be played once it has waves")
       end
-      -- world maps have waves, gold and foe health, and no screen offers them
-      -- yet: not in a faction's list, not the map after another
-      local offered = {}
-      for _, lv in ipairs(Levels.all()) do
-        offered[lv.id] = true
-        local nxt = Levels.nextAfter(lv.id)
-        if nxt then offered[nxt.id] = true end
+      -- playable world maps have waves, gold and foe health; they are in no
+      -- faction's list, and every faction's map 6 leads to the first
+      local listed = {}
+      for _, lv in ipairs(Levels.all()) do listed[lv.id] = true end
+      for _, f in ipairs({ "radiant", "shadow", "twilight" }) do
+        local list = Levels.list(f)
+        check(Levels.nextAfter(list[#list].id) == Levels.WORLD[7] and Levels.nextAfter(list[1].id) == list[2],
+          f .. ": map 6 leads to map 7")
       end
       check(#Levels.world() == 3, "maps 7 to 9 can be played: " .. #Levels.world())
       for i, lv in ipairs(Levels.world()) do
         check(lv.map == 6 + i and Levels.WORLD[lv.map] == lv and lv.faction == "world", lv.id .. " is world map " .. 6 + i)
         check(Waves.hasScript(lv.id) and lv.startGold and lv.hpScale and lv.lives == 20, lv.id .. " has waves, gold and foe health")
-        check(not offered[lv.id] and Levels.nextAfter(lv.id) == nil, lv.id .. " is not offered to the player yet")
+        check(not listed[lv.id] and Levels.isWorld(lv.id) and Levels.nextAfter(lv.id) == Levels.world()[i + 1],
+          lv.id .. " leads to the next world map")
       end
       -- the spawn arrow follows its road, from every side of the map
       local function arrow(lv, i) local s = g.spawns[i]; return lv.id .. " spawn " .. i .. " points " .. s.dx .. "," .. s.dy end

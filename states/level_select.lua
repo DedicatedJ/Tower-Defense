@@ -1,7 +1,8 @@
 -- Battlefield select (v2): a card per level of the faction's territory on
 -- the left, the chosen battlefield's details and the March button on the
 -- right. Unlocks come from campaign progress: level 1 is always open, level
--- N opens when level N-1 has been won (Save.isLevelCompleted).
+-- N opens when level N-1 has been won (Save.isLevelCompleted). The World map
+-- (states/world_map.lua) builds on this screen.
 -- Laid out at 1280 x 720 (Theme.pushDesign scales it to the window).
 --
 --   local ls = require('states.level_select').new()
@@ -290,14 +291,10 @@ function LevelSelectState:areaName()
     return FactionArt.title(self.selectedFaction)
 end
 
--- The saved battle (systems/battle_save.lua) when it is on one of these fields
+-- The saved battle (systems/battle_save.lua), also one on another screen's
+-- maps: starting any battle discards it, so startLevel asks first
 function LevelSelectState:savedBattle()
-    local snap = require('systems.battle_save').read()
-    if not snap then return nil end
-    for _, card in ipairs(self.levelCards or {}) do
-        if card.level.id == snap.levelId then return snap end
-    end
-    return nil
+    return require('systems.battle_save').read()
 end
 
 function LevelSelectState:startLevel()
@@ -546,7 +543,11 @@ function LevelSelectState:drawHeader(mx, my)
     Theme.printTracked(((title and (title .. " · ") or "") .. "Territories" .. tail):upper(), x, 24, Theme.font("caps", 11), 3.3, "left")
     Theme.printShadowed("Choose a Battlefield", x, 40, Theme.font("caps", 28), Theme.hex("#FBE7A6"))
 
-    -- Stars pill: this faction's stars / possible
+    self:drawStarsPill()
+end
+
+-- Stars pill: this faction's stars / possible on this screen's maps
+function LevelSelectState:drawStarsPill()
     local numFont, wordFont = Theme.font("caps", 15), Theme.font("italic", 15)
     local num = self.starsEarned .. " / " .. self.starsMax
     local w = 16 + 18 + 8 + numFont:getWidth(num) + 8 + wordFont:getWidth("stars") + 16

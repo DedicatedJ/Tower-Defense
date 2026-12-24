@@ -919,6 +919,12 @@ scale above, which predates parties.
 - **Assumed (mine):** the volume of each new track and sound, matched by measurement and not by ear.
 - **Open:** the source and license of the original audio are not recorded anywhere; settle this before any release.
 
+### Champion figures in the fight (2026-12-24)
+
+- The owner found the champions soft next to the bosses. The fight drew the battle map's sheets (figures 96 px tall)
+  at 150 px. It now uses `sprites/heroes/fight/`: the same approved originals cut again at 300 px, only the row facing
+  left, by `tools/artkit/fight_figures.py`. No repaint and no credits; the map keeps its small sheets.
+
 ### World boss art (2026-12-23)
 
 - The Veil Matron, the Riftbreaker and the Hollow King each have a boss image, a fight background and 12 poses:

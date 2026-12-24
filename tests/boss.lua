@@ -847,6 +847,14 @@ return function(T)
         end
         check(def.poses and #def.poses == 2 and #missing == 0, "both pose sets have every pose: " .. table.concat(missing, ", "))
         check(#odd == 0, "every pose shares one canvas (" .. tostring(size) .. "): " .. table.concat(odd, ", "))
+        -- every champion has a large figure for the fight, sharp at 150 px on
+        -- a big window (owner, 2026-12-24)
+        for _, h in ipairs(require('data.heroes').list) do
+            local sh = require('systems.hero').sheet(h.id, true)
+            check(sh and sh.meta.figureH >= 300 and sh.meta.rows == 1 and sh.meta.cols == 3
+                and sh.image:getWidth() == sh.meta.frameW * 3 and sh.image:getHeight() == sh.meta.frameH,
+                h.name .. " has a large figure for the fight")
+        end
         -- painted scenes: 16:9, and on the screen of the boss that has one
         for _, bd in ipairs(Bosses.list) do
             local img = bd.scene and Theme.image(bd.scene)

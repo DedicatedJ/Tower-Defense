@@ -383,7 +383,7 @@ function BossFightState:jDrawParty()
         local tint = fl > 0 and { 1, 0.5, 0.45, alpha } or { 1, 1, 1, alpha }
         local drawn = false
         if m.kind == "hero" then
-            local sheet = Hero.sheet(m.heroId)
+            local sheet = Hero.sheet(m.heroId, true) or Hero.sheet(m.heroId)
             if sheet then
                 local meta = sheet.meta
                 local s = FIG_H / (meta.figureH or meta.frameH)
@@ -395,7 +395,7 @@ function BossFightState:jDrawParty()
                 if stepping then col = (math.floor(self.beatT * 8) % meta.cols) + 1 end
                 local breath = (m.down or Theme.reduceMotion()) and 1 or (1 + 0.012 * math.sin(self.t * 2 + i))
                 love.graphics.setColor(tint)
-                local q = sheet.quads[3][col]   -- row 3: facing left
+                local q = sheet.quads[math.min(3, meta.rows)][col]   -- facing left: row 3 of a map sheet
                 love.graphics.draw(sheet.image, q, x, y, m.down and math.pi / 2 or 0, s, s * breath, meta.footX, meta.footY)
                 drawn = true
             end

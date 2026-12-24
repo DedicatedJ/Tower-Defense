@@ -57,10 +57,13 @@ Hero.FACING_ROW = { down = 1, right = 2, left = 3, up = 4 }
 -- Walk sheets cut by tools/artcut (sprites/heroes/<id>.png and .lua). A
 -- champion without one is drawn as the portrait token.
 Hero.sheets = {}
-function Hero.sheet(id)
-    local cached = Hero.sheets[id]
+-- large: the boss fight's figures (sprites/heroes/fight, one row facing left,
+-- cut at three times the size by tools/artkit/fight_figures.py)
+function Hero.sheet(id, large)
+    local key = large and ("fight/" .. id) or id
+    local cached = Hero.sheets[key]
     if cached ~= nil then return cached or nil end
-    local png, metaPath = "sprites/heroes/" .. id .. ".png", "sprites/heroes/" .. id .. ".lua"
+    local png, metaPath = "sprites/heroes/" .. key .. ".png", "sprites/heroes/" .. key .. ".lua"
     local sheet = false
     if love.filesystem.getInfo(png) and love.filesystem.getInfo(metaPath) then
         local okMeta, meta = pcall(function() return love.filesystem.load(metaPath)() end)
@@ -79,10 +82,10 @@ function Hero.sheet(id)
             end
             sheet = { image = img, quads = quads, meta = meta }
         else
-            print("WARNING: could not load walk sheet for hero " .. id)
+            print("WARNING: could not load walk sheet for hero " .. key)
         end
     end
-    Hero.sheets[id] = sheet
+    Hero.sheets[key] = sheet
     return sheet or nil
 end
 

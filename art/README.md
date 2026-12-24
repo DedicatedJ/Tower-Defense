@@ -111,3 +111,7 @@ they are (any road color; it trusts that most of the road is in place). Default 
 The Grok-watermarked hero portraits and backdrops were replaced on 2026-12-11 with Higgsfield art (see the
 "Watermark replacements" section of `manifest.md`); the old files are gone from the repo (still in git history).
 Higgsfield's terms on ownership and training were not reviewed here.
+
+Champions for the boss fight are cut larger from the same `hero_<id>_v1.png` originals, after any new walk sheet:
+
+    python3 tools/artkit/fight_figures.py [hero ...]

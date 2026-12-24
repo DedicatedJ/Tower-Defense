@@ -298,7 +298,7 @@ return function(T)
     -- Designed in docs/DESIGN.md, not built yet; walked once they exist
     for _, p in ipairs({
         "World maps 10 to 15 (no waves yet)",
-        "Boss fights on maps 9, 12 and 15 (bosses not made yet)",
+        "Boss fights on maps 12 and 15 (bosses not made yet)",
     }) do
         print("  planned, not walked: " .. p)
     end

@@ -59,6 +59,17 @@ function Policy.choose(f)
             if st and ready(s) then return { kind = "ability", slot = s, target = 0 } end
         end
     end
+    -- out of sight before the big move: a mend that is needed, else Guard
+    if b.telegraph and not f:seen(0) then
+        for s = 1, 3 do
+            if ready(s) and c.hp < c.maxHp * 0.7 then
+                for _, e in ipairs(hero.abilities[s].effects) do
+                    if e.kind == "mend" then return { kind = "ability", slot = s, target = 0 } end
+                end
+            end
+        end
+        if not c.guard then return { kind = "guard" } end
+    end
     if b.telegraph then
         for s = 1, 3 do
             local _, st = value(s)
@@ -75,7 +86,7 @@ function Policy.choose(f)
                 end
             end
         end
-        for i, a in ipairs(f.adds) do if a.hp > 0 then return { kind = "attack", target = i } end end
+        for i, a in ipairs(f.adds) do if a.hp > 0 and f:seen(i) then return { kind = "attack", target = i } end end
     end
     local best, bestV = nil, atk
     for s = 1, 3 do

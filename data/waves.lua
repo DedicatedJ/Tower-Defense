@@ -384,7 +384,7 @@ Waves.SCRIPTS = {
         "8 voidplate @3.0; 20 wraith @1.1 +2; 4 hollow_priest @4 +2; 18 husk @0.7 +2",
         "11 voidplate @2.8; 18 shardwing @0.6 +2; 16 wraith @1.1 +2; 18 husk @0.7 +2; 4 hollow_priest @4 +2",
         "13 voidplate @2.5; 14 wraith @1.0 >1; 14 wraith @1.0 >2; 5 hollow_priest @3.5 +2; 22 husk @0.6 +2; 20 shardwing @0.6 +2",
-        -- 15 waves: the Veil Matron fight comes after the last once it is built
+        -- 15 waves: the Veil Matron fight comes after the last (data/bosses.lua)
     },
 }
 

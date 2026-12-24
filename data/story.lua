@@ -327,6 +327,20 @@ Story.bosses = {
             "The Colossus stands over the broken line.",
         },
     },
+    -- The Matron speaks (boss = her own line); approved as written, owner
+    -- 2026-12-24. Lyra answers her as the lead.
+    veil_matron = {
+        start = {
+            boss = "Hush, child. The snow will keep you.",
+        },
+        warn = {
+            "The Matron lifts her veils. The snow begins to fall upward.",
+        },
+        victory = {
+            boss = "I kept the watch... so long. Sing me home.",
+            lyra = "We sing your name in the Veilwood still.",
+        },
+    },
 }
 
 Story.quartermaster = {

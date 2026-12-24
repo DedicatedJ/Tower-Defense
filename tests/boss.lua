@@ -963,9 +963,11 @@ return function(T)
         -- move of the boss landing at least once: the rules alone passed while
         -- the screen crashed on Firestorm's burn (2026-12-23)
         for _, bd in ipairs(Bosses.list) do
-            local hero = ({ radiant = "galahad", shadow = "malachi", twilight = "zephyr" })[bd.faction]
+            -- a world boss meets any faction
+            local fac = bd.faction == "world" and "twilight" or bd.faction
+            local hero = ({ radiant = "galahad", shadow = "malachi", twilight = "zephyr" })[fac]
             local scr = BossState.new(nil, { boss = bd.id, hero = hero, level = 4, lives = 15, towers = {},
-                towerPick = 0, faction = bd.faction })
+                towerPick = 0, faction = fac })
             local seen, frames = {}, 0
             local okPlay, errPlay = pcall(function()
                 scr:enter()

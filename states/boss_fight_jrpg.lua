@@ -27,6 +27,9 @@ local FIG_H = 150                                          -- a figure's height 
 local BEAT = 0.62                                          -- seconds a beat lasts
 local SAY = 2.5                                            -- seconds a dialog line stays (owner, 2026-12-18)
 local POSE_FADE = 0.15                                     -- seconds a pose crossfades (mine)
+local VEIL_FADE = 0.4                                      -- seconds a boss takes to vanish or return (mine)
+local VEIL_FOUND, VEIL_LOST = 0.5, 0.1                     -- how solid a hidden boss looks: found by a tower, or not (mine)
+local ADD_FOUND, ADD_LOST = 0.8, 0.4                       -- and hidden adds
 local POSE_HURT = 0.3                                      -- seconds the hurt pose flashes (owner, 2026-12-18)
 
 BossFightState.JRPG = { HELP = HELP, FOES = FOES, CMDS = CMDS, STATUS = STATUS }
@@ -147,7 +150,25 @@ function BossFightState:jBeginBeat()
     self.beatT = 0
 end
 
+-- How solid the boss looks: a hidden one fades, and shows itself on its own
+-- beats. While a round plays the screen keeps the state it started in.
+function BossFightState:jVeilUpdate(dt)
+    local f = self.fight
+    if not self:jPlaying() or self.veil == nil then
+        self.veil = f.boss.hidden and (f:seen(0) and "found" or "lost") or "open"
+    end
+    local beat = self:jPlaying() and self.beats[1]
+    local want = 1
+    if self.veil ~= "open" and f.boss.hp > 0 and not (beat and beat.who == "boss") then
+        want = self.veil == "found" and VEIL_FOUND or VEIL_LOST
+    end
+    local now = self.veilA or want
+    local step = Theme.reduceMotion() and 1 or dt / VEIL_FADE
+    self.veilA = now < want and math.min(want, now + step) or math.max(want, now - step)
+end
+
 function BossFightState:jUpdate(dt)
+    self:jVeilUpdate(dt)
     self:jPoseUpdate(dt)
     if not self.beats or #self.beats == 0 then return end
     self.beatT = self.beatT + dt
@@ -294,13 +315,14 @@ function BossFightState:jDrawBoss()
         end
         local bob = Theme.reduceMotion() and 0 or math.sin(self.t * 1.6) * 3
         local x, y = BOSS.x + (BOSS.w - w) / 2 + lunge, BOSS.y + BOSS.h - h + bob
-        love.graphics.setColor(0, 0, 0, 0.35)
+        local veil = self.veilA or 1
+        love.graphics.setColor(0, 0, 0, 0.35 * veil)
         -- the poses stand on a painted patch of ground: on a scene the shadow
         -- lies under it, not below it
         love.graphics.ellipse("fill", BOSS.x + BOSS.w / 2 + lunge, BOSS.y + BOSS.h - ((self.scene and posed) and 16 or 4), w * 0.42, 16)
         local hp = self.shown and self.shown.boss or bs.hp
         -- a posed boss shows its fall as the down pose, at full strength
-        local r, g, bl, alpha = 1, 1, 1, 1
+        local r, g, bl, alpha = 1, 1, 1, veil
         if hp <= 0 and not posed then alpha = 0.35
         elseif hp > 0 and self.flash.boss > 0 then r, g, bl = 1, 0.55, 0.5 end
         -- mirrored: the boss faces the party on the right
@@ -324,10 +346,12 @@ function BossFightState:jDrawBoss()
                 -- by height: sheet frames are wider than the figures in them
                 local s = art.size and (r.h / ih) or math.min(r.w / iw, r.h / ih)
                 local w, h = iw * s, ih * s
-                love.graphics.setColor(0, 0, 0, 0.3)
+                local al = 1
+                if self.def.adds[a.id].hidden then al = self.fight:seen(i) and ADD_FOUND or ADD_LOST end
+                love.graphics.setColor(0, 0, 0, 0.3 * al)
                 love.graphics.ellipse("fill", r.x + r.w / 2, r.y + r.h - 3, math.min(w, r.w) * 0.32, 6)
-                if (self.flash.adds[i] or 0) > 0 then love.graphics.setColor(1, 0.55, 0.5, 1)
-                else love.graphics.setColor(1, 1, 1, 1) end
+                if (self.flash.adds[i] or 0) > 0 then love.graphics.setColor(1, 0.55, 0.5, al)
+                else love.graphics.setColor(1, 1, 1, al) end
                 if art.quad then
                     love.graphics.draw(art.img, art.quad, r.x + (r.w + w) / 2, r.y + r.h - h, 0, -s, s)
                 else
@@ -490,6 +514,26 @@ function BossFightState:jDrawWarning()
         font, 2, "center")
 end
 
+-- A hidden boss, under the warning: does a tower find it
+function BossFightState:jHiddenText()
+    local f = self.fight
+    if f.result or self:jPlaying() or not f.boss.hidden then return nil end
+    local by = f:detector()
+    return by and ("Hidden · found by your " .. by) or "Hidden · no detecting tower stands", by ~= nil
+end
+
+function BossFightState:jDrawHidden()
+    local str, found = self:jHiddenText()
+    if not str then return end
+    local bw, bh = 470, 30
+    local bx, by = (Theme.DESIGN_W - bw) / 2, 106
+    Theme.solid(bx, by, bw, bh, 15, { 0.05, 0.07, 0.18, 0.85 })
+    Theme.outline(bx, by, bw, bh, 15, found and { 1, 0.9, 0.6, 0.9 } or { 0.7, 0.85, 1, 0.8 }, 1.5)
+    local font = Theme.font("capsSemi", 12)
+    Theme.setColor(Theme.colors.textBright)
+    Theme.printTracked(str:upper(), bx + bw / 2, by + (bh - font:getHeight()) / 2, font, 1.5, "center")
+end
+
 function BossFightState:jDrawFoes()
     local f, bs = self.fight, self.fight.boss
     window(FOES.x, FOES.y, FOES.w, FOES.h)
@@ -509,6 +553,7 @@ function BossFightState:jDrawFoes()
     -- what is on the boss
     local tags = {}
     local ph = f:phaseDef()
+    if self.veil and self.veil ~= "open" then tags[#tags + 1] = "Hidden" end
     if f:wallUp() then tags[#tags + 1] = "Shield Wall" end
     if ph.chip then tags[#tags + 1] = ph.chip end
     if bs.skip then tags[#tags + 1] = "Loses next turn" end
@@ -519,16 +564,17 @@ function BossFightState:jDrawFoes()
     tags[#tags + 1] = "Speed " .. string.format("%.2f", f:bossSpeed())
     text(Theme.ellipsize(table.concat(tags, " · "), Theme.font("body", 14), FOES.w - 40), x, y + 40, Theme.font("body", 14), DIM)
     -- the adds, by kind
-    local counts, names = {}, {}
-    for _, a in ipairs(f.adds) do
+    local counts, names, unseen = {}, {}, {}
+    for i, a in ipairs(f.adds) do
         if a.hp > 0 then
+            if not f:seen(i) then unseen[a.name] = true end
             if not counts[a.name] then names[#names + 1] = a.name end
             counts[a.name] = (counts[a.name] or 0) + 1
         end
     end
     local yy = y + 72
     for _, n in ipairs(names) do
-        text(n, x, yy, Theme.font("body", 17))
+        text(n .. (unseen[n] and " (hidden)" or ""), x, yy, Theme.font("body", 17), unseen[n] and DIM or WHITE)
         text("x" .. counts[n], FOES.x + FOES.w - 20, yy, Theme.font("body", 17), WHITE, "right")
         yy = yy + 24
         if yy > FOES.y + FOES.h - 30 then break end
@@ -593,6 +639,7 @@ function BossFightState:jDrawStatus()
                 if o.kind == a.kind and (o.slot == nil or o.slot == a.slot) then tag = o.label end
             end
         elseif m.guard then tag = "Guard"
+        elseif f.chill and not self:jPlaying() then tag = "Chilled"
         end
         if tag then text(Theme.ellipsize(tag, smallF, 120), x0 + 200, y + 3, smallF, DIM) end
         text(hp .. "/" .. m.maxHp, x0 + 450, y, numF, hpColor(frac), "right")
@@ -634,6 +681,7 @@ function BossFightState:jDraw()
     self:jDrawThralls()
     self:jDrawParty()
     self:jDrawWarning()
+    self:jDrawHidden()
     self:jDrawHelp()
     self:jDrawFoes()
     self:jDrawCommands()

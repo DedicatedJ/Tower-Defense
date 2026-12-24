@@ -274,7 +274,7 @@ function BossFight:phaseDef() return self:bossDef().phases[self.boss.phase] end
 function BossFight:member(i) return self.party[i or 1] end
 
 local SNAP = { "bossId", "faction", "towers", "supplies", "rng", "lives", "shield", "buffs", "gauge", "hit", "addHits",
-    "party", "boss", "adds", "round", "result", "thralls", "dialog", "said" }
+    "party", "boss", "adds", "round", "result", "thralls", "chill", "dialog", "said" }
 
 local function copy(v)
     if type(v) ~= "table" then return v end
@@ -338,12 +338,48 @@ function BossFight:alive(i)
     return m ~= nil and not m.down and m.hp > 0
 end
 
--- A member's Speed: strikes (a tower's shots) per second
+-- Hiding (Veil Matron; owner, 2026-12-16 and 2026-12-24): a hidden boss, and
+-- adds marked hidden, are out of reach while no detecting tower stands, in
+-- the party or outside it. A sapped or scorched one still counts. The same
+-- towers detect in battle (systems/tower.lua special.detects; tests/matron.lua
+-- holds the two lists together).
+BossFight.DETECTS = { light_bringer = "Light Bringer", soul_harvester = "Soul Harvester",
+    balance_keeper = "Balance Keeper" }
+
+-- The name of a standing detecting tower, or nil
+function BossFight:detector()
+    for _, t in ipairs(self.towers) do
+        if BossFight.DETECTS[t.type or ""] then return BossFight.DETECTS[t.type] end
+    end
+    for j, m in ipairs(self.party) do
+        if m.kind == "tower" and self:alive(j) and BossFight.DETECTS[m.type or ""] then return BossFight.DETECTS[m.type] end
+    end
+    return nil
+end
+
+-- Can a hit aimed at the boss (0) or at add i reach it now
+function BossFight:seen(i)
+    if (i or 0) == 0 then return not self.boss.hidden or self:detector() ~= nil end
+    local a = self.adds[i]
+    local ad = a and (self:bossDef().adds or {})[a.id]
+    return not (ad and ad.hidden) or self:detector() ~= nil
+end
+
+-- The first standing add a single hit can reach, or nil
+function BossFight:firstAdd()
+    for i, a in ipairs(self.adds) do
+        if a.hp > 0 and self:seen(i) then return i end
+    end
+    return nil
+end
+
+-- A member's Speed: strikes (a tower's shots) per second, cut by a Chill
 function BossFight:speed(i)
     local m = self.party[i or 1]
-    if m.kind == "tower" then return m.rate or 1 end
+    local cold = self.chill and (1 - self.chill.amount) or 1
+    if m.kind == "tower" then return (m.rate or 1) * cold end
     local a = Heroes.get(m.heroId).attack
-    return m.stats.speed / math.max(0.1, a.interval or 1)
+    return cold * m.stats.speed / math.max(0.1, a.interval or 1)
 end
 
 -- The boss's Speed: its data speed, cut by a slow
@@ -430,6 +466,7 @@ function BossFight:attackText(i)
     if math.floor(onBoss + 0.5) ~= math.floor(d + 0.5) then
         text = text .. ", " .. math.floor(onBoss + 0.5) .. " to the boss"
     end
+    if not self:seen(0) and not self:firstAdd() then return "no foe in sight, only a detecting tower finds the boss" end
     return text
 end
 
@@ -452,7 +489,7 @@ function BossFight:volley(kind)
 end
 
 function BossFight:limitReady()
-    return self.gauge >= 1 and #self.towers > 0
+    return self.gauge >= 1 and #self.towers > 0 and self:seen(0)
 end
 
 -- Bone Wall's worth, in damage kept off the party (rescored 2026-12-18,
@@ -516,6 +553,17 @@ local function event(list, text, kind, extra)
     return e
 end
 
+-- True when the boss is hidden and no tower finds it: whatever was aimed at
+-- it is lost, said once per action
+local function lost(self, ev, what)
+    if self:seen(0) then return false end
+    local last = ev[#ev]
+    if not (last and last.lost == what) then
+        event(ev, what .. ": " .. (self:bossDef().hiddenText or "no foe in sight"), "info", { lost = what })
+    end
+    return true
+end
+
 -- Damage to the boss (index 0) or add i; returns what landed
 -- kind and pen: a hit on the boss meets its Armor or Ward (the Volley comes
 -- in already cut); breach: the hit counts as big enough to break a Shield
@@ -559,6 +607,7 @@ end
 -- in a short fight.
 function BossFight:champHit(index, amount, ev, source, kind, i)
     local m = self.party[i or 1]
+    if (index or 0) == 0 and self.boss.hp > 0 and lost(self, ev, source or "Hit") then return 0 end
     if m.kind == "hero" then
         m.critAcc = (m.critAcc or 0) + m.stats.crit
         if m.critAcc >= 1 then
@@ -677,6 +726,7 @@ end
 -- A tower's hit from its special: no crit; on the boss it meets Armor or
 -- Ward (pen) and can breach the Shield Wall
 local function towerHit(self, index, amount, ev, source, i, pen, breach)
+    if index == 0 and self.boss.hp > 0 and lost(self, ev, source) then return 0 end
     local e0 = #ev + 1
     local kind = index == 0 and self:strikeKind(i) or nil
     local landed = self:hurt(index, amount, ev, source, kind, pen, breach)
@@ -700,13 +750,13 @@ local function useSpecial(self, ev, i)
         end
     elseif k == "shot" then
         local landed = towerHit(self, 0, fire * sp.mult, ev, name, i, sp.pen, sp.breach)
-        -- no foe hides yet (Veil Matron, map 9, is not built); the reveal
-        -- clears the hidden mark when one does
+        -- a standing Light Bringer already finds a hidden boss; Smite keeps
+        -- it found for the rest of the round, even if the tower then falls
         if sp.reveal and b.hidden then
             b.hidden = nil
             event(ev, name .. ": " .. self:bossDef().name .. " is revealed", "effect")
         end
-        if sp.brittle and b.hp > 0 then
+        if sp.brittle and b.hp > 0 and self:seen(0) then
             b.brittle = { mult = sp.brittle, turns = BossFight.SPECIAL_ROUNDS }
             event(ev, name .. ": " .. self:bossDef().name .. " takes " .. math.floor((sp.brittle - 1) * 100 + 0.5)
                 .. "% more for " .. BossFight.SPECIAL_ROUNDS .. " rounds", "effect")
@@ -724,17 +774,13 @@ local function useSpecial(self, ev, i)
         self.buffs.sanctuary = { cut = sp.cut, turns = BossFight.SPECIAL_ROUNDS }
         event(ev, name .. ": the party takes " .. math.floor(sp.cut * 100 + 0.5) .. "% less this round and the next",
             "effect")
-    elseif k == "rot" then
+    elseif k == "rot" and not lost(self, ev, name) then
         b.rot = { dmg = fire * sp.share * self:resist(self:strikeKind(i)), turns = sp.rounds }
         event(ev, name .. ": " .. self:bossDef().name .. " rots", "effect")
     elseif k == "bolts" then
         -- each bolt at the first standing add, else the boss (mine)
         for _ = 1, sp.count do
-            local t = 0
-            for a, add in ipairs(self.adds) do
-                if add.hp > 0 then t = a; break end
-            end
-            towerHit(self, t, fire * sp.mult, ev, name, i)
+            towerHit(self, self:firstAdd() or 0, fire * sp.mult, ev, name, i)
         end
     elseif k == "scales" then
         towerHit(self, 0, fire * self:scalesMult(sp), ev, name, i)
@@ -834,7 +880,8 @@ function BossFight:options(i)
     if i == 1 and #self.towers > 0 then
         local ready = self:limitReady()
         out[#out + 1] = { id = "limit", kind = "limit", label = "Volley", ok = ready,
-            reason = not ready and ("gauge " .. math.floor(self.gauge * 100) .. "%") or nil,
+            reason = not ready and (self.gauge >= 1 and "the boss is hidden"
+                or ("gauge " .. math.floor(self.gauge * 100) .. "%")) or nil,
             text = "every other tower fires: about " .. math.floor(self:volley() + 0.5) }
     end
     return out
@@ -848,9 +895,10 @@ function BossFight:items()
           ok = (self.supplies.repair_kit or 0) > 0, text = "+" .. BossFight.REPAIR_SHIELD .. " shield",
           reason = (self.supplies.repair_kit or 0) <= 0 and "none in your satchel" or nil },
         { id = "freeze_potion", name = "Freeze Potion", stock = self.supplies.freeze_potion or 0,
-          ok = (self.supplies.freeze_potion or 0) > 0 and b.immune <= 0 and not b.skip,
+          ok = (self.supplies.freeze_potion or 0) > 0 and b.immune <= 0 and not b.skip and self:seen(0),
           text = "the boss loses its next turn",
           reason = (self.supplies.freeze_potion or 0) <= 0 and "none in your satchel"
+              or (not self:seen(0) and "the boss is hidden")
               or (b.skip and "the boss already loses its next turn")
               or (b.immune > 0 and ("the boss shrugs off frost for " .. b.immune .. (b.immune == 1 and " more turn" or " more turns")))
               or nil },
@@ -858,9 +906,12 @@ function BossFight:items()
 end
 
 function BossFight:targets()
-    local out = { { index = 0, name = self:bossDef().name, hp = self.boss.hp, maxHp = self.boss.maxHp } }
+    local out = {}
+    if self:seen(0) then
+        out[1] = { index = 0, name = self:bossDef().name, hp = self.boss.hp, maxHp = self.boss.maxHp }
+    end
     for i, a in ipairs(self.adds) do
-        if a.hp > 0 then out[#out + 1] = { index = i, name = a.name, hp = a.hp, maxHp = a.maxHp } end
+        if a.hp > 0 and self:seen(i) then out[#out + 1] = { index = i, name = a.name, hp = a.hp, maxHp = a.maxHp } end
     end
     return out
 end
@@ -870,8 +921,9 @@ end
 
 local addThralls
 
-local function stunBoss(self, ev, what)
+local function stunBoss(self, ev, what, name)
     local b = self.boss
+    if lost(self, ev, name or what) then return end
     -- any stun breaks a Shield Wall, also one the boss shrugs off
     if self:wallUp() then
         b.wallDown = BossFight.WALL_DOWN
@@ -932,8 +984,10 @@ local function applyEffects(self, ab, target, ev, i)
             end
         elseif e.kind == "smite" then
             local t = target or 0
+            if t ~= 0 and not self:seen(t) then t = 0 end
+            if t == 0 and not self:seen(0) then t = self:firstAdd() or 0 end
             self:champHit(t, e.damage * mult, ev, name, kind, i)
-            if e.stun and t == 0 then stunBoss(self, ev, "stun") end
+            if e.stun and t == 0 then stunBoss(self, ev, "stun", name) end
             -- Sunfall: the blast around it reaches every other foe
             if e.splash then
                 if t ~= 0 then self:champHit(0, e.splash * mult, ev, name, kind, i) end
@@ -950,14 +1004,19 @@ local function applyEffects(self, ab, target, ev, i)
             end
         elseif e.kind == "burn" then
             local per = e.dps * 10 * self:kindMult(kind, i) * self:resist(kind, st.pen)
-            self.boss.burn = { dmg = per, turns = turnsOf(e.time) }
             for _, a in ipairs(self.adds) do if a.hp > 0 then a.burn = { dmg = per, turns = turnsOf(e.time) } end end
-            event(ev, name .. ": " .. self:bossDef().name .. " burns", "effect")
+            if not lost(self, ev, name) then
+                self.boss.burn = { dmg = per, turns = turnsOf(e.time) }
+                event(ev, name .. ": " .. self:bossDef().name .. " burns", "effect")
+            end
+        elseif (e.kind == "slow" or e.kind == "mark" or e.kind == "hex") and lost(self, ev, name) then
+            -- the boss is hidden: nothing to slow or mark
+            local _ = nil
         elseif e.kind == "slow" then
             self.boss.slow = { amount = math.min(0.9, e.amount * (1 + st.support)), turns = turnsOf(Stats.lengthen(st, e.time)) }
             event(ev, name .. ": " .. self:bossDef().name .. " is slowed", "effect")
         elseif e.kind == "stun" then
-            stunBoss(self, ev, "stun")
+            stunBoss(self, ev, "stun", name)
             -- Bone Wall: every add loses its next turn too
             if e.adds then
                 local n = 0
@@ -985,8 +1044,10 @@ local function applyEffects(self, ab, target, ev, i)
                 end
             end
             if n > 0 then event(ev, name .. ": " .. n .. (n == 1 and " add loses its" or " adds lose their") .. " next turn", "stun") end
-            if not self.boss.slow or self.boss.slow.amount <= 0.3 then self.boss.slow = { amount = 0.3, turns = 2 } end
-            event(ev, name .. ": " .. self:bossDef().name .. " is 30% slower next round", "effect")
+            if not lost(self, ev, name) then
+                if not self.boss.slow or self.boss.slow.amount <= 0.3 then self.boss.slow = { amount = 0.3, turns = 2 } end
+                event(ev, name .. ": " .. self:bossDef().name .. " is 30% slower next round", "effect")
+            end
         elseif e.kind == "mark" then
             local hx = Stats.boost(st, e.mult)
             self.boss.hex = { mult = hx, turns = turnsOf(Stats.lengthen(st, e.time)) }
@@ -1049,6 +1110,7 @@ function BossFight:allowed(action, i)
         if i ~= 1 then return false, "only the lead calls the Volley" end
         if #self.towers == 0 then return false, "no other tower stands" end
         if self.gauge < 1 then return false, "the gauge is not full" end
+        if not self:seen(0) then return false, "the boss is hidden" end
         return true
     end
     return false, "unknown action"
@@ -1081,7 +1143,8 @@ function BossFight:championTurn(action, ev, i)
     local kind = action.kind
     if kind == "attack" then
         local t = action.target or 0
-        if t ~= 0 and not (self.adds[t] and self.adds[t].hp > 0) then t = 0 end
+        if t ~= 0 and not (self.adds[t] and self.adds[t].hp > 0 and self:seen(t)) then t = 0 end
+        if t == 0 and not self:seen(0) then t = self:firstAdd() or 0 end
         -- attackOn already holds the boss's Armor or Ward
         self:champHit(t, self:attackOn(t, i), ev, m.name .. (m.kind == "tower" and " fires" or " attacks"), nil, i)
     elseif kind == "ability" then
@@ -1123,6 +1186,14 @@ function BossFight:autoAction(i)
     if m.kind == "tower" then
         -- its special when ready; Sanctuary waits for a warned big move (mine)
         local sp = self:special(i)
+        -- the boss out of sight: a special that needs no target, an add it
+        -- can reach, else its shield
+        if not self:seen(0) and not (sp and sp.kind == "resonance") then
+            if sp and sp.kind == "sanctuary" and (m.cooldowns[1] or 0) <= 0 then return { kind = "special" } end
+            local a = self:firstAdd()
+            if a then return { kind = "attack", target = a } end
+            return m.guard and { kind = "attack", target = 0 } or { kind = "guard" }
+        end
         if sp and (m.cooldowns[1] or 0) <= 0 and (sp.kind ~= "sanctuary" or self.boss.telegraph) then
             return { kind = "special" }
         end
@@ -1134,30 +1205,33 @@ function BossFight:autoAction(i)
     for j, x in ipairs(self.party) do
         if self:alive(j) and x.hp < x.maxHp * 0.6 then hurt = true end
     end
-    local best, bestV = nil, self:attackOn(0, i)
+    -- out of sight: nothing it does reaches the boss
+    local blind = not self:seen(0)
+    local best, bestV = nil, blind and 0 or self:attackOn(0, i)
     for slot = 1, 3 do
         local ab = hero.abilities[slot]
         if ab and (m.cooldowns[slot] or 0) <= 0 then
             local v = 0
             for _, e in ipairs(ab.effects) do
-                local d = self:damageMult(i) * self:kindMult(e.dmg, i)
+                local d = blind and 0 or self:damageMult(i) * self:kindMult(e.dmg, i)
                 if e.kind == "nova" or e.kind == "smite" or e.kind == "strike" then v = v + e.damage * d
                 elseif e.kind == "burn" then v = v + e.dps * 10 * d * turnsOf(e.time)
                 elseif (e.kind == "mend" or e.kind == "heal") and hurt then v = v + 1e6
-                elseif e.kind == "hex" or e.kind == "rally" then v = v + self:attackOn(0, i) * 1.2
+                elseif (e.kind == "hex" and not blind) or e.kind == "rally" then v = v + self:attackOn(0, i) * 1.2
                 elseif e.kind == "thralls" then
                     v = v + self.hit * BossFight.THRALL_BLOCK
                         * math.max(0, math.min(e.bossCount or e.count or 1, BossFight.MAX_THRALLS - (self.thralls or 0)))
                 elseif e.kind == "ward" and not (m.buffs or {}).ward then v = v + self:wardWorth(e.cut)
                 elseif e.kind == "stun" and e.adds then v = v + self:addStunWorth()
                 elseif e.kind == "snare" then v = v + e.damage * d * math.min(e.count or 1, 1 + self:aliveAdds())
-                elseif e.kind == "mark" then v = v + self:attackOn(0, i) * 1.2
+                elseif e.kind == "mark" and not blind then v = v + self:attackOn(0, i) * 1.2
                 end
             end
             if v > bestV then best, bestV = slot, v end
         end
     end
     if best then return { kind = "ability", slot = best, target = 0 } end
+    if blind and not m.guard and not self:firstAdd() then return { kind = "guard" } end
     return { kind = "attack", target = 0 }
 end
 
@@ -1242,6 +1316,12 @@ local function endRound(self)
         end
     end
     countDown(self.buffs)
+    -- a boss that vanished this round is hidden for the whole next one
+    b.hidden, b.vanish = b.vanish, nil
+    if self.chill then
+        self.chill.turns = self.chill.turns - 1
+        if self.chill.turns <= 0 then self.chill = nil end
+    end
     for _, m in ipairs(self.party) do
         countDown(m.buffs)
         for s = 1, 3 do
@@ -1355,6 +1435,12 @@ function BossFight:bossTurn(ev, id)
     elseif move.kind == "warn" then
         if not move.noHit then strike(self, ev, hit, move.name, kind, move.target) end
         b.telegraph = move.big
+        if move.hide then b.vanish = true end
+        if move.chill then
+            self.chill = { amount = move.chill.amount, turns = move.chill.turns }
+            event(ev, "The party is chilled: " .. math.floor(move.chill.amount * 100 + 0.5) .. "% slower next round",
+                "effect", { chill = true })
+        end
         local big = def.moves[move.big]
         event(ev, def.name .. " " .. (move.warnText or "gathers itself") .. ": " .. big.name .. " next turn"
             .. (big.target == "all" and ", on the whole party" or "") .. ". Guard!", "warn", { move = move.big })

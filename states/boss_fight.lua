@@ -82,8 +82,10 @@ function BossFightState.new(game, carry, snapshot)
         end
     end
     self.def = Bosses.byId[self.fight.bossId]
+    self.music = self.def.music or BossFightState.music
     -- the console RPG layout (states/boss_fight_jrpg.lua), boss by boss
     self.jrpg = self.def.style == "jrpg"
+    if self.jrpg then self:jVeilUpdate(0) end
     self.level = Levels.get(game and game.levelId or self.def.level)
     self.focus = Focus.new()
     self.log = {}
@@ -611,8 +613,9 @@ end
 
 ------------------------------------------------------------------------
 -- Dialog (data/story.lua Story.bosses; owner approved, 2026-12-18): on the
--- first attempt at a boss only. The boss is silent: a narration line, then
--- the lead's line (and the partner's at the start). Mid-fight moments play
+-- first attempt at a boss only. A narration line, then the boss's own (the
+-- Veil Matron speaks; the Colossus is silent), then the lead's line (and the
+-- partner's at the start). Mid-fight moments play
 -- once, when they first happen; a defeat gets the narration only. The fight
 -- keeps dialog and said, so Continue goes on where it left off.
 
@@ -625,7 +628,8 @@ function BossFightState:beginDialog()
     local f = self.fight
     if not self.jrpg or not storyLines(f.bossId) then return end
     local Save = require 'systems.save'
-    local key = "boss:" .. f.bossId
+    -- a world boss waits on every faction's map: once per faction (mine)
+    local key = "boss:" .. f.bossId .. (self.def.faction == "world" and ("@" .. tostring(f.faction)) or "")
     if Save.storySeen(key) then return end
     Save.markStorySeen(key)
     f.dialog, f.said = true, {}
@@ -649,6 +653,7 @@ function BossFightState:dialogFor(moment)
         out[#out + 1] = { text = text, kind = "say", actor = "say" .. self.sayN, narration = narration }
     end
     if set[1] then add(set[1], true) end
+    if set.boss then add(self.def.name .. ": " .. set.boss) end
     local lead = f.party[1]
     if lead and lead.kind == "hero" and set[lead.heroId] then add(lead.name .. ": " .. set[lead.heroId]) end
     local p = f.party[2]

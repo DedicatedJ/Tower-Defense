@@ -43,6 +43,10 @@
 --               for next turn (warnText: what the log says he does);
 --               the boss's next turn is that big move, whatever its pool
 --               or phase (a stun or freeze only puts it off)
+--     hide      (warn) the boss vanishes: hidden for the whole next round,
+--               so only a standing detecting tower (BossFight.DETECTS) lets
+--               anything reach it; what already burns on it burns on
+--     chill     (warn) { amount, turns }: the party's Speed is cut
 --     cue       the sound played as the move lands (systems/sfx.lua)
 --     target    "all": the move hits every living party member (first
 --               drafts, mine: Grave Quake and Firestorm); else one member at
@@ -53,12 +57,23 @@
 --               halves it); burn: { share of a hit each turn, turns } on
 --               the champion after it
 --   adds        id = { name, sprite, health, hitShare (as above), dmg, heal:
---               a share of the boss's max health it mends each boss turn }
+--               a share of the boss's max health it mends each boss turn,
+--               hidden: single hits need a detecting tower, area effects do not }
+--   hiddenText  what an attack finds where the hidden boss was
+--   music       the fight's track (systems/music.lua; default boss_home)
 --   reward      on top of the map's normal victory payout (owner,
 --               2026-12-17): { crowns, xp }; the stars come from the
 --               tower defense result and are granted on the boss win
 
 local Bosses = {}
+
+-- A world boss's pose set: { rest = ".../rest.png", ... } plus the down pose
+local function set(id, names, suffix)
+    local t = { down = "sprites/bosses/" .. id .. "/down.png" }
+    for _, n in ipairs(names) do t[n] = "sprites/bosses/" .. id .. "/" .. n .. suffix .. ".png" end
+    return t
+end
+local MATRON = set("veil_matron", { "rest", "warn", "slam", "big", "hurt", "raise" }, "")
 
 Bosses.list = {
     {
@@ -201,22 +216,52 @@ Bosses.list = {
         },
         adds = { wisp = { name = "Wisp", sprite = "sprites/enemies/wisp.png", health = 30, hitShare = 0.015, dmg = "magic" } },
     },
+    {
+        -- Map 9 for every faction (moves owner, 2026-12-16; numbers owner,
+        -- 2026-12-24: tuned by tests/matron.lua at L10/L5 with 32 towers).
+        -- Ward stays 0: Shadow's whole armory is magic.
+        id = "veil_matron",
+        name = "Veil Matron",
+        level = "world_veiled_heights",
+        faction = "world",
+        image = "sprites/bosses/veil_matron.png",
+        scene = "sprites/bosses/scenes/veil_matron.jpg",
+        style = "jrpg",
+        music = "boss_world",
+        poses = { MATRON, MATRON, set("veil_matron", { "rest", "warn", "slam", "big", "hurt" }, "3") },
+        health = 3800,
+        hitShare = 0.22,
+        bigMult = 2.5,
+        speed = 1.2,
+        armor = 0.4,
+        ward = 0,
+        hiddenText = "only snow",
+        reward = { crowns = 200, xp = 300 },
+        phases = {
+            { below = 1.0, pool = { "lash", "lash", "shroud" } },
+            { below = 0.6, pool = { "lash", "call", "shroud" }, enter = "calls her lost company" },
+            { below = 0.3, hitMult = 1.75, pool = { "chill" }, chip = "Torn veils", enter = "tears her veils" },
+        },
+        moves = {
+            lash = { name = "Veil Lash", kind = "hit", mult = 1 },
+            shroud = { name = "Shroud", kind = "warn", noHit = true, hide = true, big = "embrace",
+                       warnText = "fades into the snow", cue = "veil_fade" },
+            chill = { name = "Chill", kind = "warn", hide = true, chill = { amount = 0.4, turns = 2 }, dmg = "magic",
+                      big = "embrace", warnText = "fades into the snow", cue = "veil_fade" },
+            embrace = { name = "Frost Embrace", kind = "big", dmg = "magic", cue = "ice_strike" },
+            call = { name = "Call the Company", kind = "raise", add = "wraith", count = 2, cap = 2, hit = "lash",
+                     verb = "answer" },
+        },
+        adds = { wraith = { name = "Wraith", sprite = "sprites/enemies/wraith.png", health = 100, hitShare = 0.03,
+                            dmg = "magic", hidden = true } },
+    },
 }
 
--- The three world bosses (maps 9, 12 and 15): art only, painted 2026-12-23.
--- Their fights are not built yet, so they are not in `list` and no screen
--- offers them. first: the pose set until the last phase; last: the set of the
--- last phase. big: the great move; devour: the Riftbreaker eats a ward.
-local function set(id, names, suffix)
-    local t = { down = "sprites/bosses/" .. id .. "/down.png" }
-    for _, n in ipairs(names) do t[n] = "sprites/bosses/" .. id .. "/" .. n .. suffix .. ".png" end
-    return t
-end
+-- The world bosses of maps 12 and 15: art only, painted 2026-12-23. Their
+-- fights are not built yet, so they are not in `list` and no screen offers
+-- them. first: the pose set until the last phase; last: the set of the last
+-- phase. big: the great move; devour: the Riftbreaker eats a ward.
 Bosses.upcoming = {
-    veil_matron = { name = "Veil Matron", map = 9, image = "sprites/bosses/veil_matron.png",
-        scene = "sprites/bosses/scenes/veil_matron.jpg",
-        first = set("veil_matron", { "rest", "warn", "slam", "big", "hurt", "raise" }, ""),
-        last = set("veil_matron", { "rest", "warn", "slam", "big", "hurt" }, "3") },
     riftbreaker = { name = "Riftbreaker", map = 12, image = "sprites/bosses/riftbreaker.png",
         scene = "sprites/bosses/scenes/riftbreaker.jpg",
         first = set("riftbreaker", { "rest", "warn", "slam", "big", "hurt", "devour" }, ""),

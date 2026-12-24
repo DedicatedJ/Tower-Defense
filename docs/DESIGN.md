@@ -176,7 +176,7 @@ painted twice. Until then, no map paintings are made.
   and foe health (maps 7 to 9, below). The spawn marker's arrow follows its road since map 11 has the first
   entrance on the east edge. The old Ancient Ruins and Wilderness fields stay as they were.
 - **Maps 7 to 9 have their waves (2026-12-23, all numbers and foe mixes (mine)).** One script each in `data/waves.lua`,
-  the same for every faction. The Veil Matron fight is not built yet, so map 9 ends with its last wave for now.
+  the same for every faction. Map 9 ends in the Veil Matron fight (section 6).
 
   | Map | Waves | Gold | Foe health | Foes | Left out |
   |---|---|---|---|---|---|
@@ -498,7 +498,8 @@ it with `style = "jrpg"`). Boss maps: 3 (each faction's mini boss), 9, 12 and 15
     replaced. Void Rot is cut by Armor or Ward when used.
   - Rapid Bolts: each bolt at the first standing add, else the boss.
   - Soul Siphon heals no one when nobody is hurt.
-  - Smite's reveal does nothing yet: no hidden boss exists until the Veil Matron (map 9).
+  - Smite's reveal: a standing Light Bringer already finds the Veil Matron, so the reveal only matters when that tower
+    falls in the same round; she then stays found until the round ends.
   - On Auto, a tower uses its special when ready; Sanctuary waits for a warned big move.
   - **Balance:** tuned with specials on, at the arrival levels (Arrival-party balance, section 6). Before that
     tuning three default parties broke the level 1 targets (Malachi + Ossian 4.5 rounds, Zephyr + Lyra 4.8,
@@ -872,12 +873,45 @@ weights (Armor and Ward on a curve) Zephyr + Lyra beat twice the health in 11 of
 
 Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the last wave, or she cannot be found.
 
+**Built (owner, 2026-12-24: "build the Veil Matron fight as drafted").** Data in `data/bosses.lua`, hiding in
+`systems/boss_fight.lua` (`detector`, `seen`), tests in `tests/matron.lua`. The numbers replace the 2026-12-16 fight
+scale above, which predates parties.
+
+| | Value |
+|---|---|
+| Health, Speed, Armor, Ward | 3,800, 1.2, 40%, 0 (all of Shadow's armory is magic) |
+| Normal hit | 22% of a mid-level champion's health; every hit 1.75x in phase 3 |
+| Frost Embrace | 2.5x a hit, magic, one member, so a Tank on Guard covers |
+| Wraith | 100 health, hits for 3%, at most 2 standing |
+| Reward | 200 crowns, 300 experience |
+
+- **Picks:** phase 1 Lash twice as often as Shroud; phase 2 Lash, Call and Shroud alike; phase 3 always Chill, then
+  Frost Embrace. With both Wraiths standing, Call strikes with Veil Lash instead.
+- **Hidden** lasts the whole round after Shroud or Chill. With no detecting tower standing, no attack, ability, special,
+  Freeze Potion or Volley reaches her, and nothing new sticks to her; what already burns on her burns on. Area effects
+  still reach the Wraiths.
+- **Chill:** a normal magic hit, she vanishes, and the party is 40% slower through the next round.
+- **Lines (approved as written):** she speaks at the start and at her defeat, the first Shroud has a narration line, and
+  Lyra as the lead answers her at the end. Once per faction, since every faction fights her **(mine)**.
+- **Screen (mine):** hidden, she fades to half when a tower finds her and to a trace when none does, and is solid while
+  she strikes; a notice under the warning names the tower that finds her. Her fight has the world boss track; Shroud
+  and Chill play the fade sound, Frost Embrace the ice sound.
+- **Measured** at L10 with a L5 or L6 partner, 15 lives, 32 towers of 25 damage a second at rank II **(mine)**:
+
+  | | Radiant | Shadow | Twilight |
+  |---|---|---|---|
+  | Average battle | 94%, 8.6 rounds | 95%, 11.3 | 89%, 9.8 |
+  | No detecting tower | 88%, 10.5 | 89%, 12.8 | 54%, 11.7 |
+
+  Rowan with Zephyr is the weakest pair: 79%, and 35% without a detecting tower. The balance bot wins 9 of 9 campaigns
+  in 4 to 8 rounds.
+
 ### Sound (2026-12-23)
 
 - **Decided:** the owner listened to 11 tracks and 41 sounds and kept 8 tracks and 10 sounds. In use: menu, battle,
   boss fight and defeat music; build, upgrade, victory, defeat, arrow and cannon sounds; Grave Quake and Cleave share
-  the boss slam, and every raise has its sound. Waiting for their fights and maps: the World bosses, Hollow King,
-  Emberwaste and Mirefen tracks, and the Veil Matron's fade and ice sounds.
+  the boss slam, and every raise has its sound. Waiting for their fights and maps: the Hollow King,
+  Emberwaste and Mirefen tracks. The Veil Matron's fight uses the world boss track and her fade and ice sounds.
 - **Decided:** Settings > Audio > Vintage sounds plays the original music and effects. New cues that had no original
   stay silent then, and boss fights use the original battle track. Off by default **(mine)**.
 - **Open:** the owner is unsure about the Frostmarch, World map and Victory tracks and the bone slam, sword, guard,
@@ -888,8 +922,8 @@ Lesson: keep a Light Bringer, Soul Harvester or Balance Keeper alive through the
 ### World boss art (2026-12-23)
 
 - The Veil Matron, the Riftbreaker and the Hollow King each have a boss image, a fight background and 12 poses:
-  six for the main phases, five for the last phase and one defeat. Data: `Bosses.upcoming` in `data/bosses.lua`;
-  no fight uses it yet. 57.25 credits with the world map screen background, 1 more for the ally's walk sheet, no retry.
+  six for the main phases, five for the last phase and one defeat. The Veil Matron's fight uses hers; the
+  other two wait in `Bosses.upcoming` (`data/bosses.lua`). 57.25 credits with the world map screen background, 1 more for the ally's walk sheet, no retry.
 - **Assumed (mine), from the lore bible:** the looks; the Riftbreaker's "devours a ward" pose; the last-phase looks (torn
   veils, a white-hot body with one gate piece left, a robe with light pouring out). The Riftbreaker's and the Hollow
   King's moves are not decided, so their poses follow the shared kinds: rest, warning, hit, great move, hurt, defeat.

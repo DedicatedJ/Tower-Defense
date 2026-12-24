@@ -8,7 +8,8 @@
 --
 -- Cues: hover, click, back, error, build, sell, coin, horn, bell,
 --       fanfare, dirge, select, cast, upgrade, kill,
---       shot_light, shot_heavy, shot_magic, shot_bolt, boss_slam, boss_raise
+--       shot_light, shot_heavy, shot_magic, shot_bolt, boss_slam, boss_raise,
+--       veil_fade, ice_strike
 --
 -- Vintage sounds (Prefs "vintageSound"; owner, 2026-12-23): cues in VINTAGE
 -- play their original recording, and cues that are new stay silent, so the
@@ -26,7 +27,7 @@ local channelOf = {
     fanfare = "effects", dirge = "effects", cast = "effects",
     upgrade = "effects", kill = "effects",
     shot_light = "effects", shot_heavy = "effects", shot_magic = "effects", shot_bolt = "effects",
-    boss_slam = "effects", boss_raise = "effects",
+    boss_slam = "effects", boss_raise = "effects", veil_fade = "effects", ice_strike = "effects",
 }
 local lastPlay = {}
 
@@ -47,6 +48,8 @@ local FILES = {
     shot_bolt = { "sounds/sfx/shot_sniper.wav", 0.22, 0.07, 3 },
     boss_slam = { "sounds/sfx/boss_slam.wav", 0.9 },
     boss_raise = { "sounds/sfx/boss_raise.wav", 0.8 },
+    veil_fade = { "sounds/sfx/veil_fade.wav", 0.8 },
+    ice_strike = { "sounds/sfx/ice_strike.wav", 0.9 },
 }
 -- The original of a replaced cue: file, gain (gap and cap stay the cue's);
 -- false: the cue is new, so it is silent with vintage sounds on
@@ -59,6 +62,8 @@ local VINTAGE = {
     shot_heavy = { "sounds/vintage/sfx/shot_cannon.wav", 0.3 },
     boss_slam = false,
     boss_raise = false,
+    veil_fade = false,
+    ice_strike = false,
 }
 local vintage = {} -- name -> { src, gain }
 Sfx._vintage, Sfx._files = VINTAGE, FILES

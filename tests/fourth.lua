@@ -23,6 +23,14 @@ return function(T)
         local s = Story.heroes[id]
         check(s and s.question and s.battle and s.victory and s.defeat, id .. " has a question and three lines")
     end
+    -- Every Radiant champion speaks at the Bone Colossus (as lead and as partner)
+    for moment, set in pairs(Story.bosses.bone_colossus) do
+        if moment ~= "defeat" then
+            local mute = {}
+            for _, h in ipairs(Heroes.forFaction("radiant")) do if not set[h.id] then mute[#mute + 1] = h.id end end
+            check(#mute == 0, "Bone Colossus, " .. moment .. ": every Radiant champion has a line " .. table.concat(mute, " "))
+        end
+    end
     check(Party.default("cassia") == "galahad" and Party.default("torren") == "zephyr", "both get their faction's Tank")
 
     -- A battle with sturdy foes that stand still, `list` = { dx, dy } from the champion

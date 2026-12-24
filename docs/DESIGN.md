@@ -458,7 +458,8 @@ Shadow keeps Morgana; Radiant and Twilight got Cassia and Torren (owner, 2026-12
     beat twice the Elder Dragon's health in 55 of 100 fights (the rule is under half). The numbers above win all 15
     maps on three seeds (45 of 45); Elder Dragon with Zephyr (L6/L2) 7.1 rounds, 95% wins, twice its health in 39 of
     100, 195% power.
-  - Neither has lines for the Bone Colossus dialog yet: the narration plays without theirs.
+  - Cassia speaks in the Bone Colossus dialog (section on it below). Torren never meets the Colossus: each faction
+    fights its own map 3 boss, and the Elder Dragon's fight has no dialog yet.
 - **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four
   facings and a walk cycle; the portrait token stays as the fallback. The four new champions (Vesper, Seraphiel,
   Ossian, Rowan) got their portraits and walk sheets on 2026-12-19 (owner approved; Seraphiel and Rowan are
@@ -694,15 +695,15 @@ In `data/story.lua` (`Story.bosses`), shown by `states/boss_fight.lua`. Each mom
 written per role like the rest of the champion text (Galahad the tank, Seraphiel damage, Celestia support). Mid-fight
 lines also teach the fight's lesson: kill the adds, Guard the Quake. No em dashes, as everywhere.
 
-| Moment | Narration | Galahad (tank) | Seraphiel (damage) | Celestia (support) |
-|---|---|---|---|---|
-| Fight starts | The Colossus climbs out of the catacombs on a thousand borrowed bones. The bells stop. | Those are Citadel bones. I will give them back to the ground. | Something wears our dead like armor. Strip it. | Each of these was someone's. Forgive us for what we must do. |
-| First Raise Dead | It calls, and the catacombs answer. | More of ours. Put them down quickly. | Clear the risen, then the giant. | Rest. All of you, rest. |
-| First Grave Quake warning | The Colossus lifts both fists. The floor groans. | Brace! Shields up! | It is winding up. Guard! | Hold together. Guard yourselves! |
-| Phase 2 (sheds its plating) | Its bone plating cracks and falls away. It is weaker now, and angrier. | It is open. Press it! | There is the gap. Lances in! | It is breaking. Do not let it break you first. |
-| Phase 3 (reassembles) | The fallen bones crawl back toward it. | It is pulling itself together. Kill the dead first! | It feeds on the risen. Cut them off! | It mends itself with them. Free them first. |
-| Victory | The Colossus comes apart. The bones lie still, and the bells ring once more. | Back to the ground. Rest well. | Fall, and stay fallen. | Sleep now. I will carry your names. |
-| Defeat | The Colossus stands over the broken line. | (none: the Defeat scroll already carries his line) | (none) | (none) |
+| Moment | Narration | Galahad (tank) | Seraphiel (damage) | Celestia (support) | Cassia (damage) |
+|---|---|---|---|---|---|
+| Fight starts | The Colossus climbs out of the catacombs on a thousand borrowed bones. The bells stop. | Those are Citadel bones. I will give them back to the ground. | Something wears our dead like armor. Strip it. | Each of these was someone's. Forgive us for what we must do. | I could shoot from the far wall. For this one, I stand here. |
+| First Raise Dead | It calls, and the catacombs answer. | More of ours. Put them down quickly. | Clear the risen, then the giant. | Rest. All of you, rest. | More of them, low and left. Drop those first. |
+| First Grave Quake warning | The Colossus lifts both fists. The floor groans. | Brace! Shields up! | It is winding up. Guard! | Hold together. Guard yourselves! | Fists up! Guard, now! |
+| Phase 2 (sheds its plating) | Its bone plating cracks and falls away. It is weaker now, and angrier. | It is open. Press it! | There is the gap. Lances in! | It is breaking. Do not let it break you first. | I can see daylight through it. Aim there. |
+| Phase 3 (reassembles) | The fallen bones crawl back toward it. | It is pulling itself together. Kill the dead first! | It feeds on the risen. Cut them off! | It mends itself with them. Free them first. | It is pulling the bones back in. Shoot the risen first! |
+| Victory | The Colossus comes apart. The bones lie still, and the bells ring once more. | Back to the ground. Rest well. | Fall, and stay fallen. | Sleep now. I will carry your names. | There is the sky again. Sleep under it. |
+| Defeat | The Colossus stands over the broken line. | (none: the Defeat scroll already carries his line) | (none) | (none) | (none) |
 
 The partner speaks once, right after the lead at the start:
 
@@ -711,10 +712,13 @@ The partner speaks once, right after the lead at the start:
 | Galahad | I have the front. Go. |
 | Seraphiel | From above, then. Keep its eyes on you. |
 | Celestia | I will keep you standing. Do not look at their faces. |
+| Cassia | I have the long shot. Keep it busy. |
 
 How it shows **(mine)**: in the console window's message box, a narration line in plain text and a champion line as
 "Name: line", one beat each (a key or 2.5 seconds moves on), with Skip. Mid-fight lines play once per fight, when the
 moment first happens.
+
+Cassia's seven lines: approved as written (owner, 2026-12-24).
 
 Answered (owner, 2026-12-18): the Colossus is silent; the dialog shows on the first attempt at the boss only (a
 Continue of that attempt goes on with it, kept in the fight's save); a defeat gets the narration only. Keys: Enter,

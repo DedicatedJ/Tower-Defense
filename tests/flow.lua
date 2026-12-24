@@ -298,10 +298,4 @@ return function(T)
     require('systems.battle_save').clear()
 
     print(string.format("  %d routes walked", routes))
-    -- Designed in docs/DESIGN.md, not built yet; walked once they exist
-    for _, p in ipairs({
-        "The Hollow King fight on map 15 (not made yet)",
-    }) do
-        print("  planned, not walked: " .. p)
-    end
 end

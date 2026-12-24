@@ -268,6 +268,7 @@ function BossFight.new(opts)
     -- what the boss does as it appears, for the screen to play first
     self.intro = {}
     if boss.phases[1].devour then self:devour(self.intro) end
+    if boss.phases[1].muster then self:raise(self.intro, boss.phases[1].muster) end
     return self
 end
 
@@ -277,7 +278,8 @@ function BossFight:phaseDef() return self:bossDef().phases[self.boss.phase] end
 function BossFight:member(i) return self.party[i or 1] end
 
 local SNAP = { "bossId", "faction", "towers", "supplies", "rng", "lives", "shield", "buffs", "gauge", "hit", "addHits",
-    "party", "boss", "adds", "round", "result", "thralls", "chill", "dialog", "said" }
+    "party", "boss", "adds", "round", "result", "thralls", "chill", "dialog", "said",
+    "lastAbility", "exposed" }
 
 local function copy(v)
     if type(v) ~= "table" then return v end
@@ -590,6 +592,7 @@ end
 function BossFight:chooseMove()
     local b = self.boss
     if b.telegraph then return b.telegraph end
+    if b.first then return b.first end
     if b.force then
         local id = b.force
         b.force = nil
@@ -644,6 +647,7 @@ function BossFight:hurt(index, amount, ev, source, kind, pen, breach)
             end
         end
         amount = amount * (self:phaseDef().takenMult or 1)
+        if b.warded then amount = amount * (1 - b.warded.cut) end
         if b.hex then amount = amount * b.hex.mult end
         if b.brittle then amount = amount * b.brittle.mult end
         amount = math.max(1, math.floor(amount + 0.5))
@@ -706,6 +710,7 @@ function BossFight:hurtChampion(amount, ev, name, fromBoss, kind, i)
         end
     end
     amount = roll(self, amount) * (st and Stats.taken(st, kind or "physical") or 1)
+    if self.exposed then amount = amount * self.exposed.mult end
     if fromBoss and m.guard then
         amount = amount / 2
         name = name .. " (guarded)"
@@ -856,7 +861,8 @@ local function useSpecial(self, ev, i)
         event(ev, name .. ": the party's hits deal " .. math.floor((sp.mult - 1) * 100 + 0.5)
             .. "% more this round and the next", "effect")
     end
-    m.cooldowns[1] = sp.turns
+    m.cooldowns[1] = sp.turns + (m.drained and 1 or 0)
+    m.drained = nil
 end
 
 ------------------------------------------------------------------------
@@ -1217,7 +1223,13 @@ function BossFight:championTurn(action, ev, i)
     elseif kind == "ability" then
         local ab = Heroes.get(m.heroId).abilities[action.slot or 0]
         applyEffects(self, ab, action.target, ev, i)
-        m.cooldowns[action.slot] = self:abilityTurns(action.slot, i)
+        m.cooldowns[action.slot] = self:abilityTurns(action.slot, i) + (m.drained and 1 or 0)
+        m.drained = nil
+        if i == 1 then
+            -- what an Echo copies; another ability breaks a repeat
+            self.lastAbility = action.slot
+            if self.boss.echoed ~= action.slot then self.boss.echoed = nil end
+        end
     elseif kind == "item" then
         local item
         for _, it in ipairs(self:items()) do if it.id == action.id then item = it end end
@@ -1314,6 +1326,12 @@ function BossFight:checkPhase(ev)
         -- it swallows in its old look, then changes
         if p.devour then self:devour(ev) end
         event(ev, def.name .. " " .. (p.enter or "changes"), "phase", { phase = b.phase })
+        if (p.muster or p.alone) and self:aliveAdds() > 0 then
+            for _, a in ipairs(self.adds) do a.hp = 0 end
+            event(ev, "The servants of " .. def.name .. " fade", "effect")
+        end
+        if p.muster then self:raise(ev, p.muster) end
+        b.first = p.first
     end
 end
 
@@ -1385,6 +1403,16 @@ local function endRound(self)
         end
     end
     countDown(self.buffs)
+    for _, k in ipairs({ "rage", "warded" }) do
+        if b[k] then
+            b[k].turns = b[k].turns - 1
+            if b[k].turns <= 0 then b[k] = nil end
+        end
+    end
+    if self.exposed then
+        self.exposed.turns = self.exposed.turns - 1
+        if self.exposed.turns <= 0 then self.exposed = nil end
+    end
     if self:phaseDef().heat then b.heat = (b.heat or 0) + 1 end
     -- a boss that vanished this round is hidden for the whole next one
     b.hidden, b.vanish = b.vanish, nil
@@ -1455,6 +1483,100 @@ local function strike(self, ev, amount, name, kind, target)
     return hit
 end
 
+-- A raise move's adds join, up to its cap; returns how many did
+function BossFight:raise(ev, id)
+    local def = self:bossDef()
+    local move = def.moves[id]
+    local add = def.adds[move.add]
+    local n = math.max(0, math.min(move.count, (move.cap or 99) - self:aliveAdds()))
+    for _ = 1, n do
+        self.adds[#self.adds + 1] = { id = move.add, name = add.name, hp = add.health, maxHp = add.health }
+    end
+    if n > 0 then
+        local verb = move.verb or "rise"
+        if n == 1 and not verb:find("^%a+s%f[%A]") then verb = verb:gsub("^%a+", "%0s") end
+        event(ev, move.name .. ": " .. n .. " " .. add.name .. (n == 1 and "" or "s") .. " " .. verb, "raise",
+            { count = n, actor = "boss", bossMove = "raise" })
+    end
+    return n
+end
+
+-- Hollow Touch: the next ability or special of the members hit takes one
+-- turn more to come back
+function BossFight:drain(list, ev)
+    for _, j in ipairs(list) do
+        local m = self.party[j]
+        if self:alive(j) and not m.drained and (m.kind == "hero" or self:special(j)) then
+            m.drained = true
+            event(ev, m.name .. " is drained: the next " .. (m.kind == "hero" and "ability" or "special")
+                .. " takes a turn longer to come back", "effect", { member = j })
+        end
+    end
+end
+
+-- Echo (owner, 2026-12-24): the lead's last ability turned on the party, by
+-- the boss's `echo` numbers; twice as hard when the lead has used no other
+-- ability since the last Echo. With nothing to copy, or no blow in what it
+-- copies, a Hollow Touch lands.
+function BossFight:echo(ev, hit, move)
+    local def, b = self:bossDef(), self.boss
+    local k, slot, touch = def.echo, self.lastAbility, def.moves[move.hit]
+    local function plain(mult)
+        self:drain(strike(self, ev, hit * mult, touch.name, touch.dmg), ev)
+    end
+    if not slot then return plain(1) end
+    local ab = self:heroDef().abilities[slot]
+    local again = b.echoed == slot
+    local mult = again and k.again or 1
+    b.echoed = slot
+    event(ev, def.name .. " echoes " .. ab.name .. (again and ", twice as hard" or ""), "echo")
+    local name, blow = "Hollow " .. ab.name, false
+    for _, e in ipairs(ab.effects) do
+        local kind = e.kind
+        if kind == "nova" or kind == "strike" or kind == "snare" then
+            blow = true
+            strike(self, ev, hit * k.all * mult, name, move.dmg, "all")
+        elseif kind == "smite" then
+            blow = true
+            strike(self, ev, hit * k.one * mult, name, move.dmg)
+        elseif kind == "burn" then
+            for _, j in ipairs(living(self)) do
+                local m = self.party[j]
+                m.burn = { dmg = math.floor(self.hit * k.burn * mult + 0.5), turns = 2 }
+                event(ev, m.name .. " is burning", "burning", { member = j })
+            end
+        elseif kind == "hex" or kind == "mark" then
+            self.exposed = { mult = k.exposed, turns = 2 }
+            event(ev, "The party takes " .. math.floor((k.exposed - 1) * 100 + 0.5) .. "% more through the next round", "effect")
+        elseif kind == "rally" or kind == "empower" then
+            if not b.rage then hit = hit * k.rage end
+            b.rage = { mult = k.rage, turns = 2 }
+            event(ev, def.name .. "'s hits deal " .. math.floor((k.rage - 1) * 100 + 0.5) .. "% more through the next round", "effect")
+        elseif kind == "mend" or kind == "heal" then
+            local before = b.hp
+            b.hp = math.min(b.maxHp, b.hp + math.floor(k.mend * mult * b.maxHp + 0.5))
+            event(ev, name .. ": +" .. (b.hp - before) .. " to " .. def.name, "heal", { amount = b.hp - before, boss = true })
+        elseif kind == "ward" then
+            b.warded = { cut = k.ward, turns = 2 }
+            event(ev, def.name .. " takes " .. math.floor(k.ward * 100 + 0.5) .. "% less through the next round", "effect")
+        elseif kind == "thralls" then
+            -- the thralls that stand answer him instead
+            local add, n = def.adds[k.thrall], math.max(1, self.thralls or 0)
+            self.thralls = 0
+            for _ = 1, n do self.adds[#self.adds + 1] = { id = k.thrall, name = add.name, hp = add.health, maxHp = add.health } end
+            event(ev, name .. ": " .. n .. " " .. add.name .. (n == 1 and " rises" or "s rise") .. " for " .. def.name, "raise",
+                { count = n, thralls = 0 })
+        end
+        if kind == "slow" or kind == "snare" then
+            self.chill = { amount = k.slow, turns = 2 }
+            event(ev, "The party is " .. math.floor(k.slow * 100 + 0.5) .. "% slower next round", "effect", { chill = true })
+        elseif kind == "stun" or e.stun then
+            self:drain(living(self), ev)
+        end
+    end
+    if not blow then plain(mult) end
+end
+
 function BossFight:bossTurn(ev, id)
     local def = self:bossDef()
     local b = self.boss
@@ -1486,7 +1608,7 @@ function BossFight:bossTurn(ev, id)
     end
     if b.immune > 0 then b.immune = b.immune - 1 end
     local p = self:phaseDef()
-    local hit = self.hit * self:phaseHit()
+    local hit = self.hit * self:phaseHit() * (b.rage and b.rage.mult or 1)
     -- a Shadow Volley weakened this hit
     if b.weakened then
         hit = hit * b.weakened
@@ -1495,10 +1617,14 @@ function BossFight:bossTurn(ev, id)
     -- the move picked at the round's start (a phase change since keeps it)
     if not def.moves[id or ""] then id = self:chooseMove() end
     local move = def.moves[id]
+    if b.first == id then b.first = nil end
     moveKind = move.kind
     local kind = move.dmg or "physical"
     if move.kind == "hit" then
-        strike(self, ev, hit * (move.mult or 1), move.name, kind, move.target)
+        local list = strike(self, ev, hit * (move.mult or 1), move.name, kind, move.target)
+        if move.drain then self:drain(list, ev) end
+    elseif move.kind == "echo" then
+        self:echo(ev, hit, move)
     elseif move.kind == "double" then
         strike(self, ev, hit, move.name, kind, move.target)
         strike(self, ev, hit, move.name, kind, move.target)
@@ -1520,6 +1646,16 @@ function BossFight:bossTurn(ev, id)
         b.telegraph, b.chest = nil, nil
         if b.cracked then hit, b.cracked = hit * def.swallow.cracked, nil end
         local list = strike(self, ev, hit * (move.mult or def.bigMult), move.name, kind, move.target)
+        if move.empties then
+            if (self.thralls or 0) > 0 then
+                self.thralls = 0
+                event(ev, "The party's thralls fade", "effect", { thralls = 0 })
+            end
+            if self.gauge > 0 then
+                self.gauge = self.gauge * (1 - move.empties)
+                event(ev, "The Limit gauge fades to " .. math.floor(self.gauge * 100 + 0.5) .. "%", "effect")
+            end
+        end
         if move.burn then
             for _, j in ipairs(list) do
                 local m = self.party[j]
@@ -1531,19 +1667,12 @@ function BossFight:bossTurn(ev, id)
             end
         end
     elseif move.kind == "raise" then
-        local add = def.adds[move.add]
-        local n = math.min(move.count, (move.cap or 99) - self:aliveAdds())
-        for _ = 1, n do
-            self.adds[#self.adds + 1] = { id = move.add, name = add.name, hp = add.health, maxHp = add.health }
-        end
-        if n > 0 then
-            event(ev, move.name .. ": " .. n .. " " .. add.name .. (n == 1 and "" or "s") .. " " .. (move.verb or "rise"),
-                "raise", { count = n })
-        end
+        local n = self:raise(ev, id)
         -- a raise that also attacks, or one with no room left, strikes instead
         if move.alsoHit or n <= 0 then
             local other = def.moves[move.hit or "slam"]
-            strike(self, ev, hit, other and other.name or move.name, other and other.dmg or "physical")
+            local list = strike(self, ev, hit, other and other.name or move.name, other and other.dmg or "physical")
+            if other and other.drain then self:drain(list, ev) end
         end
     end
     -- cue: the sound of the move (data/bosses.lua), on the turn's first event

@@ -506,14 +506,25 @@ return function(T)
             local BossFight = require 'systems.boss_fight'
             -- the party, as the fight screen builds it: the carried partner
             -- (its level and points from the profile) and the first tower
-            local f = BossFight.new({ boss = c.boss, hero = c.hero, level = c.level, spent = c.spent, lives = c.lives,
-              towers = c.towers, towerPick = #c.towers > 0 and 1 or nil,
-              partner = c.partner and require('systems.party').spec(c.partner) or nil,
-              faction = c.faction, supplies = {}, seed = 1 })
-            local r = require('tests.boss_policy').play(f, 400)
+            local function fight(seed)
+              local x = BossFight.new({ boss = c.boss, hero = c.hero, level = c.level, spent = c.spent, lives = c.lives,
+                towers = c.towers, towerPick = #c.towers > 0 and 1 or nil,
+                partner = c.partner and require('systems.party').spec(c.partner) or nil,
+                faction = c.faction, supplies = {}, seed = seed })
+              return x, require('tests.boss_policy').play(x, 400)
+            end
+            local f, r = fight(1)
+            -- one roll of the dice says little: the share won over 40, held
+            -- to the same 65% as the boss suites
+            local rolls, won = 40, r == "win" and 1 or 0
+            for seed = 2, rolls do
+              local _, r2 = fight(seed)
+              if r2 == "win" then won = won + 1 end
+            end
+            local share = 100 * won / rolls
             local p2 = f.party[2]
-            print(string.format("BOSS %-18s %s in %d rounds: level %d with %s, lives %d, towers %d, volley %d, health left %d/%d",
-              lv.id, tostring(r), f.round - 1, c.level, p2 and (p2.name .. " level " .. (p2.level or 1)) or "no partner",
+            print(string.format("BOSS %-18s wins %d%%; seed 1 %s in %d rounds: level %d with %s, lives %d, towers %d, volley %d, health left %d/%d",
+              lv.id, math.floor(share), tostring(r), f.round - 1, c.level, p2 and (p2.name .. " level " .. (p2.level or 1)) or "no partner",
               c.lives, #c.towers, math.floor(f:volley() + 0.5), f.champ.hp, f.champ.maxHp))
             -- what it brought, as tests/boss.lua BOT_CARRY keeps it
             local groups, order = {}, {}
@@ -526,11 +537,11 @@ return function(T)
               local tw = groups[key].t
               print(string.format("CARRY %-18s %s x%d %s dps %.2f rate %.3f", lv.id, key, groups[key].n, tw.kind, tw.dps, tw.rate))
             end
-            check(r == "win", "bot beats the boss after " .. lv.id)
+            check(share >= 65, "bot beats the boss after " .. lv.id .. " in " .. math.floor(share) .. "% of fights (needs 65%)")
             -- as BossFightState:claimWin: the map's victory and the boss's own pay
             g.bossPending = nil
             Gamestate.switch(g)
-            g:gameOver(r == "win", f:bossDef())
+            g:gameOver(share >= 65, f:bossDef())
           end
           spent = bot.spent
           if g.hero then print(string.format("HERO %-18s falls %d level %d xp %d kills %d", lv.id, g.hero.falls or 0, g.hero.level or 1, g.hero.xpGained or 0, g.hero.kills or 0)) end

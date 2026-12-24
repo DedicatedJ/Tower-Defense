@@ -57,6 +57,7 @@ Run.RUNS = {
     { "boss", "boss" },
     { "matron", "matron" },
     { "riftbreaker", "riftbreaker" },
+    { "hollow_king", "hollow_king" },
 }
 -- Only when named
 Run.EXTRA = {

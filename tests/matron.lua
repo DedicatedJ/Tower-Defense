@@ -43,7 +43,6 @@ return function(T)
 
     local function rules()
         check(Bosses.forLevel("world_veiled_heights") == DEF, "The Veiled Heights ends in the Veil Matron")
-        check(Bosses.upcoming.veil_matron == nil, "she is no longer listed as art only")
         check(DEF.reward.crowns == 200 and DEF.reward.xp == 300, "200 crowns and 300 experience")
         -- the detecting towers of the fight are those of the battle
         local inBattle, inFight = {}, {}

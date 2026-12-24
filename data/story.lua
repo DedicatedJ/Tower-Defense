@@ -358,6 +358,21 @@ Story.bosses = {
             "The Riftbreaker's chest flares white. Every ward on the field flickers.",
         },
     },
+    hollow_king = {
+        start = {
+            boss = "You carry what was mine.",
+            ossian = "Your ending is overdue, King. We kept it for you.",
+        },
+        warn = {
+            "The King opens his hands. Everything around you begins to fade.",
+        },
+        phase4 = {
+            boss = "Give it back. I only want to be whole.",
+        },
+        victory = {
+            boss = "It was too heavy... for one.",
+        },
+    },
 }
 
 Story.quartermaster = {

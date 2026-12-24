@@ -46,7 +46,6 @@ return function(T)
 
     local function rules()
         check(Bosses.forLevel("world_broken_wardline") == DEF, "map 12 ends in the Riftbreaker fight")
-        check(Bosses.upcoming.riftbreaker == nil, "it is no longer listed as art only")
 
         -- what it swallows: the type worth most to the Volley, half at most
         local party = { "own", 90 }

@@ -269,7 +269,7 @@ function BossFightState:jPoseKey()
             local m = beat.events[1].bossMove
             -- the big move has its own pose where the boss has one
             if m == "big" and (self:jPoseSet() or {}).big then return "big" end
-            if m == "hit" or m == "double" or m == "big" then return "slam" end
+            if m == "hit" or m == "double" or m == "big" or m == "echo" then return "slam" end
             if m == "warn" then return "warn" end
             if m == "raise" then return "raise" end
         end
@@ -497,6 +497,7 @@ end
 
 -- Dialog lines fit the message window (tests)
 BossFightState.jHelpWidth = function() return HELP.w - 40 end
+BossFightState.jFoesWidth = function() return FOES.w - 40 end
 
 -- The warned big move, over the battlefield
 function BossFightState:jDrawWarning()
@@ -521,6 +522,14 @@ function BossFightState:jHiddenText()
     if f.result or self:jPlaying() or not f.boss.hidden then return nil end
     local by = f:detector()
     return by and ("Hidden · found by your " .. by) or "Hidden · no detecting tower stands", by ~= nil
+end
+
+-- What the boss would copy now, in a phase that echoes; nil elsewhere
+function BossFightState:jEchoText()
+    local f = self.fight
+    local slot = f.lastAbility
+    if not f:phaseDef().alone or not slot then return nil end
+    return "Echoes: " .. f:heroDef().abilities[slot].name .. (f.boss.echoed == slot and " (twice as hard)" or "")
 end
 
 -- An open chest, in the same place: what it takes to win the ward back
@@ -575,6 +584,8 @@ function BossFightState:jDrawFoes()
     if bs.burn then tags[#tags + 1] = "Burning " .. bs.burn.turns end
     if bs.slow then tags[#tags + 1] = "Slowed " .. bs.slow.turns end
     if bs.weakened then tags[#tags + 1] = "Weakened" end
+    if bs.rage then tags[#tags + 1] = "Stronger" end
+    if bs.warded then tags[#tags + 1] = "Warded" end
     tags[#tags + 1] = "Speed " .. string.format("%.2f", f:bossSpeed())
     text(Theme.ellipsize(table.concat(tags, " · "), Theme.font("body", 14), FOES.w - 40), x, y + 40, Theme.font("body", 14), DIM)
     -- the adds, by kind
@@ -587,6 +598,11 @@ function BossFightState:jDrawFoes()
         end
     end
     local yy = y + 72
+    local echo = self:jEchoText()
+    if echo then
+        text(echo, x, yy, Theme.font("body", 15), WHITE)
+        yy = yy + 24
+    end
     if bs.held then
         text("Swallowed: " .. bs.held.name, x, yy, Theme.font("body", 15), WHITE)
         text("Volley -" .. math.floor(f:silenced() * 100 + 0.5) .. "%", FOES.x + FOES.w - 20, yy, Theme.font("body", 15), DIM, "right")
@@ -658,6 +674,8 @@ function BossFightState:jDrawStatus()
                 if o.kind == a.kind and (o.slot == nil or o.slot == a.slot) then tag = o.label end
             end
         elseif m.guard then tag = "Guard"
+        elseif m.drained and not self:jPlaying() then tag = "Drained"
+        elseif f.exposed and not self:jPlaying() then tag = "Exposed"
         elseif f.chill and not self:jPlaying() then tag = "Chilled"
         end
         if tag then text(Theme.ellipsize(tag, smallF, 120), x0 + 200, y + 3, smallF, DIM) end

@@ -35,6 +35,10 @@
 --     devour    entering the phase it swallows a ward (swallow)
 --     heat      { from, step }: from the phase's round `from` on, its hits
 --               grow by `step` of a normal one each round
+--     muster    entering the phase, the adds that stand fade and this raise
+--               move's adds join
+--     alone     entering the phase, the adds that stand fade
+--     first     the move it opens the phase with (a warned big move first)
 --     reassemble heal this fraction of max health each boss turn while
 --               any add lives
 --   moves       id = { name, kind, ... }
@@ -59,7 +63,12 @@
 --               champion's Ward cuts it, else its Armor
 --     big       the big move (mult, else bigMult, times a hit; Guard
 --               halves it); burn: { share of a hit each turn, turns } on
---               the champion after it
+--               the champion after it; empties: it also takes that share
+--               of the Limit gauge and every thrall
+--     drain     (hit) the member hit is drained: its next ability or tower
+--               special takes one turn more to come back
+--     echo      the lead's last ability, turned on the party by the boss's
+--               `echo` numbers; `hit` is the move used when there is none
 --   adds        id = { name, sprite, health, hitShare (as above), dmg, heal:
 --               a share of the boss's max health it mends each boss turn,
 --               hidden: single hits need a detecting tower, area effects do not }
@@ -81,6 +90,7 @@ local function set(id, names, suffix)
     for _, n in ipairs(names) do t[n] = "sprites/bosses/" .. id .. "/" .. n .. suffix .. ".png" end
     return t
 end
+local KING = set("hollow_king", { "rest", "warn", "slam", "big", "hurt", "raise" }, "")
 local RIFT = set("riftbreaker", { "rest", "warn", "slam", "big", "hurt", "devour" }, "")
 local MATRON = set("veil_matron", { "rest", "warn", "slam", "big", "hurt", "raise" }, "")
 
@@ -301,17 +311,62 @@ Bosses.list = {
         },
         adds = {},
     },
-}
-
--- The world boss of map 15: art only, painted 2026-12-23. Its fight is not
--- built yet, so it is not in `list` and no screen offers it. first: the pose
--- set until the last phase; last: the set of the last phase. big: the great
--- move.
-Bosses.upcoming = {
-    hollow_king = { name = "Hollow King", map = 15, image = "sprites/bosses/hollow_king.png",
+    {
+        -- Map 15 for every faction (moves and lines from the lore bible,
+        -- numbers and the Echo's effects drafted; owner, 2026-12-24: tuned by
+        -- tests/hollow_king.lua at L10/L7 with 55 towers). Ward stays 0:
+        -- Shadow's whole armory is magic.
+        id = "hollow_king",
+        name = "Hollow King",
+        level = "world_hollow_throne",
+        faction = "world",
+        image = "sprites/bosses/hollow_king.png",
         scene = "sprites/bosses/scenes/hollow_king.jpg",
-        first = set("hollow_king", { "rest", "warn", "slam", "big", "hurt", "raise" }, ""),
-        last = set("hollow_king", { "rest", "warn", "slam", "big", "hurt" }, "4") },
+        style = "jrpg",
+        music = "boss_king",
+        poses = { KING, KING, KING, set("hollow_king", { "rest", "warn", "slam", "big", "hurt" }, "4") },
+        health = 4600,
+        hitShare = 0.17,
+        bigMult = 2.3,
+        speed = 1.0,
+        armor = 0.4,
+        ward = 0,
+        -- the Echo, times a hit: `all` on everyone for area and multi-target
+        -- damage, `one` on a member for a single big hit, `burn` a turn; slow
+        -- cuts the party's Speed, exposed is what it takes, rage his hits,
+        -- mend a share of his health, ward what he shrugs off; again: the
+        -- same ability twice running
+        echo = { all = 0.6, one = 1.4, burn = 0.15, slow = 0.3, exposed = 1.25, rage = 1.25, mend = 0.04, ward = 0.3,
+                 again = 2, thrall = "zombie" },
+        reward = { crowns = 300, xp = 500 },
+        phases = {
+            { below = 1.0, muster = "dead", pool = { "touch", "touch", "dead", "open" }, chip = "The Dead" },
+            { below = 0.8, muster = "warband", pool = { "touch", "touch", "warband", "open" }, chip = "The Warband",
+              enter = "calls the Iron Warband" },
+            { below = 0.6, muster = "wild", pool = { "touch", "touch", "wild", "open" }, chip = "The Wild",
+              enter = "calls the Feral Wilds" },
+            { below = 0.4, alone = true, first = "echo", hitMult = 1.1, pool = { "echo", "echo", "echo", "open" },
+              chip = "The Hollow", enter = "stands alone" },
+        },
+        moves = {
+            touch = { name = "Hollow Touch", kind = "hit", dmg = "magic", drain = true },
+            dead = { name = "Call the Dead", kind = "raise", add = "zombie", count = 2, cap = 3, hit = "touch" },
+            warband = { name = "Call the Warband", kind = "raise", add = "shaman", count = 1, cap = 2, hit = "touch",
+                        verb = "answer" },
+            wild = { name = "Call the Wild", kind = "raise", add = "wisp", count = 3, cap = 6, hit = "touch",
+                     verb = "swarm in" },
+            open = { name = "Opens His Hands", kind = "warn", noHit = true, big = "emptying", warnText = "opens his hands",
+                     cue = "veil_fade" },
+            emptying = { name = "The Emptying", kind = "big", target = "all", dmg = "magic", empties = 0.5, cue = "boss_slam" },
+            echo = { name = "Echo", kind = "echo", dmg = "magic", hit = "touch" },
+        },
+        adds = {
+            zombie = { name = "Zombie", sprite = "sprites/enemies/zombie.png", health = 110, hitShare = 0.04 },
+            shaman = { name = "Orc Shaman", sprite = "sprites/enemies/shaman.png", health = 160, hitShare = 0.05, dmg = "magic",
+                       heal = 0.02 },
+            wisp = { name = "Wisp", sprite = "sprites/enemies/wisp.png", health = 60, hitShare = 0.02, dmg = "magic" },
+        },
+    },
 }
 
 Bosses.byId, Bosses.byLevel = {}, {}

@@ -18,8 +18,8 @@ return function(T)
     -- Levels: every key is a real level; every home map (1 to 3) has both
     for id, text in pairs(Story.levels) do
         check(Levels.get(id) ~= nil, "story level " .. id .. " is in data/levels.lua")
-        -- map 15's victory is the ending, which waits for the Hollow King fight
-        local waits = id == "world_hollow_throne" and require('data.bosses').upcoming.hollow_king ~= nil
+        -- map 15's victory is the ending, which the owner has on hold
+        local waits = id == "world_hollow_throne"
         check(said(text.before) and (waits and text.after == nil or not waits and said(text.after)),
             "story level " .. id .. " has a card and " .. (waits and "no after line yet" or "an after line"))
     end

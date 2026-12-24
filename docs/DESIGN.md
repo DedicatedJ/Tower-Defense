@@ -233,7 +233,7 @@ painted twice. Until then, no map paintings are made.
   | 14 | 20 on all | 20 on all | 18, 20, 14, 20, 20 | 24:47, 24:32, 25:58 |
   | 15 | 20 on all | 14, 17, 16, 13, 14 | 16, 18, 16, 15, 16 | 22:29, 28:18, 31:15 |
 
-  Map 15 has no victory line yet: its win is the ending, which waits for the Hollow King fight.
+  Map 15 has no victory line yet: its win is the ending, which the owner has on hold.
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated
@@ -990,11 +990,72 @@ together.
   its health in 51 of 100, just over the usual half; accepted with the draft. The Crossbow is not an outlier here.
   The balance bot wins 3 of 3 campaigns, in 7, 10 and 7 rounds.
 
+### Hollow King (map 15, the last king of Eldreth, Mirefen)
+
+**Built (owner, 2026-12-24: "build the Hollow King fight as drafted").** Data in `data/bosses.lua` (`muster`, `alone`,
+`first`, `drain`, `echo`, `empties`), rules in `systems/boss_fight.lua` (`raise`, `drain`, `echo`), tests in
+`tests/hollow_king.lua`. The moves, the four phases and every line come from the lore bible; the numbers, his servants
+and what each ability comes back as were drafted, measured and approved together.
+
+| | Value |
+|---|---|
+| Health, Speed, Armor, Ward | 4,600, 1.0, 40%, 0 (all of Shadow's armory is magic) |
+| Normal hit | 17% of a mid-level champion's health, magic |
+| The Emptying | 2.3x a hit, magic, the whole party; Guard halves it |
+| Zombie, Orc Shaman, Wisp | 110, 160, 60 health; hit for 4%, 5%, 2%; a Shaman heals him 2% a turn |
+| Reward | 300 crowns, 500 experience |
+
+| Phase | Health | Moves |
+|---|---|---|
+| 1 The Dead | 100 to 80% | **Hollow Touch** twice as often as **Call the Dead** (2 Zombies, at most 3) or **Opens His Hands** |
+| 2 The Warband | 80 to 60% | The same with **Call the Warband** (1 Orc Shaman, at most 2) |
+| 3 The Wild | 60 to 40% | The same with **Call the Wild** (3 Wisps, at most 6) |
+| 4 The Hollow | under 40% | **Echo** three times as often as Opens His Hands. Hits 1.1x |
+
+- **Phase split:** the bible had 75, 50 and 25%. At that split 35% of fights ended without an Echo, at this one 9%.
+- **His servants:** each phase opens with its call, and the last roster fades as the next one comes. In The Hollow the
+  last of them fade. With no room left, a call is a Hollow Touch instead.
+- **Hollow Touch** drains the member it hits: the next ability, or tower special, takes one turn more to come back.
+- **Opens His Hands** deals nothing and warns of The Emptying, which also takes half the Limit gauge and every thrall.
+- **Echo:** his first turn in The Hollow (after an Emptying already warned of). He copies the lead's last ability; with
+  none used yet he strikes with Hollow Touch.
+
+  | In the ability | Comes back as |
+  |---|---|
+  | Area or multi-target damage | 0.6x a hit on the whole party |
+  | A single big hit | 1.4x a hit on one member |
+  | Burn | 15% of a hit a turn on everyone, 2 turns |
+  | Slow | The party 30% slower next round |
+  | Stun | The whole party drained |
+  | Hex or mark | The party takes 25% more, this round and the next |
+  | Rally or empower | His hits deal 25% more, this round and the next |
+  | Mend or heal | He heals 4% |
+  | Ward | He takes 30% less, this round and the next |
+  | Thralls | The party's thralls become his Zombies, at least one |
+
+  With no blow in it, a Hollow Touch lands as well. If the lead has used no other ability since his last Echo, damage
+  and healing are doubled. An Attack does not break the repeat.
+- **Lines (from the bible):** he speaks at the start, as The Hollow begins and at his defeat; the first Opens His Hands
+  has a narration line; Ossian as the lead answers him at the start. Once per faction.
+- **Screen (mine):** in The Hollow he wears his torn robe, and his window names what he would copy and whether it is a
+  repeat. Members show Drained or Exposed. His own track; his hands play the fade sound, The Emptying the boss slam.
+- **Ending on hold (owner):** his defeat leads to the plain victory screen until the ending card is approved.
+- **Measured** at L10 with a L7 partner, 15 lives, 55 towers of 25 damage a second at rank II **(mine)**:
+
+  | | Radiant | Shadow | Twilight |
+  |---|---|---|---|
+  | Average battle | 94%, 10.6 rounds | 88%, 11.9 | 92%, 11.1 |
+
+  Malachi with Ossian is the weakest pair: 79%, and 74% at the lowest arrival (L10 with L5). No pair beats twice his
+  health in half its fights (Ossian with Vesper is closest, 47%). The Crossbow is not an outlier here.
+- **Campaign check:** the balance bot used to fight each boss once, always with the same dice. It now fights 40 times
+  with what it brought and must win 65%.
+
 ### Sound (2026-12-23)
 
 - **Decided:** the owner listened to 11 tracks and 41 sounds and kept 8 tracks and 10 sounds. In use: menu, battle,
   boss fight and defeat music; build, upgrade, victory, defeat, arrow and cannon sounds; Grave Quake, Cleave and
-  Wardbreak share the boss slam, and every raise has its sound. Waiting for their fights and maps: the Hollow King,
+  Wardbreak share the boss slam, and every raise has its sound. The Hollow King has his own track. Waiting for their maps: the
   Emberwaste and Mirefen tracks. The Veil Matron and the Riftbreaker have the world boss track, and she has her fade
   and ice sounds.
 - **Decided:** Settings > Audio > Vintage sounds plays the original music and effects. New cues that had no original
@@ -1013,11 +1074,11 @@ together.
 ### World boss art (2026-12-23)
 
 - The Veil Matron, the Riftbreaker and the Hollow King each have a boss image, a fight background and 12 poses:
-  six for the main phases, five for the last phase and one defeat. The Veil Matron and the Riftbreaker
-  use theirs in their fights; the Hollow King's wait in `Bosses.upcoming` (`data/bosses.lua`). 57.25 credits with the world map screen background, 1 more for the ally's walk sheet, no retry.
+  six for the main phases, five for the last phase and one defeat. All three
+  are in their fights. 57.25 credits with the world map screen background, 1 more for the ally's walk sheet, no retry.
 - **Assumed (mine), from the lore bible:** the looks; the Riftbreaker's "devours a ward" pose; the last-phase looks (torn
   veils, a white-hot body with one gate piece left, a robe with light pouring out). The Hollow King's
-  moves are not decided, so his poses follow the shared kinds: rest, warning, hit, great move, hurt, defeat.
+  poses follow the shared kinds: rest, warning, hit, great move, hurt, defeat, and raise for his calls.
 - **Assumed (mine):** the ally of the healer objective is a Wardkeeper, a watchman with a lantern staff and no weapon.
 
 ## 7. Story

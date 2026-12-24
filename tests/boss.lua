@@ -908,7 +908,7 @@ return function(T)
         -- every boss with poses (owner, 2026-12-18): one canvas each, a rest
         -- and a down pose, and a pose for every move its phases can pick
         local Bosses = require 'data.bosses'
-        local POSE_OF = { hit = "slam", double = "slam", big = "slam", warn = "warn", raise = "raise" }
+        local POSE_OF = { hit = "slam", double = "slam", big = "slam", warn = "warn", raise = "raise", echo = "slam" }
         for _, bd in ipairs(Bosses.list) do
             if bd.poses then
                 local sz, bad = nil, {}
@@ -938,22 +938,6 @@ return function(T)
                 end
                 check(#bad == 0, bd.name .. ": poses on one canvas, one for every move: " .. table.concat(bad, ", "))
             end
-        end
-        -- the world bosses' art (2026-12-23): every file is there, one canvas
-        -- each, and none is a fight the player can reach yet
-        for id, u in pairs(Bosses.upcoming) do
-            local sz, bad = nil, {}
-            for _, s in ipairs({ u.first, u.last }) do
-                for _, path in pairs(s) do
-                    local img = Theme.image(path)
-                    local wh = img and (img:getWidth() .. "x" .. img:getHeight()) or "missing"
-                    sz = sz or wh
-                    if not img or wh ~= sz then bad[#bad + 1] = path .. " " .. wh end
-                end
-            end
-            if not Theme.image(u.image) then bad[#bad + 1] = u.image end
-            if not Theme.image(u.scene) then bad[#bad + 1] = u.scene end
-            check(#bad == 0 and not Bosses.byId[id], u.name .. ": art ready, not offered yet: " .. table.concat(bad, ", "))
         end
         local dragon = BossState.new(nil, { boss = "elder_dragon", hero = "zephyr", level = 1, lives = 15, towers = {},
             towerPick = 0, faction = "twilight" })

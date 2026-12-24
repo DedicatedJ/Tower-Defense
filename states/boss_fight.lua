@@ -688,7 +688,8 @@ function BossFightState:withDialog(events)
         if e.kind == "raise" then put(self:dialogFor("raise"))
         elseif e.kind == "warn" and e.move then put(self:dialogFor("warn"))
         elseif e.kind == "phase" and e.phase == 2 then put(self:dialogFor("phase2"))
-        elseif e.kind == "phase" and e.phase == 3 then put(self:dialogFor("phase3")) end
+        elseif e.kind == "phase" and e.phase == 3 then put(self:dialogFor("phase3"))
+        elseif e.kind == "phase" and e.phase == 4 then put(self:dialogFor("phase4")) end
     end
     if f.result == "win" then put(self:dialogFor("victory"))
     elseif f.result == "loss" then put(self:dialogFor("defeat")) end

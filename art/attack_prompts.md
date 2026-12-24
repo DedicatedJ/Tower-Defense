@@ -1,8 +1,8 @@
 # Champion attack sheets: prompts
 
 Two sheets a champion, each with the champion's own accepted walk sheet as the only attached image, which keeps the
-face, armor, colors and light. GPT Image 2.6, 2K, quality high, transparent, 2 credits each. All twenty came out on
-the first try (2026-12-24, 40 credits). Galahad's two are below; the other nine champions' are printed by
+face, armor, colors and light. GPT Image 2.6, 2K, quality high, transparent, 2 credits each. All twenty-four came out
+on the first try (2026-12-24, 48 credits). Galahad's two are below; the other eleven champions' are printed by
 
     python3 tools/artkit/attack_prompts.py <hero> fight|map
 

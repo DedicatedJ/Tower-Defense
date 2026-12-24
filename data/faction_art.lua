@@ -52,6 +52,9 @@ FactionArt.portraits = {
     seraphiel = "assets/heroes/seraphiel.jpg",
     ossian    = "assets/heroes/ossian.jpg",
     rowan     = "assets/heroes/rowan.jpg",
+    -- painted 2026-12-24
+    cassia    = "assets/heroes/cassia.jpg",
+    torren    = "assets/heroes/torren.jpg",
 }
 
 -- Champions built before their art (owner: no art until a credit count is

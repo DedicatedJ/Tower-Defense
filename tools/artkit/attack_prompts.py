@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The prompts of the nine champion attack sheets painted 2026-12-24.
+"""The prompts of eleven champion attack sheets painted 2026-12-24.
 
   python3 tools/artkit/attack_prompts.py <hero> fight|map
 
@@ -119,6 +119,30 @@ H = {
  "Loose: the same stance, the bow still held out where she faces, the string straight and empty with no arrow anywhere, her rear hand flown open behind her ear, braid and cloak jumping back.",
  "Follow through: the bow lowered in front of her, no arrow, her rear hand reaching down to her belt."],
  "She holds exactly one longbow in her hands and no second bow is on her back; one coil of rope hangs from her belt"),
+"cassia": ("master archer", "she", "her", "087907f4-3b36-4b78-b2f2-5f993649b3fc", "face, black crown braid, white coat with gold trim over a gold breastplate, white trousers, brown boots, quiver of white-feathered arrows, white and gold longbow", "longbow", "one heavy bowshot", [
+ "Draw: standing side on with feet wide and weight on her back foot, her front arm stretched out to the left holding the longbow upright, her rear hand pulling the string back to her cheek, one arrow on the string pointing left.",
+ "Loose: the same stance, the bow still held out to the left, the string straight and empty with no arrow anywhere, her rear hand flown open behind her ear on the right, coat tails jumping back.",
+ "Follow through: the bow lowered in front of her in her front hand, no arrow, her rear hand reaching up over her shoulder to the quiver, eyes still on the target."],
+ "a shot at the sun", [
+ "Gather: standing with feet together and head bowed, the longbow held upright close in front of her chest in both hands, no arrow.",
+ "Release: standing with feet wide and body leaning back, the longbow aimed steeply up and to the left, the string drawn back to her cheek with one arrow on it, chin lifted.",
+ "Settle: standing tall, the bow held upright at her side with its lower tip near the ground, no arrow, her free hand shading her eyes as she looks to the left."], [
+ "Draw: feet wide, her front arm stretched out where she faces holding the longbow upright, her rear hand pulling the string back to her cheek, one arrow on the string pointing where she faces.",
+ "Loose: the same stance, the bow still held out where she faces, the string straight and empty with no arrow anywhere, her rear hand flown open behind her ear, coat tails jumping back.",
+ "Follow through: the bow lowered in front of her, no arrow in her hands, her rear hand reaching up over her shoulder to the quiver."],
+ "She holds exactly one longbow in her hands and no second bow is on her back; one quiver is on her back"),
+"torren": ("greatsword fighter", "he", "his", "4b1725c5-a3e7-41df-a0ab-56ff283f846b", "face, dark auburn beard, tied-back auburn hair, dark bark plate armor over a violet leather coat, green bramble vine on his left shoulder guard, plain steel greatsword", "greatsword", "a heavy two-handed cut", [
+ "Wind up: weight on his back foot, knees bent, both hands on the grip, the greatsword raised back over his rear shoulder, its blade up and to the right behind his head.",
+ "Strike: a heavy step to the left onto his front foot, both arms stretched out, the greatsword swung level to the left at chest height with its point foremost, coat streaming back to the right.",
+ "Follow through: front foot still forward, body bent low, the greatsword carried on down so its point is down and to the left just above the ground."],
+ "a call to the old wood", [
+ "Gather: standing with feet apart and head bowed, the greatsword held upright close in front of his chest in both hands, point up.",
+ "Release: standing tall with feet wide, both arms stretched up, the greatsword held high above his head in both hands with its point straight up, chin lifted.",
+ "Settle: the point of the greatsword resting on the ground in front of him, both hands on the grip, head level, a stern stare to the left."], [
+ "Wind up: weight on his back foot, knees bent, both hands on the grip, the greatsword raised back over his shoulder.",
+ "Strike: a heavy step forward in the direction that row faces, both arms stretched out, the greatsword swung where he faces with its point foremost.",
+ "Follow through: front foot still forward, body bent low, the greatsword carried on down so its point is low toward the ground in front of him."],
+ "He holds exactly one greatsword with one blade, both hands on its grip. No cloak and no shield"),
 }
 STYLE = "Style: Painterly 2D game art in a clean hand-painted style, %swarm light from the upper left, muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no numbers, no grid lines."
 def pair(h, big):

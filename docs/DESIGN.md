@@ -344,13 +344,14 @@ and the faction select screen labels the trait.
 **Decided.** Every faction offers a tank, a healer and a damage champion (owner, 2026-12-17, replacing tank,
 damage, support). Healers come in two types: a normal **Healer** and a **Bard** (songs buff towers and weaken foes,
 and heal a little). Damage champions are **Melee DPS** or **Ranged DPS** by their lore; casters are Ranged DPS on
-INT with magic damage. There is no Support class. Shadow also keeps Morgana as a fourth champion.
+INT with magic damage. There is no Support class. Every faction has a fourth champion, a second damage champion:
+Shadow keeps Morgana; Radiant and Twilight got Cassia and Torren (owner, 2026-12-24).
 
 | Faction | Tank | Healer | DPS | Fourth |
 |---|---|---|---|---|
-| Radiant | Galahad | Celestia (Healer) | Seraphiel (new, winged lancer): Melee DPS | |
+| Radiant | Galahad | Celestia (Healer) | Seraphiel (new, winged lancer): Melee DPS | Cassia (new, archer): Ranged DPS, AGI |
 | Shadow | Ossian (new) | Vesper (new, draft below): Bard | Malachi: Ranged DPS, INT | Morgana: Ranged DPS, INT |
-| Twilight | Zephyr (small boost to hold and health) | Lyra: Bard | Rowan (new, ranger): Ranged DPS, AGI | |
+| Twilight | Zephyr (small boost to hold and health) | Lyra: Bard | Rowan (new, ranger): Ranged DPS, AGI | Torren (new, greatsword): Melee DPS, STR |
 
 - **Only tanks hold foes** (decided in the audit). Galahad, Ossian and Zephyr hold ground foes on the road; damage and
   support champions hold none. This is rewritten against `systems/hero.lua` in the third champions step, together with
@@ -430,18 +431,47 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
     rounds (20 seeds). Wild Hunt 15 s overshot (220%) and is not taken.
   - Lines: question "Who keeps the wild when the wardens are gone?"; battle "Quiet now. Let them come."; victory
     "Tracks end here."; defeat "Back to the trees. We go again." Rowan's story is still open (section 9).
+- **Fourth champions (approved by the owner 2026-12-24, built the same day with portraits, walk and attack sheets).**
+  Every ability uses effects built before; no new rules. Ability damage is magic, the default.
+
+  **Cassia, the Dawnshot** (Radiant, Ranged DPS, AGI, physical strike). Health 300, holds none. Strike 36, reach 200,
+  every 1.1 s.
+  - Q **Sunpiercer** (16 s): 60 damage to the 3 nearest foes in reach.
+  - W **Beacon Arrow** (24 s): reveals stealthed foes for 8 s and burns foes near her, 12 a second for 4 s.
+  - E **High Noon** (45 s): the toughest foe in reach takes 30% more damage for 8 s, then 240 damage (312 with the mark).
+  - Lines: question "How far off can you stand and still call it courage?"; battle "I see them. Loose."; victory
+    "Clear skies."; defeat "The light went. I'll wait for it."
+  - **(mine)** Reveal radius 220, burn radius 140, High Noon reach 300.
+  - Measured: leads the balance bot to a win on all 15 Radiant and world maps (19 or 20 lives); Bone Colossus with
+    Galahad (L5/L2) 6.1 rounds, 98% wins, 174% power.
+
+  **Torren, the Thornblade** (Twilight, Melee DPS, STR, physical strike). Health 360, holds none. Strike 34, reach 75,
+  every 1.0 s.
+  - Q **Rending Arc** (14 s): 50 damage to every foe close to him.
+  - W **Thornblood** (22 s): his strikes hit 80% harder and 20% faster for 6 s.
+  - E **Duskfall** (45 s): 280 damage to the toughest foe in reach and a 1 s stun.
+  - Lines: question "What do you guard when the wood no longer knows you?"; battle "Close enough."; victory "The wood
+    can breathe."; defeat "Roots hold. I'll be back."
+  - **(mine)** Rending Arc radius 100, Duskfall reach 180.
+  - Measured as drafted: too weak on the maps, slightly too strong at the boss. The balance bot wins 9 of 15 maps with
+    him (Zephyr and Lyra 15, Rowan 14); he never falls, he just has too little time on each foe. Elder Dragon with Zephyr
+    (L6/L2) 6.6 rounds, 96% wins, twice its health in 55 of 100 fights (the rule is under about 50), 205% power.
+  - **Waiting for the owner, not built:** hold 1 foe, reach 110, Rending Arc radius 140 with a 40% slow for 3 s, Duskfall
+    240. Measured: 29 of 30 maps over two seeds (Rowan 28), boss 7.1 rounds, 95% wins, twice its health in 39 of 100,
+    195% power.
+  - Neither has lines for the Bone Colossus dialog yet: the narration plays without theirs.
 - **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four
   facings and a walk cycle; the portrait token stays as the fallback. The four new champions (Vesper, Seraphiel,
   Ossian, Rowan) got their portraits and walk sheets on 2026-12-19 (owner approved; Seraphiel and Rowan are
   women, owner 2026-12-19), cut the same way (`feet` anchor, figure height 96).
-- **Attack animations (owner asked 2026-12-24; all ten champions and the towers).** Drawing only: strikes and shots land
+- **Attack animations (owner asked 2026-12-24; all twelve champions and the towers).** Drawing only: strikes and shots land
   at the same moments for the same damage (`tests/attack.lua`). A champion without an attack sheet looks as before.
   Details **(mine)**:
   - **Map** (`sprites/heroes/attack/`): wind up 0.18 s before a strike lands, the strike 0.14 s, the follow through
     0.16 s, in four facings, faster when the strikes come faster. Casts reuse the strike.
   - **Strikes by weapon** (`strike` in `data/heroes.lua`, drawn by `Fx.strike` from the weapon's end, `tips` in the
-    sheet's `.lua`): slash for Galahad, Ossian and Zephyr; thrust for Seraphiel; a bolt in the champion's color for
-    Celestia, Malachi, Morgana and Lyra; the bell's rings for Vesper; an arrow for Rowan. On the map the damage still
+    sheet's `.lua`): slash for Galahad, Ossian, Zephyr and Torren; thrust for Seraphiel; a bolt in the champion's color for
+    Celestia, Malachi, Morgana and Lyra; the bell's rings for Vesper; an arrow for Rowan and Cassia. On the map the damage still
     lands as the strike starts, so a bolt or an arrow arrives just after its number.
   - **Boss fight** (`sprites/heroes/fight/attack/`): Attack plays the swing, an ability plays the cast. The number,
     sound and health bar change as the blow lands, a third into the beat; the beat is no longer than before. Sword,
@@ -1268,8 +1298,8 @@ Ranged DPS on INT. No Support class.
 | Tank | STR | Block: chance to take no damage from a hit; holds +1 foe at 25 points | high Armor, Stamina | low Ward, low damage | Galahad, Ossian (new), Zephyr |
 | Healer | INT | healing and mend +2% each | high Ward, big heals | low Armor, low Stamina, low damage | Celestia |
 | Bard | INT | +1% to tower buffs (rally) and foe weakening (hex, slow), strength and length | buffs towers, weakens foes, Ward | small heals, low Armor | Lyra, Vesper (new) |
-| Melee DPS | STR or AGI by lore | +1% damage to foes within 100 of the champion | Crit, Haste | short range, takes hits | Seraphiel (new, AGI **(mine)**) |
-| Ranged DPS | AGI (archers, physical) or INT (casters, magic) | +1% damage to foes beyond 100 (always in a boss fight), +0.5% range | range, Crit | low Armor, low Stamina | Malachi (INT), Morgana (INT), Rowan (new, AGI) |
+| Melee DPS | STR or AGI by lore | +1% damage to foes within 100 of the champion | Crit, Haste | short range, takes hits | Seraphiel (new, AGI **(mine)**), Torren (new, STR) |
+| Ranged DPS | AGI (archers, physical) or INT (casters, magic) | +1% damage to foes beyond 100 (always in a boss fight), +0.5% range | range, Crit | low Armor, low Stamina | Malachi (INT), Morgana (INT), Rowan (new, AGI), Cassia (new, AGI) |
 
 ### Vesper, Shadow's Bard (approved by the owner, 2026-12-17)
 

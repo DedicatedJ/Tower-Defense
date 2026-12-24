@@ -19,7 +19,7 @@ job ids. Writes sprites/heroes/attack/<id> and sprites/heroes/fight/attack/<id>
 import os
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FLOOR = 200     # alpha below this is soft glow or shadow (as tools/artcut)
@@ -28,6 +28,10 @@ SMALL = 4       # shapes are found on a mask this much smaller
 # heads: the head's center in each figure, as a share of the sheet's width
 # grow: how much larger than the walk sheet the body was painted
 # haze: a pale fog was painted behind the figures; cut harder and trim its rim
+# fog: the same fog behind a figure in pale clothes, which the trim would eat:
+#      only what is both pale and thinner than this alpha is cut away
+# edit: the sheet was touched up by hand (art/manifest.md says how); read
+#        <name>_edit.png
 HEROES = {
     "galahad": {
         "map": {"grow": 1.10, "heads": [[.165, .500, .833], [.158, .500, .858],
@@ -79,12 +83,28 @@ HEROES = {
             [.191, .518, .845], [.165, .495, .823]]},
         "fight": {"grow": 1.04, "heads": [[.195, .496, .826], [.182, .536, .836]]},
     },
+    "cassia": {
+        "map": {"grow": 1.02, "edit": True, "heads": [[.157, .490, .822], [.142, .473, .822],
+            [.187, .515, .827], [.157, .490, .825]]},
+        "fight": {"grow": 1.05, "fog": 238, "edit": True, "heads": [[.200, .513, .845], [.185, .545, .827]]},
+    },
+    "torren": {
+        "map": {"grow": 0.96, "heads": [[.158, .495, .842], [.172, .490, .853],
+            [.142, .488, .803], [.155, .483, .828]]},
+        "fight": {"grow": 0.94, "heads": [[.145, .484, .824], [.160, .524, .830]]},
+    },
 }
 
 
-def solid(path, haze=False):
+def solid(path, haze=False, fog=None):
     img = Image.open(path).convert("RGBA")
     floor = 235 if haze else FLOOR
+    if fog:
+        r, g, b, a = img.split()
+        low, high = ImageChops.darker(ImageChops.darker(r, g), b), ImageChops.lighter(ImageChops.lighter(r, g), b)
+        cut = ImageChops.multiply(low.point(lambda v: 255 if v > 196 else 0), a.point(lambda v: 255 if v < fog else 0))
+        cut = ImageChops.multiply(cut, ImageChops.subtract(high, low).point(lambda v: 255 if v < 34 else 0))
+        img.paste((0, 0, 0, 0), (0, 0), cut)
     img.putalpha(img.getchannel("A").point(lambda a: 255 if a >= floor else 0))
     if haze:
         trim(img)
@@ -163,7 +183,8 @@ def walk_height(hero):
 
 def cut(hero, src, out, spec, scale, figure):
     heads = spec["heads"]
-    img = solid(os.path.join(ROOT, "art/incoming", src), spec.get("haze"))
+    name = src.replace(".png", "_edit.png") if spec.get("edit") else src
+    img = solid(os.path.join(ROOT, "art/incoming", name), spec.get("haze"), spec.get("fog"))
     rows, cols = len(heads), len(heads[0])
     figs = sorted(shapes(img, rows * cols), key=lambda f: f[0][1] + f[0][3])
     grid = [sorted(figs[r * cols:(r + 1) * cols], key=lambda f: f[0][0] + f[0][2]) for r in range(rows)]

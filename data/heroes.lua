@@ -149,6 +149,36 @@ Heroes.list = {
             },
         },
     },
+    {
+        -- the fourth champions of Radiant and Twilight (owner, 2026-12-24)
+        id = "cassia",
+        class = "ranged", main = "agi",
+        faction = "radiant",
+        name = "Cassia",
+        role = "Dawnshot",
+        description = "A master archer of the dawn order who makes one arrow do the work of ten.",
+        health = 300, hold = 0,
+        attack = { damage = 36, range = 200, interval = 1.1 },
+        color = { 1.0, 0.88, 0.5 },
+        strike = "arrow",
+        abilities = {
+            {
+                id = "sunpiercer", name = "Sunpiercer", cooldown = 16,
+                description = "60 damage to the 3 nearest foes in reach.",
+                effects = { { kind = "strike", damage = 60, radius = 200, count = 3 } },
+            },
+            {
+                id = "beacon_arrow", name = "Beacon Arrow", cooldown = 24,
+                description = "Burns foes near her for 12 a second over 4 seconds; reveals stealthed foes for 8 seconds.",
+                effects = { { kind = "reveal", radius = 220, time = 8 }, { kind = "burn", dps = 12, time = 4, radius = 140 } },
+            },
+            {
+                id = "high_noon", name = "High Noon", cooldown = 45,
+                description = "The toughest foe in reach takes 30% more damage for 8 seconds, then a 240 damage shot.",
+                effects = { { kind = "mark", mult = 1.3, time = 8, range = 300 }, { kind = "smite", damage = 240, range = 300 } },
+            },
+        },
+    },
 
     -- Shadow Covenant
     {
@@ -370,6 +400,35 @@ Heroes.list = {
                 id = "wild_hunt", name = "Wild Hunt", cooldown = 45,
                 description = "Her strikes hit 50% harder and twice as fast for 8 seconds.",
                 effects = { { kind = "empower", damage = 1.5, rate = 2, time = 8 } },
+            },
+        },
+    },
+    {
+        id = "torren",
+        class = "melee", main = "str",
+        faction = "twilight",
+        name = "Torren",
+        role = "Thornblade",
+        description = "A greatsword fighter sworn to the old wood, who lets the enemy come close and regret it.",
+        health = 360, hold = 0,
+        attack = { damage = 34, range = 75, interval = 1.0 },
+        color = { 0.72, 0.6, 0.95 },
+        strike = "slash",
+        abilities = {
+            {
+                id = "rending_arc", name = "Rending Arc", cooldown = 14,
+                description = "A full swing: 50 damage to every foe close to him.",
+                effects = { { kind = "nova", damage = 50, radius = 100 } },
+            },
+            {
+                id = "thornblood", name = "Thornblood", cooldown = 22,
+                description = "His strikes hit 80% harder and 20% faster for 6 seconds.",
+                effects = { { kind = "empower", damage = 1.8, rate = 1.2, time = 6 } },
+            },
+            {
+                id = "duskfall", name = "Duskfall", cooldown = 45,
+                description = "280 damage to the toughest foe in reach and stuns it for 1 second.",
+                effects = { { kind = "smite", damage = 280, range = 180, stun = 1 } },
             },
         },
     },

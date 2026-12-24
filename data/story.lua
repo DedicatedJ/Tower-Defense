@@ -230,6 +230,12 @@ Story.heroes = {
         victory = "Dawn, as promised.",
         defeat = "I fell. Light, let me rise.",
     },
+    cassia = {
+        question = "How far off can you stand and still call it courage?",
+        battle = "I see them. Loose.",
+        victory = "Clear skies.",
+        defeat = "The light went. I'll wait for it.",
+    },
     malachi = {
         question = "When does collecting what is owed become simple hunger?",
         battle = "Your debt is due.",
@@ -273,6 +279,12 @@ Story.heroes = {
         battle = "Quiet now. Let them come.",
         victory = "Tracks end here.",
         defeat = "Back to the trees. We go again.",
+    },
+    torren = {
+        question = "What do you guard when the wood no longer knows you?",
+        battle = "Close enough.",
+        victory = "The wood can breathe.",
+        defeat = "Roots hold. I'll be back.",
     },
 }
 

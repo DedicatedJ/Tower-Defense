@@ -200,6 +200,11 @@ Story.world.maps = {
 Story.levels.world_ancient_ruins = Story.world.maps[7]
 Story.levels.world_wilderness = Story.world.maps[8]
 Story.levels.world_veiled_heights = Story.world.maps[9]
+Story.levels.world_cinder_fields = Story.world.maps[10]
+Story.levels.world_cairn_of_kings = Story.world.maps[11]
+-- Map 12's after line tells of the Riftbreaker's fall: no after line on a win
+-- there until that fight is built (tests/story.lua asks for it then)
+Story.levels.world_broken_wardline = { name = Story.world.maps[12].name, before = Story.world.maps[12].before }
 
 -- question: the one the campaign answers for them; unique: a line that
 -- replaces the map's after line on a win there (owner approved the three

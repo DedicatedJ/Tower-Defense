@@ -216,7 +216,7 @@ return function(T)
     end, "game")
     require('systems.battle_save').clear()
 
-    -- World map: closed until map 6 is won, then maps 7 to 9 one by one
+    -- World map: closed until map 6 is won, then maps 7 to 12 one by one
     local Levels = require 'data.levels'
     local WorldMap = require 'states.world_map'
     local worldMap = new("world_map", fac, "galahad")
@@ -243,9 +243,10 @@ return function(T)
     route("Hub: World Map", hub, function(st) st:keypressed("w") end, "world_map")
     route("World map: Back", worldMap, function(st) st:goBack() end, "hub")
     route("World map: homeland", worldMap, function(st) st.focus:setById("home"); st:keypressed("return") end, "level_select")
-    route("World map: map 10 has no battle", worldMap, function(st)
-        st:selectLevel(st.levels[4], true)
-        check(st.levels[4].lockReason == "Not built yet", "  map 10 says it is not built yet")
+    route("World map: map 13 has no battle", worldMap, function(st)
+        check(st.levels[4].lockReason == "Win The Veiled Heights first", "  map 10 waits for map 9")
+        st:selectLevel(st.levels[7], true)
+        check(st.levels[7].lockReason == "Not built yet", "  map 13 says it is not built yet")
         st:tryStart()
     end, "world_map")
     route("World map: start (first attempt)", function() forgetStory(); return worldMap() end,
@@ -297,7 +298,7 @@ return function(T)
     print(string.format("  %d routes walked", routes))
     -- Designed in docs/DESIGN.md, not built yet; walked once they exist
     for _, p in ipairs({
-        "World maps 10 to 15 (no waves yet)",
+        "World maps 13 to 15 (no waves yet)",
         "Boss fights on maps 12 and 15 (bosses not made yet)",
     }) do
         print("  planned, not walked: " .. p)

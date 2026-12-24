@@ -323,7 +323,7 @@ local LIST = {
 -- The world maps, 7 to 15, by map number (docs/DESIGN.md section 2): one
 -- shared level each, the same for every faction (faction = "world"). All nine
 -- are painted, their roads traced on the paintings. Maps with waves, gold and
--- foe health (7 to 9) can be played: Levels.get, Levels.world, and the World
+-- foe health (7 to 12) can be played: Levels.get, Levels.world, and the World
 -- map screen (states/world_map.lua). They are not in LIST or any faction's
 -- list. Names and cards: Story.world.maps.
 Levels.WORLD = {
@@ -360,7 +360,9 @@ Levels.WORLD = {
         blocked = { {4.7,7.1,8.35,11.6} },
     },
     [10] = {
-        id = "world_cinder_fields", biome = "emberwaste",
+        id = "world_cinder_fields", faction = "world", map = 10, biome = "emberwaste", name = "The Cinder Fields",
+        description = "Two roads from the west stay apart across the ash and meet late, before the keep.",
+        difficulty = 4, waves = 17, startGold = 460, hpScale = 2.4,
         roadWidth = 44, painted = true, plate = "world_cinder_fields", grade = "ember",
         paths = {
             { {-1,2.96}, {8.08,2.96}, {8.08,7.03}, {14.1,7.03}, {14.1,2.96}, {20.01,2.96}, {20.01,8.64}, {24.34,8.64}, {24.34,13.61}, {28.45,13.61}, {28.45,5.58}, {31.4,5.58} },
@@ -369,7 +371,9 @@ Levels.WORLD = {
         blocked = { {15.8,5.2,18.3,11.8} },
     },
     [11] = {
-        id = "world_cairn_of_kings", biome = "emberwaste",
+        id = "world_cairn_of_kings", faction = "world", map = 11, biome = "emberwaste", name = "The Cairn of Kings",
+        description = "Two roads, from the west and the east, spiral in to a keep in the middle of the field.",
+        difficulty = 4, waves = 17, startGold = 480, hpScale = 2.5,
         roadWidth = 45, painted = true, plate = "world_cairn_of_kings", grade = "ember",
         paths = {
             { {-1,2.65}, {26.68,2.65}, {26.68,11.26}, {10.13,11.26}, {10.13,8.71}, {16.08,8.71} },
@@ -377,7 +381,9 @@ Levels.WORLD = {
         },
     },
     [12] = {
-        id = "world_broken_wardline", biome = "emberwaste",
+        id = "world_broken_wardline", faction = "world", map = 12, biome = "emberwaste", name = "The Broken Wardline",
+        description = "One very long road runs back and forth past two old wardstones to the keep.",
+        difficulty = 4, waves = 16, startGold = 520, hpScale = 2.6,
         roadWidth = 46, painted = true, plate = "world_broken_wardline", grade = "ember",
         paths = {
             { {-1,2.99}, {26.17,2.99}, {26.17,8.36}, {5.02,8.36}, {5.02,13.74}, {31.4,13.74} },

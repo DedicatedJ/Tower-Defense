@@ -18,6 +18,16 @@ return function(T)
     check(#problems == 0, "every level follows the campaign plan" ..
         (#problems > 0 and (": " .. table.concat(problems, "; ")) or ""))
 
+    -- The browser page's header counts the campaign maps that can be played
+    local page = love.filesystem.read("tools/web/index.html")
+    if page then
+        local n = #Levels.world()
+        for _, f in ipairs(Campaign.FACTIONS) do n = n + #Levels.list(f) end
+        local words = { [21] = "twenty-one", [24] = "twenty-four", [27] = "twenty-seven" }
+        check(words[n] and page:find("Three factions, " .. words[n] .. " battlefields.", 1, true) ~= nil,
+            "the browser page says " .. n .. " battlefields")
+    end
+
     -- Every foe the game knows is in a roster (new foes must pick a side)
     for id in pairs(Enemy.types) do
         check(Campaign.rosterOf(id) ~= nil, "foe " .. id .. " is in a roster")

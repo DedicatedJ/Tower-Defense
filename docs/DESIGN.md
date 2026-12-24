@@ -31,7 +31,7 @@ waits for the owner.
   node to map 7. Back returns to the Hub. **Built 2026-12-24** (`states/world_map.lua`); it shares the details panel,
   saved battle and start of Choose a Battlefield. The rest is (mine): the Hub's March row splits in two, with
   World Map (or W) starting focused; the homelands are three cards under the map and only the player's own opens; maps
-  open one by one; maps 10 to 15 show locked as "Not built yet". Results and story cards of maps 7 to 15 are stored as
+  open one by one; maps 13 to 15 show locked as "Not built yet". Results and story cards of maps 7 to 15 are stored as
   `<level id>@<faction>` (`Save.resultKey`).
 - **Map 6 Victory** goes to the World map with map 7 highlighted.
 - **Abandon Battle** (pause, with a confirm): maps 1 to 6 return to Choose a Battlefield, maps 7 and later to the
@@ -173,7 +173,7 @@ painted twice. Until then, no map paintings are made.
 
   All nine are painted (2026-12-23, GPT Image 2.6, 15.75 credits, no retry), traced on the paintings and kept in
   `Levels.WORLD`; the lengths above are the traced ones. The World map shows all nine and opens those with waves, gold
-  and foe health (maps 7 to 9, below). The spawn marker's arrow follows its road since map 11 has the first
+  and foe health (maps 7 to 12, below). The spawn marker's arrow follows its road since map 11 has the first
   entrance on the east edge. The old Ancient Ruins and Wilderness fields stay as they were.
 - **Maps 7 to 9 have their waves (2026-12-23, all numbers and foe mixes (mine)).** One script each in `data/waves.lua`,
   the same for every faction. Map 9 ends in the Veil Matron fight (section 6).
@@ -194,6 +194,27 @@ painted twice. Until then, no map paintings are made.
   | 9 | 20 on all | 18 on all | 19, 17, 19, 17, 20 | 24:43, 25:28, 25:30 |
 
   The lead reaches level 10, the cap, on map 9 (Radiant, Shadow) or by the end of map 6 (Twilight).
+- **Maps 10 to 12 have their waves (2026-12-24, all numbers and foe mixes (mine)).** Built like maps 7 to 9.
+
+  | Map | Waves | Gold | Foe health | Foes | Left out |
+  |---|---|---|---|---|---|
+  | 10 The Cinder Fields | 17 | 460 | 240% | Husk, Rift Hound, Wraith, Voidplate, Shardwing | Rift Sapper, Brood Mother, Hollow Priest |
+  | 11 The Cairn of Kings | 17 | 480 | 250% | Husk, Hollow Priest, Brood Mother, Voidplate, Shardwing | Wraith, Rift Hound, Rift Sapper |
+  | 12 The Broken Wardline | 16 | 520 | 260% | Husk, Rift Sapper, Rift Hound, Voidplate, Brood Mother, Shardwing | Wraith, Hollow Priest |
+
+  Map 10 is hounds and hidden foes on two roads that stay apart until late. Map 11 has few flyers: its keep is
+  mid-field, so they have about half the usual way. Map 12 sends Sappers at the towers from wave 2 on the longest
+  road. The start gold rises faster than on maps 7 to 9: in the first draft every loss came in waves 1 to 9, before the
+  towers stood. The balance bot wins all three with every faction on seeds 1 to 5. Lives left:
+
+  | Map | Radiant | Shadow | Twilight | Length with waits, seed 1 (Radiant, Shadow, Twilight) |
+  |---|---|---|---|---|
+  | 10 | 20 on all | 16, 16, 17, 17, 18 | 17, 18, 17, 17, 19 | 24:49, 25:10, 26:19 |
+  | 11 | 20 on all | 20 on all | 18, 18, 15, 19, 14 | 26:01, 27:48, 29:13 |
+  | 12 | 20 on all | 19, 18, 18, 16, 18 | 18, 16, 15, 15, 13 | 27:42, 28:38, 32:15 |
+
+  Map 12 ends without a boss until the Riftbreaker fight is built, and its victory line, which tells of the
+  Riftbreaker's fall, stays out until then.
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated

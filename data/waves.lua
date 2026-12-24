@@ -386,6 +386,75 @@ Waves.SCRIPTS = {
         "13 voidplate @2.5; 14 wraith @1.0 >1; 14 wraith @1.0 >2; 5 hollow_priest @3.5 +2; 22 husk @0.6 +2; 20 shardwing @0.6 +2",
         -- 15 waves: the Veil Matron fight comes after the last (data/bosses.lua)
     },
+
+    -- The world: Emberwaste, maps 10 to 12 -------------------------------
+
+    -- Map 10: out of the smoke. Rift Hounds and Wraiths on two roads that
+    -- stay apart until late; no Rift Sapper, Brood Mother or Hollow Priest
+    world_cinder_fields = {
+        "3 husk @1.5 >1; 3 husk @1.5 >2",
+        "7 husk @1.4; 2 rift_hound @1.0 +3",
+        "2 wraith @2.0 >1; 2 wraith @2.0 >2; 6 husk @1.3 +2",
+        "5 rift_hound @0.8; 8 husk @1.2 +2; 1 shardwing +3",
+        "1 voidplate; 9 husk @1.2 +2; 4 wraith @1.8 +3",
+        "4 rift_hound @0.7 >1; 4 rift_hound @0.7 >2; 9 husk @1.1 +2; 2 shardwing @1.5 +2",
+        "2 voidplate @4; 6 wraith @1.6 +2; 9 husk @1.1 +2",
+        "10 rift_hound @0.6; 10 husk @1.0 +2; 4 shardwing @1.2 +3",
+        "3 voidplate @4; 11 husk @1.0 +2; 7 wraith @1.5 +2",
+        "3 voidplate @4; 13 rift_hound @0.55 +2; 6 shardwing @1.1 +2; 11 husk @0.9 +2",
+        "6 wraith @1.4 >1; 6 wraith @1.4 >2; 13 husk @0.9 +2; 4 voidplate @3.5 +2",
+        "7 voidplate @3.0; 20 rift_hound @0.45 +2; 14 husk @0.8 +2",
+        "6 voidplate @3.0; 14 shardwing @0.8 +2; 14 wraith @1.2 +2; 14 husk @0.8 +2",
+        "8 voidplate @3.0; 12 rift_hound @0.4 >1; 12 rift_hound @0.4 >2; 16 husk @0.8 +2; 8 shardwing @0.9 +2",
+        "9 voidplate @2.8; 20 wraith @1.0 +2; 18 husk @0.7 +2",
+        "10 voidplate @2.8; 28 rift_hound @0.35 +2; 18 shardwing @0.6 +2; 16 husk @0.7 +2",
+        "11 voidplate @2.5; 10 wraith @1.1 >1; 10 wraith @1.1 >2; 20 rift_hound @0.35 +2; 20 husk @0.6 +2; 16 shardwing @0.7 +2",
+    },
+
+    -- Map 11: the tombs. Hollow Priests and Brood Mothers behind the line.
+    -- The keep is mid-field, so a flyer has about half the usual way: few
+    -- Shardwings. No Wraith, Rift Hound or Rift Sapper
+    world_cairn_of_kings = {
+        "3 husk @1.5 >1; 3 husk @1.5 >2",
+        "7 husk @1.4; 1 hollow_priest +3",
+        "8 husk @1.3; 1 brood_mother +3",
+        "2 voidplate @5; 9 husk @1.2 +2",
+        "2 brood_mother @5; 9 husk @1.1 +2; 1 hollow_priest +3",
+        "3 voidplate @4; 10 husk @1.1 +2; 1 shardwing +3",
+        "3 brood_mother @4; 11 husk @1.0 +2; 1 hollow_priest +3",
+        "2 voidplate @4 >1; 2 voidplate @4 >2; 12 husk @1.0 +2; 2 shardwing @1.6 +2",
+        "5 brood_mother @4; 2 voidplate @4 +2; 13 husk @0.9 +2; 2 hollow_priest @4 +2",
+        "7 voidplate @3.5; 16 husk @0.8 +2; 3 shardwing @1.5 +2",
+        "3 brood_mother @4 >1; 3 brood_mother @4 >2; 16 husk @0.8 +2; 3 hollow_priest @4 +2",
+        "8 voidplate @3.0; 18 husk @0.8 +2; 5 shardwing @1.3 +2",
+        "8 brood_mother @3.5; 5 voidplate @3.5 +2; 16 husk @0.8 +2; 3 hollow_priest @4 +2",
+        "10 voidplate @3.0; 20 husk @0.7 +2; 7 shardwing @1.1 +2; 2 hollow_priest @4 +2",
+        "10 brood_mother @3.0; 7 voidplate @3.0 +2; 20 husk @0.7 +2; 4 hollow_priest @4 +2",
+        "12 voidplate @2.8; 10 shardwing @1.0 +2; 24 husk @0.6 +2; 3 hollow_priest @4 +2",
+        "6 voidplate @2.8 >1; 7 voidplate @2.8 >2; 11 brood_mother @2.8 +2; 24 husk @0.6 +2; 5 hollow_priest @3.5 +2; 10 shardwing @1.0 +2",
+    },
+
+    -- Map 12: they come for the wards. Rift Sappers from wave 2 on one very
+    -- long road; no Wraith or Hollow Priest
+    world_broken_wardline = {
+        "6 husk @1.5",
+        "7 husk @1.3; 1 rift_sapper +3",
+        "4 rift_hound @0.9; 8 husk @1.2 +2; 1 rift_sapper +2",
+        "1 voidplate; 9 husk @1.2 +2; 2 shardwing @1.4 +2",
+        "1 rift_sapper; 1 brood_mother +2; 9 husk @1.1 +2",
+        "3 voidplate @4; 10 rift_hound @0.6 +2; 10 husk @1.0 +2",
+        "3 rift_sapper @3.0; 3 voidplate @4 +2; 11 husk @1.0 +2; 4 shardwing @1.2 +2",
+        "3 brood_mother @4; 13 rift_hound @0.55 +2; 2 rift_sapper @3.0 +2; 11 husk @1.0 +2",
+        "7 voidplate @3.0; 16 husk @0.8 +2; 10 shardwing @0.9 +2",
+        "7 rift_sapper @2.2; 5 voidplate @3.0 +2; 16 husk @0.8 +2; 4 brood_mother @4 +2",
+        "7 voidplate @3.0; 24 rift_hound @0.4 +2; 14 husk @0.8 +2; 12 shardwing @0.8 +2",
+        "8 rift_sapper @2.0; 7 brood_mother @3.5 +2; 18 husk @0.7 +2; 5 voidplate @3.0 +2",
+        "10 voidplate @2.8; 26 rift_hound @0.35 +2; 16 shardwing @0.7 +2; 6 rift_sapper @2.2 +2",
+        "10 rift_sapper @1.8; 9 voidplate @2.8 +2; 20 husk @0.7 +2; 7 brood_mother @3.5 +2",
+        "12 voidplate @2.5; 30 rift_hound @0.3 +2; 20 shardwing @0.6 +2; 20 husk @0.6 +2",
+        "13 voidplate @2.5; 11 rift_sapper @1.8 +2; 9 brood_mother @3.0 +2; 26 rift_hound @0.3 +2; 24 husk @0.6 +2; 20 shardwing @0.6 +2",
+        -- 16 waves: the Riftbreaker fight will come after the last
+    },
 }
 
 -- One group: "6 zombie @0.8 +3 >2" -> { type, count, gap, wait, lane }

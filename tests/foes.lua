@@ -187,10 +187,11 @@ return function(T)
         check(Levels.nextAfter(list[#list].id) == Levels.WORLD[7] and Levels.nextAfter(list[1].id) == list[2],
           f .. ": map 6 leads to map 7")
       end
-      check(#Levels.world() == 3, "maps 7 to 9 can be played: " .. #Levels.world())
+      check(#Levels.world() == 6, "maps 7 to 12 can be played: " .. #Levels.world())
       for i, lv in ipairs(Levels.world()) do
         check(lv.map == 6 + i and Levels.WORLD[lv.map] == lv and lv.faction == "world", lv.id .. " is world map " .. 6 + i)
         check(Waves.hasScript(lv.id) and lv.startGold and lv.hpScale and lv.lives == 20, lv.id .. " has waves, gold and foe health")
+        check(lv.difficulty >= 1 and lv.difficulty <= 4, lv.id .. " has a difficulty the map cards have a word for")
         check(not listed[lv.id] and Levels.isWorld(lv.id) and Levels.nextAfter(lv.id) == Levels.world()[i + 1],
           lv.id .. " leads to the next world map")
       end

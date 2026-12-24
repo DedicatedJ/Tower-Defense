@@ -18,7 +18,10 @@ return function(T)
     -- Levels: every key is a real level; every home map (1 to 3) has both
     for id, text in pairs(Story.levels) do
         check(Levels.get(id) ~= nil, "story level " .. id .. " is in data/levels.lua")
-        check(said(text.before) and said(text.after), "story level " .. id .. " has a card and an after line")
+        -- map 15's victory is the ending, which waits for the Hollow King fight
+        local waits = id == "world_hollow_throne" and require('data.bosses').upcoming.hollow_king ~= nil
+        check(said(text.before) and (waits and text.after == nil or not waits and said(text.after)),
+            "story level " .. id .. " has a card and " .. (waits and "no after line yet" or "an after line"))
     end
     -- maps 1 to 6 have approved text (maps 5 and 6: owner, 2026-12-22)
     local home, count = 0, {}

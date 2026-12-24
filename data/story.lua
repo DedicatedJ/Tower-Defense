@@ -203,6 +203,9 @@ Story.levels.world_veiled_heights = Story.world.maps[9]
 Story.levels.world_cinder_fields = Story.world.maps[10]
 Story.levels.world_cairn_of_kings = Story.world.maps[11]
 Story.levels.world_broken_wardline = Story.world.maps[12]
+Story.levels.world_reedwater_causeway = Story.world.maps[13]
+Story.levels.world_drowned_streets = Story.world.maps[14]
+Story.levels.world_hollow_throne = Story.world.maps[15]
 
 -- question: the one the campaign answers for them; unique: a line that
 -- replaces the map's after line on a win there (owner approved the three

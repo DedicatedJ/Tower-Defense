@@ -216,7 +216,7 @@ return function(T)
     end, "game")
     require('systems.battle_save').clear()
 
-    -- World map: closed until map 6 is won, then maps 7 to 12 one by one
+    -- World map: closed until map 6 is won, then maps 7 to 15 one by one
     local Levels = require 'data.levels'
     local WorldMap = require 'states.world_map'
     local worldMap = new("world_map", fac, "galahad")
@@ -243,10 +243,11 @@ return function(T)
     route("Hub: World Map", hub, function(st) st:keypressed("w") end, "world_map")
     route("World map: Back", worldMap, function(st) st:goBack() end, "hub")
     route("World map: homeland", worldMap, function(st) st.focus:setById("home"); st:keypressed("return") end, "level_select")
-    route("World map: map 13 has no battle", worldMap, function(st)
+    route("World map: map 13 is locked", worldMap, function(st)
+        for i, l in ipairs(st.levels) do check(l.built, "  map " .. 6 + i .. " can be played") end
         check(st.levels[4].lockReason == "Win The Veiled Heights first", "  map 10 waits for map 9")
         st:selectLevel(st.levels[7], true)
-        check(st.levels[7].lockReason == "Not built yet", "  map 13 says it is not built yet")
+        check(st.levels[7].lockReason == "Win The Broken Wardline first", "  map 13 waits for map 12")
         st:tryStart()
     end, "world_map")
     route("World map: start (first attempt)", function() forgetStory(); return worldMap() end,
@@ -268,6 +269,7 @@ return function(T)
     end, "world_map")
     route("Victory on map 7: World Map", game, results("world_ancient_ruins", true, "next"), "world_map")
     check(Gamestate.current().selectedLevel.map == 8, "  map 8 is next")
+    route("Victory on map 15: World Map", game, results("world_hollow_throne", true, "next"), "world_map")
 
     -- Results on the shared maps are kept per faction, their story cards too
     check(Save.isLevelCompleted("world_ancient_ruins"), "Radiant has won map 7")
@@ -298,8 +300,7 @@ return function(T)
     print(string.format("  %d routes walked", routes))
     -- Designed in docs/DESIGN.md, not built yet; walked once they exist
     for _, p in ipairs({
-        "World maps 13 to 15 (no waves yet)",
-        "Boss fights on maps 12 and 15 (bosses not made yet)",
+        "The Hollow King fight on map 15 (not made yet)",
     }) do
         print("  planned, not walked: " .. p)
     end

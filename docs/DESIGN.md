@@ -31,7 +31,7 @@ waits for the owner.
   node to map 7. Back returns to the Hub. **Built 2026-12-24** (`states/world_map.lua`); it shares the details panel,
   saved battle and start of Choose a Battlefield. The rest is (mine): the Hub's March row splits in two, with
   World Map (or W) starting focused; the homelands are three cards under the map and only the player's own opens; maps
-  open one by one; maps 13 to 15 show locked as "Not built yet". Results and story cards of maps 7 to 15 are stored as
+  open one by one. Results and story cards of maps 7 to 15 are stored as
   `<level id>@<faction>` (`Save.resultKey`).
 - **Map 6 Victory** goes to the World map with map 7 highlighted.
 - **Abandon Battle** (pause, with a confirm): maps 1 to 6 return to Choose a Battlefield, maps 7 and later to the
@@ -172,8 +172,8 @@ painted twice. Until then, no map paintings are made.
   | 15 | The Hollow Throne | 1, the Rift mid-field | 80 | Spirals outward to the keep in the west |
 
   All nine are painted (2026-12-23, GPT Image 2.6, 15.75 credits, no retry), traced on the paintings and kept in
-  `Levels.WORLD`; the lengths above are the traced ones. The World map shows all nine and opens those with waves, gold
-  and foe health (maps 7 to 12, below). The spawn marker's arrow follows its road since map 11 has the first
+  `Levels.WORLD`; the lengths above are the traced ones. The World map shows all nine, and all nine have waves, gold
+  and foe health (below). The spawn marker's arrow follows its road since map 11 has the first
   entrance on the east edge. The old Ancient Ruins and Wilderness fields stay as they were.
 - **Maps 7 to 9 have their waves (2026-12-23, all numbers and foe mixes (mine)).** One script each in `data/waves.lua`,
   the same for every faction. Map 9 ends in the Veil Matron fight (section 6).
@@ -214,6 +214,26 @@ painted twice. Until then, no map paintings are made.
   | 12 | 20 on all | 19, 18, 18, 16, 18 | 18, 16, 15, 15, 13 | 27:42, 28:38, 32:15 |
 
   Map 12 ends in the Riftbreaker fight (section 6). The bot's times above are from before that fight.
+- **Maps 13 to 15 have their waves (2026-12-24, all numbers and foe mixes (mine)).** Built like maps 7 to 12.
+
+  | Map | Waves | Gold | Foe health | Foes | Left out |
+  |---|---|---|---|---|---|
+  | 13 Reedwater Causeway | 18 | 540 | 270% | Husk, Rift Hound, Voidplate, Brood Mother, Hollow Priest, Shardwing | Wraith, Rift Sapper |
+  | 14 The Drowned Streets | 18 | 720 | 230% | Husk, Wraith, Rift Sapper, Voidplate, Brood Mother, Shardwing | Rift Hound, Hollow Priest |
+  | 15 The Hollow Throne | 16 | 660 | 290% | Husk, Rift Hound, Wraith, Voidplate, Hollow Priest, Rift Sapper, Shardwing | Brood Mother |
+
+  Map 13 presses from both sides at once. Map 14 is the most crowded: many weaker foes on three short roads, so it has
+  the most gold and lower foe health (at 580 gold and 280% every faction lost by wave 12). Its Shardwings use the first
+  two roads only: from the third it is 14 units to the keep. Map 15 is the King's court on one long road. The balance
+  bot wins all three with every faction on seeds 1 to 5. Lives left:
+
+  | Map | Radiant | Shadow | Twilight | Length with waits, seed 1 (Radiant, Shadow, Twilight) |
+  |---|---|---|---|---|
+  | 13 | 20 on all | 20 on all | 17, 16, 12, 20, 20 | 28:38, 30:44, 32:36 |
+  | 14 | 20 on all | 20 on all | 18, 20, 14, 20, 20 | 24:47, 24:32, 25:58 |
+  | 15 | 20 on all | 14, 17, 16, 13, 14 | 16, 18, 16, 15, 16 | 22:29, 28:18, 31:15 |
+
+  Map 15 has no victory line yet: its win is the ending, which waits for the Hollow King fight.
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated

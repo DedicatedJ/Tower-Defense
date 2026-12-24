@@ -455,6 +455,79 @@ Waves.SCRIPTS = {
         "13 voidplate @2.5; 11 rift_sapper @1.8 +2; 9 brood_mother @3.0 +2; 26 rift_hound @0.3 +2; 24 husk @0.6 +2; 20 shardwing @0.6 +2",
         -- 16 waves: the Riftbreaker fight comes after the last (data/bosses.lua)
     },
+
+    -- The world: Mirefen, maps 13 to 15 ----------------------------------
+
+    -- Map 13: from both sides. West and east at once, then one winding road.
+    -- The keep is mid-field, so a flyer has about 19 units, not 32: few
+    -- Shardwings. No Wraith or Rift Sapper
+    world_reedwater_causeway = {
+        "3 husk @1.5 >1; 3 husk @1.5 >2",
+        "4 husk @1.3 >1; 4 husk @1.3 >2; 2 rift_hound @1.0 +3",
+        "3 rift_hound @0.8 >1; 3 rift_hound @0.8 >2; 8 husk @1.2 +2",
+        "1 voidplate >1; 1 voidplate >2; 9 husk @1.2 +2; 1 hollow_priest +2",
+        "2 brood_mother @4; 10 husk @1.1 +2; 1 hollow_priest +2",
+        "6 rift_hound @0.6 >1; 6 rift_hound @0.6 >2; 10 husk @1.0 +2; 1 hollow_priest +2",
+        "2 voidplate @4 >1; 2 voidplate @4 >2; 12 husk @1.0 +2; 2 shardwing @1.6 +2",
+        "4 brood_mother @4; 12 husk @0.9 +2; 10 rift_hound @0.5 +3; 1 hollow_priest +2",
+        "5 voidplate @3.0; 14 husk @0.9 +2; 3 hollow_priest @4 +2",
+        "10 rift_hound @0.45 >1; 10 rift_hound @0.45 >2; 14 husk @0.8 +2; 4 shardwing @1.3 +2",
+        "7 brood_mother @3.5; 5 voidplate @3.5 +2; 16 husk @0.8 +2; 2 hollow_priest @4 +2",
+        "11 rift_hound @0.4 >1; 11 rift_hound @0.4 >2; 6 voidplate @3.5 +2; 15 husk @0.8 +2; 3 hollow_priest @4 +2",
+        "4 voidplate @3.0 >1; 4 voidplate @3.0 >2; 22 rift_hound @0.4 +2; 16 husk @0.8 +2; 5 shardwing @1.2 +2",
+        "8 brood_mother @3.5; 6 voidplate @3.0 +2; 18 husk @0.7 +2; 4 hollow_priest @4 +2",
+        "5 voidplate @3.0 >1; 5 voidplate @3.0 >2; 26 rift_hound @0.35 +2; 18 husk @0.7 +2; 7 shardwing @1.1 +2",
+        "10 brood_mother @3.0; 8 voidplate @3.0 +2; 20 husk @0.7 +2; 5 hollow_priest @3.5 +2",
+        "6 voidplate @2.8 >1; 6 voidplate @2.8 >2; 30 rift_hound @0.3 +2; 20 husk @0.6 +2; 9 shardwing @1.0 +2",
+        "6 voidplate @2.5 >1; 6 voidplate @2.5 >2; 11 brood_mother @2.8 +2; 24 husk @0.6 +2; 5 hollow_priest @3.5 +2; 16 rift_hound @0.35 +2; 8 shardwing @1.1 +2",
+    },
+
+    -- Map 14: thicker than anywhere. Husks in crowds, Wraiths and Rift
+    -- Sappers between the houses, on three roads. Shardwings come in by the
+    -- first two: from the third it is only 14 units to the keep. No Rift
+    -- Hound or Hollow Priest
+    world_drowned_streets = {
+        "6 husk @1.6",
+        "9 husk @1.4",
+        "10 husk @1.2; 1 wraith +3",
+        "12 husk @1.1; 1 rift_sapper +2",
+        "1 voidplate; 12 husk @1.1 +2; 2 wraith @1.8 +2",
+        "1 brood_mother; 14 husk @1.0 +2; 1 shardwing +2 >1",
+        "2 voidplate @4; 14 husk @1.0 +2; 1 rift_sapper +2",
+        "1 wraith >1; 1 wraith >2; 1 wraith >3; 16 husk @0.9 +2; 1 shardwing +2 >2",
+        "3 brood_mother @4; 16 husk @0.9 +2; 2 rift_sapper @3.0 +2",
+        "3 voidplate @4; 16 husk @0.9 +2; 3 wraith @1.8 +2",
+        "6 husk @0.9 >1; 6 husk @0.9 >2; 6 husk @0.9 >3; 3 rift_sapper @2.5 +2; 3 brood_mother @4 +2; 1 shardwing +2 >1",
+        "4 voidplate @3.5; 6 wraith @1.6 +2; 19 husk @0.8 +2",
+        "5 brood_mother @4; 4 rift_sapper @2.5 +2; 20 husk @0.8 +2; 2 shardwing @1.5 +2 >2",
+        "6 voidplate @3.5; 23 husk @0.7 +2; 8 wraith @1.4 +2",
+        "8 husk @0.7 >1; 8 husk @0.7 >2; 8 husk @0.7 >3; 6 rift_sapper @2.2 +2; 7 brood_mother @3.5 +2; 3 shardwing @1.3 +2 >1",
+        "9 voidplate @2.8; 14 wraith @1.1 +2; 30 husk @0.5 +2; 5 rift_sapper @2.0 +2",
+        "10 brood_mother @2.8; 32 husk @0.5 +2; 6 shardwing @1.0 +2 >1; 7 voidplate @2.8 +2",
+        "11 voidplate @2.5; 10 brood_mother @2.8 +2; 12 husk @0.6 >1; 12 husk @0.6 >2; 12 husk @0.6 >3; 16 wraith @1.0 +2; 8 rift_sapper @1.8 +2; 4 shardwing @1.0 +2 >1; 4 shardwing @1.0 +2 >2",
+    },
+
+    -- Map 15: the court of the last king, out of the Rift mid-field on one
+    -- very long road. A flyer has about 18 units to the keep, so few
+    -- Shardwings. No Brood Mother
+    world_hollow_throne = {
+        "8 husk @1.4",
+        "8 husk @1.2; 4 rift_hound @0.9 +2",
+        "1 voidplate; 9 husk @1.2 +2; 2 wraith @2.0 +2",
+        "1 hollow_priest; 11 husk @1.1 +2; 1 rift_sapper +2",
+        "3 voidplate @4; 10 rift_hound @0.6 +2; 11 husk @1.0 +2",
+        "8 wraith @1.5; 12 husk @1.0 +2; 3 rift_sapper @2.5 +2; 2 voidplate @4 +2",
+        "3 hollow_priest @4; 4 voidplate @4 +2; 15 husk @0.9 +2; 2 shardwing @1.5 +2",
+        "7 voidplate @3.0; 18 rift_hound @0.45 +2; 14 husk @0.8 +2; 3 rift_sapper @2.5 +2",
+        "14 wraith @1.2; 5 voidplate @3.0 +2; 16 husk @0.8 +2; 3 hollow_priest @4 +2",
+        "4 hollow_priest @4; 6 rift_sapper @2.0 +2; 20 husk @0.7 +2; 5 voidplate @3.5 +2; 4 shardwing @1.3 +2",
+        "9 voidplate @3.0; 26 rift_hound @0.35 +2; 10 wraith @1.2 +2; 16 husk @0.7 +2",
+        "9 voidplate @3.0; 14 wraith @1.1 +2; 22 husk @0.7 +2; 4 hollow_priest @4 +2; 7 shardwing @1.1 +2",
+        "11 voidplate @2.8; 9 rift_sapper @1.8 +2; 18 wraith @1.0 +2; 20 husk @0.6 +2",
+        "30 rift_hound @0.3; 12 voidplate @2.8 +2; 8 rift_sapper @1.8 +2; 22 husk @0.6 +2; 8 shardwing @1.0 +2",
+        "13 voidplate @2.5; 20 wraith @0.9 +2; 10 rift_sapper @1.8 +2; 24 husk @0.6 +2; 5 hollow_priest @3.5 +2",
+        "15 voidplate @2.5; 28 rift_hound @0.3 +2; 20 wraith @0.9 +2; 26 husk @0.5 +2; 10 rift_sapper @1.8 +2; 10 shardwing @1.0 +2; 6 hollow_priest @3.5 +2",
+    },
 }
 
 -- One group: "6 zombie @0.8 +3 >2" -> { type, count, gap, wait, lane }

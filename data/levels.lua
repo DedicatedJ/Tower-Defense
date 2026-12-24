@@ -323,7 +323,7 @@ local LIST = {
 -- The world maps, 7 to 15, by map number (docs/DESIGN.md section 2): one
 -- shared level each, the same for every faction (faction = "world"). All nine
 -- are painted, their roads traced on the paintings. Maps with waves, gold and
--- foe health (7 to 12) can be played: Levels.get, Levels.world, and the World
+-- foe health (all nine) can be played: Levels.get, Levels.world, and the World
 -- map screen (states/world_map.lua). They are not in LIST or any faction's
 -- list. Names and cards: Story.world.maps.
 Levels.WORLD = {
@@ -391,7 +391,9 @@ Levels.WORLD = {
         blocked = { {14.5,4.1,17.5,7.2}, {14.5,9.5,17.5,12.6} },
     },
     [13] = {
-        id = "world_reedwater_causeway", biome = "mirefen",
+        id = "world_reedwater_causeway", faction = "world", map = 13, biome = "mirefen", name = "Reedwater Causeway",
+        description = "Two roads, from the west and the east, meet and wind down to a keep mid-field.",
+        difficulty = 4, waves = 18, startGold = 540, hpScale = 2.7,
         roadWidth = 43, painted = true, plate = "world_reedwater_causeway", grade = "grave",
         paths = {
             { {-1,2.98}, {3.75,2.98}, {3.75,13.6}, {8.75,13.6}, {8.75,2.98}, {16.04,2.98}, {16.04,6.54}, {12.07,6.54}, {12.07,10.22}, {19.93,10.22}, {19.93,13.86}, {14.45,13.86} },
@@ -400,7 +402,9 @@ Levels.WORLD = {
         blocked = { {5.0,5.7,7.4,10.5}, {24.6,5.7,27.0,10.6} },
     },
     [14] = {
-        id = "world_drowned_streets", biome = "mirefen",
+        id = "world_drowned_streets", faction = "world", map = 14, biome = "mirefen", name = "The Drowned Streets",
+        description = "Three roads, two from the north and one from the west, join between flooded houses.",
+        difficulty = 4, waves = 18, startGold = 720, hpScale = 2.3,
         roadWidth = 47, painted = true, plate = "world_drowned_streets", grade = "grave",
         paths = {
             { {9.08,-1}, {9.08,8.66}, {15.55,8.66}, {15.55,13.48}, {21.57,13.48}, {21.57,6.74}, {27.26,6.74}, {27.26,9.98}, {31.4,9.98} },
@@ -410,7 +414,9 @@ Levels.WORLD = {
         blocked = { {0,0,6.0,6.2}, {10.9,1.7,13.7,6.6}, {17.2,4.8,19.8,8.9}, {11.0,10.9,13.6,15.3}, {23.1,12.0,31.7,15.8} },
     },
     [15] = {
-        id = "world_hollow_throne", biome = "mirefen",
+        id = "world_hollow_throne", faction = "world", map = 15, biome = "mirefen", name = "The Hollow Throne",
+        description = "One very long road spirals out of the Rift, mid-field, to the keep in the west.",
+        difficulty = 4, waves = 16, startGold = 660, hpScale = 2.9,
         roadWidth = 44, painted = true, plate = "world_hollow_throne", grade = "grave",
         paths = {
             { {18.3,8.8}, {21.57,8.8}, {21.57,11.94}, {10.56,11.94}, {10.56,5.62}, {25.32,5.62}, {25.32,14.73}, {5.19,14.73}, {5.19,2.76}, {1.5,2.76} },

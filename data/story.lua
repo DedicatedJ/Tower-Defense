@@ -352,6 +352,61 @@ Story.bosses = {
             "The Colossus stands over the broken line.",
         },
     },
+    -- The Elder Dragon has no words; approved as written, owner 2026-12-24.
+    -- Every Twilight champion answers it.
+    elder_dragon = {
+        start = {
+            "The oldest guardian of the Veilwood comes down on the Nexus. Where its song should be, there is nothing.",
+            zephyr = "You came a long way down. Look at me, not at them.",
+            lyra = "You sang with us once. Listen. Please.",
+            rowan = "I hoped these tracks led somewhere else.",
+            torren = "I swore to guard your wood. I will guard it from you.",
+        },
+        partner = {
+            zephyr = "It will chase me. Let it.",
+            lyra = "I will hold the tune. You hold the line.",
+            rowan = "I will mark it. Keep its eyes on you.",
+            torren = "I go in close. Do not wait for me.",
+        },
+        raise = {
+            "Wisps pour out of the dusk and circle their guardian.",
+            zephyr = "Sparks everywhere. Swat them, then the dragon.",
+            lyra = "The wisps still follow it. Quiet them first.",
+            rowan = "Wisps. Clear them before they gather.",
+            torren = "Lights in its shadow. Cut them down first.",
+        },
+        warn = {
+            "The dragon draws a breath, and the forest stops making any sound.",
+            zephyr = "Fire next. Guard, all of you!",
+            lyra = "The sound is gone. Guard yourselves!",
+            rowan = "Breathing in. Guard, and keep low!",
+            torren = "I know that breath. Guard!",
+        },
+        phase2 = {
+            "The dragon beats its wings and leaves the ground. Few blades will reach it there.",
+            zephyr = "Up there, is it? Then spend what you saved.",
+            lyra = "A blade falls short up there. Hold nothing back.",
+            rowan = "On the wing. Strikes will only sting it. Use the rest.",
+            torren = "Out of my reach. Then I use more than the blade.",
+        },
+        phase3 = {
+            "The dragon crashes back to the stone. It will not fly again, and it knows it.",
+            zephyr = "It is down, and it is angry. Good. So am I.",
+            lyra = "It is hurt and furious. Stay in time with me.",
+            rowan = "It is grounded. It will not run now, and neither will we.",
+            torren = "Down where I can reach it. Finish this.",
+        },
+        victory = {
+            "The roar breaks into one clear note, as if remembering a song. Then the dragon lies still.",
+            zephyr = "Still standing. I wish it was.",
+            lyra = "One note. It remembered.",
+            rowan = "Easy now. The trail is over.",
+            torren = "The wood will remember you better than this.",
+        },
+        defeat = {
+            "The dragon stands over the broken line, and the wood makes no sound.",
+        },
+    },
     -- The Matron speaks (boss = her own line); approved as written, owner
     -- 2026-12-24. Lyra answers her as the lead.
     veil_matron = {

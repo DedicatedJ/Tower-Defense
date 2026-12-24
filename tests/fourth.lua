@@ -23,12 +23,21 @@ return function(T)
         local s = Story.heroes[id]
         check(s and s.question and s.battle and s.victory and s.defeat, id .. " has a question and three lines")
     end
-    -- Every Radiant champion speaks at the Bone Colossus (as lead and as partner)
-    for moment, set in pairs(Story.bosses.bone_colossus) do
-        if moment ~= "defeat" then
-            local mute = {}
-            for _, h in ipairs(Heroes.forFaction("radiant")) do if not set[h.id] then mute[#mute + 1] = h.id end end
-            check(#mute == 0, "Bone Colossus, " .. moment .. ": every Radiant champion has a line " .. table.concat(mute, " "))
+    -- Every champion of the faction speaks at its own boss (as lead and as
+    -- partner), and every line fits the message window
+    local Theme, BossState = require 'systems.theme', require 'states.boss_fight'
+    local font = Theme.font("body", 18)
+    for id, faction in pairs({ bone_colossus = "radiant", elder_dragon = "twilight" }) do
+        for _, moment in ipairs({ "start", "partner", "raise", "warn", "phase2", "phase3", "victory", "defeat" }) do
+            local set, bad = Story.bosses[id][moment], {}
+            if moment ~= "partner" and not set[1] then bad[#bad + 1] = "narration" end
+            for _, h in ipairs(Heroes.forFaction(faction)) do
+                local line = set[h.id]
+                if moment ~= "defeat" and not line then bad[#bad + 1] = h.id end
+                if line and font:getWidth(h.name .. ": " .. line) > BossState.jHelpWidth() then bad[#bad + 1] = h.id .. " too long" end
+            end
+            if set[1] and font:getWidth(set[1]) > BossState.jHelpWidth() then bad[#bad + 1] = "narration too long" end
+            check(#bad == 0, id .. ", " .. moment .. ": narration and every champion's line " .. table.concat(bad, " "))
         end
     end
     check(Party.default("cassia") == "galahad" and Party.default("torren") == "zephyr", "both get their faction's Tank")
@@ -105,4 +114,35 @@ return function(T)
     check(said(ev, "Beacon Arrow: Bone Colossus burns"), "Beacon Arrow burns the boss")
     ev, dealt = cast("torren", "zephyr", "twilight", 3)
     check(said(ev, "will lose its next turn") and dealt > 0, "Duskfall strikes the boss and costs it a turn")
+
+    -- The Elder Dragon's moments, on the boss screen: Torren leads, Zephyr answers
+    local Save = require 'systems.save'
+    Save.setCurrentSlot(1)
+    Save.saveProfile({ playerName = "T", selectedFaction = "twilight", selectedHero = "torren", levelResults = {}, timestamp = 1 }, 1)
+    local s = BossState.new(nil, { boss = "elder_dragon", hero = "torren", partner = "zephyr", level = 6, lives = 15,
+        towers = {}, towerPick = 1, faction = "twilight" })
+    s:enter()
+    local L, f = Story.bosses.elder_dragon, s.fight
+    local opening = {}
+    for _, e in ipairs(s.log) do opening[#opening + 1] = e.text or e end
+    opening = table.concat(opening, " / ")
+    check(f.dialog and opening:find(L.start[1], 1, true) and opening:find("Torren: " .. L.start.torren, 1, true)
+        and opening:find("Zephyr: " .. L.partner.zephyr, 1, true), "the first attempt opens with its lines")
+    local heard = {}
+    local function round(force)
+        for _, m in ipairs(f.party) do m.hp = m.maxHp end
+        f.boss.force = force
+        for _, e in ipairs(s:withDialog(f:act({ { kind = "guard" }, { kind = "guard" } }))) do heard[e.text or ""] = true end
+    end
+    f.boss.hp = math.floor(f.boss.maxHp * 0.64)
+    round()
+    round("breath")
+    f.boss.hp = math.floor(f.boss.maxHp * 0.29)
+    round()
+    round("swarm")
+    f.boss.hp = 1
+    for _, e in ipairs(s:withDialog(f:act({ { kind = "attack", target = 0 }, { kind = "attack", target = 0 } }))) do heard[e.text or ""] = true end
+    for _, moment in ipairs({ "phase2", "warn", "phase3", "raise", "victory" }) do
+        check(heard[L[moment][1]] and heard["Torren: " .. L[moment].torren], "Elder Dragon, " .. moment .. ": the narration, then Torren")
+    end
 end

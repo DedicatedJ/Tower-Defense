@@ -458,8 +458,8 @@ Shadow keeps Morgana; Radiant and Twilight got Cassia and Torren (owner, 2026-12
     beat twice the Elder Dragon's health in 55 of 100 fights (the rule is under half). The numbers above win all 15
     maps on three seeds (45 of 45); Elder Dragon with Zephyr (L6/L2) 7.1 rounds, 95% wins, twice its health in 39 of
     100, 195% power.
-  - Cassia speaks in the Bone Colossus dialog (section on it below). Torren never meets the Colossus: each faction
-    fights its own map 3 boss, and the Elder Dragon's fight has no dialog yet.
+  - Each faction fights its own map 3 boss: Cassia speaks in the Bone Colossus dialog, Torren in the Elder Dragon's
+    (sections on both below).
 - **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four
   facings and a walk cycle; the portrait token stays as the fallback. The four new champions (Vesper, Seraphiel,
   Ossian, Rowan) got their portraits and walk sheets on 2026-12-19 (owner approved; Seraphiel and Rowan are
@@ -724,6 +724,31 @@ Answered (owner, 2026-12-18): the Colossus is silent; the dialog shows on the fi
 Continue of that attempt goes on with it, kept in the fight's save); a defeat gets the narration only. Keys: Enter,
 Space or a click moves to the next line, Escape skips the rest; during the plain beats of a round a key jumps to the
 next dialog line **(mine)**.
+
+### Elder Dragon dialog (approved as written and built, owner, 2026-12-24)
+
+Shown as the Colossus's is: first attempt only, a narration line, then the lead's. The dragon has no words of its own.
+The lines teach the fight: abilities while it flies, Guard the Firestorm, clear the Wisps. They settle nothing about
+Rowan's story or Zephyr's secret.
+
+| Moment | Narration | Zephyr (tank) | Lyra (support) | Rowan (damage) | Torren (damage) |
+|---|---|---|---|---|---|
+| Fight starts | The oldest guardian of the Veilwood comes down on the Nexus. Where its song should be, there is nothing. | You came a long way down. Look at me, not at them. | You sang with us once. Listen. Please. | I hoped these tracks led somewhere else. | I swore to guard your wood. I will guard it from you. |
+| Phase 2 (takes to the air) | The dragon beats its wings and leaves the ground. Few blades will reach it there. | Up there, is it? Then spend what you saved. | A blade falls short up there. Hold nothing back. | On the wing. Strikes will only sting it. Use the rest. | Out of my reach. Then I use more than the blade. |
+| First Draws Breath | The dragon draws a breath, and the forest stops making any sound. | Fire next. Guard, all of you! | The sound is gone. Guard yourselves! | Breathing in. Guard, and keep low! | I know that breath. Guard! |
+| Phase 3 (lands, enraged) | The dragon crashes back to the stone. It will not fly again, and it knows it. | It is down, and it is angry. Good. So am I. | It is hurt and furious. Stay in time with me. | It is grounded. It will not run now, and neither will we. | Down where I can reach it. Finish this. |
+| First Wisp Swarm | Wisps pour out of the dusk and circle their guardian. | Sparks everywhere. Swat them, then the dragon. | The wisps still follow it. Quiet them first. | Wisps. Clear them before they gather. | Lights in its shadow. Cut them down first. |
+| Victory | The roar breaks into one clear note, as if remembering a song. Then the dragon lies still. | Still standing. I wish it was. | One note. It remembered. | Easy now. The trail is over. | The wood will remember you better than this. |
+| Defeat | The dragon stands over the broken line, and the wood makes no sound. | (none) | (none) | (none) | (none) |
+
+The partner speaks once, right after the lead at the start:
+
+| Partner | Line |
+|---|---|
+| Zephyr | It will chase me. Let it. |
+| Lyra | I will hold the tune. You hold the line. |
+| Rowan | I will mark it. Keep its eyes on you. |
+| Torren | I go in close. Do not wait for me. |
 
 ### Bone Colossus poses (approved and built, owner, 2026-12-18)
 

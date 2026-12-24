@@ -1100,8 +1100,8 @@ return function(T)
         check(crownsAfter - crownsBefore >= 60 + 100, "crowns paid: the victory and the boss: " .. (crownsAfter - crownsBefore))
         check(g2.heroReport and g2.heroReport.gained >= 150 + 40, "experience includes the boss's 150: " .. tostring(g2.heroReport and g2.heroReport.gained))
         local ot = g2.othersReport
-        check(ot and #ot.list == 2 and ot.list[1].id == "celestia" and ot.list[2].id == "seraphiel"
-            and ot.gained == math.floor(g2.heroReport.gained * HeroLevel.FACTION_SHARE),
+        check(ot and #ot.list == 3 and ot.list[1].id == "celestia" and ot.list[2].id == "seraphiel"
+            and ot.list[3].id == "cassia" and ot.gained == math.floor(g2.heroReport.gained * HeroLevel.FACTION_SHARE),
             "the faction's other champions each earn a quarter of it: " .. tostring(ot and ot.gained))
         check(not BS.exists(), "the save is cleared after the win")
         check(g2.result and g2.result.stars >= 1, "stars from the battle are granted")

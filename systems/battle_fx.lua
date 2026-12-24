@@ -449,7 +449,9 @@ local TRAIL = {
 function Fx.trackTrail(p)
     p._trail = p._trail or {}
     local tr = p._trail
-    table.insert(tr, 1, { p.x, p.y })
+    local x, y = p.x, p.y
+    if p.seenAt then x, y = p:seenAt() end
+    table.insert(tr, 1, { x, y })
     local maxN = reduce() and 3 or 6
     while #tr > maxN do table.remove(tr) end
 end
@@ -733,6 +735,232 @@ function Fx.pillar(x, foot, w, h, t, color)
     love.graphics.setLineWidth(3)
     love.graphics.ellipse("line", x, foot, w * spread, w * 0.16 * spread, 40)
     love.graphics.setLineWidth(1)
+    love.graphics.setBlendMode("alpha")
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- What a champion's strike or a tower's shot looks like between the weapon
+-- and the foe. t 0..1: things that fly arrive at Fx.FLY, then burst.
+-- (x1, y1) the weapon's end, (x2, y2) the foe, r the size of the hit.
+Fx.FLY = 0.35
+
+-- A tapered streak of light from tail to head
+local function streak(x1, y1, x2, y2, w, c, a)
+    local dx, dy = x2 - x1, y2 - y1
+    local d = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+    local nx, ny = -dy / d, dx / d
+    for i, k in ipairs({ 1, 0.55, 0.22 }) do
+        local l = lighten(c, (i - 1) * 0.15)
+        love.graphics.setColor(l[1], l[2], l[3], 0.3 * a)
+        love.graphics.polygon("fill", x1, y1, x2 + nx * w * k, y2 + ny * w * k, x2 - nx * w * k, y2 - ny * w * k)
+    end
+end
+
+-- A soft round glow (made once): drawn stretched it is also a wisp
+local softImage
+local function soft(x, y, rx, ry)
+    if not softImage then
+        local data = love.image.newImageData(64, 64)
+        data:mapPixel(function(px, py)
+            local d = math.sqrt((px - 31.5) ^ 2 + (py - 31.5) ^ 2) / 32
+            return 1, 1, 1, d < 1 and (1 - d * d) ^ 2 or 0
+        end)
+        softImage = love.graphics.newImage(data)
+    end
+    love.graphics.draw(softImage, x, y, 0, rx / 32, ry / 32, 32, 32)
+end
+
+local function ball(x, y, r, c, a)
+    love.graphics.setColor(c[1], c[2], c[3], math.min(1, 0.9 * a))
+    soft(x, y, r * 1.7, r * 1.7)
+    local l = lighten(c, 0.75)
+    love.graphics.setColor(l[1], l[2], l[3], math.min(1, 0.9 * a))
+    soft(x, y, r * 0.85, r * 0.85)
+end
+
+local Flying = {}
+
+-- A mote of magic with a tail
+function Flying.bolt(x1, y1, x, y, r, p, c)
+    local q = math.max(0, p - 0.6)
+    love.graphics.setBlendMode("add")
+    streak(x1 + (x - x1) * (p > 0 and q / p or 0), y1 + (y - y1) * (p > 0 and q / p or 0), x, y, r * 0.2, c, 1)
+    ball(x, y, r * 0.34, c, 1)
+    love.graphics.setBlendMode("alpha")
+end
+
+-- An arrow: shaft, head and feathers, with a faint streak
+function Flying.arrow(x1, y1, x, y, r, _, c)
+    local ang = math.atan2(y - y1, x - x1)
+    if x == x1 and y == y1 then ang = 0 end
+    local s = math.max(0.45, r / 62)
+    love.graphics.setBlendMode("add")
+    streak(x1, y1, x, y, 2 * s, c, 0.5)
+    love.graphics.setBlendMode("alpha")
+    love.graphics.push()
+    love.graphics.translate(x, y)
+    love.graphics.rotate(ang)
+    love.graphics.scale(s)
+    love.graphics.setColor(0.36, 0.24, 0.13, 1)
+    love.graphics.setLineWidth(2.6)
+    love.graphics.line(-44, 0, -6, 0)
+    love.graphics.setLineWidth(1)
+    love.graphics.setColor(0.86, 0.87, 0.85, 1)
+    love.graphics.polygon("fill", 0, 0, -10, -4.5, -7, 0, -10, 4.5)
+    love.graphics.setColor(0.93, 0.9, 0.8, 1)
+    love.graphics.polygon("fill", -46, 0, -51, -3.5, -39, -3, -35, 0)
+    love.graphics.polygon("fill", -46, 0, -35, 0, -39, 3, -51, 3.5)
+    love.graphics.pop()
+end
+
+-- A round shot trailing smoke
+function Flying.shell(x1, y1, x, y, r, p)
+    for k = 1, 4 do
+        local q = math.max(0, 1 - k * 0.14 / math.max(0.14, p))
+        love.graphics.setColor(0.8, 0.77, 0.72, 0.3 - k * 0.05)
+        love.graphics.circle("fill", x1 + (x - x1) * q, y1 + (y - y1) * q, r * (0.12 + 0.03 * k), 14)
+    end
+    love.graphics.setColor(0.16, 0.15, 0.15, 1)
+    love.graphics.circle("fill", x, y, r * 0.16, 18)
+    love.graphics.setColor(0.5, 0.48, 0.46, 1)
+    love.graphics.circle("fill", x - r * 0.05, y - r * 0.05, r * 0.05, 10)
+end
+
+-- A lance of light driven through the foe
+local function thrust(x1, y1, x2, y2, r, t, c, seed)
+    local dx, dy = x2 - x1, y2 - y1
+    local d = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+    local ux, uy = dx / d, dy / d
+    local out = reduce() and 1 or math.min(1, t / 0.25)
+    local fade = t < 0.35 and 1 or 1 - (t - 0.35) / 0.65
+    local back, ahead = r * 1.2, r * (-0.4 + 1.5 * out)
+    local mx, my, w = x2 + ux * ahead * 0.35, y2 + uy * ahead * 0.35, r * 0.13 * fade
+    love.graphics.setBlendMode("add")
+    for i, k in ipairs({ 1.6, 1, 0.45 }) do
+        local l = lighten(c, (i - 1) * 0.35)
+        love.graphics.setColor(l[1], l[2], l[3], 0.5 * fade)
+        love.graphics.polygon("fill", x2 - ux * back, y2 - uy * back, mx - uy * w * k, my + ux * w * k,
+            x2 + ux * ahead, y2 + uy * ahead, mx + uy * w * k, my - ux * w * k)
+    end
+    love.graphics.setBlendMode("alpha")
+    if t > 0.15 then Fx.impact(x2, y2, r * 0.85, (t - 0.15) / 0.85, c, seed) end
+end
+
+-- A bell's toll: arcs of sound that widen from the bell and wash over the foe
+local function toll(x1, y1, x2, y2, r, t, c)
+    local dx, dy = x2 - x1, y2 - y1
+    local d, ang = math.sqrt(dx * dx + dy * dy), math.atan2(dy, dx)
+    love.graphics.setBlendMode("add")
+    for k = 0, 2 do
+        local p = reduce() and 1 - k * 0.12 or t / 0.7 - k * 0.16
+        if p > 0 and p <= 1.15 then
+            local rr = math.max(2, (d + r * 0.3) * math.min(1, p))
+            local half = math.min(0.9, math.atan2(r * 0.75, rr))
+            local a = (1 - k * 0.22) * (reduce() and 1 - t or math.min(1, (1.15 - p) * 3))
+            for i, w in ipairs({ 0.13, 0.07, 0.025 }) do
+                local l = lighten(c, (i - 1) * 0.35)
+                love.graphics.setColor(l[1], l[2], l[3], 0.4 * a)
+                love.graphics.setLineWidth(math.max(1, r * w))
+                love.graphics.arc("line", "open", x1, y1, rr, ang - half, ang + half, 24)
+            end
+        end
+    end
+    love.graphics.setLineWidth(1)
+    love.graphics.setBlendMode("alpha")
+    if t > 0.45 then Fx.impact(x2, y2, r * 0.6, (t - 0.45) / 0.55, c) end
+end
+
+function Fx.strike(kind, x1, y1, x2, y2, r, t, color, seed)
+    if kind == "thrust" then thrust(x1, y1, x2, y2, r, t, color, seed)
+    elseif kind == "toll" then toll(x1, y1, x2, y2, r, t, color)
+    elseif Flying[kind] then
+        local p = reduce() and 1 or math.min(1, t / Fx.FLY)
+        if t < Fx.FLY then Flying[kind](x1, y1, x1 + (x2 - x1) * p, y1 + (y2 - y1) * p, r, p, color)
+        else Fx.impact(x2, y2, r, (t - Fx.FLY) / (1 - Fx.FLY), color, seed) end
+    else
+        Fx.slash(x2, y2, r, math.atan2(y2 - y1, x2 - x1), t, color, seed)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- A tower's mouth as it fires. kind "powder" (flame and smoke), "string"
+-- (a glint) or "glow" (its magic flares). t 0..1; angle: where it aims.
+function Fx.muzzle(kind, x, y, r, angle, t, c)
+    if t >= 1 then return end
+    local a = 1 - t
+    if kind == "powder" then
+        for k = 0, 4 do
+            local drift = reduce() and 0.4 or t
+            local ang = angle + (k - 2) * 0.35
+            love.graphics.setColor(0.82, 0.79, 0.74, 0.42 * a)
+            love.graphics.circle("fill", x + math.cos(ang) * r * (0.5 + 0.8 * drift),
+                y + math.sin(ang) * r * (0.5 + 0.8 * drift) - r * 0.7 * drift, r * (0.22 + 0.3 * drift), 16)
+        end
+    end
+    love.graphics.setBlendMode("add")
+    if kind == "powder" then
+        if t < 0.5 then
+            local f = 1 - t * 2
+            streak(x + math.cos(angle) * r * 1.3, y + math.sin(angle) * r * 1.3, x, y, r * 0.5, { 1, 0.55, 0.18 }, 1.6 * f)
+            ball(x, y, r * 0.6, { 1, 0.6, 0.22 }, 1.4 * f)
+        end
+    elseif kind == "string" then
+        streak(x - math.cos(angle) * r * 0.4, y - math.sin(angle) * r * 0.4,
+            x + math.cos(angle) * r * (0.5 + 0.5 * t), y + math.sin(angle) * r * (0.5 + 0.5 * t), r * 0.14, c, a)
+    else
+        ball(x, y, r * (0.7 + 0.35 * (reduce() and 0 or t)), c, 1.1 * a)
+    end
+    love.graphics.setBlendMode("alpha")
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- An ability taking hold at someone's feet, in the way of the faction:
+-- Radiant light falls from above, Shadow rises from the ground, Twilight
+-- circles and closes in. w: how wide, h: how tall they stand.
+function Fx.cast(faction, x, foot, w, h, t, color)
+    if faction == "radiant" then return Fx.pillar(x, foot, w, h, t, color) end
+    local still = reduce()
+    local a = t < 0.15 and t / 0.15 or 1 - (t - 0.15) / 0.85
+    if faction == "shadow" then
+        love.graphics.setColor(0.03, 0.01, 0.05, 0.55 * a)
+        love.graphics.ellipse("fill", x, foot, w * 0.6, w * 0.18, 36)
+        love.graphics.setBlendMode("add")
+        -- ghost fire: tongues of soft light that sway, thin out and climb
+        for k = 0, 8 do
+            local off = (k - 4) / 4
+            local up = h * (0.45 + 0.4 * ((k * 5) % 9) / 8) * (still and 0.8 or math.min(1, 0.3 + t * 1.5))
+            local bx = x + off * w * 0.48
+            local by = foot + (1 - off * off) * w * 0.12 * (k % 2 == 0 and 1 or -1)
+            for j = 0, 3 do
+                local q = j / 3
+                local sway = math.sin(q * 3 + k * 1.7 + (still and 0 or t * 8)) * w * 0.07 * q
+                local l = lighten(color, 0.3 * (1 - q))
+                love.graphics.setColor(l[1], l[2], l[3], 0.62 * a * (1 - 0.55 * q))
+                soft(bx + sway, by - up * (0.18 + 0.62 * q), w * 0.15 * (1 - 0.65 * q), up * 0.3)
+            end
+        end
+    else
+        love.graphics.setBlendMode("add")
+        local close = still and 0.6 or 1 - 0.65 * t
+        for ring = 0, 1 do
+            local l = lighten(color, 0.2)
+            love.graphics.setColor(l[1], l[2], l[3], 0.5 * a)
+            love.graphics.setLineWidth(2)
+            love.graphics.ellipse("line", x, foot - h * (0.12 + 0.5 * ring), w * 0.75 * close, w * 0.22 * close, 40)
+        end
+        love.graphics.setLineWidth(1)
+        for k = 0, 9 do
+            local ang = k * math.pi / 5 + (still and 0 or t * 4)
+            local mx = x + math.cos(ang) * w * 0.75 * close
+            local my = foot - h * (0.12 + 0.5 * (k % 2)) + math.sin(ang) * w * 0.22 * close - (still and 0 or h * 0.2 * t)
+            local s = w * 0.07
+            ball(mx, my, s, color, a)
+            local l = lighten(color, 0.7)
+            love.graphics.setColor(l[1], l[2], l[3], 0.9 * a)
+            love.graphics.polygon("fill", mx, my - s * 1.5, mx + s * 0.3, my, mx, my + s * 1.5, mx - s * 0.3, my)
+            love.graphics.polygon("fill", mx - s * 1.5, my, mx, my - s * 0.3, mx + s * 1.5, my, mx, my + s * 0.3)
+        end
+    end
     love.graphics.setBlendMode("alpha")
     love.graphics.setColor(1, 1, 1, 1)
 end

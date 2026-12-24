@@ -20,6 +20,7 @@
 -- attack    the hero's own strike at the nearest foe in range
 --           { damage, range, interval [, slow, slowTime] }; physical for
 --           STR and AGI champions, magic for INT (Stats.strikeKind)
+-- strike    how that strike looks (Fx.strike): slash, thrust, bolt, arrow, toll
 -- Ability damage is magic unless an effect says dmg = "physical".
 -- abilities three, on Q / W / E. Each has a cooldown and a list of
 --           effects applied around the hero when cast:
@@ -68,6 +69,7 @@ Heroes.list = {
         health = 480, hold = 3,
         attack = { damage = 24, range = 80, interval = 0.8 },
         color = { 1.0, 0.86, 0.45 },
+        strike = "slash",
         abilities = {
             {
                 id = "holy_light", name = "Holy Light", cooldown = 18,
@@ -96,6 +98,7 @@ Heroes.list = {
         health = 300, hold = 1,
         attack = { damage = 14, range = 150, interval = 0.7 },
         color = { 1.0, 0.95, 0.7 },
+        strike = "bolt",
         abilities = {
             {
                 id = "radiant_burst", name = "Radiant Burst", cooldown = 14,
@@ -126,6 +129,7 @@ Heroes.list = {
         health = 340, hold = 0,
         attack = { damage = 20, range = 70, interval = 0.6 },
         color = { 1.0, 0.9, 0.62 },
+        strike = "thrust",
         abilities = {
             {
                 id = "lance_charge", name = "Lance Charge", cooldown = 14,
@@ -157,6 +161,7 @@ Heroes.list = {
         health = 320, hold = 1,
         attack = { damage = 12, range = 140, interval = 0.6 },
         color = { 0.62, 0.95, 0.55 },
+        strike = "bolt",
         abilities = {
             {
                 id = "necrotic_aura", name = "Necrotic Aura", cooldown = 16,
@@ -187,6 +192,7 @@ Heroes.list = {
         health = 300, hold = 1,
         attack = { damage = 10, range = 150, interval = 0.8, slow = 0.2, slowTime = 1.2 },
         color = { 0.8, 0.55, 1.0 },
+        strike = "bolt",
         abilities = {
             {
                 id = "veil_of_despair", name = "Veil of Despair", cooldown = 15,
@@ -218,6 +224,7 @@ Heroes.list = {
         health = 290, hold = 0,
         attack = { damage = 10, range = 150, interval = 0.8 },
         color = { 0.62, 0.74, 0.96 },
+        strike = "toll",
         abilities = {
             {
                 id = "lament", name = "Lament", cooldown = 18,
@@ -250,6 +257,7 @@ Heroes.list = {
         attack = { damage = 22, range = 80, interval = 0.9 },
         sense = 120,   -- Grave Sense: stealthed foes this close to him are seen
         color = { 0.7, 0.88, 0.72 },
+        strike = "slash",
         abilities = {
             {
                 id = "raise_thralls", name = "Raise Thralls", cooldown = 22,
@@ -283,6 +291,7 @@ Heroes.list = {
         -- 15 every 0.5 s, 30 a second, level with Galahad (owner, 2026-12-17)
         attack = { damage = 15, range = 110, interval = 0.5 },
         color = { 0.55, 0.85, 1.0 },
+        strike = "slash",
         abilities = {
             {
                 id = "dusk_shift", name = "Dusk Shift", cooldown = 14,
@@ -311,6 +320,7 @@ Heroes.list = {
         health = 280, hold = 1,
         attack = { damage = 10, range = 160, interval = 0.8 },
         color = { 1.0, 0.7, 0.95 },
+        strike = "bolt",
         abilities = {
             {
                 id = "equilibrium_wave", name = "Equilibrium Wave", cooldown = 18,
@@ -343,6 +353,7 @@ Heroes.list = {
         health = 300, hold = 0,
         attack = { damage = 20, range = 190, interval = 0.6 },
         color = { 0.62, 0.9, 0.5 },
+        strike = "arrow",
         abilities = {
             {
                 id = "snare", name = "Snare", cooldown = 16,

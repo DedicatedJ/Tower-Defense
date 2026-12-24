@@ -13,6 +13,7 @@
 local Theme = require 'systems.theme'
 local Heroes = require 'data.heroes'
 local BossFight = require 'systems.boss_fight'
+local Tower = require 'systems.tower'
 
 return function(BossFightState)
 
@@ -34,6 +35,8 @@ local ADD_FOUND, ADD_LOST = 0.8, 0.4                       -- and hidden adds
 -- follow through end, as shares of its beat (mine). The hit lands, with its
 -- number and sound, as the strike begins.
 local SWING = { windup = 0.32, strike = 0.64, follow = 0.9 }
+local MELEE = { slash = true, thrust = true }                 -- strikes that lunge at the foe
+local FIRE_KICK = 0.4                                       -- seconds a tower's kick and flash last
 local STRIKE_FX = 0.3                                       -- seconds a hit's slash or light shows
 local POSE_HURT = 0.3                                      -- seconds the hurt pose flashes (owner, 2026-12-18)
 
@@ -133,9 +136,15 @@ function BossFightState:jStartPlayback(events, before)
     if #beats > 0 then self:jBeginBeat() end
 end
 
--- "attack" or "ability" on the beat of a champion that has an attack sheet
+-- "attack" or "ability" on the beat of a champion that has an attack sheet,
+-- "fire" on the beat of a tower that shoots something
 function BossFightState:jSwing(beat)
     local m = beat and self.fight.party[beat.who]
+    if m and m.kind == "tower" and Tower.MOUTHS[m.type or ""] then
+        for _, e in ipairs(beat.events) do
+            if e.kind == "hurt" and (e.act == "attack" or e.act == "special") then return "fire" end
+        end
+    end
     if not m or m.kind ~= "hero" or not require('systems.hero').attackSheet(m.heroId, true) then return nil end
     local act = beat.events[1].act
     return (act == "attack" or act == "ability") and act or nil
@@ -243,13 +252,20 @@ end
 ------------------------------------------------------------------------
 -- Positions for numbers and flashes
 
+-- How a champion's strike looks (data/heroes.lua)
+function BossFightState:jLook(i)
+    return Heroes.get(self.fight.party[i].heroId).strike or "slash"
+end
+
 function BossFightState:jMemberFeet(i)
     local f = FEET[math.min(i, #FEET)]
     local beat = self.beats and self.beats[1]
     local step = 0
     if beat and beat.who == i and not Theme.reduceMotion() then
-        -- a swing carries further than the plain step forward
-        local far = self:jSwing(beat) == "attack" and 64 or 28
+        -- a blade's swing carries further than the plain step forward; a
+        -- tower that fires stands and kicks
+        local act = self:jSwing(beat)
+        local far = act == "fire" and 0 or act == "attack" and MELEE[self:jLook(beat.who)] and 64 or 28
         step = -far * math.sin(math.pi * math.min(1, self.beatT / BEAT))
     end
     return f[1] + step, f[2]
@@ -442,7 +458,21 @@ function BossFightState:jDrawParty()
             if img then
                 local s = (FIG_H * 0.9) / img:getHeight()
                 love.graphics.setColor(tint)
-                love.graphics.draw(img, x - img:getWidth() * s / 2, y - img:getHeight() * s, 0, s, s)
+                local beat = self.beats and self.beats[1]
+                local fire = beat and beat.who == i and self:jSwing(beat) == "fire"
+                local t = fire and self.beatT / FIRE_KICK or 1
+                local kick = t < 1 and Tower.kick(m.type, math.pi, t, 3)
+                local w, h = img:getDimensions()
+                if kick then
+                    love.graphics.draw(img, x, y, 0, s, s * kick.squash, w / 2, h, -kick.lean / (s * h), 0)
+                else
+                    love.graphics.draw(img, x - w * s / 2, y - h * s, 0, s, s)
+                end
+                if t < 1 then
+                    local mouth = Tower.MOUTHS[m.type]
+                    require('systems.battle_fx').muzzle(mouth.kind, x + (kick and kick.lean or 0), y - h * s * (1 - mouth.mouth),
+                        34, math.pi, t, mouth.color)
+                end
                 drawn = true
             end
         end
@@ -466,17 +496,43 @@ function BossFightState:jDrawParty()
     end
 end
 
--- The hit of a champion with an attack sheet: a slash across each foe an
--- Attack hit, light from above on each foe an ability hit, or on the party
--- when the ability hits nobody
+-- An ability that is only for the foe (a curse, a slow, a snare, a burn)
+local ON_FOES = { slow = true, stun = true, burn = true, hex = true, mark = true, snare = true, nova = true,
+    smite = true, strike = true, reveal = true }
+function BossFightState:jCurses(m, slot)
+    local ab = Heroes.get(m.heroId).abilities[slot or 0]
+    for _, e in ipairs(ab and ab.effects or {}) do
+        if not ON_FOES[e.kind] then return false end
+    end
+    return ab ~= nil
+end
+
+-- The hit of a champion with an attack sheet: the strike of the champion's
+-- weapon on each foe an Attack hit, the faction's magic on each foe an
+-- ability hit, or on the party when the ability hits nobody. A tower's shot
+-- flies before it lands.
 function BossFightState:jDrawStrike()
     local beat = self:jPlaying() and self.beats[1]
-    local act = beat and beat.landed and self:jSwing(beat)
+    local act = beat and self:jSwing(beat)
     if not act then return end
-    local t = (self.beatT - self:jBeatLen(beat) * SWING.windup) / STRIKE_FX
-    if t < 0 or t >= 1 then return end
     local Fx = require 'systems.battle_fx'
-    local c = require('data.heroes').get(self.fight.party[beat.who].heroId).color or Theme.colors.goldLight
+    local m = self.fight.party[beat.who]
+    local lands = self:jBeatLen(beat) * SWING.windup
+    local x1, y1 = self:jMemberFeet(beat.who)
+    local t, look, c
+    if act == "fire" then
+        local mouth = Tower.MOUTHS[m.type]
+        look, c = mouth.fx, mouth.color
+        t = self.beatT < lands and Fx.FLY * self.beatT / lands or Fx.FLY + (1 - Fx.FLY) * (self.beatT - lands) / STRIKE_FX
+        y1 = y1 - FIG_H * 0.9 * (1 - mouth.mouth)
+    else
+        look, c = self:jLook(beat.who), Heroes.get(m.heroId).color or Theme.colors.goldLight
+        t = (self.beatT - lands) / STRIKE_FX
+        local meta = require('systems.hero').attackSheet(m.heroId, true).meta
+        x1, y1 = x1 + meta.tips[1][1] * FIG_H / meta.figureH, y1 + meta.tips[1][2] * FIG_H / meta.figureH
+    end
+    if t < 0 or t >= 1 then return end
+    local faction = m.heroId and Heroes.get(m.heroId).faction
     local seen = {}
     for _, e in ipairs(beat.events) do
         local k = e.kind == "hurt" and (e.target or 0)
@@ -487,18 +543,21 @@ function BossFightState:jDrawStrike()
                 local r = self:jAddRect(k)
                 x, y, foot, size = r.x + r.w / 2, r.y + r.h * 0.5, r.y + r.h, 40
             end
-            if act == "attack" then Fx.slash(x, y, size, math.pi, t, c, k)
+            if act == "attack" and MELEE[look] then Fx.strike(look, x + size, y, x, y, size, t, c, k)
+            elseif act ~= "ability" then Fx.strike(look, x1, y1, x, y, size, t, c, k)
             else
-                Fx.pillar(x, foot, size * 1.5, foot, t, c)
+                Fx.cast(faction, x, foot, size * 1.5, faction == "radiant" and foot or size * 3.2, t, c)
                 Fx.impact(x, y, size * 0.8, t, c, k)
             end
         end
     end
-    if not next(seen) and act == "ability" then
-        for j, m in ipairs(self.fight.party) do
-            if not m.down then
+    if not next(seen) and act == "ability" and self:jCurses(m, beat.events[1].slot) then
+        Fx.cast(faction, BOSS.x + BOSS.w / 2, BOSS.y + BOSS.h - 6, 138, faction == "radiant" and BOSS.y + BOSS.h or 294, t, c)
+    elseif not next(seen) and act == "ability" then
+        for j, p in ipairs(self.fight.party) do
+            if not p.down then
                 local x, y = self:jMemberFeet(j)
-                Fx.pillar(x, y, 90, FIG_H * 1.25, t, c)
+                Fx.cast(faction, x, y, 90, FIG_H * 1.25, t, c)
             end
         end
     end

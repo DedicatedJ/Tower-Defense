@@ -434,17 +434,24 @@ INT with magic damage. There is no Support class. Shadow also keeps Morgana as a
   facings and a walk cycle; the portrait token stays as the fallback. The four new champions (Vesper, Seraphiel,
   Ossian, Rowan) got their portraits and walk sheets on 2026-12-19 (owner approved; Seraphiel and Rowan are
   women, owner 2026-12-19), cut the same way (`feet` anchor, figure height 96).
-- **Attack animations (owner asked 2026-12-24; Galahad is the test, the other nine wait for the owner's look).** Drawing
-  only: strikes land at the same moments for the same damage (`tests/attack.lua`). A champion without an attack sheet
-  looks as before. Details **(mine)**:
+- **Attack animations (owner asked 2026-12-24; all ten champions and the towers).** Drawing only: strikes and shots land
+  at the same moments for the same damage (`tests/attack.lua`). A champion without an attack sheet looks as before.
+  Details **(mine)**:
   - **Map** (`sprites/heroes/attack/`): wind up 0.18 s before a strike lands, the strike 0.14 s, the follow through
-    0.16 s, in four facings, faster when the strikes come faster. Casts reuse the strike. A slash crosses the foe where a
-    line used to flash.
-  - **Boss fight** (`sprites/heroes/fight/attack/`): Attack plays the swing, an ability plays the cast (sword raised).
-    The number, sound and health bar change as the blow lands, a third into the beat; the beat is no longer than before.
-    An Attack slashes each foe it hits. An ability brings light down on each foe it hits, or on the party when it hits
-    none.
-  - **Reduced motion** keeps the poses and drops the step forward and the sweep.
+    0.16 s, in four facings, faster when the strikes come faster. Casts reuse the strike.
+  - **Strikes by weapon** (`strike` in `data/heroes.lua`, drawn by `Fx.strike` from the weapon's end, `tips` in the
+    sheet's `.lua`): slash for Galahad, Ossian and Zephyr; thrust for Seraphiel; a bolt in the champion's color for
+    Celestia, Malachi, Morgana and Lyra; the bell's rings for Vesper; an arrow for Rowan. On the map the damage still
+    lands as the strike starts, so a bolt or an arrow arrives just after its number.
+  - **Boss fight** (`sprites/heroes/fight/attack/`): Attack plays the swing, an ability plays the cast. The number,
+    sound and health bar change as the blow lands, a third into the beat; the beat is no longer than before. Sword,
+    spear and spade step in; the others stay back and shoot.
+  - **Casts by faction** (`Fx.cast`): Radiant a pillar of light, Shadow rising ghost fire, Twilight circling stars, on
+    each foe hit. An ability that hits nobody plays on the party, or on the boss when all it does is weaken foes.
+  - **Towers** (`Tower.MOUTHS`): a firing tower leans back from its shot and flashes at its mouth (powder, bowstring or
+    glow) for 0.3 s. The shot is drawn leaving the mouth and sinks to its true path; what it hits is unchanged. In the
+    boss fight the tower fires across the field and its number lands with the shot, a third into the beat.
+  - **Reduced motion** keeps the poses and flashes and drops the steps, sweeps and recoil.
 - **Champions keep to the road (owner call 2026-12-16, built):** a click off the road walks to the nearest road point;
   the walk follows the road's bends; a champion changes roads only where road center lines meet (the keep, or a merge
   before it); portals carry foes only (no map has one today). The exception is any skill that flies, ports or moves

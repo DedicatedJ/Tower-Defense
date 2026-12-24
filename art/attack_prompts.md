@@ -1,8 +1,10 @@
 # Champion attack sheets: prompts
 
 Two sheets a champion, each with the champion's own accepted walk sheet as the only attached image, which keeps the
-face, armor, colors and light. GPT Image 2.6, 2K, quality high, transparent, 2 credits each. Galahad's came out right
-on the first try (2026-12-24). For another champion, change the weapon, the poses and the last "He holds" lines.
+face, armor, colors and light. GPT Image 2.6, 2K, quality high, transparent, 2 credits each. All twenty came out on
+the first try (2026-12-24, 40 credits). Galahad's two are below; the other nine champions' are printed by
+
+    python3 tools/artkit/attack_prompts.py <hero> fight|map
 
 Save as `art/incoming/hero_<id>_fight_attack_v1.png` and `art/incoming/hero_<id>_attack_v1.png`, add the head
 positions to `HEROES` in `tools/artkit/attack_sheets.py`, then:

@@ -34,6 +34,23 @@ return function(T)
         end
     end
 
+    -- Every champion: both sheets, where the weapon ends, a known strike look
+    local Fx = require 'systems.battle_fx'
+    local Tower = require 'systems.tower'
+    local FROM_AFAR = { bolt = true, arrow = true, toll = true }
+    local LOOKS = { slash = true, thrust = true, bolt = true, arrow = true, toll = true }
+    local everyone = {}
+    for _, faction in ipairs({ "radiant", "shadow", "twilight" }) do
+        for _, h in ipairs(Heroes.forFaction(faction)) do everyone[#everyone + 1] = h end
+    end
+    for _, h in ipairs(everyone) do
+        local a, b = Hero.attackSheet(h.id), Hero.attackSheet(h.id, true)
+        check(a and b and #a.meta.tips == 4 and #b.meta.tips == 2 and LOOKS[h.strike],
+            h.id .. " has both sheets, weapon tips and a strike (" .. tostring(h.strike) .. ")")
+        check(a.meta.tips[2][1] > 0 and a.meta.tips[3][1] < 0 and b.meta.tips[1][1] < 0,
+            "  the weapon points where the figure faces")
+    end
+
     -- Map: a foe beside a standing champion for a few seconds
     local function battle()
         local g = require('states.game').new()
@@ -81,6 +98,65 @@ return function(T)
     m.hero.tx, m.hero.route = nil, nil
     check(m.hero:cast(1) and m.hero:swingFrame() == 2, "a cast shows the swing too")
 
+    -- Each champion on the map: one strike effect per strike, of their own look
+    for _, h in ipairs(everyone) do
+        local w = require('states.game').new()
+        w:setup(Selection.resolveFaction(h.faction), h.id, "sunlit_meadows")
+        w.waveEnemies = { "orc" }; w:spawnEnemy()
+        local e = w.enemies[1]
+        e.x, e.y, e.health, e.maxHealth = w.hero.x + 50, w.hero.y, 9999, 9999
+        w.hero.attackTimer = 0
+        w.hero:update(1 / 60)
+        local seen
+        for _, v in ipairs(w.hero.vfx or {}) do if v.kind == "strike" then seen = v end end
+        check(e.health < 9999 and seen and seen.look == h.strike and seen.x1 > w.hero.x and seen.x2 == e.x,
+            h.id .. " strikes from the weapon's end to the foe")
+        check(draws(w), "  and it draws")
+    end
+
+    -- Towers: the kick and flash change nothing but the picture
+    if not Tower.initialized then Tower.init() end
+    local function shoot(id)
+        local w = battle()
+        w.hero.x, w.hero.y = 100, 600
+        w.enemies[1].x, w.enemies[1].y = 740, 400
+        local t = Tower.create(id, 640, 390)
+        w.towers = { t }
+        local log, kicked = {}, false
+        for k = 1, 90 do
+            t:update(1 / 60, w)
+            for i = #w.projectiles, 1, -1 do
+                w.projectiles[i]:update(1 / 60, w)
+                if w.projectiles[i].destroyed then table.remove(w.projectiles, i) end
+            end
+            if t.shotAge then kicked = true end
+            log[k] = w.enemies[1].health
+        end
+        return log, kicked, t, w
+    end
+    for _, id in ipairs({ "archer_tower", "cannon_tower", "holy_guardian", "light_bringer", "magic_tower", "frost_tower",
+        "soul_harvester", "void_walker", "crossbow_tower", "bombard_tower", "balance_keeper", "harmony_weaver" }) do
+        local _, kicked, t = shoot(id)
+        check(Tower.MOUTHS[id] and kicked, id .. " kicks when it fires")
+        t.shotAge, t.shotAngle = 0.05, 0
+        t:update(1, { enemies = {}, towers = {}, projectiles = {} })
+        check(not t.shotAge, "  and settles")
+    end
+    local log1, _, _, w1 = shoot("cannon_tower")
+    check(draws(w1), "a firing tower draws")
+    local mouth = Tower.mouthHeight
+    Tower.mouthHeight = function() return 0 end
+    local log2 = shoot("cannon_tower")
+    Tower.mouthHeight = mouth
+    local equal = log1[90] < 9999 and log1[90] > 9500
+    for k = 1, 90 do if log1[k] ~= log2[k] then equal = false end end
+    check(equal, "shots hit at the same moments for the same damage wherever they are drawn from")
+    local right, left3 = Tower.kick("cannon_tower", 0, 0.2), Tower.kick("cannon_tower", math.pi, 0.2)
+    check(right.lean < 0 and left3.lean > 0, "a tower leans away from its shot")
+    Prefs.set("reduceMotion", true)
+    check(not Tower.kick("cannon_tower", 0, 0.2), "reduced motion: no kick")
+    Prefs.set("reduceMotion", false)
+
     -- Boss fight
     local guardian = { type = "holy_guardian", name = "Holy Guardian", kind = "magic", dps = 20, rank = 1,
         sprite = "sprites/towers/holy_guardian.png" }
@@ -88,15 +164,15 @@ return function(T)
         local towers = {}
         for i = 1, 12 do towers[i] = guardian end
         local s = BossFightState.new(nil, { boss = "grimtusk", hero = lead, partner = Party.default(lead),
-            level = 5, lives = 15, towers = towers, towerPick = 1, faction = "radiant" })
+            level = 5, lives = 15, towers = towers, towerPick = 1, faction = Heroes.get(lead).faction })
         s:enter(); s:update(0.1); s:jSkip(); s.popups = {}
         return s
     end
-    local function act(s, action)
+    local function act(s, action, who)
         local before = { members = {}, boss = s.fight.boss.hp, shield = s.fight.shield, thralls = 0 }
         for i, p in ipairs(s.fight.party) do before.members[i] = p.hp end
         local ev = {}
-        s.fight:championTurn(action, ev, 1)
+        s.fight:championTurn(action, ev, who or 1)
         s:jStartPlayback(ev, before)
         return ev, before
     end
@@ -133,6 +209,64 @@ return function(T)
     act(s, { kind = "attack", target = 0 })
     s:jNext()
     check(#s.popups == 1, "so does moving on a beat")
+
+    -- Every champion: melee steps in, the others shoot from where they stand;
+    -- each ability draws, and a curse plays on the boss
+    local cast, strike = Fx.cast, Fx.strike
+    local casts, struck = {}, {}
+    Fx.cast = function(...) casts[#casts + 1] = { ... }; return cast(...) end
+    Fx.strike = function(...) struck[#struck + 1] = (...); return strike(...) end
+    for _, h in ipairs(everyone) do
+        s = fight(h.id)
+        local home = s:jMemberFeet(1)
+        act(s, { kind = "attack", target = 0 })
+        struck = {}
+        local nearest = home
+        local ok, err = true, ""
+        for _ = 1, 24 do
+            s:update(1 / 40)
+            nearest = math.min(nearest, (s:jMemberFeet(1)))
+            local fine, why = draws(s)
+            if not fine then ok, err = false, why end
+        end
+        check(ok and struck[1] == h.strike and #s.popups == 1, h.id .. " attacks with a " .. h.strike .. " " .. err)
+        check((home - nearest > 40) == not FROM_AFAR[h.strike], "  and " .. (FROM_AFAR[h.strike] and "stays back" or "steps in"))
+        for slot = 1, 3 do
+            s = fight(h.id)
+            local events = act(s, { kind = "ability", slot = slot })
+            casts, ok, err = {}, true, ""
+            for _ = 1, 10 do
+                s:update(1 / 16)
+                local fine, why = draws(s)
+                if not fine then ok, err = false, why end
+            end
+            local hurt = false
+            for _, e in ipairs(events) do if e.kind == "hurt" and e.act == "ability" then hurt = true end end
+            check(ok and #casts > 0 and casts[1][1] == h.faction, "  ability " .. slot .. " casts " .. h.faction .. " magic " .. err)
+            check((casts[1][2] < 640) == (hurt or s:jCurses(s.fight.party[1], slot)), "    on the right side of the field")
+        end
+    end
+
+    -- A tower's shot: it flies first, then the number lands, once
+    for _, id in ipairs({ "holy_guardian", "cannon_tower", "crossbow_tower" }) do
+        guardian.type = id
+        s = fight("galahad")
+        act(s, { kind = "attack", target = 0 }, 3)
+        struck = {}
+        check(s:jSwing(s.beats[1]) == "fire" and #s.popups == 0, id .. " fires in the boss fight: the shot is in the air")
+        s:update(0.05)
+        check(draws(s) and #struck == 1, "  it draws (" .. tostring(struck[1]) .. ")")
+        for _ = 1, 12 do s:update(1 / 60) end
+        check(#s.popups == 1 and s.shown.boss == s.fight.boss.hp, "  and its number lands with it")
+        for _ = 1, 40 do s:update(1 / 60) end
+        check(not s:jPlaying() and #s.popups <= 1, "  once")
+        s = fight("galahad")
+        act(s, { kind = "attack", target = 0 }, 3)
+        s:jSkip()
+        check(#s.popups == 1, "  skipping still shows it")
+    end
+    guardian.type = "holy_guardian"
+    Fx.cast, Fx.strike = cast, strike
 
     s = fight("galahad")
     act(s, { kind = "guard" })

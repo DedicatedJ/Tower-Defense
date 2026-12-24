@@ -316,7 +316,11 @@ function Hero:update(dt)
             end
         end
         if Hero.attackSheet(self.id) then
-            self:addFx({ kind = "slash", x = e.x, y = e.y - 6, angle = math.atan2(e.y - self.y, e.x - self.x), life = 0.22 })
+            self:face(e.x - self.x, e.y - self.y)
+            local tx, ty = self:weaponTip()
+            local look = self.data.strike or "slash"
+            self:addFx({ kind = "strike", look = look, x1 = tx, y1 = ty, x2 = e.x, y2 = e.y - 6,
+                life = look == "slash" and 0.22 or 0.3 })
             self.swingT = 0
         else
             self:addFx({ kind = "beam", x1 = self.x, y1 = self.y - 6, x2 = e.x, y2 = e.y - 6, life = 0.16 })
@@ -343,6 +347,14 @@ function Hero:updateSwing(dt, moving)
     self.windup = not moving and not self.swingT and self.attackTimer <= sw.windup * self.swingScale
         and alive(e) and dist(self.x, self.y, e.x, e.y) <= self.attack.range
     if self.windup then self:face(e.x - self.x, e.y - self.y) end
+end
+
+-- Where the weapon ends in the strike frame, on the map
+function Hero:weaponTip()
+    local m = Hero.attackSheet(self.id).meta
+    local tip = m.tips[Hero.FACING_ROW[self.dir] or 1]
+    local s = Hero.DRAW_HEIGHT / m.figureH
+    return self.x + tip[1] * s, self.y + Hero.FOOT + tip[2] * s
 end
 
 -- The attack sheet's column to draw now, or nil: standing or walking
@@ -1153,8 +1165,8 @@ function Hero:drawEffects()
             love.graphics.setLineWidth(v.soft and 2 or 3)
             love.graphics.circle("line", v.x, v.y, v.soft and v.r * (0.9 + 0.1 * t) or rr, 64)
             love.graphics.setLineWidth(1)
-        elseif v.kind == "slash" then
-            require('systems.battle_fx').slash(v.x, v.y, 20, v.angle, t, c)
+        elseif v.kind == "strike" then
+            require('systems.battle_fx').strike(v.look, v.x1, v.y1, v.x2, v.y2, 20, t, c)
         elseif v.kind == "beam" then
             local a = 1 - t
             love.graphics.setColor(c[1], c[2], c[3], 0.35 * a)

@@ -397,6 +397,11 @@ function TowerInstance:update(dt, gameState)
     -- Update timer
     self.timer:update(dt)
 
+    if self.shotAge then
+        self.shotAge = self.shotAge + dt
+        if self.shotAge >= Tower.SHOT_TIME then self.shotAge = nil end
+    end
+
     -- Get world position
     local x, y = self:getCenter()
     
@@ -582,8 +587,16 @@ function TowerInstance:attack(gameState)
         end
     end
 
+    -- The kick and the flash (drawing only: the shot flies as before)
+    self.shotAge, self.shotAngle = 0, angle
+
     -- Create projectile
     local projectile = {
+        -- drawn from the tower's mouth, sinking to its true path on the way
+        lift = self.painted and Tower.mouthHeight(self.id, self.spriteImg, Tower.DRAW_WIDTH) or 0,
+        reach = math.max(1, math.sqrt(dx * dx + dy * dy)),
+        flown = 0,
+        seenAt = Tower.shotSeenAt,
         x = x,
         y = y,
         angle = angle,
@@ -624,6 +637,7 @@ function TowerInstance:attack(gameState)
             -- Move projectile
             self.x = self.x + math.cos(self.angle) * self.speed * dt
             self.y = self.y + math.sin(self.angle) * self.speed * dt
+            self.flown = self.flown + self.speed * dt
             
             -- Gone once it leaves the map (world coordinates, any window size)
             local map = gameState.map
@@ -663,12 +677,17 @@ function TowerInstance:attack(gameState)
             love.graphics.setColor(1, 1, 1, 1)
             
             local sprite = Tower.projectileSprites[self.type]
+            local x, y = self:seenAt()
+            local angle = self.angle
+            if self.flown < self.reach then
+                angle = math.atan2(math.sin(angle) + self.lift / self.reach, math.cos(angle))
+            end
             if sprite then
                 local sc = self.smite and 0.9 or 0.5
-                love.graphics.draw(sprite, self.x, self.y, self.angle, sc, sc, sprite:getWidth() / 2, sprite:getHeight() / 2)
+                love.graphics.draw(sprite, x, y, angle, sc, sc, sprite:getWidth() / 2, sprite:getHeight() / 2)
             else
                 -- Fallback if sprite is missing
-                love.graphics.circle("fill", self.x, self.y, 5)
+                love.graphics.circle("fill", x, y, 5)
             end
         end,
         
@@ -874,7 +893,8 @@ Tower.DRAW_WIDTH = 44
 -- three-quarter view the diamond is half as tall as it is wide, so its
 -- center is a quarter of the width above the bottom edge. That point goes
 -- on the cell center. No per-asset numbers needed.
-function Tower.drawPainted(img, cx, cy, drawWidth, alpha, shadow)
+-- `kick` (optional): { lean, squash } from Tower.kick, about the cell center.
+function Tower.drawPainted(img, cx, cy, drawWidth, alpha, shadow, kick)
     local w, h = img:getDimensions()
     local s = drawWidth / w
     if shadow then
@@ -884,7 +904,55 @@ function Tower.drawPainted(img, cx, cy, drawWidth, alpha, shadow)
             drawWidth * 0.46, drawWidth * 0.22)
     end
     love.graphics.setColor(1, 1, 1, alpha or 1)
-    love.graphics.draw(img, cx, cy, 0, s, s, w / 2, h - w / 4)
+    local oy = h - w / 4
+    if kick then
+        love.graphics.draw(img, cx, cy, 0, s, s * kick.squash, w / 2, oy, -kick.lean / (s * oy), 0)
+    else
+        love.graphics.draw(img, cx, cy, 0, s, s, w / 2, oy)
+    end
+end
+
+-- A tower's shot as it is seen (mine; drawing only). Each tower leans away
+-- from what it shoots and settles back within SHOT_TIME game seconds.
+--   mouth  where the shot leaves the picture, as a share of its height
+--   kind   Fx.muzzle: powder, string or glow
+--   kick   how far the top leans, in map pixels
+--   fx     how the shot flies in a boss fight (Fx.strike)
+Tower.SHOT_TIME = 0.3
+Tower.MOUTHS = {
+    archer_tower = { mouth = 0.24, kind = "string", kick = 1.8, fx = "arrow", color = { 1, 0.97, 0.88 } },
+    cannon_tower = { mouth = 0.06, kind = "powder", kick = 4, fx = "shell", color = { 1, 0.7, 0.35 } },
+    crossbow_tower = { mouth = 0.33, kind = "string", kick = 2.2, fx = "arrow", color = { 1, 0.97, 0.88 } },
+    bombard_tower = { mouth = 0.06, kind = "powder", kick = 5, fx = "shell", color = { 1, 0.6, 0.3 } },
+    holy_guardian = { mouth = 0.15, kind = "glow", kick = 1.5, fx = "bolt", color = { 1, 0.86, 0.4 } },
+    light_bringer = { mouth = 0.3, kind = "glow", kick = 1.5, fx = "bolt", color = { 1, 0.93, 0.6 } },
+    magic_tower = { mouth = 0.14, kind = "glow", kick = 1.5, fx = "bolt", color = { 0.72, 0.4, 1 } },
+    frost_tower = { mouth = 0.18, kind = "glow", kick = 1.5, fx = "bolt", color = { 0.45, 0.8, 1 } },
+    soul_harvester = { mouth = 0.27, kind = "glow", kick = 1.5, fx = "bolt", color = { 0.45, 0.95, 0.55 } },
+    void_walker = { mouth = 0.19, kind = "glow", kick = 1.5, fx = "bolt", color = { 0.65, 0.35, 0.98 } },
+    balance_keeper = { mouth = 0.2, kind = "glow", kick = 1.5, fx = "bolt", color = { 1, 0.9, 0.62 } },
+    harmony_weaver = { mouth = 0.18, kind = "glow", kick = 1.5, fx = "bolt", color = { 0.35, 0.9, 0.85 } },
+}
+
+-- How high above the cell center the mouth is, drawn `drawWidth` wide
+function Tower.mouthHeight(id, img, drawWidth)
+    local m = Tower.MOUTHS[id]
+    if not m then return 0 end
+    local w, h = img:getDimensions()
+    return (h - w / 4 - m.mouth * h) * drawWidth / w
+end
+
+-- The lean and squash t (0..1) into a shot at `angle`; size 1 on the map
+function Tower.kick(id, angle, t, size)
+    local m = Tower.MOUTHS[id]
+    if not m or require('systems.theme').reduceMotion() then return nil end
+    local k = t < 0.2 and t / 0.2 or ((1 - t) / 0.8) ^ 2
+    return { lean = -math.cos(angle) * m.kick * k * (size or 1), squash = 1 - m.kick * 0.012 * k }
+end
+
+-- Where a shot is seen: it leaves the mouth and sinks to its true path
+function Tower.shotSeenAt(p)
+    return p.x, p.y - p.lift * math.max(0, 1 - p.flown / p.reach)
 end
 
 -- Draw a tower type as an icon fitted inside a box (UI panels)
@@ -926,7 +994,14 @@ function TowerInstance:draw()
     -- Draw tower sprite or fallback shape
     if self.painted then
         local cx, cy = self:getCenter()
-        Tower.drawPainted(self.spriteImg, cx, cy, Tower.DRAW_WIDTH, 1, true)
+        local t = self.shotAge and self.shotAge / Tower.SHOT_TIME
+        local kick = t and Tower.kick(self.id, self.shotAngle, t)
+        Tower.drawPainted(self.spriteImg, cx, cy, Tower.DRAW_WIDTH, 1, true, kick)
+        local m = t and Tower.MOUTHS[self.id]
+        if m then
+            require('systems.battle_fx').muzzle(m.kind, cx + (kick and kick.lean or 0),
+                cy - Tower.mouthHeight(self.id, self.spriteImg, Tower.DRAW_WIDTH), 11, self.shotAngle, t, m.color)
+        end
     elseif self.spriteImg then
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.draw(

@@ -26,19 +26,98 @@ FLOOR = 200     # alpha below this is soft glow or shadow (as tools/artcut)
 SMALL = 4       # shapes are found on a mask this much smaller
 
 # heads: the head's center in each figure, as a share of the sheet's width
-# grow: how much larger than the walk sheet the body was painted (head widths)
+# grow: how much larger than the walk sheet the body was painted
+# haze: a pale fog was painted behind the figures; cut harder and trim its rim
 HEROES = {
     "galahad": {
-        "map": {"grow": 1.10, "heads": [[.165, .500, .833], [.158, .500, .858], [.125, .473, .793], [.144, .481, .828]]},
+        "map": {"grow": 1.10, "heads": [[.165, .500, .833], [.158, .500, .858],
+            [.125, .473, .793], [.144, .481, .828]]},
         "fight": {"grow": 1.00, "heads": [[.122, .428, .787], [.151, .489, .815]]},
+    },
+    "celestia": {
+        "map": {"grow": 1.03, "heads": [[.158, .503, .818], [.172, .505, .838],
+            [.130, .487, .806], [.153, .498, .812]]},
+        "fight": {"grow": 0.98, "heads": [[.148, .463, .812], [.156, .482, .813]]},
+    },
+    "seraphiel": {
+        "map": {"grow": 1.02, "heads": [[.150, .498, .829], [.165, .506, .845],
+            [.143, .477, .811], [.158, .495, .832]]},
+        "fight": {"grow": 0.97, "heads": [[.150, .480, .805], [.177, .497, .835]]},
+    },
+    "malachi": {
+        "map": {"grow": 1.03, "heads": [[.170, .507, .836], [.183, .480, .845],
+            [.146, .498, .830], [.147, .483, .823]]},
+        "fight": {"grow": 1.00, "haze": True, "heads": [[.160, .500, .820], [.171, .525, .818]]},
+    },
+    "morgana": {
+        "map": {"grow": 1.03, "heads": [[.159, .506, .838], [.162, .495, .826],
+            [.150, .483, .818], [.155, .488, .818]]},
+        "fight": {"grow": 1.13, "heads": [[.146, .500, .850], [.168, .503, .841]]},
+    },
+    "vesper": {
+        "map": {"grow": 1.02, "heads": [[.170, .500, .835], [.176, .503, .848],
+            [.138, .465, .806], [.165, .495, .833]]},
+        "fight": {"grow": 1.15, "heads": [[.158, .473, .773], [.155, .500, .823]]},
+    },
+    "ossian": {
+        "map": {"grow": 1.02, "heads": [[.180, .513, .845], [.195, .515, .856],
+            [.140, .447, .781], [.155, .485, .830]]},
+        "fight": {"grow": 1.11, "heads": [[.138, .443, .786], [.153, .513, .806]]},
+    },
+    "zephyr": {
+        "map": {"grow": 0.96, "heads": [[.180, .513, .838], [.188, .513, .844],
+            [.128, .483, .818], [.153, .488, .826]]},
+        "fight": {"grow": 0.95, "heads": [[.116, .490, .844], [.153, .504, .832]]},
+    },
+    "lyra": {
+        "map": {"grow": 0.98, "heads": [[.161, .500, .827], [.150, .480, .811],
+            [.161, .495, .821], [.147, .489, .814]]},
+        "fight": {"grow": 1.06, "heads": [[.188, .510, .836], [.178, .521, .838]]},
+    },
+    "rowan": {
+        "map": {"grow": 1.03, "heads": [[.150, .495, .818], [.146, .480, .814],
+            [.191, .518, .845], [.165, .495, .823]]},
+        "fight": {"grow": 1.04, "heads": [[.195, .496, .826], [.182, .536, .836]]},
     },
 }
 
 
-def solid(path):
+def solid(path, haze=False):
     img = Image.open(path).convert("RGBA")
-    img.putalpha(img.getchannel("A").point(lambda a: 255 if a >= FLOOR else 0))
+    floor = 235 if haze else FLOOR
+    img.putalpha(img.getchannel("A").point(lambda a: 255 if a >= floor else 0))
+    if haze:
+        trim(img)
     return img
+
+
+def trim(img):
+    """Peel pale grey pixels off the outline, at most 14 deep."""
+    px, (w, h) = img.load(), img.size
+
+    def pale(x, y):
+        r, g, b, a = px[x, y]
+        return a and min(r, g, b) > 150 and max(r, g, b) - min(r, g, b) < 26
+
+    rim = [(x, y) for y in range(1, h - 1) for x in range(1, w - 1) if pale(x, y)
+           and not (px[x - 1, y][3] and px[x + 1, y][3] and px[x, y - 1][3] and px[x, y + 1][3])]
+    for _ in range(14):
+        for p in rim:
+            px[p] = (0, 0, 0, 0)
+        rim = list({q for x, y in rim for q in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+                    if 0 < q[0] < w - 1 and 0 < q[1] < h - 1 and pale(*q)})
+
+
+def tip(alpha, row, rows):
+    """Where the weapon ends in a strike frame: the figure's furthest point
+    the way it faces (down and up: the head's line, chest high and overhead)."""
+    x0, y0, x1, y1 = alpha.getbbox()
+    facing = "left" if rows == 2 else ("down", "right", "left", "up")[row]
+    if facing in ("down", "up"):
+        return alpha.width // 2, y0 + round((y1 - y0) * (0.55 if facing == "down" else 0.1))
+    x = x0 if facing == "left" else x1 - 1
+    ys = [y for y in range(y0, y1) if alpha.getpixel((x, y)) or alpha.getpixel((x + (2 if facing == "left" else -2), y))]
+    return x, sum(ys) // len(ys)
 
 
 def shapes(img, count):
@@ -82,8 +161,9 @@ def walk_height(hero):
     return max(b[3] - b[1] for b, _ in figs)
 
 
-def cut(hero, src, out, heads, scale, figure):
-    img = solid(os.path.join(ROOT, "art/incoming", src))
+def cut(hero, src, out, spec, scale, figure):
+    heads = spec["heads"]
+    img = solid(os.path.join(ROOT, "art/incoming", src), spec.get("haze"))
     rows, cols = len(heads), len(heads[0])
     figs = sorted(shapes(img, rows * cols), key=lambda f: f[0][1] + f[0][3])
     grid = [sorted(figs[r * cols:(r + 1) * cols], key=lambda f: f[0][0] + f[0][2]) for r in range(rows)]
@@ -109,21 +189,26 @@ def cut(hero, src, out, heads, scale, figure):
             fig = fig.resize(size, Image.LANCZOS)
             x = c * fw + fw // 2 - round((heads[r][c] * img.width - x0) * scale)
             sheet.paste(fig, (x, r * fh + foot - size[1]))
+    alpha, tips = sheet.getchannel("A"), []
+    for r in range(rows):
+        tx, ty = tip(alpha.crop((fw, r * fh, 2 * fw, (r + 1) * fh)), r, rows)
+        tips.append("{ %d, %d }" % (tx - fw // 2, ty - foot))
     path = os.path.join(ROOT, "sprites/heroes", out, hero)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     sheet.save(path + ".png", optimize=True)
     with open(path + ".lua", "w") as f:
         f.write("-- Generated by tools/artkit/attack_sheets.py from %s. Do not edit.\n" % src)
-        f.write("return { frameW = %d, frameH = %d, cols = %d, rows = %d, footX = %d, footY = %d, figureH = %d }\n"
-                % (fw, fh, cols, rows, fw // 2, foot, figure))
+        f.write("-- tips: the weapon's end in each row's strike frame, from the foot point\n")
+        f.write("return { frameW = %d, frameH = %d, cols = %d, rows = %d, footX = %d, footY = %d, figureH = %d,\n"
+                "    tips = { %s } }\n" % (fw, fh, cols, rows, fw // 2, foot, figure, ", ".join(tips)))
     print("%-24s %dx%d, %d by %d frames" % (out + "/" + hero, sheet.width, sheet.height, cols, rows))
 
 
 def main():
     for hero in sys.argv[1:] or sorted(HEROES):
         h, tall = HEROES[hero], walk_height(hero)
-        cut(hero, "hero_%s_attack_v1.png" % hero, "attack", h["map"]["heads"], 96 / tall / h["map"]["grow"], 96)
-        cut(hero, "hero_%s_fight_attack_v1.png" % hero, "fight/attack", h["fight"]["heads"],
+        cut(hero, "hero_%s_attack_v1.png" % hero, "attack", h["map"], 96 / tall / h["map"]["grow"], 96)
+        cut(hero, "hero_%s_fight_attack_v1.png" % hero, "fight/attack", h["fight"],
             300 / tall / h["fight"]["grow"], 300)
 
 

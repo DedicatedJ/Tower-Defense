@@ -661,6 +661,82 @@ function Fx.enemyOrb(type, cx, cy, r, boss)
 end
 
 -- Star shape (results), filled or outlined.
+-- A blade's hit: a thin crescent of light sweeping across the target, bright
+-- on its edge and soft behind it, then sparks. t 0..1; angle: the way the
+-- blow travels. With reduced motion the whole crescent shows and fades.
+function Fx.slash(x, y, r, angle, t, color, seed)
+    local sweep = reduce() and 1 or 1 - (1 - math.min(1, t / 0.5)) ^ 2
+    local fade = t < 0.4 and 1 or math.max(0, 1 - (t - 0.4) / 0.6)
+    -- the arc leans across the way of the blow, from high to low
+    local lean = angle + (math.cos(angle) < 0 and 0.45 or -0.45)
+    local dir = math.cos(angle) < 0 and -1 or 1
+    local n, from, span = 20, lean - dir * 1.35, dir * 2.7
+    local ox, oy = x - math.cos(lean) * r * 0.8, y - math.sin(lean) * r * 0.8
+    local function edge(k, wide)
+        local p = k / n * sweep
+        local a = from + span * p
+        -- pointed at both ends, widest near the leading tip
+        local w = r * wide * math.sin(math.pi * (k / n) ^ 1.4)
+        return ox + math.cos(a) * r, oy + math.sin(a) * r, ox + math.cos(a) * (r - w), oy + math.sin(a) * (r - w)
+    end
+    love.graphics.setBlendMode("add")
+    for i, wide in ipairs({ 0.42, 0.32, 0.22, 0.13, 0.06 }) do
+        local c = lighten(color, i * 0.17)
+        love.graphics.setColor(c[1], c[2], c[3], (0.12 + 0.1 * i) * fade)
+        for k = 0, n - 1 do
+            local ax, ay, bx, by = edge(k, wide)
+            local dx, dy, ex, ey = edge(k + 1, wide)
+            love.graphics.polygon("fill", ax, ay, dx, dy, ex, ey)
+            love.graphics.polygon("fill", ax, ay, ex, ey, bx, by)
+        end
+    end
+    love.graphics.setBlendMode("alpha")
+    if t > 0.2 then Fx.impact(x, y, r * 0.8, (t - 0.2) / 0.8, color, seed) end
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Where a blow lands: tapered sparks thrown outward from a soft glow
+function Fx.impact(x, y, r, t, color, seed)
+    local a = 1 - t
+    local reach = reduce() and 0.8 or 1 - (1 - t) ^ 3
+    local c = lighten(color, 0.45)
+    love.graphics.setBlendMode("add")
+    for k = 1, 5 do
+        love.graphics.setColor(c[1], c[2], c[3], 0.12 * a)
+        love.graphics.circle("fill", x, y, r * 0.11 * k, 24)
+    end
+    for k = 0, 8 do
+        local ang = k * 2 * math.pi / 9 + (seed or 0) * 0.7 + ((k * 5) % 9) * 0.05
+        local far = r * reach * (0.65 + 0.45 * ((k * 4) % 9) / 8)
+        local near, w = far * 0.45, math.max(0.6, r * 0.035 * a)
+        local ux, uy = math.cos(ang), math.sin(ang)
+        love.graphics.setColor(c[1], c[2], c[3], 0.9 * a)
+        love.graphics.polygon("fill", x + ux * near - uy * w, y + uy * near + ux * w,
+            x + ux * far, y + uy * far, x + ux * near + uy * w, y + uy * near - ux * w)
+    end
+    love.graphics.setBlendMode("alpha")
+end
+
+-- An ability called down from above: a pillar of light on (x, foot)
+function Fx.pillar(x, foot, w, h, t, color)
+    local a = 1 - t
+    local half = w / 2 * (reduce() and 0.8 or (0.5 + 0.5 * math.min(1, t * 4)))
+    love.graphics.setBlendMode("add")
+    for k = 1, 10 do
+        local s = half * (1.1 - k * 0.1)
+        local c = lighten(color, k * 0.06)
+        love.graphics.setColor(c[1], c[2], c[3], 0.085 * a)
+        love.graphics.polygon("fill", x - s * 0.7, foot - h, x + s * 0.7, foot - h, x + s, foot, x - s, foot)
+    end
+    local c, spread = lighten(color, 0.3), 0.5 + 0.5 * t
+    love.graphics.setColor(c[1], c[2], c[3], 0.7 * a)
+    love.graphics.setLineWidth(3)
+    love.graphics.ellipse("line", x, foot, w * spread, w * 0.16 * spread, 40)
+    love.graphics.setLineWidth(1)
+    love.graphics.setBlendMode("alpha")
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 function Fx.star(cx, cy, r, filled)
     if filled then
         Theme.star(cx, cy, r, hex("#D9B158"), true, { line = hex("#7A5618"), lineWidth = 1.4 })

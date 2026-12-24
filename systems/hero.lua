@@ -52,6 +52,10 @@ Hero.DRAW_HEIGHT = 46  -- figure height on the map (foes are 40 to 56)
 Hero.FOOT = 9          -- the feet stand this far below the hero's point
 Hero.FRAME_TIME = 0.14 -- seconds per walk frame
 Hero.WALK_CYCLE = { 1, 2, 3, 2 }   -- left foot, standing, right foot, standing
+-- The swing of a champion with an attack sheet (mine): seconds of wind up
+-- before a strike, then of the strike and the follow through. Only what is
+-- drawn: a strike lands when its timer runs out, as without a sheet.
+Hero.SWING = { windup = 0.18, strike = 0.14, follow = 0.16 }
 Hero.FACING_ROW = { down = 1, right = 2, left = 3, up = 4 }
 
 -- Walk sheets cut by tools/artcut (sprites/heroes/<id>.png and .lua). A
@@ -59,8 +63,7 @@ Hero.FACING_ROW = { down = 1, right = 2, left = 3, up = 4 }
 Hero.sheets = {}
 -- large: the boss fight's figures (sprites/heroes/fight, one row facing left,
 -- cut at three times the size by tools/artkit/fight_figures.py)
-function Hero.sheet(id, large)
-    local key = large and ("fight/" .. id) or id
+local function loadSheet(key)
     local cached = Hero.sheets[key]
     if cached ~= nil then return cached or nil end
     local png, metaPath = "sprites/heroes/" .. key .. ".png", "sprites/heroes/" .. key .. ".lua"
@@ -88,6 +91,13 @@ function Hero.sheet(id, large)
     Hero.sheets[key] = sheet
     return sheet or nil
 end
+
+function Hero.sheet(id, large) return loadSheet(large and ("fight/" .. id) or id) end
+
+-- The attack sheet, for the champions that have one (tools/artkit/
+-- attack_sheets.py). Map: a row per facing; wind up, strike, follow through.
+-- Boss fight (large): row 1 the swing, row 2 the cast, both facing left.
+function Hero.attackSheet(id, large) return loadSheet((large and "fight/attack/" or "attack/") .. id) end
 
 local function dist(ax, ay, bx, by)
     local dx, dy = ax - bx, ay - by
@@ -279,6 +289,7 @@ function Hero:update(dt)
 
     self:updateHold(dt, moving)
     if self.down > 0 then return end
+    self:updateSwing(dt, moving)
     if self.time - self.lastHurt >= Hero.REGEN_DELAY and self.health < self.maxHealth then
         self.health = math.min(self.maxHealth, self.health + self.maxHealth * Hero.REGEN * dt)
     end
@@ -304,11 +315,40 @@ function Hero:update(dt)
                 self:mark(e, t)
             end
         end
-        self:addFx({ kind = "beam", x1 = self.x, y1 = self.y - 6, x2 = e.x, y2 = e.y - 6, life = 0.16 })
+        if Hero.attackSheet(self.id) then
+            self:addFx({ kind = "slash", x = e.x, y = e.y - 6, angle = math.atan2(e.y - self.y, e.x - self.x), life = 0.22 })
+            self.swingT = 0
+        else
+            self:addFx({ kind = "beam", x1 = self.x, y1 = self.y - 6, x2 = e.x, y2 = e.y - 6, life = 0.16 })
+        end
         self.attackTimer = self.attack.interval / rate * Stats.strikeFactor(self.stats)
         if e.x ~= self.x then self.facing = e.x > self.x and 1 or -1 end
         self:face(e.x - self.x, e.y - self.y)
     end
+end
+
+-- The swing drawn: winding up just before the next strike lands, then the
+-- strike and the follow through. Quick strikers swing faster to fit.
+function Hero:updateSwing(dt, moving)
+    if not Hero.attackSheet(self.id) then return end
+    local sw = Hero.SWING
+    local rate = self.empower and self.empower.rate or 1
+    local every = self.attack.interval / rate * Stats.strikeFactor(self.stats)
+    self.swingScale = math.min(1, every / (sw.windup + sw.strike + sw.follow))
+    if self.swingT then
+        self.swingT = self.swingT + dt
+        if moving or self.swingT >= (sw.strike + sw.follow) * self.swingScale then self.swingT = nil end
+    end
+    local e = self.target
+    self.windup = not moving and not self.swingT and self.attackTimer <= sw.windup * self.swingScale
+        and alive(e) and dist(self.x, self.y, e.x, e.y) <= self.attack.range
+    if self.windup then self:face(e.x - self.x, e.y - self.y) end
+end
+
+-- The attack sheet's column to draw now, or nil: standing or walking
+function Hero:swingFrame()
+    if self.swingT then return self.swingT < Hero.SWING.strike * (self.swingScale or 1) and 2 or 3 end
+    return self.windup and 1 or nil
 end
 
 -- Turn the figure to the stronger axis of a direction
@@ -849,6 +889,7 @@ function Hero:cast(i)
     end
     self.cooldowns[i] = (ability.cooldown or 10) * (self.cdMult or 1) * Stats.cooldownFactor(self.stats)
     self.flash[i] = 1
+    if Hero.attackSheet(self.id) then self.swingT = 0 end   -- a cast reuses the swing on the map
     self.casts = self.casts + 1
     return true, #notes > 0 and (ability.name .. ": " .. table.concat(notes, ", ")) or nil
 end
@@ -1052,7 +1093,13 @@ function Hero:drawFigure(sheet, selected, clock)
     end
     local hurt = self.hurt or 0
     love.graphics.setColor(1, 1 - 0.55 * hurt, 1 - 0.55 * hurt, 1)
-    love.graphics.draw(sheet.image, sheet.quads[row][col], fx, fy, 0, s, s, meta.footX, meta.footY)
+    local swing = self.walk <= 0 and self:swingFrame()
+    local img, pic, m = sheet.image, sheet.quads[row][col], meta
+    if swing then
+        local attack = Hero.attackSheet(self.id)
+        img, pic, m = attack.image, attack.quads[row][swing], attack.meta
+    end
+    love.graphics.draw(img, pic, fx, fy, 0, h / m.figureH, h / m.figureH, m.footX, m.footY)
     local top = fy - (meta.footY - (meta.topY or 0)) * s
     self:drawBar(self.x, self.y, top - 9)
     love.graphics.setColor(1, 1, 1, 1)
@@ -1106,6 +1153,8 @@ function Hero:drawEffects()
             love.graphics.setLineWidth(v.soft and 2 or 3)
             love.graphics.circle("line", v.x, v.y, v.soft and v.r * (0.9 + 0.1 * t) or rr, 64)
             love.graphics.setLineWidth(1)
+        elseif v.kind == "slash" then
+            require('systems.battle_fx').slash(v.x, v.y, 20, v.angle, t, c)
         elseif v.kind == "beam" then
             local a = 1 - t
             love.graphics.setColor(c[1], c[2], c[3], 0.35 * a)

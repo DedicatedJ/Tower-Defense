@@ -30,6 +30,11 @@ local POSE_FADE = 0.15                                     -- seconds a pose cro
 local VEIL_FADE = 0.4                                      -- seconds a boss takes to vanish or return (mine)
 local VEIL_FOUND, VEIL_LOST = 0.5, 0.1                     -- how solid a hidden boss looks: found by a tower, or not (mine)
 local ADD_FOUND, ADD_LOST = 0.8, 0.4                       -- and hidden adds
+-- A champion with an attack sheet: when the wind up, the strike and the
+-- follow through end, as shares of its beat (mine). The hit lands, with its
+-- number and sound, as the strike begins.
+local SWING = { windup = 0.32, strike = 0.64, follow = 0.9 }
+local STRIKE_FX = 0.3                                       -- seconds a hit's slash or light shows
 local POSE_HURT = 0.3                                      -- seconds the hurt pose flashes (owner, 2026-12-18)
 
 BossFightState.JRPG = { HELP = HELP, FOES = FOES, CMDS = CMDS, STATUS = STATUS }
@@ -128,9 +133,29 @@ function BossFightState:jStartPlayback(events, before)
     if #beats > 0 then self:jBeginBeat() end
 end
 
+-- "attack" or "ability" on the beat of a champion that has an attack sheet
+function BossFightState:jSwing(beat)
+    local m = beat and self.fight.party[beat.who]
+    if not m or m.kind ~= "hero" or not require('systems.hero').attackSheet(m.heroId, true) then return nil end
+    local act = beat.events[1].act
+    return (act == "attack" or act == "ability") and act or nil
+end
+
+function BossFightState:jBeatLen(beat)
+    return isSay(beat) and SAY or (Theme.reduceMotion() and BEAT * 0.6 or BEAT)
+end
+
 function BossFightState:jBeginBeat()
     local beat = self.beats[1]
     if not beat then return end
+    self.beatT = 0
+    if not self:jSwing(beat) then self:jLand(beat) end
+end
+
+-- What the beat does happens: numbers, sounds, flashes and the bars
+function BossFightState:jLand(beat)
+    if beat.landed then return end
+    beat.landed = true
     self:react(beat.events)
     local shown = self.shown
     for _, e in ipairs(beat.events) do
@@ -147,7 +172,6 @@ function BossFightState:jBeginBeat()
         if e.kind == "phase" and e.phase then self.posePhase = e.phase end
         if e.bossMove == "warn" then self.poseHold = true elseif e.bossMove == "big" then self.poseHold = nil end
     end
-    self.beatT = 0
 end
 
 -- How solid the boss looks: a hidden one fades, and shows itself on its own
@@ -172,13 +196,16 @@ function BossFightState:jUpdate(dt)
     self:jPoseUpdate(dt)
     if not self.beats or #self.beats == 0 then return end
     self.beatT = self.beatT + dt
-    local len = isSay(self.beats[1]) and SAY or (Theme.reduceMotion() and BEAT * 0.6 or BEAT)
+    local beat = self.beats[1]
+    local len = self:jBeatLen(beat)
+    if self.beatT >= len * SWING.windup then self:jLand(beat) end
     if self.beatT >= len then self:jNext() end
 end
 
 -- The next beat
 function BossFightState:jNext()
     if not self.beats then return end
+    if self.beats[1] then self:jLand(self.beats[1]) end
     table.remove(self.beats, 1)
     if #self.beats > 0 then
         self:jBeginBeat()
@@ -207,7 +234,9 @@ end
 -- Esc or a click while the round plays: show the rest at once
 function BossFightState:jSkip()
     if not self:jPlaying() then return end
-    for k = 2, #self.beats do self:react(self.beats[k].events) end
+    for _, beat in ipairs(self.beats) do
+        if not beat.landed then self:react(beat.events) end
+    end
     self.beats, self.shown = nil, nil
 end
 
@@ -219,9 +248,9 @@ function BossFightState:jMemberFeet(i)
     local beat = self.beats and self.beats[1]
     local step = 0
     if beat and beat.who == i and not Theme.reduceMotion() then
-        local t = math.min(1, self.beatT / (BEAT * 0.5))
-        step = -28 * math.sin(math.pi * math.min(1, self.beatT / BEAT))
-        local _ = t
+        -- a swing carries further than the plain step forward
+        local far = self:jSwing(beat) == "attack" and 64 or 28
+        step = -far * math.sin(math.pi * math.min(1, self.beatT / BEAT))
     end
     return f[1] + step, f[2]
 end
@@ -397,6 +426,14 @@ function BossFightState:jDrawParty()
                 local breath = (m.down or Theme.reduceMotion()) and 1 or (1 + 0.012 * math.sin(self.t * 2 + i))
                 love.graphics.setColor(tint)
                 local q = sheet.quads[math.min(3, meta.rows)][col]   -- facing left: row 3 of a map sheet
+                local act = beat and beat.who == i and not m.down and self:jSwing(beat)
+                local p = act and self.beatT / self:jBeatLen(beat)
+                if act and p < SWING.follow then
+                    sheet = Hero.attackSheet(m.heroId, true)
+                    meta = sheet.meta
+                    s = FIG_H / meta.figureH
+                    q = sheet.quads[act == "attack" and 1 or 2][p < SWING.windup and 1 or p < SWING.strike and 2 or 3]
+                end
                 love.graphics.draw(sheet.image, q, x, y, m.down and math.pi / 2 or 0, s, s * breath, meta.footX, meta.footY)
                 drawn = true
             end
@@ -426,6 +463,44 @@ function BossFightState:jDrawParty()
             love.graphics.setLineWidth(1)
         end
         if active then pointer(x - 70, y - FIG_H * 0.62, self.t) end
+    end
+end
+
+-- The hit of a champion with an attack sheet: a slash across each foe an
+-- Attack hit, light from above on each foe an ability hit, or on the party
+-- when the ability hits nobody
+function BossFightState:jDrawStrike()
+    local beat = self:jPlaying() and self.beats[1]
+    local act = beat and beat.landed and self:jSwing(beat)
+    if not act then return end
+    local t = (self.beatT - self:jBeatLen(beat) * SWING.windup) / STRIKE_FX
+    if t < 0 or t >= 1 then return end
+    local Fx = require 'systems.battle_fx'
+    local c = require('data.heroes').get(self.fight.party[beat.who].heroId).color or Theme.colors.goldLight
+    local seen = {}
+    for _, e in ipairs(beat.events) do
+        local k = e.kind == "hurt" and (e.target or 0)
+        if k and not seen[k] then
+            seen[k] = true
+            local x, y, foot, size = BOSS.x + BOSS.w / 2, BOSS.y + BOSS.h * 0.52, BOSS.y + BOSS.h - 6, 92
+            if k ~= 0 then
+                local r = self:jAddRect(k)
+                x, y, foot, size = r.x + r.w / 2, r.y + r.h * 0.5, r.y + r.h, 40
+            end
+            if act == "attack" then Fx.slash(x, y, size, math.pi, t, c, k)
+            else
+                Fx.pillar(x, foot, size * 1.5, foot, t, c)
+                Fx.impact(x, y, size * 0.8, t, c, k)
+            end
+        end
+    end
+    if not next(seen) and act == "ability" then
+        for j, m in ipairs(self.fight.party) do
+            if not m.down then
+                local x, y = self:jMemberFeet(j)
+                Fx.pillar(x, y, 90, FIG_H * 1.25, t, c)
+            end
+        end
     end
 end
 
@@ -717,6 +792,7 @@ function BossFightState:jDraw()
     self:jDrawBoss()
     self:jDrawThralls()
     self:jDrawParty()
+    self:jDrawStrike()
     self:jDrawWarning()
     self:jDrawHidden()
     self:jDrawHelp()

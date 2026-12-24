@@ -33,6 +33,7 @@ Run.RUNS = {
     { "heroes:seraphiel", "heroes", "seraphiel" },
     { "heroes:ossian", "heroes", "ossian" },
     { "heroes:rowan", "heroes", "rowan" },
+    { "attack", "attack" },
     { "third", "third" },
     { "stats", "stats" },
     { "stat_tab", "stat_tab" },

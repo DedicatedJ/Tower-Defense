@@ -115,3 +115,7 @@ Higgsfield's terms on ownership and training were not reviewed here.
 Champions for the boss fight are cut larger from the same `hero_<id>_v1.png` originals, after any new walk sheet:
 
     python3 tools/artkit/fight_figures.py [hero ...]
+
+Champion attack sheets (prompts in `art/attack_prompts.md`) are cut with:
+
+    python3 tools/artkit/attack_sheets.py [hero ...]

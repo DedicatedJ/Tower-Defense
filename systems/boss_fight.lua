@@ -1252,7 +1252,8 @@ function BossFight:championTurn(action, ev, i)
     elseif kind == "special" then
         useSpecial(self, ev, i)
     end
-    for k = e0, #ev do ev[k].actor = ev[k].actor or i end
+    -- act: what the member did, for the figure's pose
+    for k = e0, #ev do ev[k].actor, ev[k].act = ev[k].actor or i, kind end
     return true
 end
 

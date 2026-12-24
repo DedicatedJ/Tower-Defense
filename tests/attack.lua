@@ -348,4 +348,67 @@ return function(T)
     for _ = 1, 9 do s:update(1 / 60) end
     check(#s.popups == 1 and s:jMemberFeet(1) == x0 and draws(s), "reduced motion: the poses play, he does not move")
     Prefs.set("reduceMotion", false)
+
+    -- Foes: every type that strikes has a sheet, scaled as its walk sheet
+    local Enemy = require 'systems.enemy'
+    Enemy.init()
+    local strikers = {}
+    for id, t in pairs(Enemy.types) do
+        if t.strike then strikers[#strikers + 1] = id end
+        local a = Enemy.attackSheet(id)
+        check((a ~= nil) == (t.strike ~= nil), id .. (t.strike and " strikes and has an attack sheet" or " never strikes: no attack sheet"))
+        if a then
+            local iw, ih = a.image:getDimensions()
+            check(a.meta.cols == 3 and a.meta.rows == 4 and a.meta.figureH == Enemy.sheets[id].meta.figureH
+                and iw == a.meta.frameW * 3 and ih == a.meta.frameH * 4, "  3 by 4, scaled as the walk sheet")
+        end
+    end
+    table.sort(strikers)
+
+    -- Held by a champion: wind up, the blow as it lands, the follow through;
+    -- the same blows at the same moments with and without the sheets
+    local function blows(id, seconds)
+        local w = battle()
+        w.waveEnemies = { id }; w:spawnEnemy()
+        local e = w.enemies[#w.enemies]
+        w.enemies = { e }
+        e.x, e.y, e.health, e.maxHealth, e.hidden = w.hero.x + 14, w.hero.y, 9999, 9999, false
+        local hits, frame, take = {}, {}, w.hero.takeHit
+        w.hero.takeHit = function(_, dmg, kind) hits[#hits + 1] = { frame = #frame + 1, dmg = dmg, kind = kind } end
+        for _ = 1, seconds * 60 do
+            e:update(1 / 60, w)
+            w.hero:update(1 / 60)
+            frame[#frame + 1] = Enemy.swingFrame(e) or 0
+        end
+        w.hero.takeHit = take
+        return hits, frame, e, w
+    end
+    for _, id in ipairs(strikers) do
+        local hits, frame, e, w = blows(id, 5)
+        local ok = #hits >= 2
+        for i = 2, #hits do
+            local n = hits[i].frame
+            if frame[n - 1] ~= 1 or frame[n] ~= 2 then ok = false end
+        end
+        local follow = false
+        for _, f in ipairs(frame) do if f == 3 then follow = true end end
+        check(ok and follow, id .. ": " .. #hits .. " blows, each wound up, struck and followed through")
+        check(draws(w), "  and it draws")
+        local sheet = Enemy.attackSheet
+        Enemy.attackSheet = function() return nil end
+        local plain = blows(id, 5)
+        Enemy.attackSheet = sheet
+        local same = #plain == #hits
+        for i = 1, #hits do
+            if not plain[i] or plain[i].frame ~= hits[i].frame or plain[i].dmg ~= hits[i].dmg then same = false end
+        end
+        check(same and hits[1].dmg == e.strike.damage, "  the same blows as without a sheet")
+        e.engagedBy = nil
+        check(Enemy.swingFrame(e) == nil, "  let go, it swings no more")
+        e.engagedBy = { held = {} }
+        e.strikeTimer = 0
+        check(Enemy.swingFrame(e) == nil, "  held by a thrall it does not strike back")
+        e.engagedBy, e.sapping = nil, { left = 0.5 }
+        check(Enemy.swingFrame(e) ~= nil, "  at work on a tower it swings")
+    end
 end

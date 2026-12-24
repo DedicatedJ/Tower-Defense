@@ -398,7 +398,7 @@ function Hero:updateHold(dt, moving)
             if alive(e) and e.strike and not e.flying and not e.engagedBy
                 and dist(self.x, self.y, e.x, e.y) <= Hero.CONTACT then
                 e.engagedBy = self
-                e.strikeTimer = e.strike.interval * 0.5
+                e.strikeTimer, e.swingT = e.strike.interval * 0.5, nil
                 -- it faces the hero from the side it walked in from
                 e.holdDir = { -(e.dirX or 1), -(e.dirY or 0) }
                 self.held[#self.held + 1] = e
@@ -416,6 +416,7 @@ function Hero:updateHold(dt, moving)
         local dx, dy = gx - e.x, gy - e.y
         local len = math.sqrt(dx * dx + dy * dy)
         local stepLen = 50 * dt
+        e.settled = len <= 0.5 -- it has its place: it stands between blows
         if len > 0.5 then
             local k = math.min(1, stepLen / len)
             e.x, e.y = e.x + dx * k, e.y + dy * k
@@ -427,7 +428,7 @@ function Hero:updateHold(dt, moving)
         if not (e.isHeld and e:isHeld()) then
             e.strikeTimer = (e.strikeTimer or 0) - dt
             if e.strikeTimer <= 0 then
-                e.strikeTimer = e.strike.interval
+                e.strikeTimer, e.swingT = e.strike.interval, 0
                 self:addFx({ kind = "clash", x = (e.x + self.x) / 2, y = (e.y + self.y) / 2 - 8, life = 0.25,
                     color = { 1, 0.45, 0.35 } })
                 self:takeHit(e.strike.damage, e.strike.kind or "physical")

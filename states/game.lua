@@ -2785,6 +2785,7 @@ function GameState:noteFoe(typeId)
     self.foesSeen = self.foesSeen or {}
     if self.foesSeen[typeId] then return end
     self.foesSeen[typeId] = true
+    require('systems.bestiary').note(typeId)
     local powers = require("systems.enemy").powers(typeId)
     if #powers == 0 then return end
     local parts = {}

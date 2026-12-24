@@ -33,7 +33,7 @@
 --   heroes.victory / defeat     the scroll, last line, left out when it repeats the faction's
 --   prestige.screen    under the Prestige title; prestige.confirm the confirm body
 --   quartermaster      greeting under the shop title, flavor under each ware's effect
---   bestiary           data only until the bestiary screen is built
+--   bestiary           the bestiary screen, once the foe has been met
 
 local Story = {}
 

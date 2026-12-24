@@ -21,6 +21,11 @@ Enemy.FACING_ROW = { down = 1, right = 2, left = 3, up = 4 }
 Enemy.WALK_CYCLE = { 1, 2, 3, 2 }      -- left foot, standing, right foot, standing
 Enemy.FRAME_TIME = 0.16                 -- seconds per frame at ANIM_BASE_SPEED
 Enemy.ANIM_BASE_SPEED = 40              -- px/s the frame time was tuned for
+-- A held foe's blow at the champion, for the types with an attack sheet
+-- (mine): seconds of wind up before it lands, of the strike and of the follow
+-- through. Only what is drawn: the blow lands when its timer runs out.
+Enemy.SWING = { windup = 0.20, strike = 0.14, follow = 0.18 }
+Enemy.SAP_CYCLE = 0.8                   -- seconds of one blow of a sapper at a tower
 Enemy.FOOT_OFFSET = 10                  -- feet sit this far below the cell center
 Enemy.HOVER_HEIGHT = 22                 -- flyers' body center above their ground point
 -- On-map figure height in pixels, per enemy type (scale is data, per asset)
@@ -58,7 +63,7 @@ function Enemy.powers(typeId)
     if t.summon then
         local s = t.summon
         local name = (Enemy.types[s.type] and Enemy.types[s.type].name or s.type):lower()
-        out[#out + 1] = { name = "Raise dead", short = "raises " .. name .. "s as it walks", text = "Raises " .. s.count .. " " .. name .. "s every " .. s.every .. "s as it walks" }
+        out[#out + 1] = { name = "Raise dead", short = "raises " .. name .. "s as it walks", text = "Raises " .. s.count .. " " .. name .. (s.count > 1 and "s" or "") .. " every " .. s.every .. "s as it walks" }
     end
     if t.swarm then
         out[#out + 1] = { name = "Swarm", short = "comes in great numbers", text = "Frail alone, but comes in great numbers; splash and chains thin it fast" }
@@ -495,6 +500,52 @@ function Enemy.init()
     Enemy.initialized = true
 end
 
+-- The attack sheet of a type that strikes (tools/artkit/foe_attacks.py): wind
+-- up, strike, follow through, a row a facing as the walk sheet; nil without one
+Enemy.attackSheets = {}
+function Enemy.attackSheet(typeId)
+    local png = Enemy.types[typeId] and Enemy.types[typeId].strike and Enemy.types[typeId].spriteSheet
+    if not png then return nil end
+    png = png:gsub("^sprites/enemies/", "sprites/enemies/attack/")
+    if Enemy.attackSheets[png] == nil then
+        Enemy.attackSheets[png] = false
+        local metaPath = png:gsub("%.png$", ".lua")
+        if love.filesystem.getInfo(png) and love.filesystem.getInfo(metaPath) then
+            local meta = love.filesystem.load(metaPath)()
+            local img = love.graphics.newImage(png, { mipmaps = true })
+            img:setFilter("linear", "linear")
+            img:setMipmapFilter("linear")
+            local iw, ih = img:getDimensions()
+            local quads = {}
+            for r = 1, meta.rows do
+                quads[r] = {}
+                for c = 1, meta.cols do
+                    quads[r][c] = love.graphics.newQuad((c - 1) * meta.frameW, (r - 1) * meta.frameH,
+                        meta.frameW, meta.frameH, iw, ih)
+                end
+            end
+            Enemy.attackSheets[png] = { image = img, quads = quads, meta = meta }
+        end
+    end
+    return Enemy.attackSheets[png] or nil
+end
+
+-- The attack sheet's column to draw for a foe now, or nil: standing or
+-- walking. Quick strikers swing faster to fit.
+function Enemy.swingFrame(e)
+    if e.dead or not e.strike or (e.isHeld and e:isHeld()) then return nil end
+    local sw = Enemy.SWING
+    if e.sapping then
+        local t = (e.sapping.left or 0) % Enemy.SAP_CYCLE / Enemy.SAP_CYCLE -- runs down
+        return t > 0.5 and 1 or (t > 0.25 and 2 or 3)
+    end
+    -- foes a thrall holds do not strike back
+    if not (e.engagedBy and e.engagedBy.thralls) then return nil end
+    local k = math.min(1, e.strike.interval / (sw.windup + sw.strike + sw.follow))
+    if e.swingT and e.swingT < (sw.strike + sw.follow) * k then return e.swingT < sw.strike * k and 2 or 3 end
+    return (e.strikeTimer or 1) <= sw.windup * k and 1 or nil
+end
+
 -- Create a default sprite for an enemy
 function Enemy.createDefaultSprite(enemy)
     -- Create a new canvas for the enemy sprite
@@ -657,7 +708,8 @@ function Enemy.create(type, road, opts)
         
         -- Update current animation
         self:updateAnimation(dt)
-        
+        if self.swingT then self.swingT = self.swingT + dt end
+
         -- Movement logic
         if self.state == "walking" and not self.engagedBy and not self.sapping then
             self:move(dt)

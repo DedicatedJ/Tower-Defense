@@ -60,8 +60,10 @@ function HubState:layout()
         self.battleRect.width = half
         self.worldRect = { x = RIGHT_X + half + 16, y = 334, width = half, height = 64 }
     end
-    self.upgradeRect = { x = RIGHT_X, y = 410, width = half, height = 50 }
-    self.shopRect = { x = RIGHT_X + half + 16, y = 410, width = half, height = 50 }
+    local third = (RIGHT_W - 32) / 3
+    self.upgradeRect = { x = RIGHT_X, y = 410, width = third, height = 50 }
+    self.shopRect = { x = RIGHT_X + third + 16, y = 410, width = third, height = 50 }
+    self.bestiaryRect = { x = RIGHT_X + (third + 16) * 2, y = 410, width = third, height = 50 }
     self.armoryRect = { x = RIGHT_X, y = 474, width = RIGHT_W, height = 178 }
     -- The PRESTIGE stat on the faction card opens the Prestige screen
     local colW = RIGHT_W / 4
@@ -75,6 +77,7 @@ function HubState:layout()
         { id = "battle", rect = self.battleRect, action = self.goToLevelSelect },
         { id = "upgrade", rect = self.upgradeRect, action = self.goToTowerUpgrades },
         { id = "shop", rect = self.shopRect, action = self.goToShop },
+        { id = "bestiary", rect = self.bestiaryRect, action = self.goToBestiary },
         { id = "prestige", rect = self.prestigeRect, action = self.goToPrestige },
         { id = "champion", rect = LEFT, action = self.goToChampion },
         { id = "settings", rect = self.gearRect, action = self.openSettings },
@@ -206,6 +209,12 @@ function HubState:goToShop()
     else
         Error.handle(Error.TYPES.GAME, "MISSING_FEATURE", "Shop")
     end
+end
+
+function HubState:goToBestiary()
+    local state = require('states.bestiary').new()
+    state:setup(self.selectedFaction, self.selectedHero)
+    Gamestate.switch(state)
 end
 
 function HubState:goToPrestige()
@@ -533,12 +542,13 @@ function HubState:draw()
 
     Theme.ghostButton(self.upgradeRect, "Tower Upgrades", { hover = Theme.hit(self.upgradeRect, mx, my), size = 14 })
     Theme.ghostButton(self.shopRect, "Shop", { hover = Theme.hit(self.shopRect, mx, my), size = 14 })
+    Theme.ghostButton(self.bestiaryRect, "Bestiary", { hover = Theme.hit(self.bestiaryRect, mx, my), size = 14 })
 
     self:drawArmory()
     self.focus:draw()
 
     Theme.setColor(Theme.colors.textMuted)
-    Theme.print("Arrows choose  ·  Enter opens  ·  " .. (self.worldOpen and "W  world map  ·  " or "") .. "C  champion  ·  U  upgrades  ·  S  shop  ·  P  prestige  ·  Esc  menu",
+    Theme.print("Arrows choose  ·  Enter opens  ·  " .. (self.worldOpen and "W  world map  ·  " or "") .. "C  champion  ·  U  upgrades  ·  S  shop  ·  B  bestiary  ·  P  prestige  ·  Esc  menu",
         Theme.DESIGN_W / 2, 686, Theme.font("italic", 15), "center")
 
     love.graphics.pop()
@@ -587,6 +597,9 @@ function HubState:keypressed(key)
     elseif key == "s" then
         Sfx.play("click")
         self:goToShop()
+    elseif key == "b" then
+        Sfx.play("click")
+        self:goToBestiary()
     elseif key == "p" then
         Sfx.play("click")
         self:goToPrestige()

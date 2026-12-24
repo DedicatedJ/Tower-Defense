@@ -163,8 +163,17 @@ function Fx.drawEnemy(enemy, look)
             local step = math.floor((enemy.animTime or 0) / Enemy.FRAME_TIME) % #Enemy.WALK_CYCLE
             col = Enemy.WALK_CYCLE[step + 1]
         end
+        -- Striking: the attack sheet's frame. A foe in its place before the
+        -- champion stands between blows.
+        local swing = look.swing or (not look.frame and Enemy.swingFrame(enemy)) or nil
+        local hit = swing and Enemy.attackSheet(enemy.type)
+        if not look.frame and not enemy.dead and enemy.engagedBy and enemy.settled then col = 2 end
         love.graphics.setColor(tint[1], tint[2], tint[3], alpha)
-        love.graphics.draw(sheet.image, sheet.quads[row][col], footX, footY, 0, s, s, meta.footX, meta.footY)
+        if hit then
+            love.graphics.draw(hit.image, hit.quads[row][swing], footX, footY, 0, s, s, hit.meta.footX, hit.meta.footY)
+        else
+            love.graphics.draw(sheet.image, sheet.quads[row][col], footX, footY, 0, s, s, meta.footX, meta.footY)
+        end
         if enemy.dead or look.bare then love.graphics.setColor(1, 1, 1, 1); return end
         barCX = enemy.x
         barY = footY - (meta.footY - (meta.topY or 0)) * s - 9
@@ -304,21 +313,21 @@ function Fx:drawAssaults()
             Fx.drawEnemy(e, { alpha = 1 - t, bare = true, frame = 1 })
         else
             local hit = Fx.ASSAULT_HIT
-            local off, alpha, scale, frame
+            local off, alpha, scale, frame, swing
             if t < hit * 0.55 then
                 -- wind up: lean back
                 local k = t / (hit * 0.55)
-                off, alpha, scale, frame = -14 - 6 * k, 1, 1, 0
+                off, alpha, scale, frame, swing = -14 - 6 * k, 1, 1, 0, 1
             elseif t < hit then
                 -- charge into the gate
                 local k = (t - hit * 0.55) / (hit * 0.45)
-                off, alpha, scale, frame = -20 + 26 * k * k, 1, 1 + 0.08 * k, 2
+                off, alpha, scale, frame, swing = -20 + 26 * k * k, 1, 1 + 0.08 * k, 2, 2
             else
                 -- inside: shrink and fade into the gate
                 local k = (t - hit) / (1 - hit)
-                off, alpha, scale, frame = 6 + 6 * k, 1 - k, 1.08 - 0.35 * k, 2
+                off, alpha, scale, frame, swing = 6 + 6 * k, 1 - k, 1.08 - 0.35 * k, 2, 3
             end
-            Fx.drawEnemy(e, { ox = a.dx * off, oy = a.dy * off, alpha = alpha, scale = scale, frame = frame, bare = true })
+            Fx.drawEnemy(e, { ox = a.dx * off, oy = a.dy * off, alpha = alpha, scale = scale, frame = frame, swing = swing, bare = true })
             -- dust and a flash on impact
             if t >= hit then
                 local k = (t - hit) / (1 - hit)

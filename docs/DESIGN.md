@@ -478,6 +478,19 @@ Shadow keeps Morgana; Radiant and Twilight got Cassia and Torren (owner, 2026-12
     spear and spade step in; the others stay back and shoot.
   - **Casts by faction** (`Fx.cast`): Radiant a pillar of light, Shadow rising ghost fire, Twilight circling stars, on
     each foe hit. An ability that hits nobody plays on the party, or on the boss when all it does is weaken foes.
+- **Foe attack animations (owner asked 2026-12-24, built the same day).** The 18 foe types that strike a champion have
+  attack sheets (`sprites/enemies/attack/`, 16 paintings: the Stone Shard uses the Stone Golem's, the Mite the Brood
+  Mother's). Drawing only: the same blows at the same moments for the same damage (`tests/attack.lua`). The four flyers
+  that never strike have none. Details **(mine)**: wind up 0.20 s before the blow lands, the strike 0.14 s, the follow
+  through 0.18 s; a foe in its place before the champion stands still between blows; the Rift Sapper swings while it
+  works on a tower; a foe charging the keep's gate uses the same three poses; foes held by a thrall do not swing, as
+  they do not strike back.
+- **Bestiary screen (owner asked 2026-12-24, built the same day).** Opened from the camp (button, or B): the 22 foes by host
+  (the three homelands' invaders and the Unbound), and for the chosen one its figure walking, its approved entry, its
+  numbers and its powers, read from `systems/enemy.lua`. Choices **(mine)**: a foe not met yet is a dark shape with no
+  name and no numbers; it is met the first time it shows up in a battle; campaigns from before the screen count every foe
+  of the maps they have won; a prestige keeps what was met. It gives no reward. The bosses are not in it: they have no
+  entries yet.
   - **Towers** (`Tower.MOUTHS`): a firing tower leans back from its shot and flashes at its mouth (powder, bowstring or
     glow) for 0.3 s. The shot is drawn leaving the mouth and sinks to its true path; what it hits is unchanged. In the
     boss fight the tower fires across the field and its number lands with the shot, a third into the beat.
@@ -1204,7 +1217,7 @@ and what each ability comes back as were drafted, measured and approved together
   faction's and the champion's lines. The champion's battle line is a notice when a battle starts; their question
   sits above their story on Choose Your Champion. The prestige line sits under the Prestige title and the confirm
   line is the confirm body (title kept). The Quartermaster's greeting sits under the shop title, each ware's flavor
-  under its effect. The bestiary is data only until its screen exists. The bible's unique map 3 lines for
+  under its effect. The bestiary entries are on the bestiary screen (section 4). The bible's unique map 3 lines for
   Celestia, Morgana and Lyra are approved (owner, 2026-12-16): on a win on that champion's map 3 the line takes the
   map's after line's place, as the bible says; the champion's own victory line still follows.
 - **Choose Your Allegiance (owner, 2026-12-17):** the cards are about the faction, not its champions. Each card: a

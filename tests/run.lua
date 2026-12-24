@@ -44,6 +44,7 @@ Run.RUNS = {
     { "economy", "economy" },
     { "tiers", "tiers" },
     { "deeds", "deeds" },
+    { "bestiary", "bestiary" },
     { "prestige", "prestige" },
     { "prestige:hero", "prestige", nil, "hero" },
     { "factions", "factions" },

@@ -17,7 +17,7 @@ return function(T)
     local M = {}
     for _, n in ipairs({ "splash", "menu", "load_game", "onboarding", "faction_select", "hero_select", "hub",
         "level_select", "shop", "tower_upgrade", "prestige", "settings", "tutorial", "achievement", "credits",
-        "confirm", "game", "pause", "story_card", "boss_fight", "world_map" }) do
+        "confirm", "game", "pause", "story_card", "boss_fight", "world_map", "bestiary" }) do
         M[require('states.' .. n)] = n
     end
     local function name() return M[getmetatable(Gamestate.current())] or "?" end
@@ -105,6 +105,8 @@ return function(T)
     route("Hub: March to Battle", hub, function(s) s:goToLevelSelect() end, "level_select")
     route("Hub: Tower Upgrades", hub, function(s) s:goToTowerUpgrades() end, "tower_upgrade")
     route("Hub: Shop", hub, function(s) s:goToShop() end, "shop")
+    route("Hub: Bestiary", hub, function(s) s:goToBestiary() end, "bestiary")
+    route("Hub: Bestiary (B)", hub, function(s) s:keypressed("b") end, "bestiary")
     route("Hub: Prestige", hub, function(s) s:goToPrestige() end, "prestige")
     route("Hub: champion card", hub, function(s) s:goToChampion() end, "hero_select")
     route("Hub: settings gear", hub, function(s) s:openSettings() end, "settings")
@@ -126,6 +128,7 @@ return function(T)
     end, function(s) s:startLevel(); tick(); Gamestate.current():keypressed("escape") end, "game")
     route("Shop: Back", new("shop", fac, "galahad"), function(s) s:goBack() end, "hub")
     route("Tower Upgrades: Back", new("tower_upgrade", fac, "galahad"), function(s) s:goBack() end, "hub")
+    route("Bestiary: Back", new("bestiary", fac, "galahad"), function(s) s:goBack() end, "hub")
     route("Prestige: Back", new("prestige", fac, "galahad"), function(s) s:goBack() end, "hub")
     route("Prestige: Begin", new("prestige", fac, "galahad"), function(s) s.ready = true; s:begin() end, "confirm")
     route("  Prestige confirm: Stay (Escape)", nil, function(s) s:keypressed("escape") end, "prestige")

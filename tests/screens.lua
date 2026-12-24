@@ -69,6 +69,7 @@ return function(T)
         { "tower_upgrade",  function() return require('states.tower_upgrade').new() end },
         { "achievement",    function() return require('states.achievement').new() end },
         { "prestige",       function() return require('states.prestige').new() end },
+        { "bestiary",       function() local b = require('states.bestiary').new(); b:setup("radiant", "galahad"); return b end },
         { "credits",        function() return require('states.credits').new() end, true },
         { "settings",       function() return require('states.settings').new() end, true },
         { "tutorial",       function() return require('states.tutorial').new({}) end, true },

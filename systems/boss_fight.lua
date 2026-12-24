@@ -265,6 +265,9 @@ function BossFight.new(opts)
     self.result = nil
     self.history = {}
     link(self)
+    -- what the boss does as it appears, for the screen to play first
+    self.intro = {}
+    if boss.phases[1].devour then self:devour(self.intro) end
     return self
 end
 
@@ -371,6 +374,59 @@ function BossFight:firstAdd()
         if a.hp > 0 and self:seen(i) then return i end
     end
     return nil
+end
+
+-- Swallowing wards (Riftbreaker; owner, 2026-12-24). Each phase it silences
+-- the tower type outside the party that adds most to the Volley, never the
+-- one it took last, for at most `swallow.cap` of the whole Volley. It holds
+-- one at a time: b.held = { type, name, share }, share being the part of
+-- that type's damage that is lost. Flare opens its chest (b.chest: the damage
+-- still needed); enough damage before the great move frees the ward, and
+-- b.cracked softens that move.
+local function wardKey(t) return t.type or t.name or "tower" end
+
+local function volleyWorth(self, t) return t.dps * t.rank * self:resist(t.kind or "magic") end
+
+function BossFight:devour(ev)
+    local def, b = self:bossDef(), self.boss
+    local worth, name, all = {}, {}, 0
+    for _, t in ipairs(self.towers) do
+        local k, w = wardKey(t), volleyWorth(self, t)
+        worth[k] = (worth[k] or 0) + w
+        name[k] = name[k] or t.name or "Tower"
+        all = all + w
+    end
+    local best
+    for k, w in pairs(worth) do
+        if k ~= b.lastHeld and w > 0 and (not best or w > worth[best] or (w == worth[best] and k < best)) then best = k end
+    end
+    if not best then return end
+    b.held = { type = best, name = name[best], share = math.min(1, def.swallow.cap * all / worth[best]) }
+    b.lastHeld = best
+    ev[#ev + 1] = { kind = "devour", actor = "swallow", text = name[best] .. " falls silent: the Volley is "
+        .. math.floor(100 * worth[best] * b.held.share / all + 0.5) .. "% weaker" }
+end
+
+-- The share of the Volley the swallowed ward takes away, 0 to 1
+function BossFight:silenced()
+    local held = self.boss.held
+    if not held then return 0 end
+    local all, lost = 0, 0
+    for _, t in ipairs(self.towers) do
+        local w = volleyWorth(self, t)
+        all = all + w
+        if wardKey(t) == held.type then lost = lost + w * held.share end
+    end
+    return all > 0 and lost / all or 0
+end
+
+-- How hard the boss's hits land in this phase: hitMult, and the heat of a
+-- long last phase
+function BossFight:phaseHit()
+    local p = self:phaseDef()
+    local m = p.hitMult or 1
+    if p.heat then m = m * (1 + p.heat.step * math.max(0, (self.boss.heat or 0) + 2 - p.heat.from)) end
+    return m
 end
 
 -- A member's Speed: strikes (a tower's shots) per second, cut by a Chill
@@ -480,9 +536,13 @@ end
 -- tower's kind. kind = "physical" or "magic" for that part only.
 function BossFight:volley(kind)
     local v = 0
+    local held = self.boss.held
     for _, t in ipairs(self.towers) do
         if not kind or t.kind == kind then
-            v = v + BossFight.VOLLEY_SHARE * t.dps * t.rank * self:resist(t.kind or "magic")
+            local w = BossFight.VOLLEY_SHARE * volleyWorth(self, t)
+            -- a swallowed ward's towers are silent
+            if held and wardKey(t) == held.type then w = w * (1 - held.share) end
+            v = v + w
         end
     end
     return v * BossFight.LIMIT_TURNS * buffMult(self)
@@ -590,6 +650,13 @@ function BossFight:hurt(index, amount, ev, source, kind, pen, breach)
         b.hp = math.max(0, b.hp - amount)
         event(ev, (source or "Hit") .. ": " .. amount .. " to " .. self:bossDef().name, "hurt",
             { target = 0, amount = amount })
+        if b.chest and b.hp > 0 then
+            b.chest = b.chest - amount
+            if b.chest <= 0 then
+                event(ev, "The chest cracks: " .. b.held.name .. " is free", "freed")
+                b.chest, b.held, b.cracked = nil, nil, true
+            end
+        end
     else
         local a = self.adds[index]
         if not a or a.hp <= 0 then return 0 end
@@ -1244,6 +1311,8 @@ function BossFight:checkPhase(ev)
     while def.phases[b.phase + 1] and b.hp > 0 and b.hp < def.phases[b.phase + 1].below * b.maxHp do
         b.phase = b.phase + 1
         local p = def.phases[b.phase]
+        -- it swallows in its old look, then changes
+        if p.devour then self:devour(ev) end
         event(ev, def.name .. " " .. (p.enter or "changes"), "phase", { phase = b.phase })
     end
 end
@@ -1316,6 +1385,7 @@ local function endRound(self)
         end
     end
     countDown(self.buffs)
+    if self:phaseDef().heat then b.heat = (b.heat or 0) + 1 end
     -- a boss that vanished this round is hidden for the whole next one
     b.hidden, b.vanish = b.vanish, nil
     if self.chill then
@@ -1416,7 +1486,7 @@ function BossFight:bossTurn(ev, id)
     end
     if b.immune > 0 then b.immune = b.immune - 1 end
     local p = self:phaseDef()
-    local hit = self.hit * (p.hitMult or 1)
+    local hit = self.hit * self:phaseHit()
     -- a Shadow Volley weakened this hit
     if b.weakened then
         hit = hit * b.weakened
@@ -1436,6 +1506,8 @@ function BossFight:bossTurn(ev, id)
         if not move.noHit then strike(self, ev, hit, move.name, kind, move.target) end
         b.telegraph = move.big
         if move.hide then b.vanish = true end
+        -- its chest opens while it holds a ward
+        if move.open and b.held then b.chest = math.floor(def.swallow.chest * b.maxHp + 0.5) end
         if move.chill then
             self.chill = { amount = move.chill.amount, turns = move.chill.turns }
             event(ev, "The party is chilled: " .. math.floor(move.chill.amount * 100 + 0.5) .. "% slower next round",
@@ -1445,7 +1517,8 @@ function BossFight:bossTurn(ev, id)
         event(ev, def.name .. " " .. (move.warnText or "gathers itself") .. ": " .. big.name .. " next turn"
             .. (big.target == "all" and ", on the whole party" or "") .. ". Guard!", "warn", { move = move.big })
     elseif move.kind == "big" then
-        b.telegraph = nil
+        b.telegraph, b.chest = nil, nil
+        if b.cracked then hit, b.cracked = hit * def.swallow.cracked, nil end
         local list = strike(self, ev, hit * (move.mult or def.bigMult), move.name, kind, move.target)
         if move.burn then
             for _, j in ipairs(list) do

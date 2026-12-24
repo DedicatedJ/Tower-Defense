@@ -213,8 +213,7 @@ painted twice. Until then, no map paintings are made.
   | 11 | 20 on all | 20 on all | 18, 18, 15, 19, 14 | 26:01, 27:48, 29:13 |
   | 12 | 20 on all | 19, 18, 18, 16, 18 | 18, 16, 15, 15, 13 | 27:42, 28:38, 32:15 |
 
-  Map 12 ends without a boss until the Riftbreaker fight is built, and its victory line, which tells of the
-  Riftbreaker's fall, stays out until then.
+  Map 12 ends in the Riftbreaker fight (section 6). The bot's times above are from before that fight.
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated
@@ -535,7 +534,7 @@ it with `style = "jrpg"`). Boss maps: 3 (each faction's mini boss), 9, 12 and 15
 - **Bosses** have 2 or 3 phases. The big move is telegraphed one turn ahead, so Guard and stun are real choices. Tanks
   guard and soak, support heals and buffs the volley, damage races.
   - Veil Matron (map 9): vanishes for a turn; only standing detecting towers reveal her.
-  - Riftbreaker (map 12): each phase shuts off part of the tower volley.
+  - Riftbreaker (map 12): each phase shuts off part of the tower volley, one tower type at a time.
 - **Randomness** comes from the fight's own seeded generator, so fights are repeatable and testable.
 - **Losing** restarts the boss fight only, with the same carry-over; the tower defense result is kept. Abandon stays.
   The boss Defeat card offers Fight again and Hub (owner, 2026-12-16).
@@ -927,12 +926,57 @@ scale above, which predates parties.
   Rowan with Zephyr is the weakest pair: 79%, and 35% without a detecting tower. The balance bot wins 9 of 9 campaigns
   in 4 to 8 rounds.
 
+### Riftbreaker (map 12, the Unbound, Emberwaste)
+
+**Built (owner, 2026-12-24: "build the Riftbreaker fight as drafted").** Data in `data/bosses.lua` (`swallow`, `devour`,
+`heat`, `open`), rules in `systems/boss_fight.lua` (`devour`, `silenced`, `phaseHit`), tests in `tests/riftbreaker.lua`.
+That each phase shuts off part of the Volley was decided on 2026-12-16; the rest was drafted, measured and approved
+together.
+
+| | Value |
+|---|---|
+| Health, Speed, Armor, Ward | 4,300, 0.7 (the slowest boss), 40%, 0 (all of Shadow's armory is magic) |
+| Normal hit | 19% of a mid-level champion's health |
+| Wardbreak | 1.6x a hit, physical, the whole party; Guard halves it |
+| Open chest | 8% of its health (344) frees the ward, and Wardbreak then does half damage |
+| Reward | 250 crowns, 400 experience |
+
+| Phase | Health | Moves |
+|---|---|---|
+| 1 | 100 to 60% | **Ram** twice as often as **Flare** |
+| 2 | 60 to 30% | Ram, **Twin Rams** (two hits) and Flare alike |
+| 3 | under 30% | The same, Flare twice as often. Hits 1.1x; from its fourth round here they grow by half a hit each round |
+
+- **Swallowing a ward:** as it appears and at each new phase it silences the tower type outside the party that adds most
+  to the Volley after Armor and Ward, for at most half of the whole Volley. It holds one type at a time and never takes
+  the same one twice in a row. The tower in the party is not affected.
+- **Flare** deals no damage, warns of Wardbreak and opens its chest until the blow lands; a stun puts both off. With no
+  ward inside, the chest stays shut. After a ward is freed the Volley is whole until the next phase.
+- An army of one type loses half its Volley, and keeps losing it if the ward is not freed, since there is no other type
+  to take.
+- **Lines (approved as written):** the swallowed ward and the first Flare have a narration line, and Galahad as the lead
+  answers it at the start. It has no voice. The lines play once per faction; which tower falls silent, and by how much
+  the Volley is weaker, shows every time.
+- **Screen (mine):** it eats the ward in a pose of its own, and turns white-hot after the last one. Its window names the
+  swallowed tower and the Volley's loss, and the heat as a multiplier; a notice under the warning says how much damage
+  frees the ward. World boss track; Wardbreak uses the boss slam sound.
+- **Measured** at L10 with a L6 or L7 partner, 15 lives, 50 towers of 25 damage a second at rank II **(mine)**:
+
+  | | Radiant | Shadow | Twilight |
+  |---|---|---|---|
+  | Average battle | 96%, 9.3 rounds | 94%, 11.5 | 93%, 10.6 |
+
+  Rowan with Zephyr is the weakest pair: 82%, and 70% at the lowest arrival (L9 with L5). Zephyr with Lyra beats twice
+  its health in 51 of 100, just over the usual half; accepted with the draft. The Crossbow is not an outlier here.
+  The balance bot wins 3 of 3 campaigns, in 7, 10 and 7 rounds.
+
 ### Sound (2026-12-23)
 
 - **Decided:** the owner listened to 11 tracks and 41 sounds and kept 8 tracks and 10 sounds. In use: menu, battle,
-  boss fight and defeat music; build, upgrade, victory, defeat, arrow and cannon sounds; Grave Quake and Cleave share
-  the boss slam, and every raise has its sound. Waiting for their fights and maps: the Hollow King,
-  Emberwaste and Mirefen tracks. The Veil Matron's fight uses the world boss track and her fade and ice sounds.
+  boss fight and defeat music; build, upgrade, victory, defeat, arrow and cannon sounds; Grave Quake, Cleave and
+  Wardbreak share the boss slam, and every raise has its sound. Waiting for their fights and maps: the Hollow King,
+  Emberwaste and Mirefen tracks. The Veil Matron and the Riftbreaker have the world boss track, and she has her fade
+  and ice sounds.
 - **Decided:** Settings > Audio > Vintage sounds plays the original music and effects. New cues that had no original
   stay silent then, and boss fights use the original battle track. Off by default **(mine)**.
 - **Open:** the owner is unsure about the Frostmarch, World map and Victory tracks and the bone slam, sword, guard,
@@ -949,11 +993,11 @@ scale above, which predates parties.
 ### World boss art (2026-12-23)
 
 - The Veil Matron, the Riftbreaker and the Hollow King each have a boss image, a fight background and 12 poses:
-  six for the main phases, five for the last phase and one defeat. The Veil Matron's fight uses hers; the
-  other two wait in `Bosses.upcoming` (`data/bosses.lua`). 57.25 credits with the world map screen background, 1 more for the ally's walk sheet, no retry.
+  six for the main phases, five for the last phase and one defeat. The Veil Matron and the Riftbreaker
+  use theirs in their fights; the Hollow King's wait in `Bosses.upcoming` (`data/bosses.lua`). 57.25 credits with the world map screen background, 1 more for the ally's walk sheet, no retry.
 - **Assumed (mine), from the lore bible:** the looks; the Riftbreaker's "devours a ward" pose; the last-phase looks (torn
-  veils, a white-hot body with one gate piece left, a robe with light pouring out). The Riftbreaker's and the Hollow
-  King's moves are not decided, so their poses follow the shared kinds: rest, warning, hit, great move, hurt, defeat.
+  veils, a white-hot body with one gate piece left, a robe with light pouring out). The Hollow King's
+  moves are not decided, so his poses follow the shared kinds: rest, warning, hit, great move, hurt, defeat.
 - **Assumed (mine):** the ally of the healer objective is a Wardkeeper, a watchman with a lantern staff and no weapon.
 
 ## 7. Story

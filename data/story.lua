@@ -202,9 +202,7 @@ Story.levels.world_wilderness = Story.world.maps[8]
 Story.levels.world_veiled_heights = Story.world.maps[9]
 Story.levels.world_cinder_fields = Story.world.maps[10]
 Story.levels.world_cairn_of_kings = Story.world.maps[11]
--- Map 12's after line tells of the Riftbreaker's fall: no after line on a win
--- there until that fight is built (tests/story.lua asks for it then)
-Story.levels.world_broken_wardline = { name = Story.world.maps[12].name, before = Story.world.maps[12].before }
+Story.levels.world_broken_wardline = Story.world.maps[12]
 
 -- question: the one the campaign answers for them; unique: a line that
 -- replaces the map's after line on a win there (owner approved the three
@@ -344,6 +342,17 @@ Story.bosses = {
         victory = {
             boss = "I kept the watch... so long. Sing me home.",
             lyra = "We sing your name in the Veilwood still.",
+        },
+    },
+    -- The Riftbreaker has no voice; approved as written, owner 2026-12-24.
+    -- Its armor wears the gate of a lost Radiant fortress.
+    riftbreaker = {
+        start = {
+            "The Riftbreaker swallows a ward. Your towers fall silent.",
+            galahad = "That is our gate it wears. Then I will take it back.",
+        },
+        warn = {
+            "The Riftbreaker's chest flares white. Every ward on the field flickers.",
         },
     },
 }

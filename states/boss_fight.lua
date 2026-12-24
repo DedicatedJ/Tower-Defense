@@ -614,8 +614,9 @@ end
 ------------------------------------------------------------------------
 -- Dialog (data/story.lua Story.bosses; owner approved, 2026-12-18): on the
 -- first attempt at a boss only. A narration line, then the boss's own (the
--- Veil Matron speaks; the Colossus is silent), then the lead's line (and the
--- partner's at the start). Mid-fight moments play
+-- Veil Matron speaks; the Colossus and the Riftbreaker are silent), then the
+-- lead's line (and the partner's at the start). What the boss does as it
+-- appears (BossFight.intro) plays on every attempt, after the narration. Mid-fight moments play
 -- once, when they first happen; a defeat gets the narration only. The fight
 -- keeps dialog and said, so Continue goes on where it left off.
 
@@ -626,14 +627,26 @@ end
 
 function BossFightState:beginDialog()
     local f = self.fight
-    if not self.jrpg or not storyLines(f.bossId) then return end
-    local Save = require 'systems.save'
-    -- a world boss waits on every faction's map: once per faction (mine)
-    local key = "boss:" .. f.bossId .. (self.def.faction == "world" and ("@" .. tostring(f.faction)) or "")
-    if Save.storySeen(key) then return end
-    Save.markStorySeen(key)
-    f.dialog, f.said = true, {}
-    local lines = self:dialogFor("start")
+    if not self.jrpg then return end
+    local intro, lines, said = f.intro or {}, {}, {}
+    f.intro = nil
+    if storyLines(f.bossId) then
+        local Save = require 'systems.save'
+        -- a world boss waits on every faction's map: once per faction (mine)
+        local key = "boss:" .. f.bossId .. (self.def.faction == "world" and ("@" .. tostring(f.faction)) or "")
+        if not Save.storySeen(key) then
+            Save.markStorySeen(key)
+            f.dialog, f.said = true, {}
+            said = self:dialogFor("start")
+        end
+    end
+    for _, e in ipairs(said) do
+        -- with no other tower standing there was no ward to swallow
+        if e.narration and not (self.def.swallow and #intro == 0) then lines[#lines + 1] = e end
+    end
+    for _, e in ipairs(intro) do lines[#lines + 1] = e end
+    for _, e in ipairs(said) do if not e.narration then lines[#lines + 1] = e end end
+    if #lines == 0 then return end
     self:addLog(lines)
     self:jStartPlayback(lines, nil)
 end
@@ -715,6 +728,7 @@ function BossFightState:fightAgain()
     self:addLog({ { text = self.def.name .. " rises again", kind = "warn" } })
     self:startRound()
     self:setMode("menu", "attack")
+    self:beginDialog()
     self:save()
 end
 

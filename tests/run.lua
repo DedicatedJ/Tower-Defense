@@ -56,6 +56,7 @@ Run.RUNS = {
     { "story", "story" },
     { "boss", "boss" },
     { "matron", "matron" },
+    { "riftbreaker", "riftbreaker" },
 }
 -- Only when named
 Run.EXTRA = {

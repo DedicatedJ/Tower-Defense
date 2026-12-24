@@ -262,6 +262,7 @@ function BossFightState:jPoseKey()
     if beat and not isSay(beat) then
         if beat.mend then return "mend" end
         for _, e in ipairs(beat.events) do
+            if e.kind == "devour" then return "devour" end
             if e.kind == "phase" and e.phase == 3 then return "mend" end
         end
         if beat.who == "boss" then
@@ -522,8 +523,18 @@ function BossFightState:jHiddenText()
     return by and ("Hidden · found by your " .. by) or "Hidden · no detecting tower stands", by ~= nil
 end
 
+-- An open chest, in the same place: what it takes to win the ward back
+function BossFightState:jChestText()
+    local f, b = self.fight, self.fight.boss
+    if f.result or self:jPlaying() then return nil end
+    if b.chest then return "Chest open · " .. b.chest .. " damage frees " .. b.held.name, true end
+    if b.cracked then return "Chest cracked · " .. self.def.moves[b.telegraph or "wardbreak"].name .. " hits half as hard", true end
+    return nil
+end
+
 function BossFightState:jDrawHidden()
     local str, found = self:jHiddenText()
+    if not str then str, found = self:jChestText() end
     if not str then return end
     local bw, bh = 470, 30
     local bx, by = (Theme.DESIGN_W - bw) / 2, 106
@@ -555,7 +566,10 @@ function BossFightState:jDrawFoes()
     local ph = f:phaseDef()
     if self.veil and self.veil ~= "open" then tags[#tags + 1] = "Hidden" end
     if f:wallUp() then tags[#tags + 1] = "Shield Wall" end
-    if ph.chip then tags[#tags + 1] = ph.chip end
+    if ph.chip then
+        local heat = ph.heat and f:phaseHit() / (ph.hitMult or 1) or 1
+        tags[#tags + 1] = ph.chip .. (heat > 1 and string.format(" x%.1f", heat) or "")
+    end
     if bs.skip then tags[#tags + 1] = "Loses next turn" end
     if bs.hex then tags[#tags + 1] = "Hexed " .. bs.hex.turns end
     if bs.burn then tags[#tags + 1] = "Burning " .. bs.burn.turns end
@@ -573,6 +587,11 @@ function BossFightState:jDrawFoes()
         end
     end
     local yy = y + 72
+    if bs.held then
+        text("Swallowed: " .. bs.held.name, x, yy, Theme.font("body", 15), WHITE)
+        text("Volley -" .. math.floor(f:silenced() * 100 + 0.5) .. "%", FOES.x + FOES.w - 20, yy, Theme.font("body", 15), DIM, "right")
+        yy = yy + 24
+    end
     for _, n in ipairs(names) do
         text(n .. (unseen[n] and " (hidden)" or ""), x, yy, Theme.font("body", 17), unseen[n] and DIM or WHITE)
         text("x" .. counts[n], FOES.x + FOES.w - 20, yy, Theme.font("body", 17), WHITE, "right")

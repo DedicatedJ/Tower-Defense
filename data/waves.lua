@@ -453,7 +453,7 @@ Waves.SCRIPTS = {
         "10 rift_sapper @1.8; 9 voidplate @2.8 +2; 20 husk @0.7 +2; 7 brood_mother @3.5 +2",
         "12 voidplate @2.5; 30 rift_hound @0.3 +2; 20 shardwing @0.6 +2; 20 husk @0.6 +2",
         "13 voidplate @2.5; 11 rift_sapper @1.8 +2; 9 brood_mother @3.0 +2; 26 rift_hound @0.3 +2; 24 husk @0.6 +2; 20 shardwing @0.6 +2",
-        -- 16 waves: the Riftbreaker fight will come after the last
+        -- 16 waves: the Riftbreaker fight comes after the last (data/bosses.lua)
     },
 }
 

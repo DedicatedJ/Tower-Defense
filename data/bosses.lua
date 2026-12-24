@@ -32,6 +32,9 @@
 --     wall      Shield Wall: the boss takes half damage until a stun or a
 --               single hit of `wallBreak` or more breaks it for 2 turns
 --     chip      a status the boss card shows in this phase
+--     devour    entering the phase it swallows a ward (swallow)
+--     heat      { from, step }: from the phase's round `from` on, its hits
+--               grow by `step` of a normal one each round
 --     reassemble heal this fraction of max health each boss turn while
 --               any add lives
 --   moves       id = { name, kind, ... }
@@ -43,6 +46,7 @@
 --               for next turn (warnText: what the log says he does);
 --               the boss's next turn is that big move, whatever its pool
 --               or phase (a stun or freeze only puts it off)
+--     open      (warn) its chest opens until the big move lands (swallow)
 --     hide      (warn) the boss vanishes: hidden for the whole next round,
 --               so only a standing detecting tower (BossFight.DETECTS) lets
 --               anything reach it; what already burns on it burns on
@@ -59,6 +63,10 @@
 --   adds        id = { name, sprite, health, hitShare (as above), dmg, heal:
 --               a share of the boss's max health it mends each boss turn,
 --               hidden: single hits need a detecting tower, area effects do not }
+--   swallow     { cap, chest, cracked }: a boss that swallows wards silences
+--               one tower type for at most `cap` of the Volley; `chest` of its
+--               max health in damage while the chest is open frees the ward,
+--               and the big move then lands at `cracked` of its damage
 --   hiddenText  what an attack finds where the hidden boss was
 --   music       the fight's track (systems/music.lua; default boss_home)
 --   reward      on top of the map's normal victory payout (owner,
@@ -73,6 +81,7 @@ local function set(id, names, suffix)
     for _, n in ipairs(names) do t[n] = "sprites/bosses/" .. id .. "/" .. n .. suffix .. ".png" end
     return t
 end
+local RIFT = set("riftbreaker", { "rest", "warn", "slam", "big", "hurt", "devour" }, "")
 local MATRON = set("veil_matron", { "rest", "warn", "slam", "big", "hurt", "raise" }, "")
 
 Bosses.list = {
@@ -255,17 +264,50 @@ Bosses.list = {
         adds = { wraith = { name = "Wraith", sprite = "sprites/enemies/wraith.png", health = 100, hitShare = 0.03,
                             dmg = "magic", hidden = true } },
     },
+    {
+        -- Map 12 for every faction (each phase shuts off part of the Volley:
+        -- owner, 2026-12-16; moves and numbers owner, 2026-12-24: tuned by
+        -- tests/riftbreaker.lua at L10/L6 with 50 towers). Ward stays 0:
+        -- Shadow's whole armory is magic.
+        id = "riftbreaker",
+        name = "Riftbreaker",
+        level = "world_broken_wardline",
+        faction = "world",
+        image = "sprites/bosses/riftbreaker.png",
+        scene = "sprites/bosses/scenes/riftbreaker.jpg",
+        style = "jrpg",
+        music = "boss_world",
+        poses = { RIFT, RIFT, set("riftbreaker", { "rest", "warn", "slam", "big", "hurt" }, "3") },
+        health = 4300,
+        hitShare = 0.19,
+        bigMult = 1.6,
+        speed = 0.7,
+        armor = 0.4,
+        ward = 0,
+        swallow = { cap = 0.5, chest = 0.08, cracked = 0.5 },
+        reward = { crowns = 250, xp = 400 },
+        phases = {
+            { below = 1.0, devour = true, pool = { "ram", "ram", "flare" } },
+            { below = 0.6, devour = true, pool = { "ram", "twin", "flare" }, enter = "burns hotter" },
+            { below = 0.3, devour = true, hitMult = 1.1, heat = { from = 4, step = 0.5 },
+              pool = { "ram", "twin", "flare", "flare" }, chip = "White-hot", enter = "burns white-hot" },
+        },
+        moves = {
+            ram = { name = "Ram", kind = "hit", mult = 1 },
+            twin = { name = "Twin Rams", kind = "double" },
+            flare = { name = "Flare", kind = "warn", noHit = true, open = true, big = "wardbreak",
+                      warnText = "flares white" },
+            wardbreak = { name = "Wardbreak", kind = "big", target = "all", cue = "boss_slam" },
+        },
+        adds = {},
+    },
 }
 
--- The world bosses of maps 12 and 15: art only, painted 2026-12-23. Their
--- fights are not built yet, so they are not in `list` and no screen offers
--- them. first: the pose set until the last phase; last: the set of the last
--- phase. big: the great move; devour: the Riftbreaker eats a ward.
+-- The world boss of map 15: art only, painted 2026-12-23. Its fight is not
+-- built yet, so it is not in `list` and no screen offers it. first: the pose
+-- set until the last phase; last: the set of the last phase. big: the great
+-- move.
 Bosses.upcoming = {
-    riftbreaker = { name = "Riftbreaker", map = 12, image = "sprites/bosses/riftbreaker.png",
-        scene = "sprites/bosses/scenes/riftbreaker.jpg",
-        first = set("riftbreaker", { "rest", "warn", "slam", "big", "hurt", "devour" }, ""),
-        last = set("riftbreaker", { "rest", "warn", "slam", "big", "hurt" }, "3") },
     hollow_king = { name = "Hollow King", map = 15, image = "sprites/bosses/hollow_king.png",
         scene = "sprites/bosses/scenes/hollow_king.jpg",
         first = set("hollow_king", { "rest", "warn", "slam", "big", "hurt", "raise" }, ""),

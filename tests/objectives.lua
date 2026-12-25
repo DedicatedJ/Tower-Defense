@@ -158,6 +158,45 @@ return function(T)
     check(o.state == "lost" and not o:earned(true) and draws(g), "fallen: lost")
     check(o:heal(1) == 0, "  and nothing brings them back")
 
+    -- Between waves the wardkeeper takes orders, a few steps each way
+    g = game("crystal_spires", "galahad"); o = g.objective
+    local function click(x, y) g.guide = nil; local sx, sy = g:worldToScreen(x, y); g:mousepressed(sx, sy, 1) end
+    g.hero.x, g.hero.y = -1000, -1000
+    local home, range = o.left, Objective.ALLY_RANGE * 32
+    check(math.abs(o.near - (home - range)) < 0.01 and math.abs(o.far - (home + range)) < 0.01, "the wardkeeper may go " .. Objective.ALLY_RANGE .. " units each way")
+    click(o.x, o.y - 10)
+    check(g.allySelected and not g.heroSelected and draws(g), "a click selects them, and it draws")
+    click(g.map.keep.x, g.map.keep.y)
+    check(not g.allySelected and o.goal and o.goal.left == o.near, "a click past the range sends them to its end")
+    check(o.left == home, "  on foot, not at once")
+    g:simulate(0.5)
+    check(o.walking and o.left < home and o.left > o.near and draws(g), "  they walk")
+    local mid = o.left
+    g:startNextWave()
+    g:simulate(0.5)
+    check(o.left == mid and not o.walking, "a wave stops them where they are")
+    click(o.x, o.y - 10)
+    check(not g.allySelected and not o:sendTo(o.x + 50, o.y) , "  and they take no orders while it runs")
+    local mark = o:snapshot()
+    g.waveInProgress, g.waveEnemies, g.enemies = false, {}, {}
+    for _ = 1, 60 * 5 do o:update(1 / 60) end
+    check(o.left == o.near and not o.goal and not o.walking, "after it they finish the walk")
+    local px, py, nx, ny = o.road:pointAt(o.road:length() - o.left)
+    check(math.abs(math.sqrt((o.x - px) ^ 2 + (o.y - py) ^ 2) - o.edge) < 0.01, "  and stand at the road's edge")
+    local side = o.off > 0 and 1 or -1
+    o:sendTo(px - nx * side * o.edge, py - ny * side * o.edge)
+    for _ = 1, 60 * 5 do o:update(1 / 60) end
+    check(math.abs(o.off + side * o.edge) < 0.01, "they cross to the other edge")
+    o:restore(mark)
+    check(o.left == mid and o.goal and o.goal.left == o.near, "a save keeps where they stood and where they were going")
+    o:restore({ state = "open", health = 5 })
+    check(o.health == 5 and draws(g), "a save from before the walk loads")
+    click(o.x, o.y - 10)
+    g:toggleHeroSelected()
+    check(g.heroSelected and not g.allySelected, "the champion's order takes over")
+    g:toggleHeroSelected(); g:toggleAllySelected(); g:startNextWave()
+    check(not g.allySelected, "calling a wave drops the selection")
+
     -- The same battle with and without the task: same foes, same moments
     local function run(with)
         love.math.setRandomSeed(5)

@@ -480,6 +480,18 @@ return function(T)
             local o = os.getenv("BOT_BONUS") and g.objective and g.objective.left and g.objective
             g.hero:moveTo(r1:pointAt(math.max(0, r1:length() - (o and o.left or 320))))
           end
+          -- BOT_MOVE=<units> sends the ally of a bonus objective that much
+          -- farther from the keep (negative: closer) before wave 1,
+          -- BOT_SIDE=1 to the road's other edge
+          local ally = g.objective and g.objective.kind == "ally" and g.objective
+          if ally and (os.getenv("BOT_MOVE") or os.getenv("BOT_SIDE")) then
+            local l = math.max(ally.near, math.min(ally.far, ally.left + 32 * tonumber(os.getenv("BOT_MOVE") or "0")))
+            local x, y, nx, ny = ally.road:pointAt(ally.road:length() - l)
+            local off = ally.off * (os.getenv("BOT_SIDE") == "1" and -1 or 1)
+            ally:sendTo(x + nx * off, y + ny * off)
+            for _ = 1, 60 * 20 do if not ally.goal then break end ally:update(1 / 60) end
+            if os.getenv("BOT_BONUS") and g.hero then g.hero:moveTo(ally.road:pointAt(ally.road:length() - ally.left)) end
+          end
           local guard = 0
           while not g.isGameOver and not g.bossPending and guard < 60 * 60 * 40 do
             if not g.waveInProgress then bot:spend(); g:startNextWave() end

@@ -564,6 +564,14 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
   stopping; a foe the champion holds does not. `mend` also heals them (10% of their health for each life), and a Healer or
   Bard standing near restores 2% a second (assumed, mine).
   A WARDKEEPER tag at their feet and a shield by their health bar tell them from the champion (owner, 2026-12-25).
+- **Moving the wardkeeper (owner, 2026-12-25):** between waves only. Click them, then a spot on the blue dots: either edge
+  of the road, up to 4 units each way from their first post (range assumed, mine). They walk there; a wave that starts first stops them, and
+  they go on after it. Mid-battle saves keep the post.
+  Because the best post in range takes about half the damage, their health was lowered so that it is about as hard as the
+  fixed post was (mine): Obsidian Caves 500 to 250, Ethereal Ruins 900 to 550, The Cairn of Kings 400 to 250, The
+  Reedwater Causeway 1,200 to 600; Crystal Spires stays at 800, its posts are alike. With the bot, every healer and bard
+  keeps them alive from the first post and from the one nearest the keep; the others often need the move.
+  Bot settings: `BOT_BONUS=1 BOT_MOVE=<units> BOT_SIDE=1`.
 - **Mark (damage):** one foe of a set wave, ringed in red, comes with several times its health (assumed, mine).
 - **Reward (assumed, mine):** the fourth star pays the usual 20 crowns and 30 more on every win with it. It is kept
   apart from the three rules' stars (`best.bonus`) and, once earned, stays.

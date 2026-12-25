@@ -175,6 +175,7 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts
 
     -- The champion
     self.heroSelected = false
+    self.allySelected = false
     self:initHero(selectedHero)
 
     -- The map's optional role objective (systems/objective.lua), or nil
@@ -267,7 +268,7 @@ function GameState:handleHeroEvents()
             Sfx.play("upgrade")
         elseif ev.kind == "fall" then
             self.stats.heroFalls = (self.stats.heroFalls or 0) + 1
-            if self.heroSelected then self.heroSelected = false end
+            self.heroSelected = false
             self:showError(hero.name .. " has fallen: back at the keep in " .. math.ceil(hero.down) .. "s", "leak")
             Sfx.play("bell")
         elseif ev.kind == "rise" then
@@ -642,6 +643,7 @@ function GameState:padCycleTowers(dir)
     self.selectedTower = nil
     self.towerPreview = nil
     self.heroSelected = false
+    self.allySelected = false
     self.hold = nil
     self.selectedPlaced = self.towers[idx]
     local cx, cy = self.selectedPlaced:getCenter()
@@ -1873,8 +1875,26 @@ function GameState:toggleHeroSelected()
     end
     self.heroSelected = not self.heroSelected
     if self.heroSelected then
+        self.allySelected = false
         self.selectedTower = nil
         self.towerPreview = nil
+        self.selectedPlaced = nil
+        self.hold = nil
+    end
+    Sfx.play("select")
+end
+
+-- The wardkeeper of a bonus objective takes orders between waves
+-- (systems/objective.lua)
+function GameState:toggleAllySelected()
+    if not self.objective:canMove() then
+        Sfx.play("error")
+        self:showError("The wardkeeper holds their post until the wave is over", "info")
+        return
+    end
+    self.allySelected = not self.allySelected
+    if self.allySelected then
+        self.heroSelected = false
         self.selectedPlaced = nil
         self.hold = nil
     end
@@ -1988,6 +2008,7 @@ function GameState:selectTowerType(id)
     local tower = self.towerData[id]
     if not tower then return end
     self.heroSelected = false
+    self.allySelected = false
     self.touchAim = nil
 
     self.selectedPlaced = nil
@@ -2041,6 +2062,7 @@ function GameState:mousepressed(x, y, button)
     -- Right click cancels placement / selection
     if button == 2 then
         self.heroSelected = false
+        self.allySelected = false
         self.selectedTower = nil
         self.towerPreview = nil
         self.selectedPlaced = nil
@@ -2144,6 +2166,17 @@ function GameState:mousepressed(x, y, button)
             self:toggleHeroSelected()
             return
         end
+        -- The wardkeeper, the same way: click them, then the road's edge
+        if self.objective and self.objective:contains(wx, wy) and not self.heroSelected then
+            self:toggleAllySelected()
+            return
+        end
+        if self.allySelected and not self:towerAt(wx, wy) and self.objective:sendTo(wx, wy) then
+            self.allySelected = false
+            Sfx.play("click")
+            return
+        end
+        self.allySelected = false
         if self.heroSelected and not self:towerAt(wx, wy) then
             self.hero:moveTo(wx, wy)
             Sfx.play("click")
@@ -2241,8 +2274,8 @@ function GameState:keypressed(key)
         -- Esc cancels first (hold, selection, placement), then pauses
         if self.hold then
             self.hold = nil
-        elseif self.heroSelected then
-            self.heroSelected = false
+        elseif self.heroSelected or self.allySelected then
+            self.heroSelected, self.allySelected = false, false
         elseif self:openPaths() then
             self:closePaths()
         elseif self.selectedPlaced then
@@ -2884,6 +2917,7 @@ function GameState:startNextWave()
     self.wave = self.wave + 1
     self.waveInProgress = true
     self.autoCallTimer = nil
+    self.allySelected = false
 
     -- The wave's spawn queue (data/waves.lua)
     self.waveEnemies = require('data.waves').queue(self.levelId, self.wave)
@@ -3650,7 +3684,10 @@ function GameState:drawWorld()
     self:drawFlightLines()
     self:drawRaiseFx()
     local objective = self.objective
-    if objective then objective:drawGround() end
+    if objective then
+        local mx, my = self:screenToWorld(self:pointer())
+        objective:drawGround(self.allySelected, objective:canMove() and not self.towerPreview and objective:contains(mx, my), mx, my)
+    end
 
     -- Champion: range ring, move order, rallied towers
     local hero = self.hero

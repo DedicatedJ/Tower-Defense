@@ -8,6 +8,8 @@
 --         health; kill it before it reaches the keep        (Damage)
 --   ally  a wardkeeper with `health` stands at the road's edge; foes strike
 --         them in passing; be alive at the victory           (Healer, Bard)
+--         Between waves they may be sent a few units along the road; the
+--         health is set for the best post in that range
 --   gate  from wave `wave` on, a clock runs to `seconds`: at full speed
 --         while the champion holds a foe at the gate, four times slower in
 --         a wave of which nobody on foot has got past it yet. It never
@@ -25,16 +27,16 @@ Objectives.list = {
     crystal_spires = { kind = "ally", at = 13, side = 1, health = 800 },
     cinder_flats = { kind = "gate", at = 12, wave = 8, seconds = 60 },
 
-    obsidian_caves = { kind = "ally", at = 21, side = 1, health = 500 },
+    obsidian_caves = { kind = "ally", at = 21, side = 1, health = 250 },
     fenwatch_crossing = { kind = "gate", at = 14, wave = 8, seconds = 60 },
 
-    ethereal_ruins = { kind = "ally", at = 13, side = 1, health = 900 },
+    ethereal_ruins = { kind = "ally", at = 13, side = 1, health = 550 },
     rimeglass_ford = { kind = "gate", at = 14, wave = 8, seconds = 60 },
 
     world_wilderness = { kind = "gate", at = 14, wave = 8, seconds = 60 },
     world_cinder_fields = { kind = "mark", wave = 11, foe = "voidplate", health = 4 },
-    world_cairn_of_kings = { kind = "ally", at = 26, side = 1, health = 400 },
-    world_reedwater_causeway = { kind = "ally", at = 10, side = 1, health = 1200 },
+    world_cairn_of_kings = { kind = "ally", at = 26, side = 1, health = 250 },
+    world_reedwater_causeway = { kind = "ally", at = 10, side = 1, health = 600 },
     world_drowned_streets = { kind = "mark", wave = 13, foe = "brood_mother", health = 4 },
 }
 

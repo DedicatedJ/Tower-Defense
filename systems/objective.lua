@@ -6,6 +6,8 @@
 --   o:waveStarted()              marks the foe of its wave in the queue
 --   o:killed(foe) / o:leaked(foe)
 --   o:mend(lives)                a champion's mend also heals the ally
+--   o:canMove() / o:sendTo(x, y) the ally may walk to another post between
+--                                waves, within ALLY_RANGE of their first one
 --   o:earned(victory)            true when the battle pays the bonus
 --   o:status()                   text, share (0 to 1), state ("open",
 --                                "done", "lost") for the HUD line
@@ -29,6 +31,8 @@ Objective.MEND = 0.1           -- share of the ally's health per life mended
 Objective.TEND = 0.02          -- share per second from a Healer or Bard ...
 Objective.TEND_REACH = 96      -- ... standing this close
 Objective.ALLY_HEIGHT = 44     -- drawn height, world px
+Objective.ALLY_RANGE = 4       -- units of road the ally may go, each way
+Objective.ALLY_SPEED = 80      -- world px per second
 
 function Objective.new(game)
     local data = Objectives.get(game.levelId)
@@ -42,14 +46,75 @@ function Objective.new(game)
         self.x, self.y, self.dx, self.dy = x, y, dx, dy
         if self.kind == "ally" then
             -- on the road's edge, where no tower can stand
-            local off = (data.side or 1) * ((game.level.roadWidth or Levels.ROAD_WIDTH) / 2 + 2)
-            self.x, self.y = x + nx * off, y + ny * off
+            self.edge = (game.level.roadWidth or Levels.ROAD_WIDTH) / 2 + 2
+            self.off = (data.side or 1) * self.edge
+            local range, ends = Objective.ALLY_RANGE * Levels.UNIT, 3 * Levels.UNIT
+            self.near = math.min(self.left, math.max(ends, self.left - range))
+            self.far = math.max(self.left, math.min(self.road:length() - ends, self.left + range))
+            self:stand()
             self.health, self.maxHealth, self.faded = data.health, data.health, 0
         else
             self.nx, self.ny, self.clock = nx, ny, 0
         end
     end
     return self
+end
+
+-- The ally's place on the map from `left` (road left to the keep) and `off`
+-- (px to the side of the road's middle)
+function Objective:stand()
+    local x, y, nx, ny, dx, dy = self.road:pointAt(self.road:length() - self.left)
+    self.x, self.y, self.dx, self.dy = x + nx * self.off, y + ny * self.off, dx, dy
+end
+
+function Objective:canMove()
+    return self.kind == "ally" and self.state == "open" and not self.game.waveInProgress and not self.game.isGameOver
+end
+
+function Objective:contains(x, y)
+    if self.kind ~= "ally" or self.state == "lost" then return false end
+    local foot = self.y + 8
+    -- the figure and the name tag under it
+    return math.abs(x - self.x) <= 16 and y <= foot + 4 and y >= foot - Objective.ALLY_HEIGHT - 2
+        or math.abs(x - self.x) <= 48 and y > foot + 4 and y <= foot + 28
+end
+
+-- The post nearest to a point: road left to the keep, side (1 or -1), x, y
+function Objective:postNear(x, y)
+    local best, left, side, bx, by
+    local n = math.max(1, math.ceil((self.far - self.near) / 4))
+    for i = 0, n do
+        local l = self.near + (self.far - self.near) * i / n
+        local px, py, nx, ny = self.road:pointAt(self.road:length() - l)
+        for s = -1, 1, 2 do
+            local ex, ey = px + nx * s * self.edge, py + ny * s * self.edge
+            local d = (ex - x) ^ 2 + (ey + 8 - y) ^ 2 -- the feet
+            if not best or d < best then best, left, side, bx, by = d, l, s, ex, ey end
+        end
+    end
+    return left, side, bx, by
+end
+
+function Objective:sendTo(x, y)
+    if not self:canMove() then return false end
+    local left, side, gx, gy = self:postNear(x, y)
+    self.goal = { left = left, off = side * self.edge, x = gx, y = gy }
+    return true
+end
+
+-- Walks only while no wave runs; an unfinished walk goes on after the wave
+function Objective:updateWalk(dt)
+    self.walking = false
+    local goal = self.goal
+    if not goal or not self:canMove() then return end
+    local step = Objective.ALLY_SPEED * dt
+    local function toward(a, b) return a < b and math.min(b, a + step) or math.max(b, a - step) end
+    local x, y = self.x, self.y
+    self.left, self.off = toward(self.left, goal.left), toward(self.off, goal.off)
+    self:stand()
+    self.walking, self.walkT = true, (self.walkT or 0) + dt
+    if (self.x - x) ^ 2 + (self.y - y) ^ 2 > 1e-6 then self.faceX, self.faceY = self.x - x, self.y - y end
+    if self.left == goal.left and self.off == goal.off then self.goal, self.walking = nil, false end
 end
 
 function Objective:finish(state, text)
@@ -99,6 +164,7 @@ function Objective:updateAlly(dt)
         for _, e in ipairs(self.game.enemies) do e.atAlly = nil end
         return
     end
+    self:updateWalk(dt)
     -- A Healer or Bard standing near tends them
     local hero = self.game.hero
     local class = hero and hero.data.class
@@ -198,7 +264,9 @@ end
 ------------------------------------------------------------------------
 
 function Objective:snapshot()
-    return { state = self.state, clock = self.clock, health = self.health, breached = self.breached }
+    return { state = self.state, clock = self.clock, health = self.health, breached = self.breached,
+        left = self.kind == "ally" and self.left or nil, off = self.off,
+        goal = self.goal and { x = self.goal.x, y = self.goal.y } or nil }
 end
 
 function Objective:restore(s)
@@ -208,6 +276,15 @@ function Objective:restore(s)
     if self.health then
         self.health = math.min(self.maxHealth, tonumber(s.health) or self.maxHealth)
         self.faded = self.state == "lost" and 1 or 0
+        if tonumber(s.left) and tonumber(s.off) then
+            self.left = math.max(self.near, math.min(self.far, tonumber(s.left)))
+            self.off = math.max(-self.edge, math.min(self.edge, tonumber(s.off)))
+            self:stand()
+        end
+        if type(s.goal) == "table" and tonumber(s.goal.x) and tonumber(s.goal.y) then
+            local left, side, gx, gy = self:postNear(tonumber(s.goal.x), tonumber(s.goal.y))
+            self.goal = { left = left, off = side * self.edge, x = gx, y = gy }
+        end
     end
 end
 
@@ -229,9 +306,43 @@ local function pole(x, y, color)
 end
 
 -- Under the figures: the gate's line and its two banners, or the name tag at
--- the wardkeeper's feet (foes walk over it)
-function Objective:drawGround()
+-- the wardkeeper's feet (foes walk over it). selected: the wardkeeper waits
+-- for an order: the stretch they may go to and, at mx, my, the post a click
+-- there would give them
+function Objective:drawGround(selected, hover, mx, my)
     if self.kind == "ally" and self.state ~= "lost" then
+        if selected then
+            -- dots where their feet would stand, on both edges
+            local n = math.max(1, math.ceil((self.far - self.near) / 8))
+            for pass = 1, 2 do
+                if pass == 1 then love.graphics.setColor(0.04, 0.09, 0.15, 0.75) else love.graphics.setColor(0.65, 0.88, 1, 1) end
+                for i = 0, n do
+                    local px, py, nx, ny = self.road:pointAt(self.road:length() - self.near - (self.far - self.near) * i / n)
+                    for s = -1, 1, 2 do
+                        love.graphics.circle("fill", px + nx * s * self.edge, py + ny * s * self.edge + 8, pass == 1 and 3.6 or 2.2, 12)
+                    end
+                end
+            end
+            if mx then
+                local _, _, gx, gy = self:postNear(mx, my)
+                love.graphics.setColor(0.6, 0.85, 1, 0.35)
+                love.graphics.ellipse("fill", gx, gy + 8, 13, 5.5)
+                love.graphics.setColor(1, 1, 1, 0.95)
+                love.graphics.setLineWidth(2)
+                love.graphics.ellipse("line", gx, gy + 8, 13, 5.5)
+            end
+            love.graphics.setLineWidth(1)
+        end
+        if self.goal then
+            love.graphics.setColor(0.6, 0.85, 1, 0.8)
+            love.graphics.setLineWidth(1.5)
+            love.graphics.ellipse("line", self.goal.x, self.goal.y + 8, 9, 4.5, 20)
+            love.graphics.setLineWidth(1)
+        end
+        if selected or hover then
+            love.graphics.setColor(0.6, 0.85, 1, 0.4)
+            love.graphics.ellipse("fill", self.x, self.y + 8, 20, 8.5)
+        end
         Fx.tag("WARDKEEPER", self.x, self.y + 17, Theme.hex("#BFE2FF"))
     end
     if self.kind ~= "gate" then return end
@@ -266,7 +377,10 @@ local function allySheet()
         local iw, ih = img:getDimensions()
         sheet = { image = img, meta = meta, quads = {} }
         for r = 1, meta.rows do
-            sheet.quads[r] = love.graphics.newQuad(meta.frameW, (r - 1) * meta.frameH, meta.frameW, meta.frameH, iw, ih)
+            sheet.quads[r] = {}
+            for c = 1, meta.cols do
+                sheet.quads[r][c] = love.graphics.newQuad((c - 1) * meta.frameW, (r - 1) * meta.frameH, meta.frameW, meta.frameH, iw, ih)
+            end
         end
     end
     return sheet
@@ -284,12 +398,14 @@ function Objective:drawAlly()
     love.graphics.setLineWidth(1.5)
     love.graphics.ellipse("line", self.x, foot, 16, 6.5)
     love.graphics.setLineWidth(1)
-    -- facing the foes as they come
+    -- facing the foes as they come, or where they walk
     local dx, dy = -self.dx, -self.dy
+    if self.walking and self.faceX then dx, dy = self.faceX, self.faceY end
+    local frame = self.walking and ({ 1, 2, 3, 2 })[math.floor((self.walkT or 0) * 7) % 4 + 1] or 2
     local row = math.abs(dx) >= math.abs(dy) and (dx > 0 and 2 or 3) or (dy > 0 and 1 or 4)
     local hurt = self.hurt and self.game.clock - self.hurt < 0.18
     love.graphics.setColor(1, hurt and 0.45 or 1, hurt and 0.4 or 1, a)
-    love.graphics.draw(sh.image, sh.quads[row], self.x, foot, 0, s, s, sh.meta.footX, sh.meta.footY)
+    love.graphics.draw(sh.image, sh.quads[row][frame], self.x, foot, 0, s, s, sh.meta.footX, sh.meta.footY)
     if self.state ~= "lost" then
         local by = foot - Objective.ALLY_HEIGHT - 9
         Fx.healthBar(self.x, by, 30, 4, self.health / self.maxHealth)
@@ -339,6 +455,11 @@ Objective.LINE_H = 30
 
 function Objective:drawLine(x, y)
     local text, share, state = self:status()
+    if self.game.allySelected then
+        text = "Pick a spot on the blue dots for the wardkeeper"
+    elseif self:canMove() and not self.goal then
+        text = text .. " (click them to move)"
+    end
     local font = Theme.font("medium", 15)
     local ink = state == "lost" and Theme.colors.textMuted or state == "done" and Theme.colors.goldPale or Theme.colors.text
     local w = 34 + font:getWidth(text) + 16

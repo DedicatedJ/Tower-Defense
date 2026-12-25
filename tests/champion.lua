@@ -257,9 +257,34 @@ return function(T)
       end
     end
 
+    -- Every ability's button in the battle bar shows an icon
+    local function icons()
+      local GameState = require 'states.game'
+      local cv = love.graphics.newCanvas(32, 32)
+      local function drawn(ab)
+        love.graphics.push("all"); love.graphics.reset(); love.graphics.setCanvas(cv); love.graphics.clear(0, 0, 0, 0)
+        GameState.abilityGlyph(ab, 16, 16, 1)
+        love.graphics.pop()
+        local d, n = cv:newImageData(), 0
+        for y = 0, 31 do for x = 0, 31 do local _, _, _, a = d:getPixel(x, y); if a > 0.5 then n = n + 1 end end end
+        return n
+      end
+      local blank, count = {}, 0
+      local function each(ab)
+        count = count + 1
+        if drawn(ab) < 20 then blank[#blank + 1] = ab.name end
+      end
+      for _, h in ipairs(require('data.heroes').list) do for _, ab in ipairs(h.abilities) do each(ab) end end
+      for _, slots in pairs(require('data.hero_creator').abilities) do
+        for _, slot in ipairs(slots) do for _, ab in ipairs(slot) do if ab.effects then each(ab) end end end
+      end
+      check(count >= 39 and #blank == 0, count .. " ability icons, blank: " .. table.concat(blank, ", "))
+    end
+
     local function run()
       if T.mode == "stress" then return stress() end
       test()
+      icons()
     end
 
     run()

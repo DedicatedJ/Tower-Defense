@@ -1656,9 +1656,17 @@ local function abilityGlyph(ab, cx, cy, a)
         love.graphics.line(cx + 3, cy, cx + 9, cy)
         love.graphics.line(cx, cy - 9, cx, cy - 3)
         love.graphics.line(cx, cy + 3, cx, cy + 9)
+    elseif kind == "reveal" then        -- a beacon: light rising over a line
+        love.graphics.arc("fill", cx, cy + 5, 4.2, -math.pi, 0, 16)
+        love.graphics.line(cx - 9, cy + 6.5, cx + 9, cy + 6.5)
+        for k = 0, 4 do
+            local ang = -math.pi + k * math.pi / 4
+            love.graphics.line(cx + math.cos(ang) * 6.5, cy + 4 + math.sin(ang) * 6.5, cx + math.cos(ang) * 11, cy + 4 + math.sin(ang) * 11)
+        end
     end
     love.graphics.setLineWidth(1)
 end
+GameState.abilityGlyph = abilityGlyph   -- the tests check that no kind is blank
 
 function GameState:drawHeroPlate()
     local plate = self.ui.hero
@@ -3759,9 +3767,12 @@ function GameState:drawWorld()
         for _, sp in ipairs(self.spawns) do
             local sx, sy = sp.x, sp.markY or sp.y
             -- below the spawn tag, clear of the wave ribbon; above it when
-            -- the spawn is near the bottom edge
+            -- the spawn is near the bottom edge or the champion's box
             local below = sy + 104 + 26 <= mapH
             local bx = math.min(math.max(4, sx - 10), mapW - w - 4)
+            local dx, dy = self:worldToDesign(bx, sy + 104 + 26)
+            local plate = self.ui.hero
+            if dy > plate.y and dx < plate.x + plate.width then below = false end
             local by = below and sy + 104 or sy - 62
             -- the arrow sits at the end nearer the spawn
             local atRight = sx > bx + w / 2
@@ -3848,7 +3859,10 @@ function GameState:drawBanner()
     local cx = field.x + field.width / 2
     local a = self:bannerAlpha()
     local slide = Theme.reduceMotion() and 0 or (1 - math.min(1, b.age / 0.25)) * -16
-    local y = field.y + 30 + slide
+    -- clear of the status box: the ribbon's edge starts 18 below y, the
+    -- "Cleared" box's glow 10 above it
+    local status = self.ui.status
+    local y = status.y + status.height + (b.kind == "start" and -10 or 18) + slide
 
     if b.kind == "start" then
         -- red ribbon with gold edge and tails (440 x 96 box)

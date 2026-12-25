@@ -161,9 +161,20 @@ python3 tools/web/build.py . "$WT/build/web" 2>&1 | sed 's/^/   /'
 for f in game.json code.json small.json index.html; do
     [ -s "$WT/build/web/$f" ] || fail "browser build is missing $f"
 done
-python3 -c 'import json,sys; [json.load(open(p)) for p in sys.argv[1:]]' \
-    "$WT/build/web/game.json" "$WT/build/web/code.json" "$WT/build/web/small.json" || fail "browser build wrote bad JSON"
-echo "   browser build: game.json, code.json, small.json, index.html"
+python3 - "$WT/build/web" <<'PY' || fail "browser build does not match its file list"
+import base64, json, os, sys
+web = sys.argv[1]
+m = json.load(open(f"{web}/game.json"))
+bundles = [m["code"], m["small"]] + m["packs"]
+for path, size in bundles + [["game/" + p, n] for p, n in m["assets"]]:
+    assert os.path.getsize(f"{web}/{path}") == size, path
+names = [p for p, _ in m["assets"]] + [f for path, _ in bundles for f in json.load(open(f"{web}/{path}"))]
+assert len(names) == len(set(names)) == m["files"], "files missing or listed twice"
+for path, _ in bundles[1:]:
+    for f, data in json.load(open(f"{web}/{path}")).items():
+        assert base64.b64decode(data) == open(f, "rb").read(), f
+PY
+echo "   browser build: game.json, code.json, small.json, packs, index.html"
 
 # ----------------------------------------------------------------- balance
 if [ "$BALANCE" -eq 1 ]; then

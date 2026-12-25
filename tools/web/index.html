@@ -163,10 +163,10 @@ kbd{font:600 .8rem/1 system-ui,sans-serif;background:var(--bg);border:1px solid 
     return manifest;
   };
 
-  // The game's files: code.json, small.json and each larger asset, 8 downloads at a time
+  // The game's files: code.json, small.json, the packs and each larger asset, 8 downloads at a time
   const download = async () => {
     const m = await getManifest();
-    const jobs = [[m.code[0], m.code[1], "code"], [m.small[0], m.small[1], "small"]].concat(m.assets.map(([p, n]) => ["game/" + p, n, null, p]));
+    const jobs = [[m.code[0], m.code[1], "code"], [m.small[0], m.small[1], "small"]].concat((m.packs || []).map(([p, n]) => [p, n, "pack"]), m.assets.map(([p, n]) => ["game/" + p, n, null, p]));
     const out = { code: null, assets: [] };
     let done = 0, next = 0;
     const tick = () => {

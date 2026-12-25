@@ -539,8 +539,9 @@ function Enemy.swingFrame(e)
         local t = (e.sapping.left or 0) % Enemy.SAP_CYCLE / Enemy.SAP_CYCLE -- runs down
         return t > 0.5 and 1 or (t > 0.25 and 2 or 3)
     end
-    -- foes a thrall holds do not strike back
-    if not (e.engagedBy and e.engagedBy.thralls) then return nil end
+    -- foes a thrall holds do not strike back; atAlly: the bonus objective's
+    -- wardkeeper is in reach (systems/objective.lua)
+    if not (e.engagedBy and e.engagedBy.thralls) and not e.atAlly then return nil end
     local k = math.min(1, e.strike.interval / (sw.windup + sw.strike + sw.follow))
     if e.swingT and e.swingT < (sw.strike + sw.follow) * k then return e.swingT < sw.strike * k and 2 or 3 end
     return (e.strikeTimer or 1) <= sw.windup * k and 1 or nil

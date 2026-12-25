@@ -125,10 +125,11 @@ function WorldMap:refreshProgress()
             or (not level.unlocked and prev) and ("Win " .. prev.name .. " first") or nil
         level.result = Save.getLevelResult(level.id)
         level.stars = level.result and level.result.stars or 0
+        level.bonus = level.result and level.result.bonus or false
         level.isNew = level.unlocked and not level.completed
         if level.built then
-            self.starsEarned = self.starsEarned + level.stars
-            self.starsMax = self.starsMax + 3
+            self.starsEarned = self.starsEarned + Save.starsOf(level.result)
+            self.starsMax = self.starsMax + Save.starsMax(level.id)
         end
     end
 end
@@ -145,13 +146,13 @@ function WorldMap:createUI()
     self.homes = {}
     for i, h in ipairs(WorldMap.HOMES) do
         local own = h.id == self:factionId()
-        local won, stars, list = 0, 0, Levels.list(h.id)
+        local won, stars, most, list = 0, 0, 0, Levels.list(h.id)
         local pips = {}
         for n, level in ipairs(list) do
             local r = own and Save.getLevelResult(level.id) or nil
             local done = r ~= nil and (r.wins or 0) > 0
             if done then won = won + 1 end
-            stars = stars + (r and r.stars or 0)
+            stars, most = stars + Save.starsOf(r), most + Save.starsMax(level.id)
             if n >= 4 then pips[#pips + 1] = done end
         end
         local flat = {}
@@ -161,7 +162,7 @@ function WorldMap:createUI()
             flat[#flat + 1] = y
         end
         local curve = love.math.newBezierCurve(flat)
-        self.homes[i] = { id = h.id, own = own, won = won, stars = stars, maps = #list, pips = pips,
+        self.homes[i] = { id = h.id, own = own, won = won, stars = stars, starsMax = most, maps = #list, pips = pips,
             curve = curve, line = curve:render(4),
             rect = { x = MAP.x + (i - 1) * (HOME.width + HOME.gap), y = HOME.y, width = HOME.width, height = HOME.height } }
     end
@@ -351,8 +352,10 @@ function WorldMap:drawNode(card, hover)
     Theme.setColor(level.unlocked and Theme.colors.textBright or Theme.colors.textMuted)
     for i, l in ipairs(lines) do Theme.print(l, cx, y + (i - 1) * lh, font, "center") end
     if level.completed then
-        for i = 1, 3 do
-            Theme.star(cx + (i - 2) * 14, y + #lines * lh + 7, 5, Theme.colors.goldLight, i <= level.stars)
+        local n = Save.starsMax(level.id)
+        for i = 1, n do
+            Theme.star(cx + (i - (n + 1) / 2) * 14, y + #lines * lh + 7, 5, Theme.colors.goldLight,
+                i <= level.stars or i == 4 and level.bonus == true)
         end
     end
     if self.saved and self.saved.levelId == level.id then
@@ -384,7 +387,7 @@ function WorldMap:drawHome(h, hover)
         local font = Theme.font("body", 15)
         Theme.setColor(Theme.colors.text)
         Theme.print(h.won .. " of " .. h.maps .. " maps won", r.x + 18, y, font)
-        local stars = h.stars .. " / " .. h.maps * 3
+        local stars = h.stars .. " / " .. h.starsMax
         Theme.print(stars, r.x + r.width - 18, y, font, "right")
         Theme.star(r.x + r.width - 18 - font:getWidth(stars) - 13, y + font:getHeight() / 2, 7, Theme.hex("#D9B158"), true)
         Theme.setColor(hover and Theme.colors.goldLight or Theme.colors.gold)

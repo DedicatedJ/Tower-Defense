@@ -524,6 +524,21 @@ persistent line under the HUD status row (fading notices stack below it) and a l
 The healer objective needs two new pieces: a **champion heal effect** (nothing heals a unit today; `mend` restores keep lives) and an
 **ally unit that foes attack**. The heal effect is also used in the boss fight.
 
+**Built (2026-12-25):** `data/objectives.lua` (maps and numbers), `systems/objective.lua` (rules and drawing).
+- **Maps:** the lore bible's suggested placement: map 2 of each faction the ally, map 5 the gate; world map 8 the gate,
+  10 the mark, 11 and 13 the ally, 14 the mark. None on boss maps. No faction map has a Damage task.
+- **Gate (tank):** from wave 8 a 60 s clock. It runs at full speed while the champion holds a foe at the gate, four
+  times slower in a wave of which nobody on foot has got past the gate yet, and never runs back (assumed, mine).
+- **Ally (healer or bard):** a wardkeeper at the road's edge. Foes on foot that strike do so in passing, without
+  stopping; a foe the champion holds does not. `mend` also heals them (10% of their health for each life), and a Healer or
+  Bard standing near restores 2% a second (assumed, mine).
+- **Mark (damage):** one foe of a set wave, ringed in red, comes with several times its health (assumed, mine).
+- **Reward (assumed, mine):** the fourth star pays the usual 20 crowns and 30 more on every win with it. It is kept
+  apart from the three rules' stars (`best.bonus`) and, once earned, stays.
+- The task changes nothing else in the battle: no foe is slowed, stopped or hurt by it (checked in the objectives suite).
+- **Not built, waits for the owner:** the bible's in-world reasons for each task (refugee cart, old bridge, last
+  wardstone, lantern-shrine, piece of the crown), which are still PROPOSED. The screens use plain task lines.
+
 ## 6. Boss fights
 
 **Decided.** On boss maps, once the last wave is cleared, the battle turns into a turn-based fight in the style of a

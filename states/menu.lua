@@ -138,7 +138,8 @@ function MenuState:campaignInfo()
             elseif not info.next then
                 info.next, info.nextIndex = level, i
             end
-            info.stars = info.stars + (r and r.stars or 0)
+            info.stars = info.stars + Save.starsOf(r)
+            info.starsMax = (info.starsMax or 0) + Save.starsMax(level.id)
         end
     else
         info.stars = Save.totalStars()
@@ -478,7 +479,7 @@ function MenuState:drawCampaign()
     local parts = {}
     if info.hero and info.hero.name then parts[#parts + 1] = info.hero.name end
     if info.levelCount then
-        parts[#parts + 1] = string.format("%d of %d stars", info.stars or 0, info.levelCount * 3)
+        parts[#parts + 1] = string.format("%d of %d stars", info.stars or 0, info.starsMax or info.levelCount * 3)
     else
         parts[#parts + 1] = string.format("%d %s", info.stars or 0, info.stars == 1 and "star" or "stars")
     end

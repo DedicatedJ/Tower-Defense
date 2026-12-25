@@ -187,9 +187,10 @@ function LevelSelectState:refreshProgress()
         level.lockReason = (not level.unlocked and prev) and ("Win " .. prev.name .. " first") or nil
         level.result = Save.getLevelResult(level.id)
         level.stars = level.result and level.result.stars or 0
+        level.bonus = level.result and level.result.bonus or false
         level.isNew = level.unlocked and not level.completed
-        self.starsEarned = self.starsEarned + level.stars
-        self.starsMax = self.starsMax + 3
+        self.starsEarned = self.starsEarned + Save.starsOf(level.result)
+        self.starsMax = self.starsMax + Save.starsMax(level.id)
     end
 end
 
@@ -405,14 +406,16 @@ end
 -- Drawing helpers
 ------------------------------------------------------------------------
 
--- Row of three stars ending at x (right aligned). Returns its width.
-local function starRow(rightX, cy, r, earned, onColor, offColor)
-    local step = r * 2 + 4
-    local x0 = rightX - step * 3 + step / 2
-    for i = 1, 3 do
-        Theme.star(x0 + (i - 1) * step, cy, r, i <= earned and onColor or offColor, i <= earned)
+-- Row of the level's stars ending at x (right aligned): the three rules',
+-- then the bonus objective's where there is one. Returns its width.
+local function starRow(rightX, cy, r, level, onColor, offColor)
+    local step, n = r * 2 + 4, Save.starsMax(level.id)
+    local x0 = rightX - step * n + step / 2
+    for i = 1, n do
+        local on = i <= level.stars or i == 4 and level.bonus == true
+        Theme.star(x0 + (i - 1) * step, cy, r, on and onColor or offColor, on)
     end
-    return step * 3
+    return step * n
 end
 
 local function foeDot(cx, cy, colors)
@@ -511,7 +514,7 @@ function LevelSelectState:drawCard(card, hover)
     local subY = math.min(nameY + 22, r.y + r.height - subFont:getHeight() + 1)
     local subW = inner
     if level.unlocked then
-        subW = inner - 8 - starRow(r.x + r.width - 14, subY + subFont:getHeight() / 2, 6, level.stars,
+        subW = inner - 8 - starRow(r.x + r.width - 14, subY + subFont:getHeight() / 2, 6, level,
             Theme.colors.goldLight, { 0.94, 0.82, 0.48, 0.55 })
     end
     Theme.setColor(Theme.colors.textMuted)
@@ -614,7 +617,9 @@ function LevelSelectState:drawPanel(mx, my)
     -- up height (the card shows the whole map anyway), the foes use the full
     -- width, the key hints go, and last the foes' power lines are cut
     local descN = math.min(3, #(self.descLines or {}))
-    local fixed = 52 + descN * Theme.pitch(21, 16) + 10 + 62 + 14 + BEST_H
+    local bonus = require('data.objectives').text(level.id)
+    local bonusH = bonus and Theme.pitch(24, 15) or 0
+    local fixed = 52 + descN * Theme.pitch(21, 16) + 10 + 62 + bonusH + 14 + BEST_H
     local foes = self:foeLayout(level, w)
     local noHints = false
     local function room() return self:panelLimit(noHints) - y - fixed - foes.height end
@@ -688,6 +693,19 @@ function LevelSelectState:drawPanel(mx, my)
     end
     y = y + 48 + 14
 
+    -- The optional role objective: its star, the task, the role it suits
+    if bonus then
+        local font, roleFont = Theme.font("body", 15), Theme.font("italic", 14)
+        local role = require('data.objectives').ROLES[require('data.objectives').get(level.id).kind]
+        Theme.star(x + 8, y + 7, 7, Theme.hex("#B08532"), level.bonus == true)
+        Theme.setColor(Theme.colors.ink)
+        local tw2 = Theme.print(bonus, x + 22, y - 2, font)
+        Theme.setColor(Theme.colors.inkMuted)
+        if 22 + tw2 + 12 + roleFont:getWidth(role) <= w then Theme.print(role, x + w, y - 1, roleFont, "right") end
+        self.bonusWidth = 22 + tw2
+        y = y + bonusH
+    end
+
     -- Foes (wrapping row of dots and names)
     Theme.setColor(Theme.colors.inkMuted)
     Theme.print("Foes:", x, y, foes.font)
@@ -723,7 +741,7 @@ function LevelSelectState:drawPanel(mx, my)
     elseif level.completed and r then
         Theme.setColor(Theme.colors.inkMuted)
         Theme.print("Best", x + 12, ty, label)
-        starRow(x + 64 + 3 * 18, y + bh / 2, 7.5, r.stars or 0, Theme.hex("#B08532"), Theme.hex("#B08532"))
+        starRow(x + 64 + Save.starsMax(level.id) * 19, y + bh / 2, 7.5, level, Theme.hex("#B08532"), Theme.hex("#B08532"))
         local parts = {}
         if r.lives then parts[#parts + 1] = r.lives .. " lives" end
         if r.time then parts[#parts + 1] = formatTime(r.time) end

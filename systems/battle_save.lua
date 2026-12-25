@@ -88,6 +88,7 @@ function BattleSave.snapshot(g)
         -- The last wave fell and the boss fight is pending: { carry, fight }
         -- (carry: what the fight starts from; fight: a fight in progress)
         boss = g.bossPending,
+        objective = g.objective and g.objective:snapshot() or nil,
     }
     for _, t in ipairs(g.towers or {}) do
         snap.towers[#snap.towers + 1] = {
@@ -109,6 +110,7 @@ function BattleSave.snapshot(g)
                 x = round(e.x, 2), y = round(e.y, 2),
                 health = round(e.health, 2), maxHealth = round(e.maxHealth, 2),
                 value = e.value, raised = e.raised or nil,
+                marked = e.marked, pastGate = e.pastGate,
                 direction = e.direction,
                 enraged = e.enraged or nil,
                 summoned = e.summoned, summonTimer = e.summonTimer and round(e.summonTimer, 2),
@@ -155,6 +157,7 @@ function BattleSave.restore(g, snap)
     local stats = unpack_(snap.stats or {})
     for k, v in pairs(stats) do g.stats[k] = v end
     g.foesSeen = unpack_(snap.foesSeen or {})
+    if g.objective then g.objective:restore(snap.objective) end
 
     -- Towers, as if built and raised again (same bonuses and ranks)
     for _, s in ipairs(snap.towers or {}) do
@@ -193,6 +196,7 @@ function BattleSave.restore(g, snap)
                 e.health, e.maxHealth = s.health, s.maxHealth
                 e.value = s.value or e.value
                 e.raised = s.raised
+                e.marked, e.pastGate = s.marked, s.pastGate
                 e.direction = s.direction or e.direction
                 e.enraged = s.enraged
                 if s.summoned then e.summoned = s.summoned end

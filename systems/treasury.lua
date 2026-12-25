@@ -154,6 +154,9 @@ function Treasury.reward(record, result)
         if stars > 0 then
             lines[#lines + 1] = { Treasury.PER_STAR * stars, stars .. (stars == 1 and " star" or " stars") }
         end
+        if result and result.bonus then
+            lines[#lines + 1] = { Treasury.PER_STAR + require('data.objectives').CROWNS, "bonus star" }
+        end
         if result and result.firstClear then
             lines[#lines + 1] = { Treasury.FIRST_CLEAR, "First clear" }
         end

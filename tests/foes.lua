@@ -409,6 +409,9 @@ return function(T)
       local Bot = require 'tests.build_bot'
       local Achievement = require 'systems.achievement'
       local heroes = { radiant = "galahad", shadow = "malachi", twilight = "zephyr" }
+      -- BOT_HERO=<id> leads its faction instead
+      local lead = require('data.heroes').get(os.getenv("BOT_HERO") or "")
+      if lead then heroes[lead.faction] = lead.id end
       local totals = {}
       for slot, fac in ipairs({ "radiant", "shadow", "twilight" }) do
        -- BOT_FACTION=<id> plays that faction's fields only
@@ -445,6 +448,13 @@ return function(T)
           -- Foes take a random lane offset: a fixed seed per field keeps
           -- runs comparable (BOT_SEED=<n> tries another)
           love.math.setRandomSeed(tonumber(os.getenv("BOT_SEED") or "1"))
+          -- BOT_AT, BOT_ALLY=<n>: the bonus objective's place (units before the
+          -- keep) and the ally's health
+          local bonus = require('data.objectives').get(lv.id)
+          if bonus then
+            bonus.at = bonus.at and tonumber(os.getenv("BOT_AT") or "") or bonus.at
+            bonus.health = bonus.kind == "ally" and tonumber(os.getenv("BOT_ALLY") or "") or bonus.health
+          end
           local game = Game.new()
           game:setup(Selection.resolveFaction(fac), heroes[fac], lv.id)
           Gamestate.switch(game)
@@ -457,7 +467,9 @@ return function(T)
           -- units, so the champion meets the first road's walkers only
           if g.hero then
             local r1 = g.map.roads[1]
-            g.hero:moveTo(r1:pointAt(math.max(0, r1:length() - 320)))
+            -- BOT_BONUS=1 posts it at the bonus objective's gate or ally
+            local o = os.getenv("BOT_BONUS") and g.objective and g.objective.left and g.objective
+            g.hero:moveTo(r1:pointAt(math.max(0, r1:length() - (o and o.left or 320))))
           end
           local guard = 0
           while not g.isGameOver and not g.bossPending and guard < 60 * 60 * 40 do
@@ -498,6 +510,14 @@ return function(T)
             g.stats.raised or 0, g.stats.scorched or 0))
           print(string.format("TIME %-18s played %s, with auto-call waits %s  air %2.0f%% of foe health-seconds, flyers leaked %d",
             lv.id, mmss(secs), mmss(waited), airAll * 100, flyLeaks))
+          if g.objective then
+            local o, text = g.objective, g.objective:status()
+            print(string.format("BONUS %-18s %-4s %-6s with %s: %s%s", lv.id, o.kind,
+              o:earned(g.victory == true) and "earned" or "missed", g.hero and g.hero.id or "nobody", text,
+              o.health and string.format(" (health %d of %d, struck for %d)", math.floor(o.health),
+                o.maxHealth, o.taken or 0) or o.killedAt and string.format(" (at %d%% of its road)", math.floor(o.killedAt * 100))
+                or o.heldAt and " (in wave " .. o.heldAt .. ")" or ""))
+          end
           totals[#totals + 1] = { id = lv.id, secs = secs, waited = waited }
           check(g.victory or g.bossPending, "bot wins " .. fac .. " " .. lv.id)
           -- A boss map: the fight from what this battle carries over

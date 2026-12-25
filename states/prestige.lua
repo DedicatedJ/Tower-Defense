@@ -63,7 +63,7 @@ function PrestigeState:refresh()
     self.fields = {}
     for _, l in ipairs(Prestige.fields(self.profile and self.profile.selectedFaction or self.selectedFaction)) do
         local r = self.profile and self.profile.levelResults and self.profile.levelResults[l.id]
-        self.fields[#self.fields + 1] = { name = l.name, won = r and (r.wins or 0) > 0, stars = r and r.stars or 0 }
+        self.fields[#self.fields + 1] = { name = l.name, won = r and (r.wins or 0) > 0, stars = Save.starsOf(r), max = Save.starsMax(l.id) }
     end
     self.crowns = Treasury.balance()
 end
@@ -181,7 +181,7 @@ function PrestigeState:drawLeft()
         Theme.print(f.name, mx + 20, y + 20 - 10, Theme.font("medium", 16))
         if f.won then
             Theme.setColor(Theme.colors.goldPale)
-            Theme.print(f.stars .. " / 3", r.x + r.width - 34, y + 10, Theme.font("caps", 14), "right")
+            Theme.print(f.stars .. " / " .. f.max, r.x + r.width - 34, y + 10, Theme.font("caps", 14), "right")
         end
         y = y + 48
     end

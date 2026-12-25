@@ -155,8 +155,23 @@ function Save.resultKey(levelId)
     return levelId .. "@" .. tostring(profile and profile.selectedFaction or "none")
 end
 
--- result = { victory, lives, maxLives, time, kills, bounty, soldTower, wave, totalWaves }
--- Returns { stars, earned = {victory=bool, lives=bool, nosell=bool},
+-- The bonus star of a map with a role objective (data/objectives.lua) is kept
+-- apart from the three rules' stars: once earned it stays (best.bonus).
+function Save.hasBonus(levelId)
+    return require('data.objectives').get(levelId) ~= nil
+end
+
+-- Stars a level can give, and those a stored result holds
+function Save.starsMax(levelId)
+    return #Save.STAR_RULES + (Save.hasBonus(levelId) and 1 or 0)
+end
+
+function Save.starsOf(result)
+    return result and (tonumber(result.stars) or 0) + (result.bonus and 1 or 0) or 0
+end
+
+-- result = { victory, lives, maxLives, time, kills, bounty, soldTower, wave, totalWaves, bonus }
+-- Returns { stars, earned = {victory=bool, lives=bool, nosell=bool}, bonus,
 --           firstClear, newBest, best = stored best }
 function Save.recordLevelResult(levelId, result)
     local profile = Save.getCurrentProfile()
@@ -173,16 +188,21 @@ function Save.recordLevelResult(levelId, result)
     local prev = profile.levelResults[levelId]
     local best = prev and {
         stars = prev.stars or 0, lives = prev.lives, time = prev.time, kills = prev.kills,
-        wins = prev.wins or 0, attempts = prev.attempts or 0,
+        wins = prev.wins or 0, attempts = prev.attempts or 0, bonus = prev.bonus,
     } or { stars = 0, wins = 0, attempts = 0 }
     best.attempts = best.attempts + 1
 
     local firstClear = result.victory and best.wins == 0
     local newBest = false
+    local bonus = result.victory == true and result.bonus == true
     if result.victory then
+        if bonus and not best.bonus then
+            best.bonus = true
+            newBest = best.wins > 0
+        end
         best.wins = best.wins + 1
         if stars > best.stars or (stars == best.stars and (result.lives or 0) > (best.lives or -1)) then
-            newBest = prev ~= nil and prev.wins and prev.wins > 0
+            newBest = newBest or (prev ~= nil and prev.wins and prev.wins > 0)
             best.stars, best.lives = stars, result.lives
         end
         if not best.time or (result.time and result.time < best.time) then best.time = result.time end
@@ -198,7 +218,7 @@ function Save.recordLevelResult(levelId, result)
     profile.lastPlayedLevel = levelId
     profile.timestamp = os.time()
     Save.saveProfile(profile, currentSlot)
-    return { stars = stars, earned = earned, firstClear = firstClear, newBest = newBest, best = best }
+    return { stars = stars, earned = earned, bonus = bonus, firstClear = firstClear, newBest = newBest, best = best }
 end
 
 function Save.getLevelResult(levelId)
@@ -230,7 +250,7 @@ end
 function Save.totalStars()
     local profile = Save.getCurrentProfile()
     local n = 0
-    for _, r in pairs(profile and profile.levelResults or {}) do n = n + (r.stars or 0) end
+    for _, r in pairs(profile and profile.levelResults or {}) do n = n + Save.starsOf(r) end
     return n
 end
 

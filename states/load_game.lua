@@ -63,7 +63,7 @@ end
 local function profileStars(profile)
     local n = 0
     for _, r in pairs(type(profile.levelResults) == "table" and profile.levelResults or {}) do
-        n = n + (tonumber(r.stars) or 0)
+        n = n + Save.starsOf(r)
     end
     return n
 end

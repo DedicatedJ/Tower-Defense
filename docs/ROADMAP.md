@@ -28,7 +28,7 @@ section 1, `data/campaign.lua`, `tests/campaign.lua`.
 | 8 | Rest of group 2 | L | 7 | Maps 5 and 6 for each faction; Unbound needed there (from Husk, Rift Hound, Voidplate, Shardwing, Brood Mother, Hollow Priest); Grimtusk and Elder Dragon fights, with their map 3s dropping to 13 waves |
 | 9 | The world | L | 8 | World map screen (M), per-faction world results (S), maps 7 to 15 (Ancient Ruins and Wilderness re-graded as 7 and 8), the remaining Unbound, biome tints (S), Veil Matron, Riftbreaker, Hollow King |
 | 10 | Third champions | M each | 9 | Seraphiel, Ossian, Rowan; tank-only blocking rewritten against `systems/hero.lua`, Zephyr's hold and health boost, then a balance pass; credit estimate for 6 (later 9) champion walk sheets |
-| 11 | Role bonus objectives | M to L | 10 | Champion heal effect, ally unit that foes attack, tank hold and damage mark objectives; extra star plus crowns |
+| 11 | Role bonus objectives | M to L | 10 | **Done 2026-12-25** (`data/objectives.lua`, `systems/objective.lua`): gate, ally and mark tasks, fourth star plus crowns |
 | 12 | Story | S to M | 9 | `data/story.lua`, cards before and after battles, three role versions per faction plus world text. Shadow's direction on hold |
 | 13 | Rank III fork | M | none | Both paths in the Workshop; one Shadow path answers Warded foes |
 | 14 | Challenges, bestiary, endless | M | 9 | Heroic and Iron challenges per map; the bestiary screen is done (2026-12-24, `states/bestiary.lua`) |

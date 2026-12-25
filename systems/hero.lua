@@ -722,7 +722,8 @@ function Hero:reach(ability)
         elseif k == "rally" then
             towers = math.max(towers, #self:towersWithin(not fx.all and fx.radius or nil))
         elseif k == "mend" then
-            mend = mend or (self.game.lives < (self.game.maxLives or self.game.lives))
+            local o = self.game.objective
+            mend = mend or (self.game.lives < (self.game.maxLives or self.game.lives)) or (o ~= nil and o:hurtAlly())
         elseif k == "empower" or k == "ward" or k == "thralls" or k == "snare" then
             selfBuff = true
         elseif k == "mark" then
@@ -897,6 +898,10 @@ function Hero:cast(i)
             local got = game.lives - before
             if got > 0 then
                 notes[#notes + 1] = "+" .. got .. (got == 1 and " life" or " lives")
+            end
+            -- the bonus objective's ally is mended with the keep
+            if game.objective and game.objective:mend(fx.lives * self.stats.heal) > 0 then
+                notes[#notes + 1] = "wardkeeper healed"
             end
         end
     end

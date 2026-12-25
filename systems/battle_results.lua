@@ -206,6 +206,9 @@ function Results.prepare(game)
     if victory then
         d.starsY = y + 20; y = y + 44
         d.rulesY = y; y = y + Theme.pitch(26, 15)
+        d.bonusText = require('data.objectives').text(game.levelId)
+        d.bonus = result.bonus == true
+        if d.bonusText then d.bonusY = y - 4; y = y + Theme.pitch(20, 14) end
     end
     d.statsY = y + 6; y = y + 76
     if d.broke then
@@ -312,13 +315,14 @@ function Results.draw(game)
 
     -- Stars and the three rules
     if d.victory then
-        for i = 1, 3 do
-            Fx.star(CX + (i - 2) * 44, top + d.starsY, 17, i <= d.stars)
+        local n = d.bonusText and 4 or 3
+        for i = 1, n do
+            Fx.star(CX + (i - (n + 1) / 2) * 44, top + d.starsY, 17, i <= d.stars or i == 4 and d.bonus)
         end
         if d.newBest then
             local f = Theme.font("caps", 10)
             local w = Theme.trackedWidth("NEW BEST", f, 1.5) + 18
-            local x = CX + 80
+            local x = CX + (n == 4 and 102 or 80)
             Theme.fill(x, top + d.starsY - 10, w, 20, 10, Theme.stops.wax)
             Theme.setColor(Theme.colors.wax)
             Theme.printTracked("NEW BEST", x + w / 2, top + d.starsY - f:getHeight() / 2, f, 1.5, "center")
@@ -337,6 +341,13 @@ function Results.draw(game)
             Theme.setColor(Theme.hex("#4A3420"), ok and 1 or 0.7)
             Theme.print(r.text, x + 18, top + d.rulesY - 1, f)
             x = x + widths[i] + 18
+        end
+        if d.bonusText then
+            local text = "Bonus: " .. d.bonusText:sub(1, 1):lower() .. d.bonusText:sub(2)
+            local bx = CX - (18 + f:getWidth(text)) / 2
+            drawCheck(bx, top + d.bonusY + 2, d.bonus)
+            Theme.setColor(Theme.hex("#4A3420"), d.bonus and 1 or 0.7)
+            Theme.print(text, bx + 18, top + d.bonusY - 1, f)
         end
     end
 

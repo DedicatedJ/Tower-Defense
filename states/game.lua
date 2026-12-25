@@ -176,6 +176,9 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts
     self.heroSelected = false
     self:initHero(selectedHero)
 
+    -- The map's optional role objective (systems/objective.lua), or nil
+    self.objective = require('systems.objective').new(self)
+
     -- A saved battle: put everything back and stop (its supplies were
     -- spent when it began)
     local BattleSave = require 'systems.battle_save'
@@ -830,6 +833,7 @@ function GameState:drawHUD()
     self:drawInfoCard()
     self:drawSatchelTip()
     self:drawBanner()
+    if self.objective then self.objective:drawLine(self.ui.notices.x, self.ui.notices.y) end
     self:drawErrorMessages()
     self:drawDeedToast()
 end
@@ -2474,6 +2478,8 @@ function GameState:simulate(dt)
         end
     end
 
+    if self.objective then self.objective:update(dt) end
+
     -- Short-lived power effects (raise circles, breath beams)
     for _, list in ipairs({ self.raiseFx or {}, self.breathFx or {} }) do
         for i = #list, 1, -1 do
@@ -2555,6 +2561,7 @@ end
 
 function GameState:enemyKilled(enemy)
     enemy._counted = true
+    if self.objective then self.objective:killed(enemy) end
     -- Stone golems break into shards that walk on
     if enemy.split and not enemy.reachedEnd then
         for k = 1, enemy.split.count do self:spawnBeside(enemy, enemy.split.type, k) end
@@ -2604,6 +2611,7 @@ function GameState:enemyKilled(enemy)
 end
 
 function GameState:enemyLeaked(enemy)
+    if self.objective then self.objective:leaked(enemy) end
     local lost = math.min(self.lives, enemy.damage or 1)
     self.lives = math.max(0, self.lives - (enemy.damage or 1))
     local st = self.stats
@@ -2685,6 +2693,7 @@ function GameState:startNextWave()
     -- The wave's spawn queue (data/waves.lua)
     self.waveEnemies = require('data.waves').queue(self.levelId, self.wave)
     self.waveTotal = #self.waveEnemies
+    if self.objective then self.objective:waveStarted() end
     self.enemySpawnTimer = 0
     self.stats.waveBounty = 0
     self.stats.waveLivesLost = 0
@@ -2733,7 +2742,10 @@ function GameState:spawnEnemy()
 
     -- Create enemy: on its road, or (flyers) the straight line to the keep
     local enemy = require("systems.enemy").create(enemyType, self:roadFor(enemyType, lane), { lane = lane })
-    if enemy then self:addEnemy(enemy) end
+    if not enemy then return end
+    local mark = type(entry) == "table" and entry.mark and self.objective
+    enemy.marked = mark and true or nil
+    self:addEnemy(enemy, mark and mark.data.health or nil)
 end
 
 -- The road a foe of this type takes from entrance `lane`: flyers go
@@ -3404,6 +3416,8 @@ function GameState:drawWorld()
 
     self:drawFlightLines()
     self:drawRaiseFx()
+    local objective = self.objective
+    if objective then objective:drawGround() end
 
     -- Champion: range ring, move order, rallied towers
     local hero = self.hero
@@ -3439,10 +3453,15 @@ function GameState:drawWorld()
         drawables[#drawables + 1] = { y = enemy.y + (enemy.height or 32) / 4 + (enemy.flying and 10000 or 0), obj = enemy }
     end
     if hero then drawables[#drawables + 1] = { y = hero.y + 8, obj = hero, hero = true } end
+    if objective and objective.kind == "ally" then
+        drawables[#drawables + 1] = { y = objective.y + 8, obj = objective, ally = true }
+    end
     table.sort(drawables, function(a, b) return a.y < b.y end)
     for _, d in ipairs(drawables) do
         if d.hero then
             d.obj:draw(self.heroSelected, self.clock)
+        elseif d.ally then
+            d.obj:drawAlly()
         elseif d.tower then
             if d.obj == sel then
                 local cx, cy = d.obj:getCenter()
@@ -3467,6 +3486,7 @@ function GameState:drawWorld()
             if (d.obj.scorched or 0) > 0 then self:drawScorched(d.obj) end
             if (d.obj.sapped or 0) > 0 or d.obj.sapWork then self:drawSapped(d.obj) end
         else
+            if d.obj.marked and not d.obj.dead then objective.drawMark(d.obj, self.clock) end
             -- a hidden foe is only a faint shape: no health bar, no badges
             Fx.drawEnemy(d.obj, d.obj.hidden and GameState.HIDDEN_LOOK or nil)
         end
@@ -3866,6 +3886,7 @@ function GameState:gameOver(victory, boss)
         soldTower = self.stats.soldTower,
         wave = self.wave,
         totalWaves = self.maxWaves,
+        bonus = self.objective ~= nil and self.objective:earned(victory == true),
     }
     self.record = record
     local ok, result = pcall(function()
@@ -3903,7 +3924,7 @@ function GameState:gameOver(victory, boss)
         }
         self.result = {
             stars = (earned.victory and 1 or 0) + (earned.lives and 1 or 0) + (earned.nosell and 1 or 0),
-            earned = earned, unsaved = true,
+            earned = earned, bonus = record.bonus, unsaved = true,
         }
     end
     if victory and self.result.firstClear then
@@ -3983,7 +4004,8 @@ end
 -- training coach card when it sits there
 function GameState:deedToastY()
     local n = self.ui.notices
-    local y = n.y
+    -- below the bonus objective's line, which stays
+    local y = n.y + (self.objective and self.objective.LINE_H + 8 or 0)
     local card = self.guide and self.guide.active and not self.guide.hidden and self.guide.card
     if card and card.x < n.x + 400 and card.y < y + 80 then y = card.y + card.height + 10 end
     return y

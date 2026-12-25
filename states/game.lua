@@ -91,6 +91,7 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts
     end
     self.level = level
     self.levelId = level.id
+    self.music = require('systems.music').BIOMES[level.biome or ""] or GameState.music
     self.levelInfo = type(levelInfo) == "table" and levelInfo or
         { name = level.name, areaName = FactionArt.title(selectedFaction), index = level.index }
     self.resources = level.startGold
@@ -265,12 +266,12 @@ function GameState:handleHeroEvents()
             local n = self:showError(hero.name .. " reached level " .. ev.level .. ": +" .. Stats.POINTS_PER_LEVEL
                 .. " stat points " .. (Stats.isAuto(hero.data.id) and "after the battle" or "to place after the battle"), "gold")
             n.timer = 4
-            Sfx.play("upgrade")
+            Sfx.play("level_up")
         elseif ev.kind == "fall" then
             self.stats.heroFalls = (self.stats.heroFalls or 0) + 1
             self.heroSelected = false
             self:showError(hero.name .. " has fallen: back at the keep in " .. math.ceil(hero.down) .. "s", "leak")
-            Sfx.play("bell")
+            Sfx.play("hero_fall")
         elseif ev.kind == "rise" then
             self:showError(hero.name .. " is back at the keep", "info")
             Sfx.play("horn")
@@ -1261,6 +1262,7 @@ function GameState:useSupply(ware)
         self.lives = math.min(self.maxLives or self.lives, self.lives + ware.use.lives)
         local got = self.lives - before
         Sfx.play("cast")
+        Sfx.play("heal")
         self:showError(ware.name .. ": +" .. got .. (got == 1 and " life" or " lives") .. " (" .. Treasury.stock(ware.id) .. " left)", "gold")
     elseif ware.use.freeze then
         local any = false
@@ -1856,6 +1858,9 @@ function GameState:castAbility(i)
     local ok, msg = self.hero:cast(i)
     if ok then
         Sfx.play("cast")
+        for _, fx in ipairs(self.hero:abilities()[i].effects or {}) do
+            if fx.kind == "mend" then Sfx.play("heal") elseif fx.kind == "ward" then Sfx.play("ward_up") end
+        end
         if msg then self:showError(msg, "gold") end
         self:noteDeed("cast")
         self:handleHeroEvents()
@@ -2840,7 +2845,7 @@ function GameState:enemyLeaked(enemy)
     -- The rays wait for the foe's strike (Fx:keepAssault); no wait with reduce motion
     self.keepBurst = Theme.reduceMotion() and 0 or -(Fx.ASSAULT_HIT * Fx.ASSAULT_TIME)
     table.insert(self.livesFloats, { value = lost, age = 0, life = 1.1 })
-    Sfx.play("bell")
+    Sfx.play("gate_hit")
 
     -- One notice that counts repeats of the same foe
     local name = enemyName(enemy.type)
@@ -3132,7 +3137,7 @@ function GameState:updateSappers(dt)
                         self.stats.sapped = (self.stats.sapped or 0) + 1
                         local cx, cy = t:getCenter()
                         self.fx:label(cx, cy - 46, "SAPPED", Theme.hex("#F2A6E8"))
-                        Sfx.play("shot_heavy")
+                        Sfx.play("tower_jam")
                     end
                 end
             elseif (e.sapCooldown or 0) > 0 then
@@ -3191,6 +3196,7 @@ function GameState:handleFoeEvents(enemy)
                     best.scorched = math.max(best.scorched or 0, ev.silence)
                     best.scorchedFor = ev.silence
                     self.stats.scorched = (self.stats.scorched or 0) + 1
+                    Sfx.play("tower_jam")
                 end
                 self.breathFx = self.breathFx or {}
                 table.insert(self.breathFx, { x1 = enemy.x, y1 = enemy.y - 12, x2 = cx, y2 = cy - 10, age = 0 })

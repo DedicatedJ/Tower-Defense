@@ -285,9 +285,12 @@ Made 2026-12-23, kept by the owner after listening. Music: ElevenLabs Music v2.5
 |---|---|---|
 | `sounds/Music/boss_home.ogg` | f499a11b | Home boss fights; in use |
 | `sounds/Music/boss_world.ogg` | 1a27bcb3 | Veil Matron and Riftbreaker; in use |
-| `sounds/Music/boss_king.ogg` | d24af668 | Hollow King |
-| `sounds/Music/map_ember.ogg` | 59df4297 | Maps 10 to 12; waiting |
-| `sounds/Music/map_mire.ogg` | 639f38fe | Maps 13 to 15; waiting |
+| `sounds/Music/boss_king.ogg` | d24af668 | Hollow King; in use |
+| `sounds/Music/map_frost.ogg` | 0a3d60c6 | Maps 7 to 9; in use since 2026-12-25 |
+| `sounds/Music/map_ember.ogg` | 59df4297 | Maps 10 to 12; in use since 2026-12-25 |
+| `sounds/Music/map_mire.ogg` | 639f38fe | Maps 13 to 15; in use since 2026-12-25 |
+| `sounds/Music/world_map.ogg` | bfa941e2 | World map screen; in use since 2026-12-25 |
+| `sounds/Music/victory.ogg` | 51aa584b | Victory; in use since 2026-12-25 |
 | `sounds/Music/menu.ogg` | c2884493 | Menus; in use |
 | `sounds/Music/game.ogg` | 3c431178 | Battles; in use |
 | `sounds/Music/defeat.ogg` | 9c633eed | Defeat; in use |
@@ -300,7 +303,42 @@ Made 2026-12-23, kept by the owner after listening. Music: ElevenLabs Music v2.5
 | `sounds/sfx/victory.wav` | 0336a3fd | Victory sting |
 | `sounds/sfx/game_over.wav` | 3c8976c7 | Defeat sting (ElevenLabs Music v2.5, 4 s) |
 | `sounds/sfx/shot_basic.wav` | f81b37bc | Arrow shots |
-| `sounds/sfx/shot_cannon.wav` | c95d677a | Cannon and bomb shots |
+| `sounds/sfx/shot_cannon.wav` | c95d677a | Cannon shots |
+| `sounds/sfx/sword_hit.wav` | 37c03dd7 | Champions with a blade or a spear |
+
+Round 2, picked by the owner 2026-12-25 from two takes each: Seed Audio 1.5, cut and leveled like the sounds above.
+Coins and the wave horn keep their old sound (no take picked).
+
+| File | Job | Use |
+|---|---|---|
+| `sounds/sfx/bone_slam.wav` | 9b6ebe9a | Bone Slam |
+| `sounds/sfx/guard.wav` | d0b9aada | Guard |
+| `sounds/sfx/limit_break.wav` | 2c73da0b | The Volley |
+| `sounds/sfx/boss_phase.wav` | bb7b4a21 | A boss changes phase |
+| `sounds/sfx/boss_fall.wav` | 015710d7 | A boss falls |
+| `sounds/sfx/ward_devour.wav` | 28f224f2 | Riftbreaker swallows a ward |
+| `sounds/sfx/crown_drop.wav` | d40e1838 | Hollow King: the crown falls |
+| `sounds/sfx/ward_up.wav` | e5eb3e88 | A shield or ward goes up |
+| `sounds/sfx/level_up.wav` | 016f85fa | Champion level up |
+| `sounds/sfx/gate_hit.wav` | cef8ba54 | A foe reaches the keep |
+| `sounds/sfx/tower_jam.wav` | 146213e4 | A tower is shut down |
+| `sounds/sfx/shot_bomb.wav` | 8094d407 | Bomb shots |
+| `sounds/sfx/tower_sell.wav` | ff1d4eee | Sell |
+| `sounds/sfx/heal.wav` | 6ad6e403 | Party heals, mending abilities, Repair Kit |
+| `sounds/sfx/boss_hit.wav` | 3ffdd568 | A boss lands a blow |
+| `sounds/sfx/boss_warn.wav` | 84ae6c28 | Warning of a big move |
+| `sounds/sfx/party_hit.wav` | a93e0358 | The party hurts the boss |
+| `sounds/sfx/orc_roar.wav` | 00feb9bd | Grimtusk: War Cry |
+| `sounds/sfx/dragon_roar.wav` | bb081f9a | Elder Dragon: into the air, enraged |
+| `sounds/sfx/dragon_fire.wav` | 29c64163 | Elder Dragon: Firestorm |
+| `sounds/sfx/furnace_flare.wav` | aa467f0a | Riftbreaker: Flare |
+| `sounds/sfx/void_pull.wav` | b7380b1b | Hollow King: The Emptying |
+| `sounds/sfx/hero_fall.wav` | 71110101 | A champion falls |
+| `sounds/sfx/shot_frost.wav` | 909ba324 | Frost shots |
+| `sounds/sfx/rift_open.wav` | a3c345ad | Void Walker: a foe thrown back by Rift |
+| `sounds/sfx/enemy_die.wav` | f2367fac | A foe dies |
+| `sounds/sfx/shot_magic.wav` | 180b385e | Magic shots |
+| `sounds/sfx/shot_sniper.wav` | 040f45ab | Crossbow bolts |
 
 ## Hero creator test: Radiant tank portraits (2026-12-25)
 

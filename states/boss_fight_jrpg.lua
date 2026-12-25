@@ -35,7 +35,7 @@ local ADD_FOUND, ADD_LOST = 0.8, 0.4                       -- and hidden adds
 -- follow through end, as shares of its beat (mine). The hit lands, with its
 -- number and sound, as the strike begins.
 local SWING = { windup = 0.32, strike = 0.64, follow = 0.9 }
-local MELEE = { slash = true, thrust = true }                 -- strikes that lunge at the foe
+local MELEE = require('systems.hero').MELEE                    -- strikes that lunge at the foe
 local FIRE_KICK = 0.4                                       -- seconds a tower's kick and flash last
 local STRIKE_FX = 0.3                                       -- seconds a hit's slash or light shows
 local POSE_HURT = 0.3                                      -- seconds the hurt pose flashes (owner, 2026-12-18)
@@ -158,7 +158,9 @@ function BossFightState:jBeginBeat()
     local beat = self.beats[1]
     if not beat then return end
     self.beatT = 0
-    if not self:jSwing(beat) then self:jLand(beat) end
+    local act = self:jSwing(beat)
+    if not act then self:jLand(beat)
+    elseif act == "attack" and MELEE[self:jLook(beat.who)] then require('systems.sfx').play("sword_hit", 3) end
 end
 
 -- What the beat does happens: numbers, sounds, flashes and the bars

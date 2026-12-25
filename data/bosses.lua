@@ -39,6 +39,7 @@
 --               move's adds join
 --     alone     entering the phase, the adds that stand fade
 --     first     the move it opens the phase with (a warned big move first)
+--     cue       the sound as the phase starts, with the shared one
 --     reassemble heal this fraction of max health each boss turn while
 --               any add lives
 --   moves       id = { name, kind, ... }
@@ -55,7 +56,9 @@
 --               so only a standing detecting tower (BossFight.DETECTS) lets
 --               anything reach it; what already burns on it burns on
 --     chill     (warn) { amount, turns }: the party's Speed is cut
---     cue       the sound played as the move lands (systems/sfx.lua)
+--     cue       the sound played as the move lands (systems/sfx.lua), in place
+--               of the plain blow; a warning's cue is not its blow, unless
+--               blowCue
 --     target    "all": the move hits every living party member (first
 --               drafts, mine: Grave Quake and Firestorm); else one member at
 --               random, and a Tank on Guard covers the others
@@ -78,6 +81,7 @@
 --               and the big move then lands at `cracked` of its damage
 --   hiddenText  what an attack finds where the hidden boss was
 --   music       the fight's track (systems/music.lua; default boss_home)
+--   fallCue     a sound of its own a moment after it falls
 --   reward      on top of the map's normal victory payout (owner,
 --               2026-12-17): { crowns, xp }; the stars come from the
 --               tower defense result and are granted on the boss win
@@ -139,10 +143,10 @@ Bosses.list = {
               enter = "starts to reassemble" },
         },
         moves = {
-            slam = { name = "Bone Slam", kind = "hit", mult = 1 },
-            double = { name = "Bone Slam", kind = "double" },
+            slam = { name = "Bone Slam", kind = "hit", mult = 1, cue = "bone_slam" },
+            double = { name = "Bone Slam", kind = "double", cue = "bone_slam" },
             raise = { name = "Raise Dead", kind = "raise", add = "zombie", count = 2, cap = 4 },
-            warn = { name = "Bone Slam", kind = "warn", big = "quake" },
+            warn = { name = "Bone Slam", kind = "warn", big = "quake", cue = "bone_slam", blowCue = true },
             quake = { name = "Grave Quake", kind = "big", target = "all", cue = "boss_slam" },   -- only after a warn
         },
         adds = { zombie = { name = "Zombie", sprite = "sprites/enemies/zombie.png", health = 50, hitShare = 0.03 } },
@@ -181,7 +185,8 @@ Bosses.list = {
         },
         moves = {
             axe = { name = "Axe Blow", kind = "hit", mult = 1 },
-            warcry = { name = "War Cry", kind = "warn", noHit = true, big = "cleave", warnText = "lets out a War Cry" },
+            warcry = { name = "War Cry", kind = "warn", noHit = true, big = "cleave", warnText = "lets out a War Cry",
+                       cue = "orc_roar" },
             cleave = { name = "Cleave", kind = "big", mult = 2, cue = "boss_slam" },   -- only after a War Cry: his next hit deals double
             call = { name = "Call the Shaman", kind = "raise", add = "shaman", count = 1, cap = 1, alsoHit = true,
                      hit = "axe", verb = "answers" },
@@ -221,15 +226,18 @@ Bosses.list = {
         phases = {
             { below = 1.0, pool = { "claw", "claw", "sweep" } },
             -- Airborne: Attack deals half; Firestorm every third turn
-            { below = 0.65, attackTaken = 0.5, chip = "AIRBORNE", pool = { "claw", "breath" }, enter = "takes to the air" },
+            { below = 0.65, attackTaken = 0.5, chip = "AIRBORNE", pool = { "claw", "breath" }, enter = "takes to the air",
+              cue = "dragon_roar" },
             -- Lands, enraged: harder hits; Wisps swarm in every 2 turns
-            { below = 0.30, hitMult = 1.25, chip = "ENRAGED", pool = { "swarm", "claw" }, enter = "lands, enraged" },
+            { below = 0.30, hitMult = 1.25, chip = "ENRAGED", pool = { "swarm", "claw" }, enter = "lands, enraged",
+              cue = "dragon_roar" },
         },
         moves = {
             claw = { name = "Claw", kind = "hit", mult = 1 },
             sweep = { name = "Tail Sweep", kind = "hit", mult = 1.4 },
             breath = { name = "Draws Breath", kind = "warn", noHit = true, big = "firestorm", warnText = "draws breath" },
-            firestorm = { name = "Firestorm", kind = "big", target = "all", dmg = "magic", burn = { share = 0.25, turns = 2 } },
+            firestorm = { name = "Firestorm", kind = "big", target = "all", dmg = "magic", burn = { share = 0.25, turns = 2 },
+                          cue = "dragon_fire" },
             swarm = { name = "Wisp Swarm", kind = "raise", add = "wisp", count = 3, cap = 6, alsoHit = true,
                       hit = "claw", verb = "swarm in" },
         },
@@ -306,7 +314,7 @@ Bosses.list = {
             ram = { name = "Ram", kind = "hit", mult = 1 },
             twin = { name = "Twin Rams", kind = "double" },
             flare = { name = "Flare", kind = "warn", noHit = true, open = true, big = "wardbreak",
-                      warnText = "flares white" },
+                      warnText = "flares white", cue = "furnace_flare" },
             wardbreak = { name = "Wardbreak", kind = "big", target = "all", cue = "boss_slam" },
         },
         adds = {},
@@ -324,6 +332,7 @@ Bosses.list = {
         scene = "sprites/bosses/scenes/hollow_king.jpg",
         style = "jrpg",
         music = "boss_king",
+        fallCue = "crown_drop",
         poses = { KING, KING, KING, set("hollow_king", { "rest", "warn", "slam", "big", "hurt" }, "4") },
         health = 4600,
         hitShare = 0.17,
@@ -357,7 +366,7 @@ Bosses.list = {
                      verb = "swarm in" },
             open = { name = "Opens His Hands", kind = "warn", noHit = true, big = "emptying", warnText = "opens his hands",
                      cue = "veil_fade" },
-            emptying = { name = "The Emptying", kind = "big", target = "all", dmg = "magic", empties = 0.5, cue = "boss_slam" },
+            emptying = { name = "The Emptying", kind = "big", target = "all", dmg = "magic", empties = 0.5, cue = "void_pull" },
             echo = { name = "Echo", kind = "echo", dmg = "magic", hit = "touch" },
         },
         adds = {

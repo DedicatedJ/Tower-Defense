@@ -1215,7 +1215,7 @@ and what each ability comes back as were drafted, measured and approved together
 - **Lines (from the bible):** he speaks at the start, as The Hollow begins and at his defeat; the first Opens His Hands
   has a narration line; Ossian as the lead answers him at the start. Once per faction.
 - **Screen (mine):** in The Hollow he wears his torn robe, and his window names what he would copy and whether it is a
-  repeat. Members show Drained or Exposed. His own track; his hands play the fade sound, The Emptying the boss slam.
+  repeat. Members show Drained or Exposed. His own track; his hands play the fade sound; The Emptying has its own.
 - **Ending (approved, owner, 2026-12-25):** his defeat leads to the painted ending, then the Victory scroll (section 7).
 - **Measured** at L10 with a L7 partner, 15 lives, 55 towers of 25 damage a second at rank II **(mine)**:
 
@@ -1228,17 +1228,24 @@ and what each ability comes back as were drafted, measured and approved together
 - **Campaign check:** the balance bot used to fight each boss once, always with the same dice. It now fights 40 times
   with what it brought and must win 65%.
 
-### Sound (2026-12-23)
+### Sound (2026-12-23, round 2 2026-12-25)
 
-- **Decided:** the owner listened to 11 tracks and 41 sounds and kept 8 tracks and 10 sounds. In use: menu, battle,
-  boss fight and defeat music; build, upgrade, victory, defeat, arrow and cannon sounds; Grave Quake, Cleave and
-  Wardbreak share the boss slam, and every raise has its sound. The Hollow King has his own track. Waiting for their maps: the
-  Emberwaste and Mirefen tracks. The Veil Matron and the Riftbreaker have the world boss track, and she has her fade
-  and ice sounds.
-- **Decided:** Settings > Audio > Vintage sounds plays the original music and effects. New cues that had no original
-  stay silent then, and boss fights use the original battle track. Off by default **(mine)**.
-- **Open:** the owner is unsure about the Frostmarch, World map and Victory tracks and the bone slam, sword, guard,
-  heal and Limit Break sounds; they are not in the game. 26 more sounds are being made again.
+- **Decided (round 1):** the owner listened to 11 tracks and 41 sounds and kept 8 tracks and 10 sounds: menu, battle,
+  boss fight and defeat music; build, upgrade, victory, defeat, arrow and cannon sounds; the boss slam, the raise, and
+  the Veil Matron's fade and ice.
+- **Decided (round 2):** 28 more sounds and the Frostmarch, World map and Victory tracks. Coins and the wave horn keep
+  their old sound.
+- **Music:** each world biome has its own battle track (`Music.BIOMES`), and the World map screen has its own.
+- **Boss fights:** a blow of the boss, a warning, a phase change, a blow of the party and the fall have shared sounds.
+  Own sounds: Bone Slam, War Cry, the dragon's roar and Firestorm, the swallowed ward, Flare, The Emptying and the
+  crown. Champions with a blade or a spear swing it; Guard, party heals, shields, the Volley and a champion's fall sound too.
+- **Battle:** level up, a champion's fall, a foe at the keep, a jammed tower, frost shots, bombs, sword blows,
+  heals and wards by ability, and the Void Walker's Rift path.
+- **Assumed (mine):** the dragon roars when it takes to the air and when it lands enraged; a boss's own sound replaces
+  its plain blow but plays along with the warning or the phase change; champions with a bow or a staff have no blow of
+  their own; the boss victory fanfare waits for the result box; the crown falls 1.2 s after the king.
+- **Decided:** Settings > Audio > Vintage sounds plays the original music and effects. A moment that had another sound
+  before gets that one back; one that had none stays silent. Off by default **(mine)**.
 - **Assumed (mine):** the volume of each new track and sound, matched by measurement and not by ear.
 - **Open:** the source and license of the original audio are not recorded anywhere; settle this before any release.
 

@@ -150,6 +150,6 @@ What is broken or missing, with file references and suggested order of work: [do
 ## Credits
 
 - Game assets created by [Your Name/Team]
-- Music made with ElevenLabs Music v2.5 and sound effects made with Mirelo, both through Higgsfield (list in `art/manifest.md`)
-- The original audio (`sounds/vintage/`, `sounds/Music/victory.ogg`, and the files in `sounds/sfx/` that the manifest does not list): source and license not recorded
+- Music made with ElevenLabs Music v2.5 and sound effects made with Mirelo and Seed Audio 1.5, all through Higgsfield (list in `art/manifest.md`)
+- The original audio (`sounds/vintage/`, and the files in `sounds/sfx/` that the manifest does not list): source and license not recorded
 - Built with LÖVE framework 

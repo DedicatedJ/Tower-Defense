@@ -845,7 +845,7 @@ local function useSpecial(self, ev, i)
     elseif k == "sanctuary" then
         self.buffs.sanctuary = { cut = sp.cut, turns = BossFight.SPECIAL_ROUNDS }
         event(ev, name .. ": the party takes " .. math.floor(sp.cut * 100 + 0.5) .. "% less this round and the next",
-            "effect")
+            "effect", { cue = "ward_up" })
     elseif k == "rot" and not lost(self, ev, name) then
         b.rot = { dmg = fire * sp.share * self:resist(self:strikeKind(i)), turns = sp.rounds }
         event(ev, name .. ": " .. self:bossDef().name .. " rots", "effect")
@@ -1102,7 +1102,7 @@ local function applyEffects(self, ab, target, ev, i)
             -- this round and the next (owner, 2026-12-17; counted down at
             -- each round's end); no damage multiplier
             m.buffs.ward = { cut = e.cut, turns = 2 }
-            event(ev, name .. ": " .. m.name .. " takes " .. math.floor(e.cut * 100 + 0.5) .. "% less this round and the next", "effect")
+            event(ev, name .. ": " .. m.name .. " takes " .. math.floor(e.cut * 100 + 0.5) .. "% less this round and the next", "effect", { cue = "ward_up" })
         elseif e.kind == "snare" then
             -- the boss and up to count - 1 adds; the adds lose their next
             -- turn, the boss is too big to bind and is slowed next round
@@ -1239,7 +1239,7 @@ function BossFight:championTurn(action, ev, i)
         self.used[item.id] = (self.used[item.id] or 0) + 1
         if item.id == "repair_kit" then
             self.shield = self.shield + BossFight.REPAIR_SHIELD
-            event(ev, "Repair Kit: +" .. BossFight.REPAIR_SHIELD .. " shield", "heal")
+            event(ev, "Repair Kit: +" .. BossFight.REPAIR_SHIELD .. " shield", "heal", { cue = "ward_up" })
         else
             event(ev, "Freeze Potion: frost grips " .. self:bossDef().name, "effect")
             stunBoss(self, ev, "frost")
@@ -1326,7 +1326,7 @@ function BossFight:checkPhase(ev)
         local p = def.phases[b.phase]
         -- it swallows in its old look, then changes
         if p.devour then self:devour(ev) end
-        event(ev, def.name .. " " .. (p.enter or "changes"), "phase", { phase = b.phase })
+        event(ev, def.name .. " " .. (p.enter or "changes"), "phase", { phase = b.phase, cue = p.cue })
         if (p.muster or p.alone) and self:aliveAdds() > 0 then
             for _, a in ipairs(self.adds) do a.hp = 0 end
             event(ev, "The servants of " .. def.name .. " fade", "effect")
@@ -1341,7 +1341,7 @@ function BossFight:checkEnd(ev)
     if self.boss.hp <= 0 then
         self.result = "win"
         for _, a in ipairs(self.adds) do a.hp = 0 end
-        event(ev, self:bossDef().name .. " falls", "win")
+        event(ev, self:bossDef().name .. " falls", "win", { cue = "boss_fall" })
         return true
     end
     local standing = false
@@ -1559,7 +1559,7 @@ function BossFight:echo(ev, hit, move)
             event(ev, name .. ": +" .. (b.hp - before) .. " to " .. def.name, "heal", { amount = b.hp - before, boss = true })
         elseif kind == "ward" then
             b.warded = { cut = k.ward, turns = 2 }
-            event(ev, def.name .. " takes " .. math.floor(k.ward * 100 + 0.5) .. "% less through the next round", "effect")
+            event(ev, def.name .. " takes " .. math.floor(k.ward * 100 + 0.5) .. "% less through the next round", "effect", { cue = "ward_up" })
         elseif kind == "thralls" then
             -- the thralls that stand answer him instead
             local add, n = def.adds[k.thrall], math.max(1, self.thralls or 0)
@@ -1586,7 +1586,7 @@ function BossFight:bossTurn(ev, id)
     if (b.wallDown or 0) > 0 then
         b.wallDown = b.wallDown - 1
         if b.wallDown <= 0 and self:wallUp() then
-            event(ev, def.name .. " raises the Shield Wall again", "phase", { wall = true })
+            event(ev, def.name .. " raises the Shield Wall again", "phase", { wall = true, cue = "ward_up" })
         end
     end
     local moveKind
@@ -1677,8 +1677,16 @@ function BossFight:bossTurn(ev, id)
         end
     end
     -- cue: the sound of the move (data/bosses.lua), on the turn's first event
-    if move.cue and ev[e0] then ev[e0].cue = move.cue end
+    -- without one of its own (a raised Shield Wall has one). lands: the cue is
+    -- of a blow, so the plain blow sound stays out
+    for k = e0, #ev do
+        if move.cue and not ev[k].cue then
+            ev[k].cue, ev[k].lands = move.cue, (move.kind ~= "warn" or move.blowCue) or nil
+            break
+        end
+    end
     -- the adds strike too, each at a member; healers mend the boss
+    local a0 = #ev + 1
     for _, a in ipairs(self.adds) do
         local ad = def.adds[a.id] or {}
         local lost = a.skip and a.hp > 0
@@ -1699,6 +1707,7 @@ function BossFight:bossTurn(ev, id)
                 { amount = b.hp - before, boss = true })
         end
     end
+    for k = a0, #ev do ev[k].add = true end
     if p.reassemble and self:aliveAdds() > 0 and b.hp > 0 then
         local before = b.hp
         b.hp = math.min(b.maxHp, b.hp + math.floor(p.reassemble * b.maxHp + 0.5))

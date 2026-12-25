@@ -928,7 +928,9 @@ function Tower.pathHit(s, enemy, gameState, credit)
     if s.limp and enemy.health < enemy.maxHealth * s.limpAt then enemy:applyDrag("limp", s.limp, s.limpTime) end
     if s.throwChance and love.math.random() < s.throwChance then
         local fx, fy = enemy.x, enemy.y
-        if enemy:throwBack(s.throwBack, s.throwRest) and gameState and gameState.effects then
+        local thrown = enemy:throwBack(s.throwBack, s.throwRest)
+        if thrown then require('systems.sfx').play("rift_open") end
+        if thrown and gameState and gameState.effects then
             table.insert(gameState.effects, Tower.chainEffect({ { fx, fy }, { enemy.x, enemy.y } }, { 0.65, 0.35, 0.98 }))
         end
     end

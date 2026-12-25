@@ -15,6 +15,7 @@ local LevelSelect = require 'states.level_select'
 
 local WorldMap = setmetatable({}, { __index = LevelSelect })
 WorldMap.__index = WorldMap
+WorldMap.music = "world_map" -- systems/music.lua
 
 local Gamestate = require 'libs.hump.gamestate'
 local Theme = require 'systems.theme'

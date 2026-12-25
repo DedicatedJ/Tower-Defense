@@ -63,6 +63,10 @@ Hero.FACING_ROW = { down = 1, right = 2, left = 3, up = 4 }
 Hero.sheets = {}
 -- large: the boss fight's figures (sprites/heroes/fight, one row facing left,
 -- cut at three times the size by tools/artkit/fight_figures.py)
+-- Strikes made with a blade or a spear: the sword sound, and a lunge in a
+-- boss fight
+Hero.MELEE = { slash = true, thrust = true }
+
 local function loadSheet(folder, id)
     local shade = "medium"
     if id == "custom" then id = require('data.heroes').get(id) end
@@ -324,6 +328,7 @@ function Hero:update(dt)
                 self:mark(e, t)
             end
         end
+        if Hero.MELEE[self.data.strike or "slash"] then require('systems.sfx').play("sword_hit") end
         if Hero.attackSheet(self.id) then
             self:face(e.x - self.x, e.y - self.y)
             local tx, ty = self:weaponTip()

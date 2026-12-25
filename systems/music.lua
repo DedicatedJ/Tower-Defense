@@ -21,19 +21,24 @@ local TRACKS = {
     menu = { file = "sounds/Music/menu.ogg", loop = true, gain = 0.85, old = "old_menu" },
     game = { file = "sounds/Music/game.ogg", loop = true, gain = 0.6, old = "old_game" },
     boss_home = { file = "sounds/Music/boss_home.ogg", loop = true, gain = 0.7, old = "old_game" },
-    victory = { file = "sounds/Music/victory.ogg", loop = false, gain = 0.8 },
+    victory = { file = "sounds/Music/victory.ogg", loop = false, gain = 0.85, old = "old_victory" },
     defeat = { file = "sounds/Music/defeat.ogg", loop = false, gain = 0.85, old = "old_defeat" },
-    -- painted and scored, but no screen plays them yet
+    world_map = { file = "sounds/Music/world_map.ogg", loop = true, gain = 0.85, old = "old_menu" },
     boss_world = { file = "sounds/Music/boss_world.ogg", loop = true, gain = 0.7, old = "old_game" },
     boss_king = { file = "sounds/Music/boss_king.ogg", loop = true, gain = 0.7, old = "old_game" },
+    map_frost = { file = "sounds/Music/map_frost.ogg", loop = true, gain = 0.6, old = "old_game" },
     map_ember = { file = "sounds/Music/map_ember.ogg", loop = true, gain = 0.6, old = "old_game" },
     map_mire = { file = "sounds/Music/map_mire.ogg", loop = true, gain = 0.6, old = "old_game" },
     -- the originals, for vintage sounds
     old_menu = { file = "sounds/vintage/Music/menu.ogg", loop = true, gain = 0.7 },
     old_game = { file = "sounds/vintage/Music/game.ogg", loop = true, gain = 0.8 },
+    old_victory = { file = "sounds/vintage/Music/victory.ogg", loop = false, gain = 0.8 },
     old_defeat = { file = "sounds/vintage/Music/defeat.ogg", loop = false, gain = 0.7 },
 }
 Music.TRACKS = TRACKS
+
+-- The battle track of a world map, by its biome (data/levels.lua)
+Music.BIOMES = { frostmarch = "map_frost", emberwaste = "map_ember", mirefen = "map_mire" }
 
 local FADE_IN, FADE_OUT = 1.2, 0.8
 

@@ -38,6 +38,7 @@ local Levels = require 'data.levels'
 local BossFightState = {}
 BossFightState.__index = BossFightState
 BossFightState.music = "boss_home"
+local FALL_CUE = 1.2 -- seconds from the boss's fall to its own last sound (fallCue)
 
 local LOG_LINES = 7
 local KIND_COLOR = {
@@ -524,7 +525,9 @@ function BossFightState:playRound(actions)
     end
     local lead = actions and (actions.kind and actions or actions[1])
     local kind = lead and lead.kind or "attack"
-    Sfx.play(kind == "ability" and "cast" or ((kind == "attack" or kind == "limit") and "shot_heavy" or "click"))
+    -- blows sound as they land (react); before 2026-12-25 the order did
+    local blow = (kind == "attack" or kind == "limit") and require('systems.prefs').get("vintageSound")
+    Sfx.play(kind == "ability" and "cast" or blow and "shot_heavy" or "click")
     self:addLog(events)
     if self.jrpg then self:jStartPlayback(events, shown) else self:react(events) end
     self:startRound()
@@ -542,8 +545,42 @@ function BossFightState:addLog(events)
     while #self.log > 40 do table.remove(self.log, 1) end
 end
 
--- Hit flashes and floating numbers for what just happened
+-- The sounds of what just happened, each once: one blow of the party on the
+-- boss and one of the boss on the party, however many numbers they show. A
+-- move with a sound of its own lands with that one.
+function BossFightState:sounds(events)
+    local heard, lands, volley = {}, false, false
+    local function play(cue, loud)
+        if cue and not heard[cue] then heard[cue] = true; Sfx.play(cue, loud) end
+    end
+    for _, e in ipairs(events) do
+        lands, volley = lands or e.lands, volley or e.kind == "limit"
+    end
+    for _, e in ipairs(events) do
+        if e.kind == "hurt" and e.amount and e.act and (e.target or 0) == 0 then
+            if not volley then play("party_hit") end
+        elseif e.kind == "struck" then
+            if e.actor == "boss" and not e.add and not lands then play("boss_hit") end
+        elseif e.kind == "limit" then play("limit_break")
+        elseif e.kind == "heal" and e.amount and not e.boss then play("heal")
+        elseif e.kind == "guard" and not e.thrall then play("guard")
+        elseif e.kind == "down" then
+            local m = self.fight.party[e.member or 1]
+            if m and m.kind == "hero" then play("hero_fall") end
+        elseif e.kind == "warn" then play("boss_warn")
+        elseif e.kind == "raise" then play("boss_raise")
+        elseif e.kind == "devour" then play("ward_devour")
+        elseif e.kind == "phase" and e.phase then play("boss_phase")
+        elseif e.kind == "win" and self.def.fallCue then
+            self.later = { cue = self.def.fallCue, t = FALL_CUE }
+        end
+        play(e.cue)
+    end
+end
+
+-- Sounds, hit flashes and floating numbers for what just happened
 function BossFightState:react(events)
+    self:sounds(events)
     local n = 0
     for _, e in ipairs(events) do
         if e.kind == "hurt" and e.amount then
@@ -566,12 +603,7 @@ function BossFightState:react(events)
             local hx, hy = self:targetPos(0)
             self.popups[#self.popups + 1] = { x = hx, y = hy - 20, text = "+" .. e.amount,
                 color = Theme.colors.success, age = 0 }
-        elseif e.kind == "warn" then
-            Sfx.play("horn")
-        elseif e.kind == "raise" then
-            Sfx.play("boss_raise")
         end
-        if e.cue then Sfx.play(e.cue) end
     end
 end
 
@@ -602,11 +634,8 @@ function BossFightState:addRect(i)
 end
 
 function BossFightState:finish()
-    if self.fight.result == "win" then
-        Sfx.play("fanfare")
-    else
-        Sfx.play("error")
-    end
+    -- sounds with the result box, once the round has played out
+    self.overCue = self.fight.result == "win" and "fanfare" or "error"
     self.overAge = 0
     self:setMode("over")
 end
@@ -803,6 +832,14 @@ function BossFightState:update(dt)
     for i, v in pairs(self.flash.members) do self.flash.members[i] = math.max(0, v - dt) end
     for i, v in pairs(self.flash.adds) do self.flash.adds[i] = math.max(0, v - dt) end
     if self.jrpg then self:jUpdate(dt) end
+    if self.later then
+        self.later.t = self.later.t - dt
+        if self.later.t <= 0 then Sfx.play(self.later.cue); self.later = nil end
+    end
+    if self.overCue and self.mode == "over" and not (self.jrpg and self:jPlaying()) then
+        Sfx.play(self.overCue)
+        self.overCue = nil
+    end
 end
 
 ------------------------------------------------------------------------

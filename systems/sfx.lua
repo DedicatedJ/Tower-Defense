@@ -9,11 +9,17 @@
 -- Cues: hover, click, back, error, build, sell, coin, horn, bell,
 --       fanfare, dirge, select, cast, upgrade, kill,
 --       shot_light, shot_heavy, shot_magic, shot_bolt, boss_slam, boss_raise,
---       veil_fade, ice_strike
+--       veil_fade, ice_strike, and the picks of round 2 (owner, 2026-12-25):
+--       boss_hit, boss_warn, boss_phase, boss_fall, party_hit, bone_slam,
+--       orc_roar, dragon_roar, dragon_fire, ward_devour, furnace_flare,
+--       void_pull, crown_drop, sword_hit, guard, heal, ward_up, limit_break,
+--       hero_fall, level_up, gate_hit, tower_jam, shot_frost, shot_bomb,
+--       rift_open
 --
 -- Vintage sounds (Prefs "vintageSound"; owner, 2026-12-23): cues in VINTAGE
--- play their original recording, and cues that are new stay silent, so the
--- game sounds as it did before the new audio.
+-- play their original recording, or the cue that sounded there before, and
+-- cues that are new stay silent, so the game sounds as it did before the new
+-- audio.
 
 local Prefs = require 'systems.prefs'
 
@@ -28,7 +34,7 @@ local channelOf = {
     upgrade = "effects", kill = "effects",
     shot_light = "effects", shot_heavy = "effects", shot_magic = "effects", shot_bolt = "effects",
     boss_slam = "effects", boss_raise = "effects", veil_fade = "effects", ice_strike = "effects",
-}
+} -- a cue that is not listed: "effects"
 local lastPlay = {}
 
 -- Recorded cues: file, gain, minimum gap between plays (s), most copies
@@ -36,7 +42,7 @@ local lastPlay = {}
 -- does not turn into noise.
 local FILES = {
     build = { "sounds/sfx/tower_place.wav", 0.45 },
-    sell = { "sounds/sfx/tower_sell.wav", 0.7 },
+    sell = { "sounds/sfx/tower_sell.wav", 0.75 },
     upgrade = { "sounds/sfx/tower_upgrade.wav", 0.9 },
     horn = { "sounds/sfx/wave_start.wav", 0.8 },
     fanfare = { "sounds/sfx/victory.wav", 1 },
@@ -44,15 +50,41 @@ local FILES = {
     kill = { "sounds/sfx/enemy_die.wav", 0.35, 0.07, 3 },
     shot_light = { "sounds/sfx/shot_basic.wav", 0.22, 0.08, 3 },
     shot_heavy = { "sounds/sfx/shot_cannon.wav", 0.7, 0.12, 2 },
-    shot_magic = { "sounds/sfx/shot_magic.wav", 0.25, 0.08, 3 },
-    shot_bolt = { "sounds/sfx/shot_sniper.wav", 0.22, 0.07, 3 },
+    shot_magic = { "sounds/sfx/shot_magic.wav", 0.16, 0.08, 3 },
+    shot_bolt = { "sounds/sfx/shot_sniper.wav", 0.12, 0.07, 3 },
     boss_slam = { "sounds/sfx/boss_slam.wav", 0.9 },
     boss_raise = { "sounds/sfx/boss_raise.wav", 0.8 },
     veil_fade = { "sounds/sfx/veil_fade.wav", 0.8 },
     ice_strike = { "sounds/sfx/ice_strike.wav", 0.9 },
+    shot_frost = { "sounds/sfx/shot_frost.wav", 0.17, 0.08, 3 },
+    shot_bomb = { "sounds/sfx/shot_bomb.wav", 0.7, 0.12, 2 },
+    sword_hit = { "sounds/sfx/sword_hit.wav", 0.22, 0.15, 2 },
+    boss_hit = { "sounds/sfx/boss_hit.wav", 0.8 },
+    boss_warn = { "sounds/sfx/boss_warn.wav", 0.7 },
+    boss_phase = { "sounds/sfx/boss_phase.wav", 0.8 },
+    boss_fall = { "sounds/sfx/boss_fall.wav", 0.9 },
+    party_hit = { "sounds/sfx/party_hit.wav", 0.6 },
+    bone_slam = { "sounds/sfx/bone_slam.wav", 0.8 },
+    orc_roar = { "sounds/sfx/orc_roar.wav", 0.8 },
+    dragon_roar = { "sounds/sfx/dragon_roar.wav", 0.8 },
+    dragon_fire = { "sounds/sfx/dragon_fire.wav", 0.8 },
+    ward_devour = { "sounds/sfx/ward_devour.wav", 0.8 },
+    furnace_flare = { "sounds/sfx/furnace_flare.wav", 0.8 },
+    void_pull = { "sounds/sfx/void_pull.wav", 0.9 },
+    crown_drop = { "sounds/sfx/crown_drop.wav", 0.8 },
+    guard = { "sounds/sfx/guard.wav", 0.6 },
+    heal = { "sounds/sfx/heal.wav", 0.6 },
+    ward_up = { "sounds/sfx/ward_up.wav", 0.6 },
+    limit_break = { "sounds/sfx/limit_break.wav", 0.9 },
+    hero_fall = { "sounds/sfx/hero_fall.wav", 0.8 },
+    level_up = { "sounds/sfx/level_up.wav", 0.7 },
+    gate_hit = { "sounds/sfx/gate_hit.wav", 0.7, 0.15, 3 },
+    tower_jam = { "sounds/sfx/tower_jam.wav", 0.6, 0.1, 3 },
+    rift_open = { "sounds/sfx/rift_open.wav", 0.5, 0.1, 2 },
 }
 -- The original of a replaced cue: file, gain (gap and cap stay the cue's);
--- false: the cue is new, so it is silent with vintage sounds on
+-- a name: the cue that sounded at that moment before; false: the moment had
+-- no sound, so it is silent with vintage sounds on
 local VINTAGE = {
     build = { "sounds/vintage/sfx/tower_place.wav", 0.8 },
     upgrade = { "sounds/vintage/sfx/tower_upgrade.wav", 0.7 },
@@ -60,10 +92,17 @@ local VINTAGE = {
     dirge = { "sounds/vintage/sfx/game_over.wav", 0.6 },
     shot_light = { "sounds/vintage/sfx/shot_basic.wav", 0.22 },
     shot_heavy = { "sounds/vintage/sfx/shot_cannon.wav", 0.3 },
-    boss_slam = false,
-    boss_raise = false,
-    veil_fade = false,
-    ice_strike = false,
+    sell = { "sounds/vintage/sfx/tower_sell.wav", 0.7 },
+    kill = { "sounds/vintage/sfx/enemy_die.wav", 0.35 },
+    shot_magic = { "sounds/vintage/sfx/shot_magic.wav", 0.25 },
+    shot_bolt = { "sounds/vintage/sfx/shot_sniper.wav", 0.22 },
+    shot_frost = "shot_magic", shot_bomb = "shot_heavy", tower_jam = "shot_heavy",
+    boss_warn = "horn", hero_fall = "bell", gate_hit = "bell", level_up = "upgrade",
+    boss_slam = false, boss_raise = false, veil_fade = false, ice_strike = false,
+    sword_hit = false, boss_hit = false, boss_phase = false, boss_fall = false, party_hit = false,
+    bone_slam = false, orc_roar = false, dragon_roar = false, dragon_fire = false, ward_devour = false,
+    furnace_flare = false, void_pull = false, crown_drop = false, guard = false, heal = false,
+    ward_up = false, limit_break = false, rift_open = false,
 }
 local vintage = {} -- name -> { src, gain }
 Sfx._vintage, Sfx._files = VINTAGE, FILES
@@ -76,8 +115,8 @@ Sfx._voices, Sfx._lastPlay, Sfx._caps = voices, lastPlay, capOf
 local SHOTS = {
     arrow = "shot_light", light = "shot_light", balance = "shot_light",
     bolt = "shot_bolt",
-    cannonball = "shot_heavy", bomb = "shot_heavy",
-    magic = "shot_magic", frost = "shot_magic", holy = "shot_magic", soul = "shot_magic",
+    cannonball = "shot_heavy", bomb = "shot_bomb",
+    magic = "shot_magic", frost = "shot_frost", holy = "shot_magic", soul = "shot_magic",
     void = "shot_magic", harmony = "shot_magic",
 }
 
@@ -159,7 +198,7 @@ local function build()
         end
     end
     for name, f in pairs(VINTAGE) do
-        if f and love.filesystem.getInfo(f[1]) then
+        if type(f) == "table" and love.filesystem.getInfo(f[1]) then
             local ok, src = pcall(love.audio.newSource, f[1], "static")
             if ok then vintage[name] = { src, f[2] } else print("Sfx: cannot load " .. f[1] .. ": " .. tostring(src)) end
         end
@@ -174,8 +213,10 @@ function Sfx.init()
 end
 
 -- Plays a cue; returns true when it sounded (false: unknown cue, muted,
--- too soon after the last one, or its cap of copies is already playing)
-function Sfx.play(name)
+-- too soon after the last one, or its cap of copies is already playing).
+-- loud: times the cue's volume, for one that is quiet elsewhere (optional)
+function Sfx.play(name, loud)
+    if Prefs.get("vintageSound") and type(VINTAGE[name]) == "string" then return Sfx.play(VINTAGE[name]) end
     local src, gain = sources[name], gainOf[name] or 1
     if Prefs.get("vintageSound") and VINTAGE[name] ~= nil then
         local v = vintage[name]
@@ -186,7 +227,7 @@ function Sfx.play(name)
     local now = love.timer and love.timer.getTime() or 0
     local gap = gapOf[name]
     if gap and lastPlay[name] and now - lastPlay[name] < gap then return false end
-    local vol = Prefs.volume(channelOf[name] or "effects") * gain
+    local vol = Prefs.volume(channelOf[name] or "effects") * gain * (loud or 1)
     if vol <= 0 then return false end
     local cap = capOf[name]
     if cap then
@@ -199,7 +240,7 @@ function Sfx.play(name)
     end
     lastPlay[name] = now
     local s = src:clone()
-    s:setVolume(vol)
+    s:setVolume(math.min(1, vol))
     s:play()
     if cap then table.insert(voices[name], s) end
     return true

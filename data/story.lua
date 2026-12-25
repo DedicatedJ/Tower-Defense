@@ -352,6 +352,56 @@ Story.bosses = {
             "The Colossus stands over the broken line.",
         },
     },
+    -- Grimtusk's own two lines are the lore bible's; all 32 approved as
+    -- written, owner 2026-12-25. Nobody says who was right about the covenant.
+    grimtusk = {
+        start = {
+            "Grimtusk walks out of the iron smoke, the covenant's mark cut through on his chest.",
+            boss = "Forty years we bled for your bargains. Now you bleed.",
+            malachi = "Forty years, counted. Come and settle it.",
+            morgana = "I wrote the words that held you. I came to hear yours.",
+            vesper = "There is a song for every oath. Yours ends tonight.",
+            ossian = "My dead have no quarrel with you. Turn back, old soldier.",
+        },
+        partner = {
+            malachi = "Break that shield. I will collect the rest.",
+            morgana = "One strong blow opens him. I will wait for it.",
+            vesper = "I will keep the time. Strike on it.",
+            ossian = "I stand in front. My friends stand with me.",
+        },
+        raise = {
+            "An Orc Shaman answers him and takes up the Warband's war song.",
+            malachi = "The shaman mends him. Cut that debt short.",
+            morgana = "That song closes his wounds. Silence the shaman first.",
+            vesper = "A rival singer. End the song, then the warlord.",
+            ossian = "The healer first. Then him.",
+        },
+        warn = {
+            "Grimtusk fills his chest and roars. The whole Warband goes quiet to hear it.",
+            malachi = "He means to collect. Guard!",
+            morgana = "That cry has a blow behind it. Guard!",
+            vesper = "I know that verse. Guard, all of you!",
+            ossian = "The axe is coming down. Guard!",
+        },
+        phase2 = {
+            "Grimtusk throws down his shield. The light in his war paint burns brighter.",
+            malachi = "No wall now. Spend everything.",
+            morgana = "He has cast off the shield too. Nothing holds him now.",
+            vesper = "He is faster now. Stay on the beat.",
+            ossian = "He has stopped guarding himself. Do not do the same.",
+        },
+        victory = {
+            "The axe falls first. Grimtusk goes down after it, slowly, like a gate.",
+            boss = "No master... at the end. Good.",
+            malachi = "The account is closed.",
+            morgana = "No master. I heard you.",
+            vesper = "I will sing his name with the others.",
+            ossian = "Rest, soldier. No one will wake you.",
+        },
+        defeat = {
+            "Grimtusk stands over the broken line, and the Warband beats its shields.",
+        },
+    },
     -- The Elder Dragon has no words; approved as written, owner 2026-12-24.
     -- Every Twilight champion answers it.
     elder_dragon = {

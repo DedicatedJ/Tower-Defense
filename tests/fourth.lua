@@ -27,9 +27,12 @@ return function(T)
     -- partner), and every line fits the message window
     local Theme, BossState = require 'systems.theme', require 'states.boss_fight'
     local font = Theme.font("body", 18)
-    for id, faction in pairs({ bone_colossus = "radiant", elder_dragon = "twilight" }) do
-        for _, moment in ipairs({ "start", "partner", "raise", "warn", "phase2", "phase3", "victory", "defeat" }) do
-            local set, bad = Story.bosses[id][moment], {}
+    for id, faction in pairs({ bone_colossus = "radiant", grimtusk = "shadow", elder_dragon = "twilight" }) do
+        local def = require('data.bosses').byId[id]
+        local moments = { "start", "partner", "raise", "warn", "victory", "defeat" }
+        for n = 2, #def.phases do moments[#moments + 1] = "phase" .. n end
+        for _, moment in ipairs(moments) do
+            local set, bad = Story.bosses[id][moment] or {}, {}
             if moment ~= "partner" and not set[1] then bad[#bad + 1] = "narration" end
             for _, h in ipairs(Heroes.forFaction(faction)) do
                 local line = set[h.id]
@@ -37,6 +40,7 @@ return function(T)
                 if line and font:getWidth(h.name .. ": " .. line) > BossState.jHelpWidth() then bad[#bad + 1] = h.id .. " too long" end
             end
             if set[1] and font:getWidth(set[1]) > BossState.jHelpWidth() then bad[#bad + 1] = "narration too long" end
+            if set.boss and font:getWidth(def.name .. ": " .. set.boss) > BossState.jHelpWidth() then bad[#bad + 1] = "boss too long" end
             check(#bad == 0, id .. ", " .. moment .. ": narration and every champion's line " .. table.concat(bad, " "))
         end
     end
@@ -145,4 +149,32 @@ return function(T)
     for _, moment in ipairs({ "phase2", "warn", "phase3", "raise", "victory" }) do
         check(heard[L[moment][1]] and heard["Torren: " .. L[moment].torren], "Elder Dragon, " .. moment .. ": the narration, then Torren")
     end
+
+    -- Grimtusk's moments: Vesper leads, Ossian answers, and he speaks himself
+    Save.saveProfile({ playerName = "T", selectedFaction = "shadow", selectedHero = "vesper", levelResults = {}, timestamp = 1 }, 1)
+    s = BossState.new(nil, { boss = "grimtusk", hero = "vesper", partner = "ossian", level = 6, lives = 15,
+        towers = {}, towerPick = 1, faction = "shadow" })
+    s:enter()
+    L, f, opening, heard = Story.bosses.grimtusk, s.fight, {}, {}
+    for _, e in ipairs(s.log) do opening[#opening + 1] = e.text or e end
+    opening = table.concat(opening, " / ")
+    local at = 0
+    for _, line in ipairs({ L.start[1], "Warlord Grimtusk: " .. L.start.boss, "Vesper: " .. L.start.vesper, "Ossian: " .. L.partner.ossian }) do
+        at = at and opening:find(line, at + 1, true)
+    end
+    check(f.dialog and at, "Grimtusk opens: narration, his own line, the lead, then the partner")
+    round("warcry")
+    f.boss.hp = math.floor(f.boss.maxHp * 0.49)
+    round()
+    round("call")
+    f.boss.hp = 1
+    for _ = 1, 3 do
+        if f.result then break end
+        for _, m in ipairs(f.party) do m.hp = m.maxHp end
+        for _, e in ipairs(s:withDialog(f:act({ { kind = "attack", target = 0 }, { kind = "attack", target = 0 } }))) do heard[e.text or ""] = true end
+    end
+    for _, moment in ipairs({ "warn", "phase2", "raise", "victory" }) do
+        check(heard[L[moment][1]] and heard["Vesper: " .. L[moment].vesper], "Grimtusk, " .. moment .. ": the narration, then Vesper")
+    end
+    check(heard["Warlord Grimtusk: " .. L.victory.boss], "  and his last words")
 end

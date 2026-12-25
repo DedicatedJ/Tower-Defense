@@ -753,6 +753,30 @@ Continue of that attempt goes on with it, kept in the fight's save); a defeat ge
 Space or a click moves to the next line, Escape skips the rest; during the plain beats of a round a key jumps to the
 next dialog line **(mine)**.
 
+### Warlord Grimtusk dialog (approved as written and built, owner, 2026-12-25)
+
+Shown as the Colossus's is: first attempt only, narration, then Grimtusk where he speaks, then the lead. His two lines
+are the lore bible's. The lines teach the fight: one strong blow breaks the Shield Wall, Guard the Cleave, clear the
+Shaman first. None says who was right about the covenant (on hold). He has no third phase.
+
+| Moment | Narration | Grimtusk | Malachi (damage) | Morgana (damage) | Vesper (bard) | Ossian (tank) |
+|---|---|---|---|---|---|---|
+| Fight starts | Grimtusk walks out of the iron smoke, the covenant's mark cut through on his chest. | Forty years we bled for your bargains. Now you bleed. | Forty years, counted. Come and settle it. | I wrote the words that held you. I came to hear yours. | There is a song for every oath. Yours ends tonight. | My dead have no quarrel with you. Turn back, old soldier. |
+| First War Cry | Grimtusk fills his chest and roars. The whole Warband goes quiet to hear it. | (none) | He means to collect. Guard! | That cry has a blow behind it. Guard! | I know that verse. Guard, all of you! | The axe is coming down. Guard! |
+| Phase 2 (berserk, no shield) | Grimtusk throws down his shield. The light in his war paint burns brighter. | (none) | No wall now. Spend everything. | He has cast off the shield too. Nothing holds him now. | He is faster now. Stay on the beat. | He has stopped guarding himself. Do not do the same. |
+| The Shaman joins | An Orc Shaman answers him and takes up the Warband's war song. | (none) | The shaman mends him. Cut that debt short. | That song closes his wounds. Silence the shaman first. | A rival singer. End the song, then the warlord. | The healer first. Then him. |
+| Victory | The axe falls first. Grimtusk goes down after it, slowly, like a gate. | No master... at the end. Good. | The account is closed. | No master. I heard you. | I will sing his name with the others. | Rest, soldier. No one will wake you. |
+| Defeat | Grimtusk stands over the broken line, and the Warband beats its shields. | (none) | (none) | (none) | (none) | (none) |
+
+The partner speaks once, right after the lead at the start:
+
+| Partner | Line |
+|---|---|
+| Malachi | Break that shield. I will collect the rest. |
+| Morgana | One strong blow opens him. I will wait for it. |
+| Vesper | I will keep the time. Strike on it. |
+| Ossian | I stand in front. My friends stand with me. |
+
 ### Elder Dragon dialog (approved as written and built, owner, 2026-12-24)
 
 Shown as the Colossus's is: first attempt only, a narration line, then the lead's. The dragon has no words of its own.

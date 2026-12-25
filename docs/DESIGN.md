@@ -482,7 +482,7 @@ Shadow keeps Morgana; Radiant and Twilight got Cassia and Torren (owner, 2026-12
     champion, keeps it when remade, and gets its placed points back when the class changes; names up to 16 characters;
     ability texts say "she" for a woman; silent in dialogs, the opening line and the Victory scroll,
     except that a Radiant tank says the nine Radiant tank lines of `Story.world.lines` on maps 7 to 15 (owner,
-    2026-12-25; `Creator.worldLines`).
+    2026-12-25; `Creator.worldLines`); the Hammer knight's say "hammer" for "shield" on maps 10 and 15 (owner).
   - **Hair:** every portrait is its own picture (54). On the map and in boss fights a figure is painted once, with medium
     brown hair, and the game colors it dark or light with a hair mask when the sheet loads (`systems/hair.lua`), so the
     length shows in the portrait only **(mine)**.

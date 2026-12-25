@@ -31,8 +31,16 @@ Creator.looks = {
 
 -- Classes that speak their faction's lines (Story.world.lines) on the Victory
 -- scroll of maps 7 to 15; the others stay silent until the owner approves
--- theirs
-Creator.worldLines = { radiant = { tank = true } }
+-- theirs. A look by its number may have its own words for a map: the Hammer
+-- knight has no shield (owner, 2026-12-25)
+Creator.worldLines = {
+    radiant = { tank = {
+        [2] = {
+            [10] = "Heat makes the hammer heavy. Carry it anyway.",
+            [15] = "It is over. Rest the hammer.",
+        },
+    } },
+}
 
 Creator.sexes = { { id = "m", name = "Male" }, { id = "f", name = "Female" } }
 Creator.hair = { { id = "short", name = "Short" }, { id = "med", name = "Medium" }, { id = "long", name = "Long" } }

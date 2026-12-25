@@ -261,28 +261,42 @@ return function(T)
     require('systems.battle_results').prepare(g)
     g:draw()
     check(g.resultsData.heroLine == nil, "no line on the faction's own maps")
-    -- Maps 7 to 15: the approved lines of the faction's tanks, in its name
+    -- Maps 7 to 15: the approved lines of the faction's tanks, in its name;
+    -- the Hammer knight, who has no shield, says "hammer" on maps 10 and 15
     local Story, Results = require 'data.story', require 'systems.battle_results'
-    local wrong, worlds = {}, 0
-    for _, l in ipairs(require('data.levels').world()) do
-        local w = require('states.game').new()
-        w:setup(Selection.resolveFaction("radiant"), "custom", l.id)
-        w.stats.bounty, w.stats.waveRewards, w.victory = 900, 200, true
-        for _, size in ipairs({ "standard", "largest" }) do
-            require('systems.prefs').set("textSize", size)
-            Results.prepare(w)
-            local d = w.resultsData
-            if d.heroLine ~= "\"" .. Story.world.lines[l.map].radiant.tank .. "\" · Winifred" or d.top < 0 or d.top + d.sheetH > 720 then
-                wrong[#wrong + 1] = l.id .. " " .. size
+    local wrong, worlds, swapped = {}, 0, 0
+    local profile = Save.getCurrentProfile()
+    local kept = profile.customHero.look
+    for look = 1, 3 do
+        profile.customHero.look = look
+        for _, l in ipairs(require('data.levels').world()) do
+            local w = require('states.game').new()
+            w:setup(Selection.resolveFaction("radiant"), "custom", l.id)
+            w.stats.bounty, w.stats.waveRewards, w.victory = 900, 200, true
+            local want = Story.world.lines[l.map].radiant.tank
+            if look == 2 then
+                local n
+                want, n = want:gsub("shield", "hammer")
+                swapped = swapped + n
             end
+            for _, size in ipairs({ "standard", "largest" }) do
+                require('systems.prefs').set("textSize", size)
+                Results.prepare(w)
+                local d = w.resultsData
+                if d.heroLine ~= "\"" .. want .. "\" · Winifred" or d.top < 0 or d.top + d.sheetH > 720 then
+                    wrong[#wrong + 1] = look .. " " .. l.id .. " " .. size
+                end
+            end
+            require('systems.prefs').set("textSize", "standard")
+            w.victory = false
+            Results.prepare(w)
+            if w.resultsData.heroLine then wrong[#wrong + 1] = l.id .. " in defeat" end
+            worlds = worlds + 1
         end
-        require('systems.prefs').set("textSize", "standard")
-        w.victory = false
-        Results.prepare(w)
-        if w.resultsData.heroLine then wrong[#wrong + 1] = l.id .. " in defeat" end
-        worlds = worlds + 1
     end
-    check(worlds == 9 and #wrong == 0, "it says the nine Radiant tank lines on maps 7 to 15: " .. table.concat(wrong, ", "))
+    profile.customHero.look = kept
+    check(worlds == 27 and #wrong == 0, "every look says the nine Radiant tank lines on maps 7 to 15: " .. table.concat(wrong, ", "))
+    check(swapped == 2, "the Hammer knight says hammer for shield, twice: " .. swapped)
     check(g.resultsData.heroLine == nil, "it has no lines yet, so the scroll quotes none")
 
     -- The arrow keys (the gamepad sends the same) walk the creator

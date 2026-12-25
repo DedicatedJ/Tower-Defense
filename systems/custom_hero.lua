@@ -97,7 +97,7 @@ function Custom.build(spec)
     local attack = {}
     for k, v in pairs(start.attack) do attack[k] = v end
     return {
-        id = Custom.ID, custom = true, figure = Custom.figure(spec), shade = spec.shade,
+        id = Custom.ID, custom = true, figure = Custom.figure(spec), look = spec.look, shade = spec.shade,
         portrait = Custom.portrait(spec),
         name = name ~= "" and name or looks[spec.look], role = looks[spec.look],
         description = "Your own champion. " .. start.text,

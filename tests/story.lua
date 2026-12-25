@@ -191,6 +191,10 @@ return function(T)
     d = battle("radiant", "galahad", "world_ancient_ruins", false)
     check(d.heroLine ~= nil and d.heroLine:find(Story.heroes.galahad.defeat, 1, true) ~= nil, "a defeat there keeps the usual line")
 
+    -- The ending: a line for every shot, a home line per faction
+    for _, k in ipairs({ "king", "highcrown", "watch" }) do check(said(Story.ending[k]), "ending: " .. k .. " has its line") end
+    for _, f in ipairs({ "radiant", "shadow", "twilight" }) do check(said(Story.ending.home[f]), "ending: " .. f .. " has its home line") end
+
     -- Boss dialog: a real boss, a narration line or the boss's own per moment,
     -- and lines only for that boss's faction's champions (a world boss meets all)
     local Bosses = require 'data.bosses'

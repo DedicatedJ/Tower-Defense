@@ -76,6 +76,10 @@ return function(T)
         { "confirm",        function() return require('states.confirm').new({
                                 title = "Test", message = "Are you sure?", confirmLabel = "Yes", cancelLabel = "No",
                                 onConfirm = function() end }) end, true },
+        { "ending",         function()
+                                local g = newBattle()
+                                return require('states.ending').new("radiant", function() Gamestate.switch(g) end)
+                            end },
         { "game",           newBattle },
         { "pause",          function() return require('states.pause').new(Gamestate.current()) end, true },
     }

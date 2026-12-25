@@ -14,7 +14,9 @@
 --
 -- The champions' lines on maps 7 to 15 approved (owner, 2026-12-25).
 --
--- Not here until approved: the ending, the biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
+-- The ending approved (owner, 2026-12-25).
+--
+-- Not here until approved: the biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
 --
 -- Keys are the ids in data/levels.lua, data/heroes.lua, data/factions.lua,
 -- data/wares.lua and systems/enemy.lua (tests/story.lua checks them).
@@ -33,6 +35,7 @@
 --   heroes.battle      a notice when a battle starts
 --   heroes.victory / defeat     the scroll, last line, left out when it repeats the faction's
 --   world.lines        in place of heroes.victory on world maps 7 to 15
+--   ending             the cutscene after a faction's first win of map 15 (states/ending.lua)
 --   prestige.screen    under the Prestige title; prestige.confirm the confirm body
 --   quartermaster      greeting under the shop title, flavor under each ware's effect
 --   bestiary           the bestiary screen, once the foe has been met
@@ -147,7 +150,7 @@ Story.world = {
 -- 2026-12-23), by map number. Maps that can be played are in Story.levels
 -- too, under their level id (below this table). Not under the ids ancient_ruins and
 -- wilderness yet, those are still the old practice fields. Map 15 leads to
--- the ending, which is not approved yet, so it has no after line.
+-- the ending (Story.ending), so it has no after line.
 Story.world.maps = {
     -- Frostmarch
     [7] = {
@@ -447,6 +450,19 @@ Story.heroes = {
         battle = "Close enough.",
         victory = "The wood can breathe.",
         defeat = "Roots hold. I'll be back.",
+    },
+}
+
+-- The ending (states/ending.lua): the lore bible's words, Shadow's home line
+-- chosen by the owner (all approved 2026-12-25). It closes on prestige.screen.
+Story.ending = {
+    king = "The Hollow King is gone, and the Rift is quiet. Not closed: quiet.",
+    highcrown = "Three banners stand over the ruins of Highcrown, and for the first time since the Sundering, no one has asked whose ground it is.",
+    watch = "The keepers of light, endings and balance agree on one thing: the next watch will be kept together.",
+    home = {
+        radiant = "The Dawn Keep's gate stands open, for the first time in thirty years.",
+        shadow = "The Necropolis closes its oldest account. The last king has his ending.",
+        twilight = "In the Veilwood, the wild is singing again.",
     },
 }
 

@@ -397,16 +397,63 @@ return function(T)
         s.fight.adds, s.fight.boss.hp = {}, 1
         s:playRound({ kind = "attack", target = 0 })
         check(s.fight.result == "win", "he falls")
+        -- the ending plays first, with the win already saved
+        local Ending, Story = require 'states.ending', require 'data.story'
+        check(Ending.due("world_hollow_throne") and not Ending.due("world_cairn_of_kings"), "the ending waits on map 15 only")
         s:claimWin()
+        local e = Gamestate.current()
+        check(getmetatable(e) == Ending, "his fall leads to the ending")
+        check(require('systems.music').current() == "menu", "under the calm track")
+        check(Save.isLevelCompleted("world_hollow_throne"), "map 15 is won for Shadow before it plays")
+        local canvas = love.graphics.newCanvas(1280, 720)
+        local function draws(st)
+            love.graphics.push("all")
+            love.graphics.setCanvas({ canvas, stencil = true })
+            local ok, err = pcall(st.draw, st)
+            love.graphics.setCanvas()
+            love.graphics.pop()
+            check(ok, "it draws: " .. tostring(err))
+        end
+        local lines = {}
+        for i = 1, 5 do
+            check(e.n == i and (e.shots[i].image ~= nil) == (i < 5), "shot " .. i .. " has its painting (the last is words)")
+            lines[i] = e.shots[i].line
+            draws(e)
+            if i == 1 then
+                check(e.shots[1].king ~= nil, "the fallen king lies in the first")
+                for _ = 1, 60 * 8 do e:update(1 / 60) end -- the shot moves on by itself
+            else
+                e:update(0.3); draws(e) -- in the middle of the dissolve
+                e:keypressed(i % 2 == 0 and "return" or "space")
+            end
+        end
+        check(lines[4] == Story.ending.home.shadow and lines[5] == Story.prestige.screen, "Shadow's home line, then the new chronicle")
+        check(Gamestate.current() == g and g.isGameOver, "then the Victory scroll")
+        check(require('systems.music').current() == "victory" or not love.audio, "with the victory track")
         local paid
         for _, l in ipairs(g.payout and g.payout.lines or {}) do if l[2] == "Hollow King" then paid = l[1] end end
         check(paid == 300 and Treasury.balance() >= before + 300, "the scroll pays 300 crowns for him: " .. tostring(paid))
-        require('systems.battle_results').prepare(g)
-        -- the ending is on hold (owner): the plain victory screen until then
-        check(g.resultsData and g.resultsData.afterLine == nil, "and has no closing line yet")
-        check(Save.isLevelCompleted("world_hollow_throne"), "map 15 is won for Shadow")
-        local ok, err = pcall(function() Gamestate.current():draw() end)
-        check(ok, "the results draw: " .. tostring(err))
+        draws(g)
+        check(not Ending.due("world_hollow_throne"), "it plays once for Shadow")
+        local profile = Save.getCurrentProfile()
+        local was = profile.selectedFaction
+        profile.selectedFaction = "radiant"
+        check(Ending.due("world_hollow_throne"), "and once more for Radiant")
+        profile.selectedFaction = was
+        local skipped = false
+        local e2 = Ending.new("twilight", function() skipped = true end)
+        check(e2.shots[4].line == Story.ending.home.twilight, "Twilight has its own home line")
+        e2:keypressed("escape")
+        check(skipped, "Escape skips it")
+        for _, size in ipairs({ "standard", "large", "largest" }) do
+            require('systems.prefs').set("textSize", size)
+            local Theme, most = require 'systems.theme', 0
+            for _, f in ipairs({ "radiant", "shadow", "twilight" }) do
+                for _, sh in ipairs(Ending.new(f).shots) do most = math.max(most, #Theme.wrap(sh.line, Theme.font("italic", 24), 940)) end
+            end
+            check(most <= 2, "every line fits on 2 rows, " .. size .. ": " .. most)
+        end
+        require('systems.prefs').set("textSize", "standard")
     end
 
     rules()

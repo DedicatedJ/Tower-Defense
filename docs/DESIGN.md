@@ -233,7 +233,7 @@ painted twice. Until then, no map paintings are made.
   | 14 | 20 on all | 20 on all | 18, 20, 14, 20, 20 | 24:47, 24:32, 25:58 |
   | 15 | 20 on all | 14, 17, 16, 13, 14 | 16, 18, 16, 15, 16 | 22:29, 28:18, 31:15 |
 
-  Map 15 has no victory line yet: its win is the ending, which the owner has on hold.
+  Map 15 has no after line: its win is the ending (section 7).
 - Painted maps use their painted road's width, curbs included, read off each plate (world px): Sunlit Meadows 46,
   Crystal Spires 42, Haunted Forest 44, Obsidian Caves 36, Necropolis 46, Misty Borderlands 40, Ethereal Ruins 38,
   Nexus of Balance 31, Ancient Ruins 46, The Dawnward Pass 44, The Ossuary Road 44, Thornveil Hollow 48. Generated
@@ -1174,7 +1174,7 @@ and what each ability comes back as were drafted, measured and approved together
   has a narration line; Ossian as the lead answers him at the start. Once per faction.
 - **Screen (mine):** in The Hollow he wears his torn robe, and his window names what he would copy and whether it is a
   repeat. Members show Drained or Exposed. His own track; his hands play the fade sound, The Emptying the boss slam.
-- **Ending on hold (owner):** his defeat leads to the plain victory screen until the ending card is approved.
+- **Ending (approved, owner, 2026-12-25):** his defeat leads to the painted ending, then the Victory scroll (section 7).
 - **Measured** at L10 with a L7 partner, 15 lives, 55 towers of 25 damage a second at rank II **(mine)**:
 
   | | Radiant | Shadow | Twilight |
@@ -1225,7 +1225,7 @@ and what each ability comes back as were drafted, measured and approved together
   turn on Twilight. The map 3 bosses are the first things the Rift corrupted in each land.
 - **Map 7:** the three factions meet and do not trust each other. The world maps are them learning to hold one line.
 - **Finale:** the Hollow King, behind the Rift.
-- **Delivery:** a short card before each battle and one line after it; no cutscenes. Text lives in `data/story.lua`.
+- **Delivery:** a short card before each battle and one line after it. The one cutscene is the ending (below). Text lives in `data/story.lua`.
   The card shows by itself on a map's first attempt only, with a Skip button; replays and Continue skip it. On maps 7
   and later it sits between the World map and the battle (owner, 2026-12-16).
   Maps 1 to 6 have faction text; maps 7 and up have shared world text plus a line from the champion.
@@ -1234,6 +1234,22 @@ and what each ability comes back as were drafted, measured and approved together
   **Built (approved as written, owner, 2026-12-25):** all 81 lines, `Story.world.lines`. On maps 7 to 15 the line takes
   the place of the champion's usual victory line, last on the Victory scroll. Healers and bards share the support
   line; the melee and ranged champions the damage line.
+- **The ending (approved and built, owner, 2026-12-25):** `states/ending.lua`, text in `Story.ending`. It plays on a
+  faction's first win of map 15, after the win is saved and before the Victory scroll. Each shot is one painting with a
+  slow camera move and its line underneath; Enter or a click shows the next, Escape skips the rest.
+
+  | Shot | Painting | Line |
+  |---|---|---|
+  | 1 | The fight's backdrop with the king's fallen robe | The Hollow King is gone, and the Rift is quiet. Not closed: quiet. |
+  | 2 | Three banners over drowned Highcrown | Three banners stand over the ruins of Highcrown, and for the first time since the Sundering, no one has asked whose ground it is. |
+  | 3 | Three keepers at one fire | The keepers of light, endings and balance agree on one thing: the next watch will be kept together. |
+  | 4, Radiant | The Dawn Keep, gate open | The Dawn Keep's gate stands open, for the first time in thirty years. |
+  | 4, Shadow | The Necropolis with every lamp lit | The Necropolis closes its oldest account. The last king has his ending. |
+  | 4, Twilight | Wisps leading travelers home | In the Veilwood, the wild is singing again. |
+  | 5 | Words on black | The Rift stirs again. Begin a new chronicle, stronger than the last. |
+
+  **(mine):** a shot stays 6 seconds, longer for a long line (17 characters a second); once per faction, also after
+  Prestige; the menu track under it, the victory track opens with the scroll; Reduce motion holds the camera still.
 - **On hold:** whether Shadow is the hero of its own story or a path that wrestles with what it is.
 - **Approved text (owner, 2026-12-16):** from the lore bible, as written, in `data/story.lua`: faction select lines,
   maps 1 to 3 cards and after lines, the six built champions' questions and lines, victory and defeat lines, prestige
@@ -1246,7 +1262,7 @@ and what each ability comes back as were drafted, measured and approved together
   she dies; the Mite line is new. Map 7 to 15 names, cards and after lines approved
   (owner, 2026-12-23), in `Story.world.maps` until the maps are built: reworked from the bible where it named foes or
   towers the game does not show, gave away its own after line, or leaned on a backstory still on hold. Awaiting review:
-  the ending, the biome boss tie-ins and Rowan's story. `tests/story.lua`
+  the biome boss tie-ins and Rowan's story. `tests/story.lua`
   checks ids, dashes and the placements below.
 - **Fixes (owner, 2026-12-16):** Power Core's flavor says every tower hits harder; the Rift Sapper goes for a tower
   beside the road; the young dragon stays "Dragon" (no "Drake"); champion world lines are three per faction (this

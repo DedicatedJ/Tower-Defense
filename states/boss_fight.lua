@@ -717,6 +717,18 @@ function BossFightState:claimWin()
     local g = self.game
     Sfx.play("click")
     g.bossPending = nil
+    -- The last battle: the win is saved, the ending plays, and the Victory
+    -- scroll opens after it
+    local Ending = require 'states.ending'
+    if Ending.due(g.levelId) then
+        g:gameOver(true, self.def)
+        Gamestate.switch(Ending.new(g:factionKey(), function()
+            g.resultsAge = 0
+            Gamestate.switch(g)
+            require('systems.music').play("victory")
+        end))
+        return
+    end
     Gamestate.switch(g)
     g:gameOver(true, self.def)
 end

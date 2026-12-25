@@ -306,7 +306,8 @@ Made 2026-12-23, kept by the owner after listening. Music: ElevenLabs Music v2.5
 
 Not in the game yet; waiting for the owner's look. All Seedream 5.0 Pro, 4:3, 2K, 2352x1760, 2.5 credits each (45 in all). Medium hair was painted first with
 `portrait_galahad_v1` (job 18ec4b31) as a style reference; short and long are edits of that figure's medium picture ("change only the hair").
-Dark and light hair are recolored from the medium brown with a hair mask, 0 credits.
+Dark hair is recolored from the medium brown with a hair mask, 0 credits. A light recolor kept the brown hair's shading and looked fake (owner),
+so light hair is painted: 18 edits of the matching brown portrait ("change only the hair color"), 45 credits, second table.
 
 | Figure | What | Short hair job | Medium hair job | Long hair job |
 |---|---|---|---|---|
@@ -316,3 +317,12 @@ Dark and light hair are recolored from the medium brown with a hair mask, 0 cred
 | f1 | Woman, freckles, white plate, tower shield, short sword | 775bcaae-e0cc-40d3-bebf-74670888725c | 53937dbb-f9e6-48e7-9ad3-aaf41be52191 | 0cc54165-dd02-4099-a852-5c7cd3fcd659 |
 | f2 | Woman, dark brown skin, lion pauldron, warhammer | bbb51951-8307-489a-a7f0-a3141486d5f7 | f067847d-6ab0-4f9d-94e7-4cbff64393f9 | 94ef1e90-0dbf-4909-824a-be1907fbad58 |
 | f3 | Woman in her forties, scar, fur collar, mace, round shield | a7291c4a-4929-42f2-b741-9a87cf489586 | 51736dec-1d27-44a0-a8de-2e0e1f3889ae | 98142ef8-6075-4740-93e2-1793a3214ff5 |
+
+| Figure, light hair | Short job | Medium job | Long job |
+|---|---|---|---|
+| m1 | 91c735b1-041a-4856-b4b4-112afc92a907 | 686210c0-7c06-4711-9c86-941689a22092 | b6599a57-55cf-44f9-9e1d-11b0c961ba43 |
+| m2 | 43dbe2d9-8585-4310-b181-c642abdfc41a | bde213e9-1519-49c6-8187-7fbc49899720 | c6847003-dc11-40db-b04a-88af6fba3a6e |
+| m3 | acf20d59-989b-4069-b4f2-773f3de111db | 8cc91ff5-9a14-432e-ae86-8b171537525c | 024dd725-ed3c-42e3-8b37-aaf6ee020f57 |
+| f1 | b07a439f-469e-4688-9f07-8056c0afcd19 | 575f1a70-94fd-48b8-a3e8-0042fc2cb77c | fc583719-305e-4acb-9948-8869a14354a4 |
+| f2 | 846e6286-5d64-4022-90ec-baf51a3c85ab | 00e6a00c-d7c0-4240-b639-e46e21694fe5 | 7666b512-5e9d-4452-a7e4-44fe49f50d13 |
+| f3 | a73c127b-e71d-4571-a85a-00728d9d3e00 | fbce1fa8-fdc5-4c38-8945-a1928c684be5 | 0ef67fd1-b65d-478b-8cff-336ddcd6f4f2 |

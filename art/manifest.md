@@ -301,3 +301,18 @@ Made 2026-12-23, kept by the owner after listening. Music: ElevenLabs Music v2.5
 | `sounds/sfx/game_over.wav` | 3c8976c7 | Defeat sting (ElevenLabs Music v2.5, 4 s) |
 | `sounds/sfx/shot_basic.wav` | f81b37bc | Arrow shots |
 | `sounds/sfx/shot_cannon.wav` | c95d677a | Cannon and bomb shots |
+
+## Hero creator test: Radiant tank portraits (2026-12-25)
+
+Not in the game yet; waiting for the owner's look. All Seedream 5.0 Pro, 4:3, 2K, 2352x1760, 2.5 credits each (45 in all). Medium hair was painted first with
+`portrait_galahad_v1` (job 18ec4b31) as a style reference; short and long are edits of that figure's medium picture ("change only the hair").
+Dark and light hair are recolored from the medium brown with a hair mask, 0 credits.
+
+| Figure | What | Short hair job | Medium hair job | Long hair job |
+|---|---|---|---|---|
+| m1 | Man, fair skin, white plate, tower shield, short sword | 4f55ad2b-1129-4daf-918f-52ea7bf81323 | bc55e676-4ba5-4857-96b1-6270a52841ad | b00593f9-e05d-4949-8e86-578cf2d43489 |
+| m2 | Man, dark brown skin, lion pauldron, warhammer | ef84b60b-c962-419f-a29e-bff549838ed7 | 94395e8a-a716-4e22-aecb-43d49e9f4aac | 1427bf58-54c4-4328-8889-ee252528b444 |
+| m3 | Man in his forties, scar, fur collar, mace, round shield | 5b62e1fb-1591-488b-bdbb-2624763078bd | c63c6aa5-5ddc-4a37-a396-9b71b9b9deb9 | c703e95e-2698-4dd2-9bd8-aab6212b5adc |
+| f1 | Woman, freckles, white plate, tower shield, short sword | 775bcaae-e0cc-40d3-bebf-74670888725c | 53937dbb-f9e6-48e7-9ad3-aaf41be52191 | 0cc54165-dd02-4099-a852-5c7cd3fcd659 |
+| f2 | Woman, dark brown skin, lion pauldron, warhammer | bbb51951-8307-489a-a7f0-a3141486d5f7 | f067847d-6ab0-4f9d-94e7-4cbff64393f9 | 94ef1e90-0dbf-4909-824a-be1907fbad58 |
+| f3 | Woman in her forties, scar, fur collar, mace, round shield | a7291c4a-4929-42f2-b741-9a87cf489586 | 51736dec-1d27-44a0-a8de-2e0e1f3889ae | 98142ef8-6075-4740-93e2-1793a3214ff5 |

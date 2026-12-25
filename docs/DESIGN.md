@@ -563,6 +563,7 @@ The healer objective needs two new pieces: a **champion heal effect** (nothing h
 - **Ally (healer or bard):** a wardkeeper at the road's edge. Foes on foot that strike do so in passing, without
   stopping; a foe the champion holds does not. `mend` also heals them (10% of their health for each life), and a Healer or
   Bard standing near restores 2% a second (assumed, mine).
+  A WARDKEEPER tag at their feet and a shield by their health bar tell them from the champion (owner, 2026-12-25).
 - **Mark (damage):** one foe of a set wave, ringed in red, comes with several times its health (assumed, mine).
 - **Reward (assumed, mine):** the fourth star pays the usual 20 crowns and 30 more on every win with it. It is kept
   apart from the three rules' stars (`best.bonus`) and, once earned, stays.

@@ -228,8 +228,12 @@ local function pole(x, y, color)
     love.graphics.polygon("fill", x + 1.5, y - 33.5, x + 15.5, y - 29, x + 1.5, y - 22.5)
 end
 
--- Under the figures: the gate's line and its two banners
+-- Under the figures: the gate's line and its two banners, or the name tag at
+-- the wardkeeper's feet (foes walk over it)
 function Objective:drawGround()
+    if self.kind == "ally" and self.state ~= "lost" then
+        Fx.tag("WARDKEEPER", self.x, self.y + 17, Theme.hex("#BFE2FF"))
+    end
     if self.kind ~= "gate" then return end
     local color = self.state == "done" and DONE or GOLD
     local w = (self.game.level.roadWidth or Levels.ROAD_WIDTH) / 2 + 2
@@ -287,7 +291,17 @@ function Objective:drawAlly()
     love.graphics.setColor(1, hurt and 0.45 or 1, hurt and 0.4 or 1, a)
     love.graphics.draw(sh.image, sh.quads[row], self.x, foot, 0, s, s, sh.meta.footX, sh.meta.footY)
     if self.state ~= "lost" then
-        Fx.healthBar(self.x, foot - Objective.ALLY_HEIGHT - 9, 30, 4, self.health / self.maxHealth)
+        local by = foot - Objective.ALLY_HEIGHT - 9
+        Fx.healthBar(self.x, by, 30, 4, self.health / self.maxHealth)
+        -- a shield where a champion's bar has the level: someone to protect
+        local lx, ly = self.x - 21, by + 2
+        love.graphics.setColor(0.1, 0.07, 0.05, 1)
+        love.graphics.circle("fill", lx, ly, 7.5, 20)
+        love.graphics.setColor(0.6, 0.85, 1, 1)
+        love.graphics.setLineWidth(1.2)
+        love.graphics.circle("line", lx, ly, 7.5, 20)
+        love.graphics.setLineWidth(1)
+        love.graphics.polygon("fill", lx - 3.6, ly - 4, lx + 3.6, ly - 4, lx + 3.6, ly + 0.6, lx, ly + 4.8, lx - 3.6, ly + 0.6)
         if self.tended then
             love.graphics.setColor(0.55, 0.95, 0.6, 0.95)
             love.graphics.setLineWidth(2)

@@ -153,6 +153,44 @@ return function(T)
     d = battle("twilight", "lyra", "nexus_of_balance", true)
     check(d.afterLine and d.afterLine:find("Who took its song?", 1, true) ~= nil, "Lyra's map 3 line")
 
+    -- World maps 7 to 15: every champion has the map's own last line, by
+    -- faction and role, and the scroll with it fits at every text size
+    local Prefs = require 'systems.prefs'
+    local size0 = Prefs.get("textSize")
+    local ROLE = { tank = "tank", healer = "support", bard = "support", melee = "damage", ranged = "damage" }
+    local seen, count = {}, 0
+    for n = 7, 15 do
+        local id
+        for _, l in ipairs(require('data.levels').world()) do if l.map == n then id = l.id end end
+        local bad = {}
+        for _, f in ipairs({ "radiant", "shadow", "twilight" }) do
+            for _, r in ipairs({ "tank", "damage", "support" }) do
+                local line = Story.world.lines[n][f][r]
+                if not said(line) or seen[line] then bad[#bad + 1] = f .. " " .. r end
+                seen[line or ""] = true; count = count + 1
+            end
+            for _, h in ipairs(Heroes.forFaction(f)) do
+                local g = require('states.game').new()
+                g:setup(Selection.resolveFaction(f), h.id, id)
+                g.stats.bounty, g.stats.waveRewards = 900, 200
+                g:gameOver(true)
+                local want = "\"" .. Story.world.lines[n][f][ROLE[h.class]] .. "\" · " .. h.name
+                for _, size in ipairs({ "standard", "large", "largest" }) do
+                    Prefs.set("textSize", size)
+                    Results.prepare(g)
+                    d = g.resultsData
+                    if d.heroLine ~= want then bad[#bad + 1] = h.id .. " says something else" end
+                    if d.top < 0 or d.top + d.sheetH > 720 then bad[#bad + 1] = h.id .. " does not fit, " .. size .. " " .. math.floor(d.sheetH) end
+                end
+                Prefs.set("textSize", size0)
+            end
+        end
+        check(#bad == 0, "map " .. n .. ": each champion's own last line, on a scroll that fits " .. table.concat(bad, ", "))
+    end
+    check(count == 81, "81 champion lines on the world maps")
+    d = battle("radiant", "galahad", "world_ancient_ruins", false)
+    check(d.heroLine ~= nil and d.heroLine:find(Story.heroes.galahad.defeat, 1, true) ~= nil, "a defeat there keeps the usual line")
+
     -- Boss dialog: a real boss, a narration line or the boss's own per moment,
     -- and lines only for that boss's faction's champions (a world boss meets all)
     local Bosses = require 'data.bosses'

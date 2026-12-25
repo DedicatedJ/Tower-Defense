@@ -1231,6 +1231,9 @@ and what each ability comes back as were drafted, measured and approved together
   Maps 1 to 6 have faction text; maps 7 and up have shared world text plus a line from the champion.
 - **Champion text** is written per role: three versions per faction (one each for tank, damage and support), plus the
   shared world text. Keep it short.
+  **Built (approved as written, owner, 2026-12-25):** all 81 lines, `Story.world.lines`. On maps 7 to 15 the line takes
+  the place of the champion's usual victory line, last on the Victory scroll. Healers and bards share the support
+  line; the melee and ranged champions the damage line.
 - **On hold:** whether Shadow is the hero of its own story or a path that wrestles with what it is.
 - **Approved text (owner, 2026-12-16):** from the lore bible, as written, in `data/story.lua`: faction select lines,
   maps 1 to 3 cards and after lines, the six built champions' questions and lines, victory and defeat lines, prestige
@@ -1243,7 +1246,7 @@ and what each ability comes back as were drafted, measured and approved together
   she dies; the Mite line is new. Map 7 to 15 names, cards and after lines approved
   (owner, 2026-12-23), in `Story.world.maps` until the maps are built: reworked from the bible where it named foes or
   towers the game does not show, gave away its own after line, or leaned on a backstory still on hold. Awaiting review:
-  the ending, the champions' lines on maps 7 to 15 (three per faction), the biome boss tie-ins and Rowan's story. `tests/story.lua`
+  the ending, the biome boss tie-ins and Rowan's story. `tests/story.lua`
   checks ids, dashes and the placements below.
 - **Fixes (owner, 2026-12-16):** Power Core's flavor says every tower hits harder; the Rift Sapper goes for a tower
   beside the road; the young dragon stays "Dragon" (no "Drake"); champion world lines are three per faction (this

@@ -89,6 +89,9 @@ local function toBattlefields(game)
     end, WorldMap.leadsToWorld(game.levelId, game.selectedFaction, game.victory)
 end
 
+-- The role a class speaks for in Story.world.lines; the others are "damage"
+local WORLD_ROLE = { tank = "tank", healer = "support", bard = "support" }
+
 -- Build the content and layout once, at game over.
 function Results.prepare(game)
     local victory = game.victory
@@ -120,6 +123,9 @@ function Results.prepare(game)
     local own = victory and hs and hs.unique and game.level and hs.unique[game.level.id]
     if own then d.afterLine = "\"" .. own .. "\" · " .. (hd.name or "") end
     local said = hs and (victory and hs.victory or hs.defeat)
+    -- on the world maps they speak of the map, by faction and role
+    local lines = victory and hd and game.level and game.level.faction == "world" and Story.world.lines[game.level.map]
+    if lines and lines[hd.faction] then said = lines[hd.faction][WORLD_ROLE[hd.class] or "damage"] or said end
     if said and said ~= d.factionLine then
         d.heroLine = "\"" .. said .. "\" · " .. (hd.name or "")
     end
@@ -186,47 +192,57 @@ function Results.prepare(game)
             level = #ot.list == 1 and (ot.list[1].level or "") or ("x" .. #ot.list), up = #ups > 0 }
     end
     if victory and game.unlockedLevel and game.unlockedLevel.name then
-        d.spoils[#d.spoils + 1] = { kind = "unlock", title = "New battlefield", note = game.unlockedLevel.name .. " unlocked" }
+        local note = game.unlockedLevel.name .. " unlocked"
+        if Theme.font("body", 13):getWidth(note) > (CW - 8) / 2 - 54 then note = game.unlockedLevel.name end
+        d.spoils[#d.spoils + 1] = { kind = "unlock", title = "New battlefield", note = note }
     end
 
-    -- Vertical layout, relative to the sheet top
-    local y = 34
-    d.eyebrowY = y; y = y + 18
-    d.headY = y; y = y + 60
-    if d.factionLine then d.factionY = y - 4; y = y + Theme.pitch(28, 19) end
-    d.lineY = y; y = y + Theme.pitch(26, 17)
-    if d.afterLine then
-        d.afterLines = Theme.wrap(d.afterLine, Theme.font("italic", 16), CW)
-        d.afterY = y; y = y + #d.afterLines * Theme.pitch(22, 16)
+    -- Vertical layout, relative to the sheet top. A sheet taller than the
+    -- screen (largest text with every line and spoil) is laid out once more
+    -- with its gaps closed up; nothing is left out
+    for pass = 1, 2 do
+        local tight = pass == 2
+        d.storyPitch = Theme.pitch(tight and 19 or 22, 16)
+        d.chipPitch = tight and 49 or 54
+        local y = 34
+        d.eyebrowY = y; y = y + 18
+        d.headY = y; y = y + (tight and 54 or 60)
+        if d.factionLine then d.factionY = y - 4; y = y + Theme.pitch(28, 19) end
+        d.lineY = y; y = y + Theme.pitch(26, 17)
+        if d.afterLine then
+            d.afterLines = Theme.wrap(d.afterLine, Theme.font("italic", 16), CW)
+            d.afterY = y; y = y + #d.afterLines * d.storyPitch
+        end
+        if d.heroLine then
+            d.heroLines = Theme.wrap(d.heroLine, Theme.font("italic", 16), CW)
+            d.heroY = y; y = y + #d.heroLines * d.storyPitch
+        end
+        if victory then
+            d.starsY = y + 20; y = y + (tight and 41 or 44)
+            d.rulesY = y; y = y + Theme.pitch(26, 15)
+            d.bonusText = require('data.objectives').text(game.levelId)
+            d.bonus = result.bonus == true
+            if d.bonusText then d.bonusY = y - 4; y = y + Theme.pitch(20, 14) end
+        end
+        d.statsY = y + 6; y = y + (tight and 74 or 76)
+        if d.broke then
+            local f = Theme.font("body", 16)
+            d.brokeLines = Theme.wrap(d.broke.first, f, CW - 28)
+            d.brokeLines2 = d.broke.second and Theme.wrap(d.broke.second, Theme.font("italic", 15), CW - 28) or {}
+            d.brokeY = y
+            d.brokeH = 34 + #d.brokeLines * Theme.pitch(19, 16) + #d.brokeLines2 * Theme.pitch(18, 15) + 8
+            y = y + d.brokeH + 12
+        end
+        if #d.spoils > 0 then
+            d.spoilsY = y; y = y + 24
+            local rows = math.ceil(#d.spoils / 2)
+            d.chipsY = y; y = y + rows * d.chipPitch
+        end
+        if d.unsaved then d.unsavedY = y; y = y + Theme.pitch(20, 14) end
+        d.buttonsY = y + 6; y = y + 56
+        d.sheetH = y + 32
+        if d.sheetH <= Theme.DESIGN_H then break end
     end
-    if d.heroLine then
-        d.heroLines = Theme.wrap(d.heroLine, Theme.font("italic", 16), CW)
-        d.heroY = y; y = y + #d.heroLines * Theme.pitch(22, 16)
-    end
-    if victory then
-        d.starsY = y + 20; y = y + 44
-        d.rulesY = y; y = y + Theme.pitch(26, 15)
-        d.bonusText = require('data.objectives').text(game.levelId)
-        d.bonus = result.bonus == true
-        if d.bonusText then d.bonusY = y - 4; y = y + Theme.pitch(20, 14) end
-    end
-    d.statsY = y + 6; y = y + 76
-    if d.broke then
-        local f = Theme.font("body", 16)
-        d.brokeLines = Theme.wrap(d.broke.first, f, CW - 28)
-        d.brokeLines2 = d.broke.second and Theme.wrap(d.broke.second, Theme.font("italic", 15), CW - 28) or {}
-        d.brokeY = y
-        d.brokeH = 34 + #d.brokeLines * Theme.pitch(19, 16) + #d.brokeLines2 * Theme.pitch(18, 15) + 8
-        y = y + d.brokeH + 12
-    end
-    if #d.spoils > 0 then
-        d.spoilsY = y; y = y + 24
-        local rows = math.ceil(#d.spoils / 2)
-        d.chipsY = y; y = y + rows * 54
-    end
-    if d.unsaved then d.unsavedY = y; y = y + Theme.pitch(20, 14) end
-    d.buttonsY = y + 6; y = y + 56
-    d.sheetH = y + 32
     d.top = math.floor(Theme.DESIGN_H / 2 - d.sheetH / 2)
 
     -- Buttons (design coords)
@@ -307,10 +323,10 @@ function Results.draw(game)
     Theme.print(d.line, CX, top + d.lineY, Theme.font("italic", 17), "center")
     Theme.setColor(Theme.colors.inkMuted)
     for i, line in ipairs(d.afterLines or {}) do
-        Theme.print(line, CX, top + d.afterY + (i - 1) * Theme.pitch(22, 16), Theme.font("italic", 16), "center")
+        Theme.print(line, CX, top + d.afterY + (i - 1) * d.storyPitch, Theme.font("italic", 16), "center")
     end
     for i, line in ipairs(d.heroLines or {}) do
-        Theme.print(line, CX, top + d.heroY + (i - 1) * Theme.pitch(22, 16), Theme.font("italic", 16), "center")
+        Theme.print(line, CX, top + d.heroY + (i - 1) * d.storyPitch, Theme.font("italic", 16), "center")
     end
 
     -- Stars and the three rules
@@ -391,7 +407,7 @@ function Results.draw(game)
     local chipW = (CW - 8) / 2
     for i, c in ipairs(d.spoils) do
         local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-        local x, y = X0 + col * (chipW + 8), top + d.chipsY + row * 54
+        local x, y = X0 + col * (chipW + 8), top + d.chipsY + row * d.chipPitch
         if c.kind == "unlock" then
             Theme.solid(x, y, chipW, 46, 14, { 0.94, 0.82, 0.48, 0.25 })
             Theme.outline(x, y, chipW, 46, 14, Theme.hex("#B08532"), 1.5)

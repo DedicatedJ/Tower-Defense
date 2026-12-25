@@ -12,15 +12,16 @@
 --
 -- Map 7 to 15 names, cards and after lines approved (owner, 2026-12-23).
 --
--- Not here until approved: the ending, the champions' lines on maps 7 to 15,
--- the biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
+-- The champions' lines on maps 7 to 15 approved (owner, 2026-12-25).
+--
+-- Not here until approved: the ending, the biome boss tie-ins, Rowan's story and anything marked ON HOLD or OPEN.
 --
 -- Keys are the ids in data/levels.lua, data/heroes.lua, data/factions.lua,
 -- data/wares.lua and systems/enemy.lua (tests/story.lua checks them).
 --
 -- Owner fixes (2026-12-16): Power Core and Rift Sapper lines match what the
 -- code does; the young dragon stays "Dragon" (the bible's "Drake" is not
--- used); champion world lines will be three per faction (DESIGN.md).
+-- used); champion world lines are three per faction (DESIGN.md).
 --
 -- Where each line shows (owner, 2026-12-16):
 --   levels.before      the story card before a map's first attempt (states/story_card.lua)
@@ -31,6 +32,7 @@
 --   heroes.question    Choose Your Champion, above the champion's story
 --   heroes.battle      a notice when a battle starts
 --   heroes.victory / defeat     the scroll, last line, left out when it repeats the faction's
+--   world.lines        in place of heroes.victory on world maps 7 to 15
 --   prestige.screen    under the Prestige title; prestige.confirm the confirm body
 --   quartermaster      greeting under the shop title, flavor under each ware's effect
 --   bestiary           the bestiary screen, once the foe has been met
@@ -206,6 +208,166 @@ Story.levels.world_broken_wardline = Story.world.maps[12]
 Story.levels.world_reedwater_causeway = Story.world.maps[13]
 Story.levels.world_drowned_streets = Story.world.maps[14]
 Story.levels.world_hollow_throne = Story.world.maps[15]
+
+-- What the champion says on the Victory scroll of world maps 7 to 15, in the
+-- place of heroes.victory: one line per faction and role (support: healers
+-- and bards). 28 are the lore bible's words; all 81 approved as written
+-- (owner, 2026-12-25).
+Story.world.lines = {
+    [7] = { -- Ancient Ruins
+        radiant = {
+            tank = "I came to guard my own. The line is longer than I thought.",
+            damage = "Their shots fell beside mine. None of them fell on us.",
+            support = "They are not our friends. Heal them anyway.",
+        },
+        shadow = {
+            tank = "The living flinched from my dead. They stood beside them all the same.",
+            damage = "Three armies and one enemy. Fine.",
+            support = "Two strangers hummed along tonight. Neither will admit it.",
+        },
+        twilight = {
+            tank = "I never stopped moving. For once, someone covered where I had been.",
+            damage = "Too many boots on this trail. At least they point the same way.",
+            support = "Three drums, three beats. By the end they were almost one.",
+        },
+    },
+    [8] = { -- Wilderness
+        radiant = {
+            tank = "A stranger's tower covered my flank today. I will remember it.",
+            damage = "Open snow and clear sight. Nothing crossed it twice.",
+            support = "I mended a soldier of another land today. She thanked me in words I almost knew.",
+        },
+        shadow = {
+            tank = "My dead chose to serve. Theirs did not. That is the whole difference.",
+            damage = "They fall faster when someone else holds them still.",
+            support = "Snow swallows every sound. I made mine anyway.",
+        },
+        twilight = {
+            tank = "Wide ground. Good. They ran out of breath before I did.",
+            damage = "These tracks begin nowhere. Nothing alive made them.",
+            support = "No birds up here. I sang their part.",
+        },
+    },
+    [9] = { -- The Veiled Heights
+        radiant = {
+            tank = "She kept her watch too long. I hope I would know when to stop.",
+            damage = "Strike what you can see. Then what the snow hides.",
+            support = "The cold had her for so long. I hope it is warm where she went.",
+        },
+        shadow = {
+            tank = "She stayed at her post after everyone left. I know that kind of tired.",
+            damage = "Even she was owed an ending. She has it now.",
+            support = "She wanted someone to sing her home. I hope someone did.",
+        },
+        twilight = {
+            tank = "The snow hid every step but hers. She was not running.",
+            damage = "The snow lies flat again. Something up here can sleep.",
+            support = "The pass is quiet now. The good kind of quiet.",
+        },
+    },
+    [10] = { -- The Cinder Fields
+        radiant = {
+            tank = "Heat makes the shield heavy. Carry it anyway.",
+            damage = "My hands are burned. My aim is not.",
+            support = "Every cup of water went to someone else first. That is how we got through.",
+        },
+        shadow = {
+            tank = "Ash on every face. You could not tell my dead from the living.",
+            damage = "This land has paid too much already. I took nothing from it.",
+            support = "Keep water close, and each other closer.",
+        },
+        twilight = {
+            tank = "Stand still here and your boots burn. I was made for this.",
+            damage = "Nothing grows here. I looked.",
+            support = "The ground hums, low and wrong. I would not sing over it.",
+        },
+    },
+    [11] = { -- The Cairn of Kings
+        radiant = {
+            tank = "Kings were buried here with guards at their feet. I understand those guards.",
+            damage = "An empty tomb. The last king never died. That changes the target.",
+            support = "I said a blessing at every tomb. At the empty one I did not know which.",
+        },
+        shadow = {
+            tank = "I asked the old kings for help. They said they were finished. Fair.",
+            damage = "Every king here settled his account. One never did.",
+            support = "So many crowns, and every one of them alone.",
+        },
+        twilight = {
+            tank = "All that stone, and not one door out. I would not last a day as a king.",
+            damage = "One grave with no trail to it at all. Nobody was ever in it.",
+            support = "Their names are carved so deep. No one has sung them in an age.",
+        },
+    },
+    [12] = { -- The Broken Wardline
+        radiant = {
+            tank = "It ate our wards. It did not eat our nerve.",
+            damage = "The towers went dark. I did not need the light.",
+            support = "When the towers went quiet, we held each other up.",
+        },
+        shadow = {
+            tank = "The stones broke. My friends did not.",
+            damage = "It fought like it had nothing left. Neither did I.",
+            support = "It had no voice at all. I have never sung against a thing so empty.",
+        },
+        twilight = {
+            tank = "It broke every wall it met. I am not a wall.",
+            damage = "Big, slow and hungry. It never looked behind it.",
+            support = "Every ward had its own note. I will keep them until the stones stand again.",
+        },
+    },
+    [13] = { -- Reedwater Causeway
+        radiant = {
+            tank = "Stand closer. The ground is not to be trusted.",
+            damage = "They came from both sides. So did we.",
+            support = "Grief makes the water deep. Remembering makes it shallow.",
+        },
+        shadow = {
+            tank = "There are many dead under this road. They let us pass.",
+            damage = "Close now. I can feel it.",
+            support = "A bell still rings down there when the water moves.",
+        },
+        twilight = {
+            tank = "Half the road was gone. I used the other half twice.",
+            damage = "Black water keeps no tracks. I watched the reeds instead.",
+            support = "The reeds were singing. I did not like the words.",
+        },
+    },
+    [14] = { -- The Drowned Streets
+        radiant = {
+            tank = "Every street, more of them. Every street, we held.",
+            damage = "Count later. Keep cutting.",
+            support = "One more street. One more.",
+        },
+        shadow = {
+            tank = "These were homes. I told my friends to wipe their feet.",
+            damage = "So much owed in one city, and no one left to collect it for.",
+            support = "I sang in the square. Something in the water went still to listen.",
+        },
+        twilight = {
+            tank = "Left, right, left again. They never learned which street I would take.",
+            damage = "Every trail in this city climbs to one door.",
+            support = "This city must have been loud once. I tried to hear it.",
+        },
+    },
+    [15] = { -- The Hollow Throne
+        radiant = {
+            tank = "It is over. Rest the shield.",
+            damage = "The light found him at last. It was not unkind.",
+            support = "We carried it together. That was the answer.",
+        },
+        shadow = {
+            tank = "He can lie down now. So can we, for a while.",
+            damage = "Done. Truly done.",
+            support = "The last verse was his. I let him finish it.",
+        },
+        twilight = {
+            tank = "I have stopped moving. Listen to that. Nothing is chasing us.",
+            damage = "The trail ends here. I will walk home slowly.",
+            support = "It is quiet, and nothing in the quiet is waiting.",
+        },
+    },
+}
 
 -- question: the one the campaign answers for them; unique: a line that
 -- replaces the map's after line on a win there (owner approved the three

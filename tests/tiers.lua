@@ -90,7 +90,11 @@ return function(T)
       check(state == "gold", "gold short for rank III")
       check(not g:tryUpgrade(), "refused when short of gold")
       g.resources = 200
-      check(g:tryUpgrade() and t.level == 3 and t.damage == 36, "rank III")
+      check(not g:tryUpgrade() and t.level == 2, "rank III opens the choice of paths first")
+      check(g:openPaths() and #g:openPaths() == 2 and g:selectedCard().height > 200 and #g.ui.pathBtns == 2, "the card shows both paths")
+      check(not g:tryUpgrade() and t.level == 2, "the upgrade key alone does not pick a path")
+      check(g:tryUpgrade("a") and t.level == 3 and t.damage == 90 and t.path == "a", "rank III, Marksmen")
+      check(t.aim == "strong" and not g:openPaths(), "Marksmen aims at the strongest; the choice is closed")
       tier, state = g:nextRank(t)
       check(state == "max", "max rank")
 
@@ -110,7 +114,7 @@ return function(T)
       if set.frost_tower then
         newGame("shadow", "malachi"); g.resources = 2000
         g:placeTower(cx, cy, "frost_tower"); t = g.towers[#g.towers]; g.selectedPlaced = t
-        g:tryUpgrade(); g:tryUpgrade()
+        g:tryUpgrade(); g:tryUpgrade("b")
         check(t.level == 3 and t.slowAmount == 0.6 and t.slowDuration == 4.0, "frost rank III slows 60% for 4s")
       else
         print("skip frost: twilight set has no frost tower")

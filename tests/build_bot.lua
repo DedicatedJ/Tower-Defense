@@ -35,6 +35,7 @@ Bot.PATIENCE = 0.5
 -- A faction mix: no tower type takes more than this share of a battle's gold,
 -- after the first MIX_AFTER gold. Without it the bot puts nearly all of it
 -- into the cheapest tower, the best value on most maps (BOT_MIX=1: no cap)
+Bot.PATH = os.getenv("BOT_PATH")
 Bot.MIX = tonumber(os.getenv("BOT_MIX") or "0.5")
 Bot.MIX_AFTER = 500
 
@@ -103,7 +104,7 @@ function Bot.lines(g, levelId, from)
             end
         end
         for _, b in pairs(groups) do
-            b.speed = b.health / b.hs
+            b.speed, b.all = b.health / b.hs, 1
             b.p, b.m, b.d = b.p / b.health, b.m / b.health, b.d / b.health
         end
     end
@@ -141,7 +142,16 @@ local function shot(t)
     if f("smiteMult") then dps = dps * (1 + (f("smiteMult") - 1) / f("smiteEvery")) end
     if f("healthyMult") then dps = dps * (1 + (f("healthyMult") - 1) * (1 - (f("healthyAt") or 0.7))) end
     local kind = require('systems.enemy').damageKind(t.projectileType) == "physical" and "p" or "m"
-    return { dps = dps, kind = kind, range = t.range or 0, rate = rate, detects = f("detects"),
+    -- rank III paths (data/tower_tiers.lua), from the tower's own fields
+    local bias = 1
+    if t.execute then bias = bias / (1 - t.execute) end
+    if t.interest then bias = bias * 1.1 end
+    return { dps = dps * bias, kind = kind, pen = t.pen, volley = t.volley, cone = t.cone, pierce = t.pierce,
+        pierceShare = t.pierce and f("smiteMult") and f("smiteMult") / (f("smiteEvery") - 1 + f("smiteMult")) or 1,
+        frail = t.frail, frailFor = t.frailTime, field = t.field, plague = t.plague, auraSlow = t.auraSlow,
+        hold = (t.freezeChance or 0) * (t.freezeTime or 0) + (t.stun and t.stun * math.min(1, (t.stun + t.stunRest) * rate) or 0),
+        holdAll = t.stun ~= nil, back = (t.throwChance or 0) * (t.throwBack or 0),
+        limp = t.limp, range = t.range or 0, rate = rate, detects = f("detects"),
         splash = f("aoeRadius"), splashMult = f("aoeDamageMultiplier") or 0.5,
         chain = f("chain"), chainRange = f("chainRange"), falloff = f("chainFalloff") or 0.7,
         blight = f("dotDamage"), slow = f("slowAmount"), slowFor = f("slowDuration"),
@@ -166,6 +176,14 @@ local function onLine(s, l)
         for k = 1, math.ceil(n) do m = m * s.falloff; add = add + m * math.min(1, n - k + 1) end
         dps = dps * (1 + add)
     end
+    local near = nearest(l.near, 90)
+    local inside = near * s.range / 90 -- other foes in reach
+    if s.volley then dps = dps * (1 + math.min(s.volley - 1, inside)) end
+    if s.cone then dps = dps * (1 + 0.5 * inside) end
+    if s.pierce then dps = dps * (1 + s.pierceShare * 0.4 * inside) end
+    if s.field and s.field.dps and not l.air then
+        dps = dps + s.field.dps * math.min(1, s.field.time * s.rate) * 0.6 * (1 + nearest(l.near, 60) * 0.6)
+    end
     local gain = 0
     if s.slow and s.slow < 1 then
         -- shots go to one foe at a time: the share of the foes in reach it
@@ -173,6 +191,13 @@ local function onLine(s, l)
         local inReach = 1 + nearest(l.near, 90) * s.range / 90
         gain = s.slow / (1 - s.slow) * math.min(1, (s.slowFor or 0) * s.rate / inReach)
     end
+    if s.auraSlow then gain = math.max(gain, s.auraSlow / (1 - s.auraSlow) * math.min(1, s.auraRange / s.range)) end
+    if s.field and s.field.slow and not l.air then
+        gain = gain + s.field.slow / (1 - s.field.slow) * math.min(1, 2 * s.field.radius / s.range) * 0.5
+    end
+    if s.hold > 0 then gain = gain + s.hold * s.rate / (s.holdAll and 1 or 1 + inside) end
+    if s.back > 0 and not l.air then gain = gain + s.back / (2 * s.range) * s.rate end
+    if s.limp then gain = gain + 0.5 * s.limp / (1 - s.limp) * math.min(1, 2 * s.rate / (1 + inside)) end
     return dps, gain
 end
 
@@ -235,14 +260,14 @@ function Bot:weigh(l)
         end
         reach[i] = { px, seen }
     end
-    local function zero() return { p = 0, m = 0, d = 0 } end
+    local function zero() return { p = 0, m = 0, d = 0, all = 0 } end
     l.pass, l.stay, l.hidden = zero(), zero(), { pass = zero(), stay = zero(), any = false }
     for _, b in ipairs(l.waves) do
         local dealt = 0
         for i, s in ipairs(self.shots) do
             local px = reach[i][b.hidden and 2 or 1]
             if px > 0 then
-                dealt = dealt + (onLine(s, l) * b[s.kind] + (s.blight or 0) * b.d) * s.bless * (px / b.speed + b.lasts)
+                dealt = dealt + (onLine(s, l) * b[s.pen and "all" or s.kind] + (s.blight or 0) * b.d) * s.bless * (px / b.speed + b.lasts)
             end
         end
         local worth = b.lives / b.health * math.exp(-Bot.CARE * dealt / b.health)
@@ -267,8 +292,10 @@ end
 -- Worth of a tower's damage on line l, by px ("pass") or by presence ("stay")
 function Bot:per(s, l, how, dps, seen)
     local w, h = l[how], seen and l.hidden.any and l.hidden[how]
-    local v = dps * (w[s.kind] + (h and h[s.kind] or 0))
-    if s.blight then v = v + s.blight * (w.d + (h and h.d or 0)) end
+    -- a shot that ignores Ward does what an unresisted one does
+    local kind = s.pen and "all" or s.kind
+    local v = dps * (w[kind] + (h and h[kind] or 0))
+    if s.blight then v = v + s.blight * (s.plague and 1.5 or 1) * (w.d + (h and h.d or 0)) end
     return v
 end
 
@@ -278,6 +305,7 @@ function Bot:does(s, x, y, bless)
     for _, l in ipairs(self.lines) do
         if #l.waves > 0 then
             local dps, gain, any, sees, plain, lit
+            local near = nearest(l.near, 90)
             for _, c in ipairs(l.samples) do
                 if within(c.x, c.y, x, y, s.range) then
                     if not any then
@@ -290,6 +318,10 @@ function Bot:does(s, x, y, bless)
                     sees = sees or seen
                     total = total + (seen and lit or plain) * (1 + math.max(gain, c.slow))
                     if gain > c.slow then total = total + c.sum * (gain - c.slow) end
+                    if s.frail then
+                        local hit = math.min(1, s.frailFor * s.rate * (1 + math.min(s.chain or 0, near)) / (1 + near * s.range / 90))
+                        total = total + c.sum * s.frail * hit
+                    end
                 end
             end
             if any then total = total + self:per(s, l, "stay", dps, sees) * bless end
@@ -344,11 +376,18 @@ function Bot:choices()
     for i, t in ipairs(g.towers) do
         local tier = Tiers.next(t.id, t.level or 1)
         if tier and (g.unlockedRanks[t.id] or 1) > (t.level or 1) then
-            local up = {}
-            for k, v in pairs(t) do if type(v) ~= "function" then up[k] = v end end
-            Tiers.apply(up, t.id, tier.rank - 1, tier.rank)
-            g:applyTowerBonuses(up)
-            out[#out + 1] = { id = t.id, tower = t, cost = tier.gold, adds = self:adds(shot(up), self.shots[i].x, self.shots[i].y, self.shots[i]) }
+            -- rank III: both paths are choices (BOT_PATH=a or b takes that one everywhere)
+            for _, path in ipairs(tier.rank == 3 and Tiers.paths(t.id) or { {} }) do
+                if not path.id or not Bot.PATH or Bot.PATH == path.id then
+                    local up = {}
+                    for k, v in pairs(t) do if type(v) ~= "function" then up[k] = v end end
+                    Tiers.apply(up, t.id, tier.rank - 1, tier.rank)
+                    if path.id then Tiers.applyPath(up, t.id, path.id) end
+                    g:applyTowerBonuses(up)
+                    out[#out + 1] = { id = t.id, tower = t, path = path.id, cost = tier.gold,
+                        adds = self:adds(shot(up), self.shots[i].x, self.shots[i].y, self.shots[i]) }
+                end
+            end
         end
     end
     for i, c in ipairs(out) do c.worth, c.order = c.adds / c.cost, i end
@@ -406,7 +445,7 @@ function Bot:spend()
         local ok
         if pick.tower then
             g.selectedPlaced = pick.tower
-            ok = g:tryUpgrade()
+            ok = g:tryUpgrade(pick.path)
             g.selectedPlaced = nil
         else
             ok = g:placeTower(pick.x, pick.y, pick.id)

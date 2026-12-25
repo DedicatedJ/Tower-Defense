@@ -502,7 +502,9 @@ return function(T)
             k[t.level or 1] = k[t.level or 1] + 1
           end
           local kl = {}
-          for k, n in pairs(kinds) do kl[#kl + 1] = k .. "=" .. table.concat(n, "/") end -- at rank I/II/III
+          for k, n in pairs(kinds) do kl[#kl + 1] = k .. "=" .. table.concat(n, "/") end -- at rank I/II/III, then paths a, b
+          for _, t in ipairs(g.towers) do if t.path then local k = "path " .. t.pathName; kinds[k] = (kinds[k] or 0) + 1 end end
+          for k, n in pairs(kinds) do if type(n) == "number" then kl[#kl + 1] = k .. "=" .. n end end
           table.sort(kl)
           print("TOWERS " .. lv.id .. " " .. table.concat(kl, " "))
           print(string.format("PLAY %-8s %-18s %-7s wave %2d/%2d lives %2d towers %2d raised %3d scorched %3d",

@@ -283,7 +283,7 @@ The engine knows archetypes; each roster dresses them in its own creatures.
 **Damage types (decided):** arrow, bolt, cannonball and bomb are physical; every other shot (holy, light, magic, frost,
 soul, void, balance, harmony) is magic. Champion damage ignores both resistances. Radiant and Twilight each have two
 physical and two magic towers. **Shadow stays all magic** as its identity: Warded foes are hard for it and Armored foes
-easy. Shadow gets an answer in the rank III fork (for example one path that ignores resistance; which tower is open),
+easy. Shadow's answer is a rank III path: the Magic Tower's Arcane Lance ignores Ward (section 8),
 and the faction select screen labels the trait.
 
 ### Rosters
@@ -1291,26 +1291,51 @@ and what each ability comes back as were drafted, measured and approved together
 and III unlocked in the Workshop for crowns and raised in battle for gold. Depth instead of more towers:
 
 - **Targeting priority** per tower: First, Last, Strongest, Closest. Built.
-- **Rank III fork:** at rank III the player picks one of two paths (both unlocked in the Workshop). Switching means
-  selling. One Shadow path answers Warded foes (section 3).
+- **Rank III fork.** Built 2026-12-25 (`Tiers.PATHS` in `data/tower_tiers.lua`). Raising a tower to rank III in battle
+  picks one of two paths. Both cost the crowns and gold rank III always cost, one Workshop unlock opens both, and a path
+  is final until the tower is sold. Shadow's answer to Warded foes (section 3) is the Arcane Lance.
 - **Detection:** one tower per armory (built in batch C: Light Bringer, Soul Harvester, Balance Keeper).
 
-Rank III paths, from the earlier plan (to be revisited when the step starts):
+Rank III paths (owner, 2026-12-25). A stat a path does not name stays at the tier's value:
 
-| Armory | Tower | Path A | Path B |
-|---|---|---|---|
-| Radiant | Archer | Marksmen: long range, targets strongest | Ranger Volley: 3 arrows per shot |
-| Radiant | Cannon | Siege Mortar: huge range and splash, slow | Grapeshot: short cone, strips 20% armor |
-| Radiant | Holy Guardian | Sanctuary: aura also slows foes 20% | Bastion: towers in its aura cannot be sapped or silenced |
-| Radiant | Light Bringer (detects) | Sunspear: smite pierces a line | Beacon: detection range doubled, +15% range nearby |
-| Shadow | Magic | Arcane Lance: big single-target burst | Hex Orb: hit foes take +25% damage for 3 s |
-| Shadow | Frost | Glacier: 15% chance to freeze 1.5 s | Blizzard: lasting slow field on the road |
-| Shadow | Soul Harvester (detects) | Reaper: executes foes under 12% health | Soul Bank: +4 gold bounty and 5% interest each wave |
-| Shadow | Void Walker | Plague: blight spreads when a foe dies | Rift: 10% chance to send a foe back 3 cells |
-| Twilight | Crossbow | Repeater: fires twice as fast | Ballista: bolts pierce the line |
-| Twilight | Bombard | Firestorm: burning ground | Concussion: stuns 0.6 s on hit |
-| Twilight | Balance Keeper (detects) | Equalizer: 3x damage to bosses and shieldbearers | Tipping Point: foes under 50% are slowed 30% |
-| Twilight | Harmony Weaver | Resonance: chains to 4 foes | Discord: chained foes take +20% damage |
+| Tower | Path A | Path B |
+|---|---|---|
+| Archer | Marksmen: 90 every 1.4 s, range 230, aims at the strongest | Ranger Volley: 3 arrows of 18 every 0.8 s, each at a different foe, range 165 |
+| Cannon | Siege Mortar: 90 every 2.6 s, range 230, half damage within 80 | Grapeshot: 70 every 1.5 s to all in a 60 degree cone, range 100; cuts their Armor by a fifth for 4 s |
+| Holy Guardian | Sanctuary: blesses +25%; foes in the aura walk 20% slower | Bastion: blesses +25%; towers in the aura cannot be sapped or silenced |
+| Light Bringer | Sunspear: the x3.5 smite hits every foe on its line, 240 long | Beacon: smite x2.5; sees hidden foes at 480; towers within 120 reach 15% further |
+| Magic | Arcane Lance: 150 every 2.6 s, ignores Ward | Hex Orb: 40 every 1.0 s; foes it hits take +25% damage for 3 s, does not stack |
+| Frost | Glacier: 15% chance to freeze for 1.5 s, then 3 s safe from it | Blizzard: leaves ice 60 wide on the road for 4 s that slows 45%; one field a tower |
+| Soul Harvester | Reaper: kills any foe it leaves under 12% health; +4 gold a kill | Soul Bank: +8 gold a kill; 5% of your gold each wave, at most 60, one tower pays |
+| Void Walker | Plague: a blighted foe's death passes the blight to 2 foes within 70 | Rift: 10% chance to send a foe 96 back along the road, once a foe every 6 s; not flyers |
+| Crossbow | Repeater: 12 every 0.2 s | Ballista: 45 every 0.9 s to every foe on its line |
+| Bombard | Firestorm: 60 every 2.1 s and burning ground, 15 a second for 3 s | Concussion: 75 every 2.3 s; stuns all it hits for 0.6 s, each foe at most every 2 s |
+| Balance Keeper | Equalizer: x3 against shieldbearers, x2 above 70% health, x1.5 in a boss Volley | Tipping Point: x2.5 above 70% health; foes under half health walk 30% slower |
+| Harmony Weaver | Resonance: chains to 6 at 85% each | Discord: chains to 3 at 80%; chained foes take +20% damage for 3 s |
+
+Rules the drafts left open **(mine)**:
+
+- Slows do not add up: a foe walks at the strongest one on it. Flyers pass over ice and fire.
+- A volley's arrows pass other foes by. Burning ground is 80 wide, burns as blight does (no Armor or Ward, nothing on
+  foes immune to it), and overlapping fire of one tower burns once.
+- A jumped blight lasts its full time and can jump again. Interest is on the gold held after the wave's reward.
+- A sapper walks past a tower in a Bastion's aura. Dragon fire still comes at it and does nothing.
+- Rift does not move a foe that is fighting a champion, working on a tower or striking the objective's ally.
+- In a boss fight a path counts by its damage per second, plus the Arcane Lance's Ward and the Equalizer's x1.5.
+- A battle saved with a rank III tower from before the fork keeps that tower's old stats.
+
+Measured 2026-12-25: 6 towers on a path and 6 basic towers at rank II, the same spots, on one wave of three maps; the
+foe health they hold with at most one foe in ten through, against today's single rank III (100%). Three draft damages
+changed: Marksmen 70 to 90, Ranger Volley 22 to 18, Siege Mortar 130 to 90 (from 90%, 138% and 166%).
+
+| Tower | A | B | Tower | A | B |
+|---|---|---|---|---|---|
+| Archer | 103 | 121 | Soul Harvester | 108 | 100 and gold |
+| Cannon | 128 | 108 | Void Walker | 103 | 101 |
+| Holy Guardian | 108 | 100 and the ward | Crossbow | 113 | 131 |
+| Light Bringer | 111 | 91 and sight | Bombard | 94 | 96 |
+| Magic | 124 | 106 | Balance Keeper | 104 | 102 |
+| Frost | 102 | 106 | Harmony Weaver | 110 | 120 |
 
 Not adopted from PR #4: the tower range cut and enemy health x0.75, and overlapping early wave calls.
 

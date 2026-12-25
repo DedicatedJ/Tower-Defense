@@ -109,6 +109,7 @@ function GameState:setup(selectedFaction, selectedHero, levelId, levelInfo, opts
     self.enemies = {}
     self.projectiles = {}
     self.effects = {} -- Add effects array
+    self.fields = {} -- ice and fire that rank III towers leave on the road
     self.selectedTower = nil      -- tower TYPE being placed (Armory)
     self.selectedPlaced = nil     -- built tower selected on the map
     self.towerPreview = nil
@@ -682,7 +683,11 @@ function GameState:gamepadpressed(button)
     elseif button == "leftshoulder" or button == "rightshoulder" then
         local dir = button == "leftshoulder" and -1 or 1
         -- on a selected tower the shoulders change its target instead
-        if self.selectedPlaced then self:cycleAim(dir) else self:cycleArmory(dir) end
+        if self:openPaths() then
+            self.pathPick = dir < 0 and 1 or 2
+            Sfx.play("select")
+        elseif self.selectedPlaced then self:cycleAim(dir)
+        else self:cycleArmory(dir) end
     elseif button == "triggerleft" then
         self:castAbility(1)
     elseif button == "triggerright" then
@@ -1409,15 +1414,20 @@ end
 -- the top and bottom HUD rows and kept on screen. Sets ui.card and its
 -- buttons (nil when no tower is selected).
 GameState.CARD_W, GameState.CARD_H = 440, 120
+GameState.PATH_H, GameState.PATH_TOP = 76, 142 -- the two rank III paths under the card
 function GameState:selectedCard()
     local ui = self.ui
     local t = self.selectedPlaced
+    ui.pathBtns = nil
     if not t or self.isGameOver then
         ui.card, ui.upgradeBtn, ui.sellBtn, ui.aimBtn = nil, nil, nil, nil
         return nil
     end
     local b = Theme.designBounds(FRAME)
     local w, h = GameState.CARD_W, GameState.CARD_H
+    local paths = self:openPaths()
+    if paths then h = GameState.PATH_TOP + #paths * (GameState.PATH_H + 8) + 8
+    elseif t.path then h = h + 44 end
     local tx, ty = self:worldToDesign(t.x, t.y)
     local gap = 34 * (self.view.mapScale / self.view.s)
     local x = tx + gap
@@ -1431,13 +1441,51 @@ function GameState:selectedCard()
     ui.upgradeBtn = { x = card.x + card.width - 168, y = card.y + 16, width = 152, height = 40 }
     ui.sellBtn = { x = card.x + card.width - 168, y = card.y + 64, width = 152, height = 40 }
     ui.aimBtn = { x = card.x + 186, y = card.y + 35, width = 76, height = 20 }
+    if paths then
+        ui.pathBtns = {}
+        for i, p in ipairs(paths) do
+            ui.pathBtns[i] = { x = card.x + 16, y = card.y + GameState.PATH_TOP + (i - 1) * (GameState.PATH_H + 8),
+                width = card.width - 32, height = GameState.PATH_H, path = p }
+        end
+    end
     return card
+end
+
+-- The two paths while the selected tower's rank III choice is open, or nil.
+-- Its Upgrade button opens it; picking one raises the tower for good.
+function GameState:openPaths()
+    local t = self.selectedPlaced
+    if not t or self.choosing ~= t then return nil end
+    local tier, state = self:nextRank(t)
+    if state ~= "ok" and state ~= "gold" then return nil end
+    return tier.rank == 3 and Tiers.paths(t.id) or nil
+end
+
+-- One path of the open choice: name, price, what it does
+function GameState:drawPath(b, i)
+    local tier, state = self:nextRank(self.selectedPlaced)
+    local lit = state == "ok" and (self.pathPick == i or self:isMouseOver(b))
+    Theme.solid(b.x, b.y, b.width, b.height, 12, { 0.54, 0.42, 0.2, lit and 0.3 or 0.14 })
+    Theme.outline(b.x, b.y, b.width, b.height, 12, lit and Theme.colors.goldDeep or { 0.42, 0.31, 0.2, 0.6 }, lit and 2 or 1)
+    local alpha = state == "ok" and 1 or 0.6
+    Theme.setColor(Theme.colors.ink, alpha)
+    fitTitle(b.path.name:upper(), b.x + 14, b.y + 8, 14, 1.2, b.width - 110)
+    Theme.print(tier.gold .. " gold", b.x + b.width - 14, b.y + 7, Theme.font("caps", 13), "right")
+    local f = Theme.font("body", 14)
+    local _, lines = f:getWrap(b.path.text, b.width - 28)
+    for k = 1, math.min(2, #lines) do
+        Theme.print(lines[k], b.x + 14, b.y + 30 + (k - 1) * 19, f)
+    end
+    if Input.lastDevice ~= "gamepad" and not Input.touch then
+        Theme.keycap(Input.label("tower" .. i), b.x + b.width + 4, b.y - 5,
+            { light = true, align = "right", size = 9, height = 15, minWidth = 15 })
+    end
 end
 
 function GameState:drawSelectedCard(card)
     local t = self.selectedPlaced
     Theme.parchment(card.x, card.y, card.width, card.height, 16, { shadow = true })
-    local ocx, ocy = card.x + 46, card.y + card.height / 2
+    local ocx, ocy = card.x + 46, card.y + GameState.CARD_H / 2
     Theme.orb(ocx, ocy, 30, { ring = Theme.colors.goldDeep, glow = true })
     require("systems.tower").drawIcon(t.id, ocx - 26, ocy - 32, 52, 60)
 
@@ -1445,7 +1493,7 @@ function GameState:drawSelectedCard(card)
     Theme.setColor(Theme.colors.ink)
     fitTitle(shortTowerName(t.name or "Tower"):upper(), tx, card.y + 16, 16, 1.4, self.ui.upgradeBtn.x - tx - 12)
     Theme.setColor(Theme.colors.inkMuted)
-    Theme.print("Rank " .. Theme.roman(t.level or 1) .. " of " .. Theme.roman(#Tiers.get(t.id) + 1),
+    Theme.print(t.pathName or "Rank " .. Theme.roman(t.level or 1) .. " of " .. Theme.roman(#Tiers.get(t.id) + 1),
         tx, card.y + 36, Theme.font("italic", 15))
 
     -- Target: who this tower shoots (click or the aim key to change)
@@ -1505,6 +1553,20 @@ function GameState:drawSelectedCard(card)
         Theme.print(reason, up.x + up.width / 2, up.y + 20, Theme.font("italic", 13), "center")
     end
     Theme.keycap(Input.hint("upgrade"), up.x + up.width + 2, up.y - 6, { light = true, align = "right", size = 9, height = 15, minWidth = 15 })
+
+    -- Rank III: the choice of two paths, or what the picked one does
+    if self.ui.pathBtns then
+        Theme.setColor(Theme.colors.ink)
+        Theme.print("Pick one path. It stays until you sell the tower.", card.x + 18, card.y + 117, Theme.font("italic", 15))
+        for i, b in ipairs(self.ui.pathBtns) do self:drawPath(b, i) end
+    elseif t.path then
+        Theme.setColor(Theme.colors.ink)
+        local pf = Theme.font("body", 14)
+        local _, lines = pf:getWrap(t.pathText, card.width - 36)
+        for k = 1, math.min(2, #lines) do
+            Theme.print(lines[k], card.x + 18, card.y + 114 + (k - 1) * 19, pf)
+        end
+    end
 
     -- Sell, with hold-to-sell progress
     local sb = self.ui.sellBtn
@@ -2014,8 +2076,14 @@ function GameState:mousepressed(x, y, button)
             return
         end
         if self:pointInRect(dx, dy, self.ui.upgradeBtn) then
-            self:tryUpgrade()
+            if self:openPaths() then self:closePaths(); Sfx.play("click") else self:tryUpgrade() end
             return
+        end
+        for _, b in ipairs(self.ui.pathBtns or {}) do
+            if self:pointInRect(dx, dy, b) then
+                self:tryUpgrade(b.path.id)
+                return
+            end
         end
         if self:pointInRect(dx, dy, self.ui.aimBtn) then
             self:cycleAim(1)
@@ -2148,6 +2216,8 @@ function GameState:keypressed(key)
             self.hold = nil
         elseif self.heroSelected then
             self.heroSelected = false
+        elseif self:openPaths() then
+            self:closePaths()
         elseif self.selectedPlaced then
             self.selectedPlaced = nil
         elseif self.selectedTower then
@@ -2191,8 +2261,12 @@ function GameState:keypressed(key)
     else
         for i = 1, 6 do
             if Input.is(key, "tower" .. i) then
+                -- while a rank III choice is open, 1 and 2 pick its paths
+                local paths = self:openPaths()
                 local buttons = self:getTowerButtons()
-                if buttons[i] then
+                if paths and paths[i] then
+                    self:tryUpgrade(paths[i].id)
+                elseif buttons[i] then
                     self:selectTowerType(buttons[i].id)
                 else
                     Sfx.play("error")
@@ -2258,7 +2332,14 @@ function GameState:cycleAim(dir)
     Sfx.play("click")
 end
 
-function GameState:tryUpgrade()
+function GameState:closePaths()
+    self.choosing, self.pathPick = nil, nil
+end
+
+-- Raise the selected tower a rank. Rank III is one of two paths: `path`
+-- ("a" or "b") picks it; without one this opens the choice, or takes the
+-- path a gamepad has highlighted in it.
+function GameState:tryUpgrade(path)
     if not self.selectedPlaced then
         Sfx.play("error")
         self:showError("Select a tower to upgrade first", "info")
@@ -2272,9 +2353,25 @@ function GameState:tryUpgrade()
         return false
     elseif state == "locked" then
         Sfx.play("error")
-        self:showError("Unlock rank " .. Theme.roman(tier.rank) .. " (" .. tier.name .. ") in the Workshop first", "info")
+        self:showError("Unlock rank " .. Theme.roman(tier.rank) .. " (" .. Tiers.title(t.id, tier) .. ") in the Workshop first", "info")
         return false
-    elseif state == "gold" then
+    end
+    local paths = tier.rank == 3 and Tiers.paths(t.id)
+    if paths and not path then
+        if self.choosing ~= t then
+            self.choosing, self.pathPick = t, nil
+            Sfx.play("select")
+            return false
+        end
+        path = paths[self.pathPick or 0] and paths[self.pathPick].id
+        if not path then
+            Sfx.play("error")
+            self:showError(Input.lastDevice == "gamepad" and "Choose a path with LB or RB"
+                or ("Choose a path: " .. Input.label("tower1") .. " or " .. Input.label("tower2")), "info")
+            return false
+        end
+    end
+    if state == "gold" then
         Sfx.play("error")
         self:showError("Need " .. (tier.gold - self.resources) .. " more gold")
         return false
@@ -2283,12 +2380,14 @@ function GameState:tryUpgrade()
     t.invested = (t.invested or t.cost or 0) + tier.gold
     t.level = tier.rank
     Tiers.apply(t, t.id, tier.rank - 1, tier.rank)
+    if paths then Tiers.applyPath(t, t.id, path) end
+    self:closePaths()
     self:applyTowerBonuses(t)
     self.stats.upgrades = (self.stats.upgrades or 0) + 1
     local cx, cy = t:getCenter()
     self.fx:spark(cx, cy - 12)
     Sfx.play("upgrade")
-    self:showError((t.name or "Tower") .. " raised to rank " .. Theme.roman(tier.rank) .. ": " .. tier.name, "info")
+    self:showError((t.name or "Tower") .. " raised to rank " .. Theme.roman(tier.rank) .. ": " .. (t.pathName or tier.name), "info")
     self:noteDeed("tower_upgraded")
     return true
 end
@@ -2449,6 +2548,8 @@ function GameState:simulate(dt)
         self:handleHeroEvents()
     end
 
+    self:updateFields(dt)
+
     -- Towers get the whole game state (towers, enemies, projectiles, effects)
     for _, tower in ipairs(self.towers) do
         tower:update(dt, self)
@@ -2593,6 +2694,7 @@ function GameState:enemyKilled(enemy)
         self.stats.soulGold = (self.stats.soulGold or 0) + soul
     end
     self.fx:bounty(enemy.x, enemy.y, value)
+    if enemy.plague then self:spreadPlague(enemy) end
     -- Champion experience (owner, 2026-12-17): half the foe's worth for the
     -- killing blow, half shared by the damage dealt to it. Tower damage
     -- the champion rallied or set up counts half as its own.
@@ -2607,6 +2709,58 @@ function GameState:enemyKilled(enemy)
     if self.clock - self.lastCoin > 0.15 then
         self.lastCoin = self.clock
         Sfx.play("coin")
+    end
+end
+
+-- Plague (Void Walker): the blight of a slain foe takes hold, at full length,
+-- of the nearest foes that have none
+function GameState:spreadPlague(from)
+    local dot = from.plague
+    for _ = 1, dot.plague do
+        local best, bestD = nil, dot.plagueRange ^ 2
+        for _, e in ipairs(self.enemies) do
+            if not e.dead and not e.reachedEnd and not e.hidden and not e.dotImmune and not e.effects.dot then
+                local d = (e.x - from.x) ^ 2 + (e.y - from.y) ^ 2
+                if d <= bestD then best, bestD = e, d end
+            end
+        end
+        if not best then return end
+        best:applyDot(dot.damage, dot.duration, dot.interval, dot.credit)
+        best.effects.dot.plague, best.effects.dot.plagueRange = dot.plague, dot.plagueRange
+        self.stats.plagued = (self.stats.plagued or 0) + 1
+        table.insert(self.effects, require("systems.tower").chainEffect({ { from.x, from.y }, { best.x, best.y } }, { 0.6, 0.85, 0.3 }))
+    end
+end
+
+-- Ground that rank III towers leave on the road: a Blizzard's ice slows who
+-- crosses it, a Firestorm's fire burns them twice a second (as burns do: no
+-- Armor or Ward). Flyers pass over; overlapping fire of one tower burns once.
+GameState.FIELD_TICK = 0.5
+function GameState:updateFields(dt)
+    for i = #self.fields, 1, -1 do
+        local f = self.fields[i]
+        f.left = f.left - dt
+        if f.left <= 0 then table.remove(self.fields, i) end
+    end
+    if #self.fields == 0 then self.fieldClock = 0; return end
+    self.fieldClock = (self.fieldClock or 0) + dt
+    local tick = self.fieldClock >= GameState.FIELD_TICK
+    if tick then self.fieldClock = self.fieldClock - GameState.FIELD_TICK end
+    for _, e in ipairs(self.enemies) do
+        if not e.dead and not e.reachedEnd and not e.flying then
+            local burnt = {}
+            for _, f in ipairs(self.fields) do
+                if (e.x - f.x) ^ 2 + (e.y - f.y) ^ 2 <= f.radius ^ 2 then
+                    if f.slow then
+                        e:applyDrag("ice", f.slow, 0.2)
+                    elseif tick and f.dps and not e.dotImmune and not e.dead and not burnt[f.source] then
+                        burnt[f.source] = true
+                        e:takeDamage(f.dps * GameState.FIELD_TICK, nil, { credit = 0 })
+                        if e.dead then f.source.kills = (f.source.kills or 0) + 1 end
+                    end
+                end
+            end
+        end
     end
 end
 
@@ -2646,10 +2800,23 @@ function GameState:waveReward(wave)
     return GameState.WAVE_REWARD + GameState.WAVE_REWARD_STEP * wave
 end
 
+-- Soul Bank: a share of the gold on hand when a wave ends, from the one
+-- tower that pays most
+function GameState:waveInterest()
+    local most = 0
+    for _, t in ipairs(self.towers) do
+        if t.interest then most = math.max(most, math.min(t.interestMax, math.floor(self.resources * t.interest))) end
+    end
+    return most
+end
+
 function GameState:waveCleared()
     self.waveInProgress = false
     local reward = self:waveReward(self.wave)
     self.resources = self.resources + reward
+    local interest = self:waveInterest()
+    self.resources = self.resources + interest
+    self.stats.interest = (self.stats.interest or 0) + interest
     self.stats.waveRewards = (self.stats.waveRewards or 0) + reward
     self:noteDeed("gold")
     self:noteDeed("wave_cleared")
@@ -2676,6 +2843,7 @@ function GameState:waveCleared()
         kind = "cleared", wave = self.wave, age = 0, life = Theme.reduceMotion() and 2.2 or 3.0,
         bounty = self.stats.waveBounty,
         line = "+" .. self.stats.waveBounty .. " bounty · +" .. reward .. " wave reward · " ..
+            (interest > 0 and "+" .. interest .. " interest · " or "") ..
             (lost == 0 and "no lives lost" or (lost .. (lost == 1 and " life" or " lives") .. " lost")),
     }
     if Prefs.get("autoCallWaves") then
@@ -2849,7 +3017,7 @@ function GameState:updateStealth(dt)
             for _, t in ipairs(self.towers) do
                 if t.detects then
                     local cx, cy = t:getCenter()
-                    local r = t.currentRange or t.range or 0
+                    local r = math.max(t.currentRange or t.range or 0, t.detectRange or 0)
                     if (cx - e.x) ^ 2 + (cy - e.y) ^ 2 <= r * r then seen = true; break end
                 end
             end
@@ -2886,7 +3054,7 @@ function GameState:updateSappers(dt)
             local job = e.sapping
             if job then
                 local standing = false
-                for _, t in ipairs(self.towers) do if t == job.tower then standing = true; break end end
+                for _, t in ipairs(self.towers) do if t == job.tower then standing = not t:isWarded(); break end end
                 if not standing or e.engagedBy then
                     e.sapping = nil
                 else
@@ -2913,7 +3081,7 @@ function GameState:updateSappers(dt)
                 local reach = sp.reach * ts
                 local best, bestD = nil, reach * reach
                 for _, t in ipairs(self.towers) do
-                    if (t.sapped or 0) <= 0 then
+                    if (t.sapped or 0) <= 0 and not t:isWarded() then
                         local cx, cy = t:getCenter()
                         local d = (cx - e.x) ^ 2 + (cy - e.y) ^ 2
                         if d <= bestD then best, bestD = t, d end
@@ -2954,12 +3122,17 @@ function GameState:handleFoeEvents(enemy)
                 if d <= bestD then best, bestD = t, d end
             end
             if best then
-                best.scorched = math.max(best.scorched or 0, ev.silence)
-                best.scorchedFor = ev.silence
                 local cx, cy = best:getCenter()
+                if best:isWarded() then
+                    -- a Bastion's aura: the fire comes, the tower fires on
+                    self.fx:label(cx, cy - 46, "WARDED", Theme.colors.goldPale)
+                else
+                    best.scorched = math.max(best.scorched or 0, ev.silence)
+                    best.scorchedFor = ev.silence
+                    self.stats.scorched = (self.stats.scorched or 0) + 1
+                end
                 self.breathFx = self.breathFx or {}
                 table.insert(self.breathFx, { x1 = enemy.x, y1 = enemy.y - 12, x2 = cx, y2 = cy - 10, age = 0 })
-                self.stats.scorched = (self.stats.scorched or 0) + 1
                 Sfx.play("shot_heavy")
             else
                 enemy.breathTimer = 1 -- nothing in reach: look again in a second
@@ -3334,6 +3507,38 @@ function GameState:drawFlightLines()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
+function GameState:drawFields()
+    for _, f in ipairs(self.fields) do
+        local a = math.min(1, f.left / 0.6, (f.time - f.left) / 0.2)
+        local r, ry = f.radius, f.radius * 0.62
+        if f.slow then
+            love.graphics.setColor(0.72, 0.9, 1, 0.34 * a)
+            love.graphics.ellipse("fill", f.x, f.y + 6, r, ry, 32)
+            love.graphics.setColor(0.93, 0.98, 1, 0.75 * a)
+            love.graphics.setLineWidth(1.5)
+            love.graphics.ellipse("line", f.x, f.y + 6, r, ry, 32)
+            for i = 0, 5 do
+                local at = i * math.pi / 3 + 0.3
+                love.graphics.line(f.x, f.y + 6, f.x + math.cos(at) * r * 0.8, f.y + 6 + math.sin(at) * ry * 0.8)
+            end
+        else
+            love.graphics.setColor(0.1, 0.05, 0.03, 0.42 * a)
+            love.graphics.ellipse("fill", f.x, f.y + 6, r, ry, 32)
+            for i = 0, 8 do
+                local at, d = i * 2.4, 0.25 + 0.65 * ((i * 7) % 9) / 9
+                local lick = Theme.reduceMotion() and 1 or (0.75 + 0.35 * math.sin(self.clock * 9 + i * 1.7))
+                local fx, fy = f.x + math.cos(at) * r * d, f.y + 6 + math.sin(at) * ry * d
+                love.graphics.setColor(1, 0.45, 0.12, 0.75 * a)
+                love.graphics.polygon("fill", fx - 4, fy, fx + 4, fy, fx, fy - 13 * lick)
+                love.graphics.setColor(1, 0.85, 0.4, 0.85 * a)
+                love.graphics.polygon("fill", fx - 2, fy, fx + 2, fy, fx, fy - 7 * lick)
+            end
+        end
+    end
+    love.graphics.setLineWidth(1)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 function GameState:drawRaiseFx()
     for _, r in ipairs(self.raiseFx or {}) do
         local t = r.age / 0.8
@@ -3414,6 +3619,7 @@ function GameState:drawWorld()
     Fx.tag("KEEP", kx + shx, ky + 18 + shy, Theme.colors.goldPale)
     if self.keepBurst and self.keepBurst >= 0 then Fx.keepBurst(kx, ky, self.keepBurst / 0.7) end
 
+    self:drawFields()
     self:drawFlightLines()
     self:drawRaiseFx()
     local objective = self.objective
@@ -3434,7 +3640,7 @@ function GameState:drawWorld()
         local cx, cy = sel:getCenter()
         drawRangeRing(cx, cy, sel.range or 0, true)
         -- Holy Guardian: the reach of its blessing, in solid gold
-        if sel.aura and sel.auraRange then
+        if (sel.aura or sel.rangeAura) and sel.auraRange then
             love.graphics.setColor(1, 0.84, 0.4, 0.55)
             love.graphics.setLineWidth(2)
             love.graphics.circle("line", cx, cy, sel.auraRange, 64)
@@ -3827,7 +4033,8 @@ function GameState:bossCarry(boss)
     for _, t in ipairs(self.towers or {}) do
         towers[#towers + 1] = { dps = BossFight.towerDps(t), rank = t.level or 1,
             kind = require('systems.enemy').damageKind(t.projectileType) or "magic",
-            name = t.name, rate = BossFight.towerRate(t), sprite = t.sprite, type = t.id }
+            name = t.name, rate = BossFight.towerRate(t), sprite = t.sprite, type = t.id,
+            pen = t.pen, volley = t.volleyMult }
     end
     local faction = self.selectedFaction
     local lead = self.heroData and self.heroData.id

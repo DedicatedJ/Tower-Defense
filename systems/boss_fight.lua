@@ -202,7 +202,7 @@ local function towerMember(t)
     local maxHp = BossFight.TOWER_HP_BASE + BossFight.TOWER_HP_RANK * rank
     return {
         kind = "tower", name = t.name or "Tower", dps = t.dps or 0, rank = rank, dmgKind = t.kind or "magic",
-        rate = t.rate or 1, sprite = t.sprite, type = t.type, hp = maxHp, maxHp = maxHp, guard = false, buffs = {}, cooldowns = {},
+        rate = t.rate or 1, sprite = t.sprite, type = t.type, pen = t.pen, hp = maxHp, maxHp = maxHp, guard = false, buffs = {}, cooldowns = {},
     }
 end
 
@@ -228,7 +228,7 @@ function BossFight.new(opts)
     self.towers = {}
     for i, t in ipairs(opts.towers or {}) do
         local entry = { dps = t.dps or 0, rank = t.rank or 1, kind = t.kind or "magic", name = t.name, rate = t.rate,
-            sprite = t.sprite, type = t.type }
+            sprite = t.sprite, type = t.type, pen = t.pen, volley = t.volley }
         if i == opts.towerPick then
             self.party[#self.party + 1] = towerMember(entry)
         else
@@ -387,7 +387,7 @@ end
 -- b.cracked softens that move.
 local function wardKey(t) return t.type or t.name or "tower" end
 
-local function volleyWorth(self, t) return t.dps * t.rank * self:resist(t.kind or "magic") end
+local function volleyWorth(self, t) return t.dps * t.rank * (t.volley or 1) * self:resist(t.kind or "magic", t.pen) end
 
 function BossFight:devour(ev)
     local def, b = self:bossDef(), self.boss
@@ -501,7 +501,7 @@ function BossFight:resist(kind, pen)
     return 1 - r * (1 - math.min(1, pen or 0))
 end
 
-local function penOf(m) return m.kind == "hero" and m.stats.pen or 0 end
+local function penOf(m) return m.kind == "hero" and m.stats.pen or m.pen or 0 end
 
 -- Attack by member i on the boss (0) or add index: the phase can blunt it
 -- (Airborne), the boss's Armor or Ward cuts it

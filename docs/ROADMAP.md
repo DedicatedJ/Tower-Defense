@@ -30,7 +30,7 @@ section 1, `data/campaign.lua`, `tests/campaign.lua`.
 | 10 | Third champions | M each | 9 | Seraphiel, Ossian, Rowan; tank-only blocking rewritten against `systems/hero.lua`, Zephyr's hold and health boost, then a balance pass; credit estimate for 6 (later 9) champion walk sheets |
 | 11 | Role bonus objectives | M to L | 10 | **Done 2026-12-25** (`data/objectives.lua`, `systems/objective.lua`): gate, ally and mark tasks, fourth star plus crowns |
 | 12 | Story | S to M | 9 | `data/story.lua`, cards before and after battles, three role versions per faction plus world text. Shadow's direction on hold |
-| 13 | Rank III fork | M | none | Both paths in the Workshop; one Shadow path answers Warded foes |
+| 13 | Rank III fork | M | none | **Done 2026-12-25** (`Tiers.PATHS`): 24 paths, picked per tower in battle; Arcane Lance answers Warded foes |
 | 14 | Challenges, bestiary, endless | M | 9 | Heroic and Iron challenges per map; the bestiary screen is done (2026-12-24, `states/bestiary.lua`) |
 
 ## 3. Art budget

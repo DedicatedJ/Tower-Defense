@@ -105,7 +105,7 @@ return function(T)
       g.towers = { guard, archer }
       g.unlockedRanks = { holy_guardian = 3 }
       g.selectedPlaced = guard
-      g:tryUpgrade(); g:tryUpgrade()
+      g:tryUpgrade(); g:tryUpgrade("b")
       check(guard.level == 3 and near(guard.aura, 0.25), "guardian rank III aura 25%")
       guard:update(1 / 60, g)
       e = foe(archer:getCenter())
@@ -147,7 +147,7 @@ return function(T)
       check(e.dot and e.dot[1] == 6 and e.dot[2] == 3, "blight 6/s for 3s")
       check(e.slow and e.slow[1] == 0.25 and e.slow[2] == 1.5, "slow 25% for 1.5s")
       g.unlockedRanks = { void_walker = 3 }; g.selectedPlaced = vw
-      g:tryUpgrade(); g:tryUpgrade()
+      g:tryUpgrade(); g:tryUpgrade("a")
       e = foe(vw:getCenter())
       fireAt(vw, e)
       check(vw.level == 3 and e.dot[1] == 13 and e.slow[1] == 0.35, "rank III blight 13, slow 35%")

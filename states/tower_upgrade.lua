@@ -22,7 +22,7 @@ local Tiers = require 'data.tower_tiers'
 local LIST = { x = 88, y = 124, width = 340, height = 536 }
 local DETAIL = { x = 452, y = 124, width = 740, height = 536 }
 local ENTRY_H, ENTRY_PITCH, LIST_TOP = 80, 90, 56
-local ROW_TOP, ROW_H, ROW_PITCH = 318, 64, 74
+local ROW_TOP, ROW_H, ROW_PITCH, FORK_H = 312, 56, 62, 154
 local CARD_FILL = { 30 / 255, 22 / 255, 16 / 255, 0.84 }
 local BODY = Theme.hex("#D6C4A4")
 
@@ -98,8 +98,9 @@ function TowerUpgradeState:loadTowers()
         tower.upgrades = Tiers.get(tower.id)
         tower.maxLevel = #tower.upgrades + 1
         tower.upgradeLevel = math.min(tower.maxLevel, Treasury.towerRank(tower.id))
-        -- Stats shown are those of the highest unlocked rank
-        Tiers.apply(tower, tower.id, 1, tower.upgradeLevel)
+        -- Stats shown are those of the highest unlocked rank; rank III is
+        -- one of two paths, so its row lists both and the stats stay rank II's
+        Tiers.apply(tower, tower.id, 1, math.min(2, tower.upgradeLevel))
 
         -- Optional per-tower icon file (none ship today; Tower.drawIcon is used)
         local iconPath = "assets/towers/" .. tower.id .. ".png"
@@ -232,10 +233,10 @@ function TowerUpgradeState:upgradeTower()
     end
     local from = t.upgradeLevel
     t.upgradeLevel = from + 1
-    Tiers.apply(t, t.id, from, t.upgradeLevel)
+    Tiers.apply(t, t.id, from, math.min(2, t.upgradeLevel))
     self:playUpgradeAnimation()
     self.notice = {
-        text = result.name .. " unlocked: raise " .. (t.name or "towers") .. "s in battle for " .. result.gold .. " gold",
+        text = Tiers.title(t.id, result) .. " unlocked: raise " .. (t.name or "towers") .. "s in battle for " .. result.gold .. " gold",
         timer = 3.5,
     }
 end
@@ -301,12 +302,13 @@ end
 -- Rect of the tier row i in the detail panel, and of its button
 function TowerUpgradeState:rowRect(i)
     local d = self.towerDetails
-    return { x = d.x + 24, y = d.y + ROW_TOP + (i - 1) * ROW_PITCH, width = d.width - 48, height = ROW_H }
+    -- the rank III row is taller: its two paths stand under its name
+    return { x = d.x + 24, y = d.y + ROW_TOP + (i - 1) * ROW_PITCH, width = d.width - 48, height = i == 2 and FORK_H or ROW_H }
 end
 
 function TowerUpgradeState:rowButtonRect(i)
     local r = self:rowRect(i)
-    return { x = r.x + r.width - 150, y = r.y + (r.height - 40) / 2, width = 138, height = 40 }
+    return { x = r.x + r.width - 150, y = r.y + (ROW_H - 40) / 2, width = 138, height = 40 }
 end
 
 local function drawTowerIcon(tower, cx, cy, boxW, boxH)
@@ -417,7 +419,7 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
     end
 
     -- Current stats, with the next tier's change
-    local nextTier = tower.upgradeLevel < tower.maxLevel and tower.upgrades[tower.upgradeLevel] or nil
+    local nextTier = tower.upgradeLevel == 1 and tower.upgrades[1] or nil
     local stats = {
         { "DAMAGE", tower.damage, nextTier and nextTier.damage, "" },
         { "RANGE", tower.range, nextTier and nextTier.range, "" },
@@ -502,23 +504,30 @@ function TowerUpgradeState:drawTowerDetails(mx, my)
         Theme.outline(r.x, r.y, r.width, r.height, 16,
             isNext and { accent[1], accent[2], accent[3], 0.7 } or { 0.83, 0.67, 0.31, 0.22 }, isNext and 1.5 or 1)
 
-        local cy = r.y + r.height / 2
+        local cy = r.y + ROW_H / 2
         Theme.seal(r.x + 34, cy, 18, Theme.roman(tier.level or (i + 1)), Theme.font("caps", 13))
         local alpha = (learned or isNext) and 1 or 0.6
         Theme.setColor(Theme.colors.textBright, alpha)
-        Theme.printTracked((tier.name or ("Tier " .. i)):upper(), r.x + 66, r.y + 12, nameFont, 0.8)
+        local paths = tier.rank == 3 and Tiers.paths(tower.id)
+        local name = (paths and "Two paths" or tier.name or ("Tier " .. i)):upper()
+        Theme.printTracked(name, r.x + 66, r.y + 10, nameFont, 0.8)
         -- Battle price beside the name, shortened to clear the crown price
-        local nameW = Theme.trackedWidth((tier.name or ("Tier " .. i)):upper(), nameFont, 0.8)
+        local nameW = Theme.trackedWidth(name, nameFont, 0.8)
         local noteFont, noteX = Theme.font("italic", 14), r.x + 66 + nameW + 10
         local room = self:rowButtonRect(i).x - 90 - noteX
         local note = "·  " .. tier.gold .. " gold in battle"
         if noteFont:getWidth(note) > room then note = "·  " .. tier.gold .. " gold" end
         Theme.setColor(Theme.colors.textMuted, alpha)
-        Theme.print(note, noteX, r.y + 12, noteFont)
+        Theme.print(note, noteX, r.y + 10, noteFont)
         Theme.setColor(BODY, alpha)
-        local special = Tiers.special(tier)
-        Theme.print("Damage " .. fmt(tier.damage) .. "  ·  Range " .. fmt(tier.range) .. "  ·  "
-            .. (special or ("Speed " .. fmt(tier.attackSpeed) .. "s")), r.x + 66, r.y + 34, infoFont)
+        if paths then
+            Theme.print("Unlocks both. You pick one for each tower in battle.", r.x + 66, r.y + 31, infoFont)
+            self:drawPaths(paths, r, alpha)
+        else
+            local special = Tiers.special(tier)
+            Theme.print("Damage " .. fmt(tier.damage) .. "  ·  Range " .. fmt(tier.range) .. "  ·  "
+                .. (special or ("Speed " .. fmt(tier.attackSpeed) .. "s")), r.x + 66, r.y + 31, infoFont)
+        end
 
         local b = self:rowButtonRect(i)
         if learned then
@@ -594,6 +603,22 @@ function TowerUpgradeState:draw()
 
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- The two rank III paths side by side in their row
+function TowerUpgradeState:drawPaths(paths, r, alpha)
+    local w = (r.width - 36) / 2
+    for i, p in ipairs(paths) do
+        local x, y = r.x + 12 + (i - 1) * (w + 12), r.y + ROW_H
+        Theme.solid(x, y, w, FORK_H - ROW_H - 8, 10, { 0, 0, 0, 0.28 })
+        Theme.outline(x, y, w, FORK_H - ROW_H - 8, 10, { 0.83, 0.67, 0.31, 0.25 }, 1)
+        Theme.setColor(Theme.colors.goldPale, alpha)
+        Theme.printTracked(p.name:upper(), x + 12, y + 7, Theme.font("caps", 13), 0.8)
+        Theme.setColor(BODY, alpha)
+        local f = Theme.font("body", 14)
+        local _, lines = f:getWrap(p.text, w - 24)
+        for k = 1, math.min(3, #lines) do Theme.print(lines[k], x + 12, y + 26 + (k - 1) * 18, f) end
+    end
 end
 
 function TowerUpgradeState:drawUpgradeAnimation()

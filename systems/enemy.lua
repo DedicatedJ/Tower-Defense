@@ -736,7 +736,61 @@ function Enemy.create(type, road, opts)
 
     -- Held in place (a full slow is how stuns and freezes work)
     enemy.isHeld = function(self)
-        return self.effects.slowed and self.effects.slowed.amount >= 1
+        return self.effects.slowed and self.effects.slowed.amount >= 1 or self:dragged() >= 1
+    end
+
+    -- What rank III tower paths do to a foe (data/tower_tiers.lua). Each keeps
+    -- its own clock, so a light slow never takes the place of a strong one:
+    -- the foe walks at the strongest slow on it
+    enemy.applyDrag = function(self, key, amount, time)
+        self.drags = self.drags or {}
+        self.drags[key] = { amount = amount, left = time }
+    end
+    enemy.dragged = function(self)
+        local most = 0
+        for _, d in pairs(self.drags or {}) do most = math.max(most, d.amount) end
+        return most
+    end
+    -- Stopped for `time`, and safe from the same again for `rest` after it;
+    -- returns whether it took
+    enemy.hold = function(self, key, time, rest)
+        self.rests = self.rests or {}
+        if (self.rests[key] or 0) > 0 then return false end
+        self.rests[key] = rest
+        self:applyDrag(key, 1, time)
+        return true
+    end
+    -- Takes `share` more damage from everything; the same again only renews it
+    enemy.makeFrail = function(self, share, time)
+        self.frail = { share = share, left = time }
+    end
+    -- Loses `share` of its Armor
+    enemy.rendArmor = function(self, share, time)
+        self.rent = { share = share, left = time }
+    end
+    -- Sent back along its road; not a flyer, nor a foe held at its work
+    enemy.throwBack = function(self, px, rest)
+        self.rests = self.rests or {}
+        if self.flying or self.engagedBy or self.sapping or self.atAlly or self.state ~= "walking"
+            or (self.rests.thrown or 0) > 0 then return false end
+        self.rests.thrown = rest
+        self.distance = math.max(0, self.distance - px)
+        self:placeAt()
+        return true
+    end
+    enemy.runClocks = function(self, dt)
+        for k, d in pairs(self.drags or {}) do
+            d.left = d.left - dt
+            if d.left <= 0 then self.drags[k] = nil end
+        end
+        for k, t in pairs(self.rests or {}) do self.rests[k] = t > dt and t - dt or nil end
+        for _, k in ipairs({ "frail", "rent" }) do
+            local e = self[k]
+            if e then
+                e.left = e.left - dt
+                if e.left <= 0 then self[k] = nil end
+            end
+        end
     end
 
     -- Summon and breath clocks; they wait while the foe is held
@@ -782,10 +836,10 @@ function Enemy.create(type, road, opts)
         end
         if self.enraged then currentSpeed = currentSpeed * (self.enrageSpeed or 1) end
 
-        -- Apply slow effect
-        if self.effects.slowed then
-            currentSpeed = currentSpeed * (1 - self.effects.slowed.amount)
-        end
+        -- Apply slow effect: the strongest one on it
+        self:runClocks(dt)
+        local slow = math.max(self.effects.slowed and self.effects.slowed.amount or 0, self:dragged())
+        currentSpeed = currentSpeed * (1 - slow)
         
         -- Apply damage over time
         if self.effects.dot then
@@ -858,10 +912,13 @@ function Enemy.create(type, road, opts)
         end
         local pen = 1 - math.min(1, math.max(0, opts.pen or 0))
         if kind == "physical" and self.armor then
-            amount = amount * (1 - self.armor * pen)
+            local armor = self.armor * (1 - (self.rent and self.rent.share or 0))
+            amount = amount * (1 - armor * pen)
         elseif kind == "magic" and self.magicResist then
             amount = amount * (1 - self.magicResist * pen)
         end
+
+        if self.frail then amount = amount * (1 + self.frail.share) end
 
         -- Who dealt it: the champion's share pays its experience
         local dealt = math.max(0, math.min(amount, self.health))
@@ -883,6 +940,9 @@ function Enemy.create(type, road, opts)
         self.state = "dead"
         self.dead = true
         self.currentAnimation = "die"
+        -- a Void Walker's Plague: the battle passes the blight on
+        local dot = self.effects.dot
+        self.plague = dot and dot.plague and dot or nil
         self.effects = {}
 
         -- Clear all timers (slow/dot expiry no longer matters)

@@ -36,7 +36,8 @@ return function(T)
       buildSome(g, 6)
       -- raise the first tower to rank III
       g.unlockedRanks.archer_tower = 3
-      g.selectedPlaced = g.towers[1]; g:tryUpgrade(); g:tryUpgrade()
+      g.selectedPlaced = g.towers[1]; g:tryUpgrade(); g:tryUpgrade("a")
+      g.towers[1].aim = "first" -- its path aims at the strongest: the player's own pick must come back
       g.selectedPlaced = nil
       g.wave = 7
       g:startNextWave()
@@ -68,6 +69,7 @@ return function(T)
       check(g2.resources == g.resources and g2.lives == g.lives and g2.maxLives == g.maxLives, "gold and lives match: " .. g2.resources .. "/" .. g2.lives)
       check(#g2.towers == #g.towers, "towers: " .. #g2.towers .. " vs " .. #g.towers)
       check(g2.towers[1].level == 3 and g2.towers[1].damage == g.towers[1].damage and g2.towers[1].range == g.towers[1].range, "rank III tower restored with same stats")
+      check(g2.towers[1].path == "a" and g2.towers[1].pathName == "Marksmen", "and on its path")
       check(g2.towers[2].aim == "strong" and g2.towers[1].aim == "first", "tower targets kept")
       local tr2; for _, e in ipairs(g2.enemies) do if e.type == "troll" then tr2 = e end end
       check(tr2 and tr2.shield == 3 and tr2.shieldMax == 8, "troll shield kept: " .. tostring(tr2 and tr2.shield))

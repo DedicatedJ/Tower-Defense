@@ -106,6 +106,19 @@ function Fx.badge(kind, cx, cy, r)
         love.graphics.line(cx - k * 0.87, cy - k * 0.5, cx + k * 0.87, cy + k * 0.5)
         love.graphics.line(cx - k * 0.87, cy + k * 0.5, cx + k * 0.87, cy - k * 0.5)
         love.graphics.setLineWidth(1)
+    elseif kind == "frail" then
+        -- a cracked shield: it takes more damage, or its Armor is cut
+        love.graphics.setColor(0.95, 0.85, 1, 1)
+        love.graphics.circle("fill", cx, cy, r + 1.2, 20)
+        Theme.setColor(hex("#7A3FA8"))
+        love.graphics.circle("fill", cx, cy, r, 20)
+        love.graphics.setColor(1, 1, 1, 1)
+        local k = r * 0.65
+        love.graphics.polygon("fill", cx - k, cy - k, cx + k, cy - k, cx + k * 0.8, cy + k * 0.2, cx, cy + k * 1.1, cx - k * 0.8, cy + k * 0.2)
+        Theme.setColor(hex("#7A3FA8"))
+        love.graphics.setLineWidth(1.4)
+        love.graphics.line(cx + k * 0.2, cy - k, cx - k * 0.25, cy - k * 0.1, cx + k * 0.25, cy + k * 0.1, cx, cy + k)
+        love.graphics.setLineWidth(1)
     elseif kind == "burning" then
         love.graphics.setColor(1, 0.85, 0.69, 1)
         love.graphics.circle("fill", cx, cy, r + 1.2, 20)
@@ -134,7 +147,7 @@ function Fx.drawEnemy(enemy, look)
     local Enemy = require 'systems.enemy'
     look = look or {}
     local ox, oy, la, ls = look.ox or 0, look.oy or 0, look.alpha or 1, look.scale or 1
-    local slowed = enemy.effects and enemy.effects.slowed
+    local slowed = enemy.effects and enemy.effects.slowed or enemy.drags and next(enemy.drags) ~= nil
     local tint = slowed and { 0.72, 0.86, 1 } or { 1, 1, 1 }
     local barW = Fx.isBoss(enemy) and 46 or 30
     local barH = Fx.isBoss(enemy) and 7 or 5
@@ -213,7 +226,8 @@ function Fx.drawEnemy(enemy, look)
     local bx = barCX + barW / 2 + 9
     local by = barY + barH / 2
     if slowed then Fx.badge("slowed", bx, by); bx = bx + 14 end
-    if enemy.effects and enemy.effects.dot then Fx.badge("burning", bx, by) end
+    if enemy.effects and enemy.effects.dot then Fx.badge("burning", bx, by); bx = bx + 14 end
+    if enemy.frail or enemy.rent then Fx.badge("frail", bx, by) end
     enemy._barTop = barY
     love.graphics.setColor(1, 1, 1, 1)
 end

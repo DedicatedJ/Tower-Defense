@@ -92,7 +92,7 @@ function BattleSave.snapshot(g)
     }
     for _, t in ipairs(g.towers or {}) do
         snap.towers[#snap.towers + 1] = {
-            id = t.id, x = round(t.x, 2), y = round(t.y, 2), rank = t.level or 1,
+            id = t.id, x = round(t.x, 2), y = round(t.y, 2), rank = t.level or 1, path = t.path,
             invested = t.invested, kills = t.kills or 0,
             aim = (t.aim and t.aim ~= "first") and t.aim or nil,
             scorched = t.scorched and round(t.scorched, 2) or nil,
@@ -171,6 +171,11 @@ function BattleSave.restore(g, snap)
                 for r = 2, (s.rank or 1) do
                     t.level = r
                     Tiers.apply(t, t.id, r - 1, r)
+                    -- a rank III saved before the fork has no path: it keeps the tier's own stats
+                    if r == 3 and s.path then
+                        Tiers.applyPath(t, t.id, s.path)
+                        t.aim = s.aim or "first"
+                    end
                     g:applyTowerBonuses(t)
                 end
                 t.scorched = s.scorched

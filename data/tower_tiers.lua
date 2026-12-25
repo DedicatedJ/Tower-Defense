@@ -1,6 +1,8 @@
 -- Upgrade tiers for the towers battles build (systems/tower.lua HUMAN, ELF,
 -- DWARF sets). Rank I is the tower as built; ranks II and III are listed
--- here with their full stats at that rank (before relic bonuses).
+-- here with their full stats at that rank (before relic bonuses). Rank III is
+-- one of two paths (Tiers.PATHS); its tier here is what a battle saved before
+-- the fork keeps.
 --
 -- A rank is unlocked once in the Workshop (states/tower_upgrade.lua) for
 -- `crowns`, then raised on each built tower in battle for `gold`.
@@ -83,6 +85,132 @@ Tiers.list = {
           chain = 4, chainFalloff = 0.8 },
     },
 }
+
+-- The rank III fork (docs/DESIGN.md section 8; drafts approved by the owner,
+-- 2026-12-25, three damages changed after measuring): raising a tower to rank III in battle picks one of two paths,
+-- final until it is sold. A path sets damage, range and attackSpeed (all
+-- three, so relic bonuses apply once) and its own fields, read by
+-- systems/tower.lua and states/game.lua:
+--   aim                    its first target (the player can change it)
+--   volley                 arrows a shot, each at a different foe
+--   cone                   degrees: hits every foe in reach inside it at once
+--   rend, rendTime         share of Armor the foes it hits lose, seconds
+--   auraSlow               foes inside auraRange walk this much slower
+--   ward                   towers inside auraRange (and it) cannot be sapped or silenced
+--   pierce                 its shot (Light Bringer: the smite) hits every foe on its line, px long
+--   detectRange            sees hidden foes this far
+--   rangeAura              towers inside auraRange reach this much further
+--   pen                    share of Armor or Ward it ignores
+--   frail, frailTime       foes it hits take this much more damage, seconds
+--   freezeChance, freezeTime, freezeRest   seconds, and seconds before the foe can freeze again
+--   field                  ground it leaves on the road: { kind, radius, time, slow or dps }
+--   execute                kills foes it leaves under this share of health
+--   interest, interestMax  share of the gold on hand paid each wave, one tower pays
+--   plague, plagueRange    a blighted foe's death passes the blight on to this many
+--   throwChance, throwBack, throwRest      sends a foe back, px, once in this many seconds
+--   stun, stunRest         seconds, and seconds before the foe can be stunned again
+--   shieldMult             damage against shieldbearers
+--   volleyMult             its share of the Volley in a boss fight
+--   limp, limpAt, limpTime foes it hits under this share of health walk slower
+Tiers.PATHS = {
+    archer_tower = {
+        { id = "a", name = "Marksmen", text = "90 damage every 1.4 s at long range. Shoots the strongest foe first.",
+          damage = 90, range = 230, attackSpeed = 1.4, aim = "strong" },
+        { id = "b", name = "Ranger Volley", text = "3 arrows of 18 damage every 0.8 s, each at a different foe.",
+          damage = 18, range = 165, attackSpeed = 0.8, volley = 3 },
+    },
+    cannon_tower = {
+        { id = "a", name = "Siege Mortar", text = "90 damage every 2.6 s at long range, half to foes around the hit.",
+          damage = 90, range = 230, attackSpeed = 2.6, aoeRadius = 80, aoeDamageMultiplier = 0.5 },
+        { id = "b", name = "Grapeshot", text = "70 damage every 1.5 s to every foe before it, close by. Cuts their Armor by a fifth for 4 s.",
+          damage = 70, range = 100, attackSpeed = 1.5, cone = 60, rend = 0.2, rendTime = 4 },
+    },
+    holy_guardian = {
+        { id = "a", name = "Sanctuary", text = "Blesses nearby towers +25%. Foes near it walk 20% slower.",
+          damage = 28, range = 150, attackSpeed = 0.9, aura = 0.25, auraSlow = 0.2 },
+        { id = "b", name = "Bastion", text = "Blesses nearby towers +25%. They cannot be sapped or silenced.",
+          damage = 28, range = 150, attackSpeed = 0.9, aura = 0.25, ward = true },
+    },
+    light_bringer = {
+        { id = "a", name = "Sunspear", text = "Every 4th shot smites for x3.5 and pierces every foe on its line.",
+          damage = 38, range = 240, attackSpeed = 0.9, smiteMult = 3.5, pierce = 240 },
+        { id = "b", name = "Beacon", text = "Sees hidden foes twice as far. Nearby towers reach 15% further. Smites for x2.5.",
+          damage = 38, range = 240, attackSpeed = 0.9, smiteMult = 2.5, detectRange = 480, rangeAura = 0.15, auraRange = 120 },
+    },
+    magic_tower = {
+        { id = "a", name = "Arcane Lance", text = "150 damage every 2.6 s to one foe. Ignores Ward.",
+          damage = 150, range = 215, attackSpeed = 2.6, pen = 1 },
+        { id = "b", name = "Hex Orb", text = "40 damage every 1 s. Foes it hits take 25% more damage for 3 s.",
+          damage = 40, range = 215, attackSpeed = 1.0, frail = 0.25, frailTime = 3 },
+    },
+    frost_tower = {
+        { id = "a", name = "Glacier", text = "Slows 60%. 15% of its shots freeze the foe for 1.5 s.",
+          damage = 24, range = 175, attackSpeed = 0.9, freezeChance = 0.15, freezeTime = 1.5, freezeRest = 3 },
+        { id = "b", name = "Blizzard", text = "Slows 60%, and leaves ice on the road for 4 s that slows all who cross it by 45%.",
+          damage = 24, range = 175, attackSpeed = 0.9, field = { kind = "ice", radius = 30, time = 4, slow = 0.45 } },
+    },
+    soul_harvester = {
+        { id = "a", name = "Reaper", text = "Kills any foe it leaves under 12% health. Foes slain in reach pay +4 gold.",
+          damage = 26, range = 165, attackSpeed = 0.8, soulBounty = 4, execute = 0.12 },
+        { id = "b", name = "Soul Bank", text = "Foes slain in reach pay +8 gold. Each wave pays 5% of your gold, 60 at most.",
+          damage = 26, range = 165, attackSpeed = 0.8, soulBounty = 8, interest = 0.05, interestMax = 60 },
+    },
+    void_walker = {
+        { id = "a", name = "Plague", text = "When a blighted foe dies, its blight jumps to 2 foes near it.",
+          damage = 30, range = 185, attackSpeed = 1.0, plague = 2, plagueRange = 70 },
+        { id = "b", name = "Rift", text = "10% of its shots send the foe back along the road. Not flyers.",
+          damage = 30, range = 185, attackSpeed = 1.0, throwChance = 0.1, throwBack = 96, throwRest = 6 },
+    },
+    crossbow_tower = {
+        { id = "a", name = "Repeater", text = "12 damage every 0.2 s to one foe.",
+          damage = 12, range = 155, attackSpeed = 0.2 },
+        { id = "b", name = "Ballista", text = "45 damage every 0.9 s to every foe on the bolt's line.",
+          damage = 45, range = 155, attackSpeed = 0.9, pierce = 155 },
+    },
+    bombard_tower = {
+        { id = "a", name = "Firestorm", text = "60 damage every 2.1 s with splash. The ground burns for 3 s, 15 damage a second.",
+          damage = 60, range = 140, attackSpeed = 2.1, field = { kind = "fire", radius = 40, time = 3, dps = 15 } },
+        { id = "b", name = "Concussion", text = "75 damage every 2.3 s with splash. Stuns all it hits for 0.6 s.",
+          damage = 75, range = 140, attackSpeed = 2.3, stun = 0.6, stunRest = 2 },
+    },
+    balance_keeper = {
+        { id = "a", name = "Equalizer", text = "x3 damage to shieldbearers, x2 to foes above 70% health. Half again as strong in a boss fight's Volley.",
+          damage = 38, range = 175, attackSpeed = 0.9, healthyMult = 2, shieldMult = 3, volleyMult = 1.5 },
+        { id = "b", name = "Tipping Point", text = "x2.5 damage to foes above 70% health. Foes under half health walk 30% slower.",
+          damage = 38, range = 175, attackSpeed = 0.9, healthyMult = 2.5, limp = 0.3, limpAt = 0.5, limpTime = 2 },
+    },
+    harmony_weaver = {
+        { id = "a", name = "Resonance", text = "Shots chain to 6 more foes and lose less with each.",
+          damage = 28, range = 180, attackSpeed = 1.0, chain = 6, chainFalloff = 0.85 },
+        { id = "b", name = "Discord", text = "Shots chain to 3 more foes. All they hit take 20% more damage for 3 s.",
+          damage = 28, range = 180, attackSpeed = 1.0, chain = 3, chainFalloff = 0.8, frail = 0.2, frailTime = 3 },
+    },
+}
+
+-- The two paths of a tower's rank III, or nil
+function Tiers.paths(id)
+    return Tiers.PATHS[id]
+end
+
+function Tiers.path(id, which)
+    for _, p in ipairs(Tiers.PATHS[id] or {}) do if p.id == which then return p end end
+end
+
+-- A tier's name to show: rank III goes by its two paths
+function Tiers.title(id, tier)
+    local p = tier.rank == 3 and Tiers.PATHS[id]
+    return p and p[1].name .. " or " .. p[2].name or tier.name
+end
+
+-- Put a rank III tower on a path. target.path is what a save keeps.
+local PATH_WORDS = { id = true, name = true, text = true }
+function Tiers.applyPath(target, id, which)
+    local p = Tiers.path(id, which)
+    if not p then return target end
+    for k, v in pairs(p) do if not PATH_WORDS[k] then target[k] = v end end
+    target.path, target.pathName, target.pathText = p.id, p.name, p.text
+    return target
+end
 
 -- Tiers of a tower id (empty list for unknown towers)
 function Tiers.get(id)

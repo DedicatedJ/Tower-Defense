@@ -452,6 +452,8 @@ function TowerInstance:update(dt, gameState)
         end
     end
 
+    self:shareAura(gameState, x, y)
+
     -- Update attack timer
     self.attackTimer = self.attackTimer - dt
     
@@ -483,6 +485,37 @@ function TowerInstance:update(dt, gameState)
     end
 end
 
+-- What a rank III path spreads around the tower (data/tower_tiers.lua):
+-- Bastion's ward, Beacon's reach, Sanctuary's slow. Two of the same path
+-- count once
+function TowerInstance:shareAura(gameState, x, y)
+    if not (self.ward or self.rangeAura or self.auraSlow) then return end
+    local reach2 = (self.auraRange or 120) ^ 2
+    if self.ward or self.rangeAura then
+        for _, tower in ipairs(gameState.towers or {}) do
+            local tx, ty = tower:getCenter()
+            if tower.buffs and (x - tx)^2 + (y - ty)^2 <= reach2 then
+                if self.ward then tower.buffs.ward = { source = self, duration = 0.5 } end
+                if self.rangeAura and tower ~= self then
+                    tower.buffs.beacon = { source = self, rangeMod = 1 + self.rangeAura, duration = 0.5 }
+                end
+            end
+        end
+    end
+    if self.auraSlow then
+        for _, e in ipairs(gameState.enemies or {}) do
+            if e.applyDrag and not e.dead and not e.reachedEnd and (x - e.x)^2 + (y - e.y)^2 <= reach2 then
+                e:applyDrag("sanctuary", self.auraSlow, 0.3)
+            end
+        end
+    end
+end
+
+-- Inside a Bastion's aura: cannot be sapped or silenced
+function TowerInstance:isWarded()
+    return self.buffs ~= nil and self.buffs.ward ~= nil
+end
+
 -- Targeting priority. First is the foe nearest the keep along its road.
 Tower.AIMS = { "first", "last", "strong", "close" }
 Tower.AIM_NAMES = { first = "First", last = "Last", strong = "Strongest", close = "Closest" }
@@ -494,13 +527,13 @@ Tower.AIM_HELP = {
 }
 
 -- The foe this tower should shoot, or nil. Hidden (stealthed, not yet
--- revealed) foes cannot be picked.
-function TowerInstance:pickTarget(enemies, x, y, range)
+-- revealed) foes cannot be picked. `skip`: foes already taken, { [foe] = true }
+function TowerInstance:pickTarget(enemies, x, y, range, skip)
     local aim = self.aim or "first"
     local best, bestScore = nil, nil
     local r2 = range * range
     for _, e in ipairs(enemies or {}) do
-        if not e.dead and not e.reachedEnd and not e.hidden then
+        if not e.dead and not e.reachedEnd and not e.hidden and not (skip and skip[e]) then
             local d2 = (x - e.x)^2 + (y - e.y)^2
             if d2 <= r2 then
                 local left = e.remaining and e:remaining() or 0
@@ -520,15 +553,7 @@ end
 function TowerInstance:attack(gameState)
     -- Skip if no target
     if not self.target then return end
-    
-    -- Get tower position
-    local x, y = self:getCenter()
 
-    -- Calculate direction
-    local targetX, targetY = self.target.x, self.target.y
-    local dx, dy = targetX - x, targetY - y
-    local angle = math.atan2(dy, dx)
-    
     -- Buffs (hero rallies, support towers) raise the shot's damage;
     -- upgrades are applied when it lands (damageEnemy)
     local damage = self.damage
@@ -548,7 +573,28 @@ function TowerInstance:attack(gameState)
     end
 
     -- The kick and the flash (drawing only: the shot flies as before)
-    self.shotAge, self.shotAngle = 0, angle
+    local x, y = self:getCenter()
+    self.shotAge, self.shotAngle = 0, math.atan2(self.target.y - y, self.target.x - x)
+
+    self:shoot(gameState, self.target, damage, smite)
+    -- Ranger Volley: the other arrows go to other foes, by the same aim
+    local taken = { [self.target] = true }
+    for _ = 2, self.volley or 1 do
+        local other = self:pickTarget(gameState.enemies, x, y, self.currentRange or self.range, taken)
+        if not other then break end
+        taken[other] = true
+        self:shoot(gameState, other, damage, smite)
+    end
+
+    -- Firing sound by projectile type (throttled in Sfx)
+    require('systems.sfx').shot(self.projectileType)
+end
+
+-- One shot at `target`
+function TowerInstance:shoot(gameState, target, damage, smite)
+    local x, y = self:getCenter()
+    local dx, dy = target.x - x, target.y - y
+    local angle = math.atan2(dy, dx)
 
     -- Create projectile
     local projectile = {
@@ -564,7 +610,7 @@ function TowerInstance:attack(gameState)
         damage = damage,
         type = self.projectileType,
         source = self,
-        target = self.target,
+        target = target,
         rallied = self.buffs and self.buffs.hero ~= nil,
         destroyed = false,
         
@@ -587,10 +633,13 @@ function TowerInstance:attack(gameState)
         
         -- Update projectile logic
         update = function(self, dt, gameState)
+            if self.cone then self:burst(gameState); return end
+
             -- Home in on the target while it is alive, so moving enemies
-            -- can't sidestep a shot that was aimed at their old position
+            -- can't sidestep a shot that was aimed at their old position.
+            -- A piercing shot flies straight on once it is through its target
             local t = self.target
-            if t and not t.dead and not t.reachedEnd then
+            if t and not t.dead and not t.reachedEnd and not (self.struck and self.struck[t]) then
                 self.angle = math.atan2(t.y - self.y, t.x - self.x)
             end
 
@@ -610,28 +659,66 @@ function TowerInstance:attack(gameState)
                 end
             end
             
+            -- An arrow of a volley passes the others by while its own foe lives
+            local own = self.source.volley and t and not t.dead and not t.reachedEnd and not t.hidden
+
             -- Check for collision with enemies (hidden foes are not there
             -- for towers: shots, chains and splash pass them by)
             for _, enemy in ipairs(gameState.enemies) do
-                if not enemy.dead and not enemy.reachedEnd and not enemy.hidden then
+                if not enemy.dead and not enemy.reachedEnd and not enemy.hidden
+                    and not (self.struck and self.struck[enemy]) and not (own and enemy ~= t) then
                     local dist = math.sqrt((self.x - enemy.x)^2 + (self.y - enemy.y)^2)
                     if dist < (enemy.radius or 12) then
                         -- Hit enemy
                         self:damageEnemy(enemy, gameState)
-                        
-                        self.destroyed = true
-                        
+                        self:leaveField(enemy, gameState)
+
+                        if self.pierce then
+                            self.struck[enemy] = true
+                        else
+                            self.destroyed = true
+                        end
+
                         -- AOE damage
                         if self.aoeRadius then
                             self:damageEnemiesInRadius(enemy.x, enemy.y, gameState, enemy)
                         end
-                        
-                        break
+                        if self.destroyed then break end
                     end
                 end
             end
+            if self.pierce and self.flown >= self.pierce then self.destroyed = true end
         end,
-        
+
+        -- Grapeshot: every foe in reach inside the cone takes the hit
+        burst = function(self, gameState)
+            self.destroyed = true
+            local hits = {}
+            for _, e in ipairs(gameState.enemies) do
+                if not e.dead and not e.reachedEnd and not e.hidden then
+                    local ex, ey = e.x - self.x, e.y - self.y
+                    local off = math.abs((math.atan2(ey, ex) - self.angle + math.pi) % (2 * math.pi) - math.pi)
+                    if ex * ex + ey * ey <= self.coneReach ^ 2 and off <= self.cone then hits[#hits + 1] = e end
+                end
+            end
+            for _, e in ipairs(hits) do self:damageEnemy(e, gameState) end
+            if gameState.effects then
+                table.insert(gameState.effects, Tower.coneEffect(self.x, self.y - 6, self.angle, self.cone, self.coneReach))
+            end
+        end,
+
+        -- Blizzard's ice, one patch per tower at a time; Firestorm's burning
+        -- ground, under every hit (GameState:updateFields)
+        leaveField = function(self, enemy, gameState)
+            local f = self.source.field
+            if not f or enemy.flying or not gameState.fields then return end
+            local mine = self.source.laid
+            if f.kind == "ice" and mine and mine.left > 0 then return end
+            self.source.laid = { kind = f.kind, x = enemy.x, y = enemy.y, radius = f.radius, slow = f.slow, dps = f.dps,
+                time = f.time, left = f.time, source = self.source }
+            table.insert(gameState.fields, self.source.laid)
+        end,
+
         -- Draw projectile (systems/shots.lua: each tower's own)
         draw = function(self)
             local Shots = require('systems.shots')
@@ -659,11 +746,17 @@ function TowerInstance:attack(gameState)
                 end
             end
             
-            -- Balance Keeper: bonus against foes still near full health
+            -- Balance Keeper: bonus against foes still near full health, and
+            -- the Equalizer's against shieldbearers (the better one counts)
+            local s = self.source or {}
+            local mult = 1
             if self.healthyMult and enemy.maxHealth and enemy.maxHealth > 0
                and enemy.health / enemy.maxHealth >= (self.healthyAt or 0.7) then
-                totalDamage = totalDamage * self.healthyMult
+                mult = self.healthyMult
             end
+            if s.shieldMult and enemy.shieldMax then mult = math.max(mult, s.shieldMult) end
+            totalDamage = totalDamage * mult
+            local blocked = (enemy.shield or 0) > 0
 
             -- Apply damage (armor and magic resistance read the kind)
             -- A shot from a tower the champion rallied, or at a foe it
@@ -671,7 +764,9 @@ function TowerInstance:attack(gameState)
             local hero = gameState and gameState.hero
             local credit = (hero and (self.rallied or (hero.marked and hero:marked(enemy)))) and 0.5 or 0
             self.credit = credit
-            enemy:takeDamage(totalDamage, require('systems.enemy').damageKind(self.type), { credit = credit })
+            enemy:takeDamage(totalDamage, require('systems.enemy').damageKind(self.type),
+                { credit = credit, pen = s.pen })
+            if s.path and not blocked and not enemy.dead then Tower.pathHit(s, enemy, gameState, credit) end
 
             -- Harmony Weaver: the shot leaps on to nearby foes, weaker
             -- each time (only the first hit chains)
@@ -695,6 +790,8 @@ function TowerInstance:attack(gameState)
                 end
                 
                 enemy:applyDot(dotDamage, dotDuration, nil, self.credit)
+                local dot = enemy.effects and enemy.effects.dot
+                if s.plague and dot then dot.plague, dot.plagueRange, dot.source = s.plague, s.plagueRange, s end
             end
             
             -- Apply slow effect
@@ -803,15 +900,68 @@ function TowerInstance:attack(gameState)
         end
     }
     
+    -- Sunspear pierces with its smite, the Ballista with every bolt
+    if self.pierce and (smite or not self.smiteEvery) then
+        projectile.pierce, projectile.struck = self.pierce, {}
+    end
+    -- Grapeshot: no flight, every foe in the cone at once
+    if self.cone then
+        projectile.cone, projectile.coneReach = math.rad(self.cone) / 2, self.currentRange or self.range
+    end
+
     -- Add projectile to game state
     table.insert(gameState.projectiles, projectile)
-    
-    -- Firing sound by projectile type (throttled in Sfx)
-    require('systems.sfx').shot(self.projectileType)
 end
 
--- Short arc of light along a chain of hits (Harmony Weaver)
-function Tower.chainEffect(points)
+-- What a rank III path's hit does to a foe that lived through it
+function Tower.pathHit(s, enemy, gameState, credit)
+    if s.execute and enemy.health < enemy.maxHealth * s.execute then
+        enemy:takeDamage(enemy.health * 2, nil, { credit = credit })
+        return
+    end
+    if s.frail then enemy:makeFrail(s.frail, s.frailTime) end
+    if s.rend and enemy.armor then enemy:rendArmor(s.rend, s.rendTime) end
+    if s.stun then enemy:hold("stun", s.stun, s.stun + s.stunRest) end
+    if s.freezeChance and love.math.random() < s.freezeChance then
+        enemy:hold("freeze", s.freezeTime, s.freezeTime + s.freezeRest)
+    end
+    if s.limp and enemy.health < enemy.maxHealth * s.limpAt then enemy:applyDrag("limp", s.limp, s.limpTime) end
+    if s.throwChance and love.math.random() < s.throwChance then
+        local fx, fy = enemy.x, enemy.y
+        if enemy:throwBack(s.throwBack, s.throwRest) and gameState and gameState.effects then
+            table.insert(gameState.effects, Tower.chainEffect({ { fx, fy }, { enemy.x, enemy.y } }, { 0.65, 0.35, 0.98 }))
+        end
+    end
+end
+
+-- The flash of a Grapeshot: a cone of smoke and shot
+function Tower.coneEffect(x, y, angle, half, reach)
+    return {
+        t = 0, life = 0.28, done = false,
+        update = function(self, dt)
+            self.t = self.t + dt
+            self.done = self.t >= self.life
+            return self.done
+        end,
+        draw = function(self)
+            local k = self.t / self.life
+            local a = 1 - k
+            love.graphics.setColor(1, 0.72, 0.35, 0.3 * a)
+            love.graphics.arc("fill", x, y, reach * (0.4 + 0.6 * math.min(1, k * 2)), angle - half, angle + half, 16)
+            love.graphics.setColor(0.16, 0.14, 0.13, 0.9 * a)
+            for i = 0, 8 do
+                local at = angle - half + 2 * half * i / 8
+                local d = reach * math.min(1, k * 1.6) * (0.75 + 0.25 * ((i * 5) % 3) / 2)
+                love.graphics.circle("fill", x + math.cos(at) * d, y + math.sin(at) * d, 2.2, 8)
+            end
+            love.graphics.setColor(1, 1, 1, 1)
+        end,
+    }
+end
+
+-- Short arc of light along a chain of hits (Harmony Weaver, or in `color`)
+function Tower.chainEffect(points, color)
+    local c = color or { 0.35, 0.9, 0.85 }
     return {
         points = points, t = 0, life = 0.25,
         update = function(self, dt)
@@ -822,7 +972,7 @@ function Tower.chainEffect(points)
         draw = function(self)
             local a = 1 - self.t / self.life
             love.graphics.setLineWidth(3)
-            love.graphics.setColor(0.35, 0.9, 0.85, 0.35 * a)
+            love.graphics.setColor(c[1], c[2], c[3], 0.35 * a)
             for i = 1, #self.points - 1 do
                 local p, q = self.points[i], self.points[i + 1]
                 love.graphics.line(p[1], p[2], q[1], q[2])

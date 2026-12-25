@@ -43,6 +43,7 @@ Run.RUNS = {
     { "foes", "foes" },
     { "economy", "economy" },
     { "tiers", "tiers" },
+    { "paths", "paths" },
     { "deeds", "deeds" },
     { "bestiary", "bestiary" },
     { "objectives", "objectives" },

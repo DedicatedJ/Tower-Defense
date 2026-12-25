@@ -62,12 +62,25 @@ local function brokeThrough(game)
     return { first = first, second = second }
 end
 
-local function toHub(game)
+-- Leaving the scroll after a win: the hero creator opens once, when the
+-- faction's third map is won (owner, 2026-12-25); Later goes on to `go`
+local function leaving(game, go)
     return function()
+        local faction = game.factionKey and game:factionKey()
+        if game.victory and faction and require('systems.custom_hero').due(faction) then
+            Gamestate.switch(require('states.hero_creator').new({ faction = faction, later = go }))
+        else
+            go()
+        end
+    end
+end
+
+local function toHub(game)
+    return leaving(game, function()
         local hub = require('states.hub').new()
         hub:setup(game.selectedFaction, game.selectedHero)
         Gamestate.switch(hub)
-    end
+    end)
 end
 
 local function replay(game)
@@ -84,9 +97,9 @@ end
 -- World map, for the button's label.
 local function toBattlefields(game)
     local WorldMap = require('states.world_map')
-    return function()
+    return leaving(game, function()
         Gamestate.switch((WorldMap.screenFor(game.levelId, game.selectedFaction, game.selectedHero, game.victory)))
-    end, WorldMap.leadsToWorld(game.levelId, game.selectedFaction, game.victory)
+    end), WorldMap.leadsToWorld(game.levelId, game.selectedFaction, game.victory)
 end
 
 -- The role a class speaks for in Story.world.lines; the others are "damage"
@@ -123,9 +136,10 @@ function Results.prepare(game)
     local own = victory and hs and hs.unique and game.level and hs.unique[game.level.id]
     if own then d.afterLine = "\"" .. own .. "\" · " .. (hd.name or "") end
     local said = hs and (victory and hs.victory or hs.defeat)
-    -- on the world maps they speak of the map, by faction and role
+    -- on the world maps they speak of the map, by faction and role;
+    -- the player's own champion has no lines
     local lines = victory and hd and game.level and game.level.faction == "world" and Story.world.lines[game.level.map]
-    if lines and lines[hd.faction] then said = lines[hd.faction][WORLD_ROLE[hd.class] or "damage"] or said end
+    if lines and lines[hd.faction] and not hd.custom then said = lines[hd.faction][WORLD_ROLE[hd.class] or "damage"] or said end
     if said and said ~= d.factionLine then
         d.heroLine = "\"" .. said .. "\" · " .. (hd.name or "")
     end

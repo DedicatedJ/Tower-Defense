@@ -17,7 +17,7 @@ return function(T)
     local M = {}
     for _, n in ipairs({ "splash", "menu", "load_game", "onboarding", "faction_select", "hero_select", "hub",
         "level_select", "shop", "tower_upgrade", "prestige", "settings", "tutorial", "achievement", "credits",
-        "confirm", "game", "pause", "story_card", "boss_fight", "world_map", "bestiary" }) do
+        "confirm", "game", "pause", "story_card", "boss_fight", "world_map", "bestiary", "hero_creator" }) do
         M[require('states.' .. n)] = n
     end
     local function name() return M[getmetatable(Gamestate.current())] or "?" end
@@ -100,6 +100,21 @@ return function(T)
         "faction_select")
     route("Champion (change): Back", new("hero_select", fac, "galahad", nil, "change"), function(s) s:goBack() end,
         "hub")
+
+    -- The hero creator (needs the faction's map 3 won)
+    local third = require('data.levels').list("radiant")[3].id
+    Save.recordLevelResult(third, { victory = true, lives = 20, maxLives = 20, time = 60, kills = 1, sold = 0 })
+    route("Champion (change): Create your own", new("hero_select", fac, "galahad", nil, "change"),
+        function(s) s.focus:setById("create"); s:keypressed("return") end, "hero_creator")
+    route("  Creator: Back", nil, function(s) s:keypressed("escape") end, "hero_select")
+    route("  Creator: Create Champion", function() return require('states.hero_creator').new({ faction = "radiant" }) end,
+        function(s) s.focus:setById("save"); s:keypressed("return") end, "hero_select")
+    route("  Champion (change): Remake", nil, function(s) s.focus:setById("remake"); s:keypressed("return") end, "hero_creator")
+    do  -- the rest of the walk is a campaign without one
+        local p = Save.getCurrentProfile()
+        p.customHero, p.levelResults[third], p.completedLevels, p.currentLevel = nil, nil, {}, 1
+        Save.saveProfile(p, 1)
+    end
 
     -- Hub
     route("Hub: March to Battle", hub, function(s) s:goToLevelSelect() end, "level_select")

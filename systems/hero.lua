@@ -63,8 +63,14 @@ Hero.FACING_ROW = { down = 1, right = 2, left = 3, up = 4 }
 Hero.sheets = {}
 -- large: the boss fight's figures (sprites/heroes/fight, one row facing left,
 -- cut at three times the size by tools/artkit/fight_figures.py)
-local function loadSheet(key)
-    local cached = Hero.sheets[key]
+local function loadSheet(folder, id)
+    local shade = "medium"
+    if id == "custom" then id = require('data.heroes').get(id) end
+    if type(id) == "table" then id, shade = id.figure, id.shade or shade end
+    if not id then return nil end
+    local key = folder .. id
+    local name = shade == "medium" and key or (key .. ":" .. shade)
+    local cached = Hero.sheets[name]
     if cached ~= nil then return cached or nil end
     local png, metaPath = "sprites/heroes/" .. key .. ".png", "sprites/heroes/" .. key .. ".lua"
     local sheet = false
@@ -72,6 +78,7 @@ local function loadSheet(key)
         local okMeta, meta = pcall(function() return love.filesystem.load(metaPath)() end)
         local okImg, img = pcall(love.graphics.newImage, png, { mipmaps = true })
         if okMeta and okImg and type(meta) == "table" then
+            img = require('systems.hair').tint(img, "sprites/heroes/hair/" .. key .. ".png", shade)
             img:setFilter("linear", "linear")
             img:setMipmapFilter("linear")
             local iw, ih = img:getDimensions()
@@ -88,16 +95,18 @@ local function loadSheet(key)
             print("WARNING: could not load walk sheet for hero " .. key)
         end
     end
-    Hero.sheets[key] = sheet
+    Hero.sheets[name] = sheet
     return sheet or nil
 end
 
-function Hero.sheet(id, large) return loadSheet(large and ("fight/" .. id) or id) end
+-- id: a champion's, "custom" for the player's own, or any table with a figure
+-- and a hair shade (the hero creator's preview)
+function Hero.sheet(id, large) return loadSheet(large and "fight/" or "", id) end
 
 -- The attack sheet, for the champions that have one (tools/artkit/
 -- attack_sheets.py). Map: a row per facing; wind up, strike, follow through.
 -- Boss fight (large): row 1 the swing, row 2 the cast, both facing left.
-function Hero.attackSheet(id, large) return loadSheet((large and "fight/attack/" or "attack/") .. id) end
+function Hero.attackSheet(id, large) return loadSheet(large and "fight/attack/" or "attack/", id) end
 
 local function dist(ax, ay, bx, by)
     local dx, dy = ax - bx, ay - by

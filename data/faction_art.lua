@@ -73,6 +73,8 @@ end
 
 -- Portrait path for a hero id or table, or nil.
 function FactionArt.portrait(hero)
+    if hero == "custom" then hero = require('data.heroes').get(hero) end
+    if type(hero) == "table" and hero.portrait then return hero.portrait end   -- the player's own champion
     local id = type(hero) == "table" and hero.id or hero
     if id and not FactionArt.portraits[id] then
         id = require('data.heroes').legacy[id] or id

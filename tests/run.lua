@@ -38,6 +38,7 @@ Run.RUNS = {
     { "attack", "attack" },
     { "third", "third" },
     { "fourth", "fourth" },
+    { "creator", "creator" },
     { "stats", "stats" },
     { "stat_tab", "stat_tab" },
     { "foes", "foes" },

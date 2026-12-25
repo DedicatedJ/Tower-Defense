@@ -8,6 +8,9 @@
 --            faction and champion and opens the camp.
 --   "change" from the camp's champion card; Back and March both return to
 --            the camp (March saves the new champion).
+-- In "change" mode the player's own champion is made here too, once the
+-- faction's map 3 is won: a last card opens the hero creator
+-- (states/hero_creator.lua), and Remake opens it again for that champion.
 -- Numbers come straight from data/heroes.lua. Laid out at 1280 x 720.
 
 local HeroSelectState = {}
@@ -22,6 +25,7 @@ local Focus = require 'systems.focus'
 local Sfx = require 'systems.sfx'
 local StatPanel = require 'systems.stat_panel'
 local Input = require 'systems.input'
+local Custom = require 'systems.custom_hero'
 
 local LEFT = { x = 88, y = 120, width = 340, height = 500 }
 local RIGHT = { x = 448, y = 120, width = 744, height = 500 }
@@ -36,6 +40,9 @@ for i, t in ipairs(TABS) do
     t.width, t.height, t.radius = 92, 26, 13
     t.x, t.y = RIGHT.x + RIGHT.width - 24 - t.width - (#TABS - i) * (t.width + 6), RIGHT.y + 82
 end
+
+-- Left of the tabs, with the player's own champion selected
+local REMAKE = { id = "remake", x = TABS[1].x - 98, y = TABS[1].y, width = 92, height = 26, radius = 13 }
 
 function HeroSelectState.new()
     local self = setmetatable({}, HeroSelectState)
@@ -59,6 +66,7 @@ function HeroSelectState:setup(faction, hero, mode)
     self.mode = mode or "new"
     self.backRect.width = self.mode == "change" and 104 or 132
     self.heroes = Heroes.forFaction(self.factionId)
+    self.canCreate = self.mode == "change" and Custom.open(self.factionId)
     self.selectedIndex = 1
     local want = type(hero) == "table" and hero.id or hero
     want = Heroes.legacy and Heroes.legacy[want] or want
@@ -94,12 +102,16 @@ end
 ------------------------------------------------------------------------
 
 function HeroSelectState:layout()
-    local n = math.max(1, #self.heroes)
-    local cardH = math.floor((LEFT.height - GAP * (n - 1)) / n)
+    local own = false
+    for _, h in ipairs(self.heroes) do own = own or h.custom end
+    local extra = self.canCreate and not own
+    local n = math.max(1, #self.heroes + (extra and 1 or 0))
+    local gap = n > 4 and 10 or GAP
+    local cardH = math.floor((LEFT.height - gap * (n - 1)) / n)
     self.cards = {}
-    for i = 1, #self.heroes do
-        self.cards[i] = { x = LEFT.x, y = LEFT.y + (i - 1) * (cardH + GAP), width = LEFT.width, height = cardH }
-    end
+    local function card(i) return { x = LEFT.x, y = LEFT.y + (i - 1) * (cardH + gap), width = LEFT.width, height = cardH } end
+    for i = 1, #self.heroes do self.cards[i] = card(i) end
+    self.createCard = extra and card(n) or nil
 
     local btnW = 440
     self.marchRect = { x = (Theme.DESIGN_W - btnW) / 2, y = 634, width = btnW, height = 52 }
@@ -119,6 +131,15 @@ function HeroSelectState:setFocusItems()
                 self:pick(i)
                 self.focus:setById("march")
             end }
+    end
+    local cc = self.createCard
+    if cc then
+        items[#items + 1] = { id = "create", x = cc.x, y = cc.y, width = cc.width, height = cc.height, radius = 18,
+            activate = function() self:openCreator() end }
+    end
+    if self:canRemake() then
+        items[#items + 1] = { id = REMAKE.id, x = REMAKE.x, y = REMAKE.y, width = REMAKE.width, height = REMAKE.height,
+            radius = REMAKE.radius, activate = function() self:openCreator() end }
     end
     if #self.heroes > 0 then
         for _, t in ipairs(TABS) do
@@ -227,6 +248,17 @@ end
 -- Actions
 ------------------------------------------------------------------------
 
+function HeroSelectState:canRemake()
+    local hero = self.heroes[self.selectedIndex]
+    return self.mode == "change" and hero ~= nil and hero.custom == true
+end
+
+function HeroSelectState:openCreator()
+    Sfx.play("click")
+    self.panel:save()
+    Gamestate.switch(require('states.hero_creator').new({ faction = self.factionId }))
+end
+
 function HeroSelectState:pick(i)
     if not self.heroes[i] then return end
     if i ~= self.selectedIndex then
@@ -236,6 +268,7 @@ function HeroSelectState:pick(i)
         self.selectedIndex = i
         self:prepareText()
         if self.tab == "stats" then self.panel:setHero(self.heroes[i], self.text.level) end
+        self:setFocusItems()
     end
 end
 
@@ -325,22 +358,25 @@ function HeroSelectState:drawCard(i, mx, my)
         Theme.outline(c.x, c.y, c.width, c.height, 18, { 0.83, 0.67, 0.31, hover and 0.5 or 0.28 }, 1)
     end
 
-    local pw = 128
-    local ph = c.height - 36
-    self:drawPortrait(hero, c.x + 18, c.y + 18, pw, ph, on)
+    -- Five in the list: smaller margins, one line for the name
+    local compact = c.height < 100
+    local pad, pw = compact and 11 or 18, compact and 104 or 128
+    self:drawPortrait(hero, c.x + pad, c.y + pad, pw, c.height - 2 * pad, on)
 
-    local tx, tw = c.x + 18 + pw + 16, c.width - pw - 18 - 16 - 14
-    local y = c.y + 26
+    local tx, tw = c.x + pad + pw + 16, c.width - pw - pad - 16 - 14
+    local y = c.y + (compact and 14 or 26)
     Theme.setColor(on and accent or Theme.colors.gold)
     Theme.printTracked(on and "SELECTED" or ("CHAMPION " .. Theme.roman(i)), tx, y, Theme.font("caps", 10), 2.2)
-    y = y + 22
-    local nameFont = Theme.font("caps", 19)
-    for _, line in ipairs(Theme.wrap(hero.name or "?", nameFont, tw)) do
+    y = y + (compact and 17 or 22)
+    local size = 19
+    while compact and size > 12 and Theme.font("caps", size):getWidth(hero.name or "?") > tw do size = size - 1 end
+    local nameFont = Theme.font("caps", size)
+    for _, line in ipairs(compact and { hero.name or "?" } or Theme.wrap(hero.name or "?", nameFont, tw)) do
         Theme.setColor(Theme.colors.textBright)
         Theme.print(line, tx, y, nameFont)
         y = y + 25
     end
-    y = y + 4
+    y = y + (compact and 0 or 4)
     local roleFont = Theme.font("italic", 15)
     Theme.setColor(Theme.colors.textMuted)
     for _, line in ipairs(Theme.wrap(hero.role or "", roleFont, tw)) do
@@ -366,7 +402,31 @@ function HeroSelectState:drawCard(i, mx, my)
     end
 end
 
+function HeroSelectState:drawCreateCard(mx, my)
+    local c = self.createCard
+    if not c then return end
+    local hover = Theme.hit(c, mx, my)
+    Theme.solid(c.x, c.y, c.width, c.height, 18, { 30 / 255, 22 / 255, 16 / 255, hover and 0.92 or 0.7 })
+    Theme.outline(c.x, c.y, c.width, c.height, 18, { 0.94, 0.82, 0.48, hover and 0.9 or 0.55 }, 1.5)
+    local px, py = c.x + 11 + 52, c.y + c.height / 2
+    Theme.setColor(Theme.colors.goldLight)
+    love.graphics.setLineWidth(1.5)
+    love.graphics.circle("line", px, py, 24, 40)
+    love.graphics.setLineWidth(2.5)
+    love.graphics.line(px - 10, py, px + 10, py)
+    love.graphics.line(px, py - 10, px, py + 10)
+    love.graphics.setLineWidth(1)
+    local tx = c.x + 11 + 104 + 16
+    Theme.setColor(Theme.colors.textBright)
+    Theme.print("Create your own", tx, c.y + c.height / 2 - 25, Theme.font("caps", 17))
+    Theme.setColor(Theme.colors.textMuted)
+    Theme.print("Name, looks and abilities", tx, c.y + c.height / 2 + 2, Theme.font("italic", 15))
+end
+
 function HeroSelectState:drawTabs(accent, mx, my)
+    if self:canRemake() then
+        Theme.ghostButton(REMAKE, "Remake", { size = 11, hover = Theme.hit(REMAKE, mx, my) })
+    end
     local font = Theme.font("italic", 14)
     for _, t in ipairs(TABS) do
         local on, hover = t.tab == self.tab, Theme.hit(t, mx, my)
@@ -494,6 +554,7 @@ function HeroSelectState:draw()
         .. (self.mode == "change" and "War Camp" or "New Campaign"), "Choose Your Champion")
 
     for i = 1, #self.heroes do self:drawCard(i, mx, my) end
+    self:drawCreateCard(mx, my)
     self:drawDetails(mx, my)
 
     local hero = self.heroes[self.selectedIndex]
@@ -549,6 +610,8 @@ function HeroSelectState:mousepressed(x, y, button)
     local mx, my = Theme.toDesign(x, y)
     if Theme.hit(self.backRect, mx, my) then return self:goBack() end
     if Theme.hit(self.marchRect, mx, my) then return self:confirm() end
+    if self.createCard and Theme.hit(self.createCard, mx, my) then return self:openCreator() end
+    if self:canRemake() and Theme.hit(REMAKE, mx, my) then return self:openCreator() end
     if self.text then
         for _, t in ipairs(TABS) do
             if Theme.hit(t, mx, my) then

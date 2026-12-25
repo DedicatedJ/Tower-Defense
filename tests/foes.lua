@@ -409,9 +409,13 @@ return function(T)
       local Bot = require 'tests.build_bot'
       local Achievement = require 'systems.achievement'
       local heroes = { radiant = "galahad", shadow = "malachi", twilight = "zephyr" }
-      -- BOT_HERO=<id> leads its faction instead
+      -- BOT_HERO=<id> leads its faction instead; BOT_HERO=custom leads the
+      -- Radiant with a hero from the creator, BOT_ABILITIES=<q>,<w>,<e> its picks
       local lead = require('data.heroes').get(os.getenv("BOT_HERO") or "")
       if lead then heroes[lead.faction] = lead.id end
+      local made = os.getenv("BOT_HERO") == "custom" and { name = "Tester", faction = "radiant", class = "tank", sex = "m",
+        look = 1, hair = "med", shade = "medium", abilities = {} } or nil
+      for a in (made and os.getenv("BOT_ABILITIES") or ""):gmatch("[%w_]+") do made.abilities[#made.abilities + 1] = a end
       local totals = {}
       for slot, fac in ipairs({ "radiant", "shadow", "twilight" }) do
        -- BOT_FACTION=<id> plays that faction's fields only
@@ -423,6 +427,11 @@ return function(T)
         love.filesystem.remove(Achievement.FILE)
         Achievement.reload()
         Save.updateFactionSelection(fac); Save.updateHeroSelection(heroes[fac])
+        if made and made.faction == fac then
+          assert(require('systems.custom_hero').save(made))
+          heroes[fac] = "custom"
+          Save.updateHeroSelection("custom")
+        end
         local spent = {} -- gold per tower type in the last battle
         -- the faction's own maps, then the shared world maps built so far
         local fields = {}

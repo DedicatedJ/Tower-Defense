@@ -62,6 +62,7 @@ return function(T)
         { "onboarding",     function() return require('states.onboarding').new({ slot = 1 }) end },
         { "faction_select", function() return require('states.faction_select').new() end },
         { "hero_select",    function() return require('states.hero_select').new() end },
+        { "hero_creator",   function() return require('states.hero_creator').new({ faction = "radiant" }) end },
         { "hub",            function() return require('states.hub').new() end },
         { "level_select",   function() return require('states.level_select').new() end },
         { "world_map",      function() return require('states.world_map').new() end },

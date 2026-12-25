@@ -375,7 +375,7 @@ function HubState:drawChampion()
         Theme.setColor(Theme.hex("#D6C4A4"))
         Theme.printLines(ability.lines, bx + 38, y + 20, descFont,
             { size = 15, pitch = 18, maxLines = 2, room = math.min(52, by + bh - 10 - (y + 20)), width = 358 })
-        y = y + 74
+        y = y + 68
     end
     love.graphics.setColor(1, 1, 1, 1)
 end

@@ -8,6 +8,8 @@ left, three frames.
 
   python3 tools/artkit/fight_figures.py [hero ...]     (default: every hero)
 
+The hero creator's figures have their own cutter, creator_sheets.py.
+
 Reads art/incoming/hero_<id>_v1.png (kept locally, art/manifest.md has the
 job ids) and writes sprites/heroes/fight/<id>.png and .lua. Needs Pillow, love
 and, without a display, xvfb-run.
@@ -50,7 +52,8 @@ def cut(hero, tmp):
 
 def main():
     heroes = sys.argv[1:] or sorted(
-        f[:-4] for f in os.listdir(os.path.join(ROOT, "sprites/heroes")) if f.endswith(".png"))
+        f[:-4] for f in os.listdir(os.path.join(ROOT, "sprites/heroes")) if f.endswith(".png")
+        and os.path.exists(os.path.join(ROOT, "assets/heroes", f[:-4] + ".jpg")))
     with tempfile.TemporaryDirectory() as tmp:
         for hero in heroes:
             cut(hero, tmp)

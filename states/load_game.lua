@@ -76,7 +76,7 @@ local function describe(profile)
     if faction then
         factionTitle = FactionArt.title(faction)
         accent = Theme.factionColors[faction.id and faction.id:lower() or ""]
-        local hero = Selection.resolveHero(faction, profile.selectedHero)
+        local hero = Selection.resolveHero(faction, profile.selectedHero, profile)
         if hero and hero.name then parts[#parts + 1] = hero.name end
     else
         parts[#parts + 1] = "No faction chosen yet"

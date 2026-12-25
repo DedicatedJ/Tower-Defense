@@ -125,7 +125,7 @@ function BossFightState:loadArt()
     self.portraits = {}
     for i, m in ipairs(self.fight.party) do
         if m.kind == "hero" then
-            self.portraits[i] = Theme.image("assets/heroes/" .. m.heroId .. ".jpg")
+            self.portraits[i] = Theme.image(require('data.faction_art').portrait(m.heroId))
         else
             self.portraits[i] = Theme.image(m.sprite)
         end

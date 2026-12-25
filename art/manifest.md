@@ -304,7 +304,7 @@ Made 2026-12-23, kept by the owner after listening. Music: ElevenLabs Music v2.5
 
 ## Hero creator test: Radiant tank portraits (2026-12-25)
 
-Not in the game yet; waiting for the owner's look. All Seedream 5.0 Pro, 4:3, 2K, 2352x1760, 2.5 credits each (45 in all). Medium hair was painted first with
+In the game since 2026-12-25 as `assets/heroes/custom/radiant_tank_<figure>_<short, med or long>_<dark, medium or light>.jpg` (1024x768, 54 files). All Seedream 5.0 Pro, 4:3, 2K, 2352x1760, 2.5 credits each (45 in all). Medium hair was painted first with
 `portrait_galahad_v1` (job 18ec4b31) as a style reference; short and long are edits of that figure's medium picture ("change only the hair").
 Dark hair is recolored from the medium brown with a hair mask, 0 credits. A light recolor kept the brown hair's shading and looked fake (owner),
 so light hair is painted: 18 edits of the matching brown portrait ("change only the hair color"), 45 credits, second table.
@@ -326,3 +326,27 @@ so light hair is painted: 18 edits of the matching brown portrait ("change only 
 | f1 | b07a439f-469e-4688-9f07-8056c0afcd19 | 575f1a70-94fd-48b8-a3e8-0042fc2cb77c | fc583719-305e-4acb-9948-8869a14354a4 |
 | f2 | 846e6286-5d64-4022-90ec-baf51a3c85ab | 00e6a00c-d7c0-4240-b639-e46e21694fe5 | 7666b512-5e9d-4452-a7e4-44fe49f50d13 |
 | f3 | a73c127b-e71d-4571-a85a-00728d9d3e00 | fbce1fa8-fdc5-4c38-8945-a1928c684be5 | 0ef67fd1-b65d-478b-8cff-336ddcd6f4f2 |
+
+## Hero creator: Radiant tank sheets (2026-12-25)
+
+Wired, waiting for the owner's look. 18 sheets, GPT Image 2.6, 2K, high, transparent, 2 credits each (36). Walk and map attack 3:4, boss fight attack
+3:2. Walk sheets: image 1 the zombie runtime sheet (media 267df637), image 2 the figure's portrait with medium hair (table above); attack sheets: image 1
+the figure's own walk sheet. Prompts: `art/creator_prompts.md`, `tools/artkit/attack_prompts.py`. Originals: `art/incoming/hero_radiant_tank_<figure>_v1.png`,
+`_attack_v1.png`, `_fight_attack_v1.png`. Cut by `tools/artkit/creator_sheets.py` into `sprites/heroes` (walk, attack, fight, fight/attack).
+
+| Figure | Walk job | Map attack job | Boss fight attack job |
+|---|---|---|---|
+| m1 | ecb61d7e-bab7-4497-8b7b-2363ed87bcf8 | 9eb21edd-66c6-44eb-972c-eb99c8c9726a | 45d657f3-1717-44e0-b4b2-afa145a2bfc7 |
+| m2 | 4886a438-0705-44a0-83c7-94693f00fb8f | 13a7ba7c-1446-4996-bbd4-f3439c60d2cc | 11087671-dd5f-40db-8cf4-f969e39f2f53 |
+| m3 | 94a3cccb-48bf-4989-a4e6-c9f262e9731b | bdb12fe2-933f-427f-a449-6fcf79dcdab5 | 8079d1d3-eb13-4ad5-b160-31ae534c310b |
+| f1 | 003807a6-34a3-4985-9218-4599a5365bb2 | 2cef8f05-721e-4b9f-9ce3-51700de8e90f | 6b8c927c-7d3f-4071-8c2e-38f19e4feb17 |
+| f2 | 3c7657f9-480d-4678-ac50-b9815d1801e1 | 7e552811-cf7c-4976-96b5-4390d74d2b4b | bec16186-a855-4233-be10-a3d5de09d348 |
+| f3 | f14fdb01-46c5-4a09-abde-88cf4557f4c2 | a893c0bf-52bb-43bb-b01e-4ed3f5bafd3a | b4a5c3b7-a1f6-43c0-9ef4-2da2597bdf1c |
+
+- **m3, map attack:** the first try (job 32b262c4-6a1a-4e93-8825-35181728cdf8) was stopped by the content filter and sent again with "a swing of the mace
+  from behind the shield". The boss fight sheet of m3 and both attack sheets of f3 were sent with "a mace blow from behind the shield"; the script prints
+  the calmer wording for all four.
+- **m2, walk:** a white speck by the elbow of the middle figure in row 1 was erased by hand (968 pixels); the file as generated is kept beside it as `_v1_raw`.
+- **Hair masks:** `art/hair/radiant_tank_<figure>.png`, `_attack`, `_fight_attack`, half the size of the originals. Made with the MediaPipe hair segmenter and
+  GrabCut, then 42 heads outlined by hand (mostly the views from behind). They cannot be made again from the job ids, so they are kept in the repo; the cut
+  masks are in `sprites/heroes/hair`.

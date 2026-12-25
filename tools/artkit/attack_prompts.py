@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The prompts of eleven champion attack sheets painted 2026-12-24.
+"""The prompts of the champion attack sheets painted 2026-12-24 and 2026-12-25.
 
   python3 tools/artkit/attack_prompts.py <hero> fight|map
 
@@ -144,6 +144,59 @@ H = {
  "Follow through: front foot still forward, body bent low, the greatsword carried on down so its point is low toward the ground in front of him."],
  "He holds exactly one greatsword with one blade, both hands on its grip. No cloak and no shield"),
 }
+
+# The hero creator's figures (data/hero_creator.lua): one entry per look, the
+# man and the woman alike but for the pronoun, the build and the walk sheet
+def figures(prefix, look):
+    noun, kit, weapon, atk, a3, cast, c3, m3, holds, who = look
+    for fig, he, his, him, body, ref in who:
+        fix = lambda t: t.format(he=he, his=his, him=him, He=he.capitalize(), His=his.capitalize())
+        H[prefix + fig] = (noun, he, his, ref, body + ", " + kit, weapon, atk, [fix(t) for t in a3], cast,
+                           [fix(t) for t in c3], [fix(t) for t in m3], fix(holds))
+
+
+figures("radiant_tank_", ("shield knight", "thick white plate armor with gold edges, high gold collar, tall white kite shield with a gold sun, short broad sword", "sword", "a sword cut from behind the shield", [
+ "Wind up: weight on {his} back foot, knees bent, the shield held in front of {him} on the left, the sword arm drawn back at shoulder height, blade pointing up and to the right behind {his} head.",
+ "Strike: a heavy step to the left onto {his} front foot, the shield pulled in close to {his} chest, the sword arm stretched out straight, the blade level and pointing left at chest height.",
+ "Follow through: front foot still forward, body bent low, the sword carried on down so its point is down and to the left near {his} front knee, the shield still close to {his} chest."],
+ "a stand behind the shield", [
+ "Gather: standing with feet apart and head bowed, the sword held upright close in front of {his} chest, the shield low at {his} side.",
+ "Release: feet wide, the shield planted upright on the ground in front of {him} on the left, the sword thrust straight up to the sky with its point up, chin lifted.",
+ "Settle: standing behind the planted shield with one hand on its rim, the sword lowered at {his} side with its point to the ground, a steady stare to the left."], [
+ "Wind up: weight on {his} back foot, knees bent, the shield held in front of {him}, the sword arm drawn back at shoulder height, blade up behind {his} shoulder.",
+ "Strike: a heavy step forward in the direction that row faces, the shield close to {his} chest, the sword arm stretched out, the blade pointing where {he} faces.",
+ "Follow through: front foot still forward, body bent low, the sword carried on down so its point is low toward the ground in front of {him}."],
+ "{He} holds exactly one sword with one blade in {his} right hand and exactly one kite shield on {his} left arm. No cape and no helmet", [
+ ("m1", "he", "his", "him", "very broad heavy body, face, brown jaw-length hair", "ecb61d7e-bab7-4497-8b7b-2363ed87bcf8"),
+ ("f1", "she", "her", "her", "broad-shouldered muscular body, face, brown jaw-length hair", "003807a6-34a3-4985-9218-4599a5365bb2")]))
+figures("radiant_tank_", ("hammer knight", "dark brown skin, white surcoat with gold trim over gold scale mail, one gold lion pauldron on the left shoulder, gold bracers, warhammer with a square white stone head banded in gold", "warhammer", "a heavy two-handed hammer blow", [
+ "Wind up: weight on {his} back foot, knees bent, both hands on the shaft, the warhammer raised back over {his} rear shoulder, its head up and to the right behind {his} own head.",
+ "Strike: a heavy step to the left onto {his} front foot, both arms stretched out, the warhammer swung level to the left at chest height with the stone head foremost.",
+ "Follow through: front foot still forward, body bent low, the warhammer brought down so its head is down and to the left just above the ground."],
+ "a call to the dawn", [
+ "Gather: standing with feet apart and head bowed, the warhammer held upright close in front of {his} chest in both hands, stone head up.",
+ "Release: standing tall with feet wide, both arms stretched up, the warhammer held high above {his} head in both hands with the stone head straight up, chin lifted.",
+ "Settle: the stone head of the warhammer resting on the ground in front of {him}, both hands on the end of the shaft, head level, a stern stare to the left."], [
+ "Wind up: weight on {his} back foot, knees bent, both hands on the shaft, the warhammer raised back over {his} shoulder.",
+ "Strike: a heavy step forward in the direction that row faces, both arms stretched out, the warhammer swung where {he} faces with the stone head foremost.",
+ "Follow through: front foot still forward, body bent low, the warhammer brought down so its head is low toward the ground in front of {him}."],
+ "{He} holds exactly one warhammer with one square stone head, both hands on its shaft. No cape, no helmet and no shield", [
+ ("m2", "he", "his", "him", "very broad muscled body with bare arms, face, short beard, wavy brown jaw-length hair", "4886a438-0705-44a0-83c7-94693f00fb8f"),
+ ("f2", "she", "her", "her", "broad-shouldered muscled body with bare arms, face, wavy brown jaw-length hair", "3c7657f9-480d-4678-ac50-b9815d1801e1")]))
+figures("radiant_tank_", ("veteran gate warden", "ivory plate armor with bronze-gold edges, thick cream-white fur collar, brown chest strap, round white shield with a gold sunburst, flanged gold mace", "mace", "a swing of the mace from behind the shield", [
+ "Wind up: weight on {his} back foot, knees bent, the round shield held in front of {him} on the left, the mace arm drawn back and up, the mace head up and to the right behind {his} own head.",
+ "Strike: a heavy step to the left onto {his} front foot, the round shield pulled in close to {his} chest, the mace arm stretched out straight, the mace level to the left at chest height with its head foremost.",
+ "Follow through: front foot still forward, body bent low, the mace carried on down so its head is down and to the left near {his} front knee, the shield still close to {his} chest."],
+ "a stand at the gate", [
+ "Gather: standing with feet apart and head bowed, the mace held upright close in front of {his} chest, the round shield low at {his} side.",
+ "Release: feet wide, the round shield raised in front of {him} on the left, the mace lifted straight up to the sky with its head up, chin lifted.",
+ "Settle: standing square with the round shield held in front of {his} body, the mace lowered at {his} side with its head near the ground, a steady stare to the left."], [
+ "Wind up: weight on {his} back foot, knees bent, the round shield held in front of {him}, the mace arm drawn back and up behind {his} shoulder.",
+ "Strike: a heavy step forward in the direction that row faces, the round shield close to {his} chest, the mace arm stretched out where {he} faces with the mace head foremost.",
+ "Follow through: front foot still forward, body bent low, the mace carried on down so its head is low toward the ground in front of {him}."],
+ "{He} holds exactly one mace with one head in {his} right hand and exactly one round shield on {his} left arm. No cape and no helmet", [
+ ("m3", "he", "his", "him", "very broad stocky body, face with light stubble, straight brown jaw-length hair", "94a3cccb-48bf-4989-a4e6-c9f262e9731b"),
+ ("f3", "she", "her", "her", "broad stocky body, face, straight brown jaw-length hair", "f14fdb01-46c5-4a09-abde-88cf4557f4c2")]))
 STYLE = "Style: Painterly 2D game art in a clean hand-painted style, %swarm light from the upper left, muted natural palette with warm gold accents, crisp edges, readable at small size. No text, no numbers, no grid lines."
 def pair(h, big):
     noun, he, his, ref, look, weapon, atk, a3, cast, c3, m3, holds = H[h]

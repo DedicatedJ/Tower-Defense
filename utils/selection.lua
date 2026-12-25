@@ -25,12 +25,14 @@ function Selection.resolveFaction(faction)
     return nil
 end
 
--- Returns a hero table from the faction's hero list, or nil.
-function Selection.resolveHero(faction, hero)
+-- Returns a hero table from the faction's hero list, or nil. profile: the
+-- campaign it belongs to, when that is not the active one.
+function Selection.resolveHero(faction, hero, profile)
     if type(hero) == 'table' then
         return hero
     end
     if type(hero) ~= 'string' then return nil end
+    if hero == 'custom' then return require('systems.custom_hero').get(profile) end
     -- Profiles from earlier versions saved ids that were renamed
     local Heroes = require('data.heroes')
     hero = Heroes.legacy[hero] or hero

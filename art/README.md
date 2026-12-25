@@ -120,6 +120,10 @@ Champion attack sheets (prompts in `art/attack_prompts.md`) are cut with:
 
     python3 tools/artkit/attack_sheets.py [hero ...]
 
+The hero creator's figures (prompts in `art/creator_prompts.md`) are cut, with their hair masks from `art/hair`, with:
+
+    python3 tools/artkit/creator_sheets.py [figure ...]
+
 Foe attack sheets (prompts in `tools/artkit/foe_prompts.py`) are cut, scaled and placed to match the walk sheets in
 `sprites/enemies` with:
 

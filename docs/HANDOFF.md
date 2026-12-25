@@ -19,6 +19,8 @@ menu -> tutorial | credits (overlays)
 launch -> splash -> menu (or load_game on first launch)
 menu -> achievements (overlay; deeds earned in battle, see 2.5)
 hub champion card (or C) -> hero_select (change mode) -> hub
+hero_select (change mode, once the faction's map 3 is won) -> fifth card or Remake -> hero_creator -> hero_select
+Victory scroll, once, with map 3 won -> hero_creator -> Later: where the button led; Create: hero_select
 hub P or Prestige stat -> prestige -> confirm dialog
 pause -> Save and Quit -> menu; level select on the saved field -> Resume Battle (another field asks first)
 battle: H or click the champion, click the field to move it; Q / W / E cast abilities

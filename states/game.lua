@@ -1637,6 +1637,25 @@ local function abilityGlyph(ab, cx, cy, a)
         love.graphics.circle("fill", cx - 3.2, cy - 2, 3.6, 12)
         love.graphics.circle("fill", cx + 3.2, cy - 2, 3.6, 12)
         love.graphics.polygon("fill", cx - 6.7, cy - 0.8, cx + 6.7, cy - 0.8, cx, cy + 7)
+    elseif kind == "ward" then          -- a shield
+        love.graphics.polygon("fill", cx - 7, cy - 7, cx + 7, cy - 7, cx + 7, cy + 1, cx, cy + 9, cx - 7, cy + 1)
+    elseif kind == "thralls" then       -- two raised figures
+        for _, d in ipairs({ -4, 4 }) do
+            love.graphics.circle("fill", cx + d, cy - 5, 2.8, 12)
+            love.graphics.polygon("fill", cx + d - 3.4, cy + 7, cx + d, cy - 2, cx + d + 3.4, cy + 7)
+        end
+    elseif kind == "snare" then         -- a ring of teeth
+        love.graphics.circle("line", cx, cy, 8, 20)
+        for k = 0, 5 do
+            local ang = k * math.pi / 3
+            love.graphics.line(cx + math.cos(ang) * 8, cy + math.sin(ang) * 8, cx + math.cos(ang) * 3.5, cy + math.sin(ang) * 3.5)
+        end
+    elseif kind == "mark" then          -- crosshairs
+        love.graphics.circle("line", cx, cy, 6, 20)
+        love.graphics.line(cx - 9, cy, cx - 3, cy)
+        love.graphics.line(cx + 3, cy, cx + 9, cy)
+        love.graphics.line(cx, cy - 9, cx, cy - 3)
+        love.graphics.line(cx, cy + 3, cx, cy + 9)
     end
     love.graphics.setLineWidth(1)
 end

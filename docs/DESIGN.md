@@ -460,6 +460,37 @@ Shadow keeps Morgana; Radiant and Twilight got Cassia and Torren (owner, 2026-12
     100, 195% power.
   - Each faction fights its own map 3 boss: Cassia speaks in the Bone Colossus dialog, Torren in the Elder Dragon's
     (sections on both below).
+- **The player's own champion (owner, 2026-12-25; the Radiant tank is built as the first of 3 factions x 5 classes, the
+  rest waits for the owner's look).** `data/hero_creator.lua` has what is offered, `systems/custom_hero.lua` keeps the
+  hero, `states/hero_creator.lua` is the screen.
+  - **Choices (owner):** a class, male or female, three looks each, hair short, medium or long and dark, medium or light,
+    a name, and one ability for each key. Tanks are broad, damage classes slender, the others between. The Radiant tank's
+    looks: Shield knight, Hammer knight, Gate warden. The other classes show in the picker as not ready.
+  - **Opens after the map 3 boss (owner):** the first time the player leaves a Victory scroll with map 3 won; Later goes
+    on where the button led. From then on it is in the camp's champion screen: the fifth card, then Remake.
+  - **Abilities (owner: "what the factions have and at least 3 more per class"):** read as each class picks from the
+    champions of that class in every faction, plus one new ability for each key **(mine)**. The tank: Galahad's, Ossian's
+    and Zephyr's, and
+
+    | Key | Name | Cooldown | Does |
+    |---|---|---|---|
+    | Q | Shoulder Charge | 14 s | 45 damage to the 4 nearest foes; foes near him walk 40% slower for 3 s |
+    | W | Hold the Gate | 24 s | He takes 50% less damage for 8 s; 30 damage to nearby foes |
+    | E | Last Stand | 50 s | Restores 2 lives, stuns nearby foes for 2 s; he takes 40% less damage for 8 s |
+  - **Details (mine):** one per campaign, remade as often as the player likes; starts from Galahad's numbers; joins as
+    the faction's fifth champion, to lead or to partner; starts with the experience of the faction's least experienced
+    champion, keeps it when remade, and gets its placed points back when the class changes; names up to 16 characters;
+    ability texts say "she" for a woman; silent in dialogs, the opening line and the Victory scroll.
+  - **Hair:** every portrait is its own picture (54). On the map and in boss fights a figure is painted once, with medium
+    brown hair, and the game colors it dark or light with a hair mask when the sheet loads (`systems/hair.lua`), so the
+    length shows in the portrait only **(mine)**.
+  - **Measured 2026-12-25.** Balance bot, seed 1, all 15 Radiant and world maps: Galahad, the three new abilities, and
+    Galahad's set with only Q or only W new each win all 15, 20 lives on every map (14 on The Dawnward Pass with only Q
+    new). Bone Colossus (L5/L2 with Celestia, 400 fights each): the three new abilities 94% wins, 9.2 rounds; Galahad 96%,
+    7.1. Of the 64 combinations, 6 win under 65% there (52 to 64%): Aegis of Dawn with Open Graves and any Q, Dusk Shift
+    with Aegis of Dawn and Last Stand, Dusk Shift with Elemental Burst and Open Graves. Dusk Shift with Judgment is the
+    strongest (100%, 4.7 to 5.2 rounds, 58 to 76% at twice the boss's health; the rule for our own champions is under
+    half). Not tuned: the hero comes after that fight, and the owner decides.
 - **Walk sheets (built 2026-12-16):** the six champions walk the map as painted figures (`sprites/heroes/`), four
   facings and a walk cycle; the portrait token stays as the fallback. The four new champions (Vesper, Seraphiel,
   Ossian, Rowan) got their portraits and walk sheets on 2026-12-19 (owner approved; Seraphiel and Rowan are

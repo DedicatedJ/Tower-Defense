@@ -446,8 +446,12 @@ Heroes.legacy = {
 Heroes.byId = {}
 for _, h in ipairs(Heroes.list) do Heroes.byId[h.id] = h end
 
+-- Both include the champion the player made in this campaign, id "custom",
+-- after the faction's own (systems/custom_hero.lua). Heroes.list, byId and
+-- data/factions.lua are the painted roster only.
 function Heroes.get(id)
     if type(id) ~= "string" then return nil end
+    if id == "custom" then return require('systems.custom_hero').get() end
     return Heroes.byId[id] or Heroes.byId[Heroes.legacy[id] or ""]
 end
 
@@ -456,6 +460,8 @@ function Heroes.forFaction(factionId)
     for _, h in ipairs(Heroes.list) do
         if h.faction == factionId then out[#out + 1] = h end
     end
+    local mine = require('systems.custom_hero').get()
+    if mine and mine.faction == factionId then out[#out + 1] = mine end
     return out
 end
 

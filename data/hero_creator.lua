@@ -29,6 +29,11 @@ Creator.looks = {
     radiant = { tank = { "Shield knight", "Hammer knight", "Gate warden" } },
 }
 
+-- Classes that speak their faction's lines (Story.world.lines) on the Victory
+-- scroll of maps 7 to 15; the others stay silent until the owner approves
+-- theirs
+Creator.worldLines = { radiant = { tank = true } }
+
 Creator.sexes = { { id = "m", name = "Male" }, { id = "f", name = "Female" } }
 Creator.hair = { { id = "short", name = "Short" }, { id = "med", name = "Medium" }, { id = "long", name = "Long" } }
 Creator.shades = { { id = "dark", name = "Dark" }, { id = "medium", name = "Medium" }, { id = "light", name = "Light" } }

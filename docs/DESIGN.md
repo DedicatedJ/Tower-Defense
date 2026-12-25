@@ -480,7 +480,9 @@ Shadow keeps Morgana; Radiant and Twilight got Cassia and Torren (owner, 2026-12
   - **Details (mine):** one per campaign, remade as often as the player likes; starts from Galahad's numbers; joins as
     the faction's fifth champion, to lead or to partner; starts with the experience of the faction's least experienced
     champion, keeps it when remade, and gets its placed points back when the class changes; names up to 16 characters;
-    ability texts say "she" for a woman; silent in dialogs, the opening line and the Victory scroll.
+    ability texts say "she" for a woman; silent in dialogs, the opening line and the Victory scroll,
+    except that a Radiant tank says the nine Radiant tank lines of `Story.world.lines` on maps 7 to 15 (owner,
+    2026-12-25; `Creator.worldLines`).
   - **Hair:** every portrait is its own picture (54). On the map and in boss fights a figure is painted once, with medium
     brown hair, and the game colors it dark or light with a hair mask when the sheet loads (`systems/hair.lua`), so the
     length shows in the portrait only **(mine)**.

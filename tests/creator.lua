@@ -260,6 +260,29 @@ return function(T)
     g.victory = true
     require('systems.battle_results').prepare(g)
     g:draw()
+    check(g.resultsData.heroLine == nil, "no line on the faction's own maps")
+    -- Maps 7 to 15: the approved lines of the faction's tanks, in its name
+    local Story, Results = require 'data.story', require 'systems.battle_results'
+    local wrong, worlds = {}, 0
+    for _, l in ipairs(require('data.levels').world()) do
+        local w = require('states.game').new()
+        w:setup(Selection.resolveFaction("radiant"), "custom", l.id)
+        w.stats.bounty, w.stats.waveRewards, w.victory = 900, 200, true
+        for _, size in ipairs({ "standard", "largest" }) do
+            require('systems.prefs').set("textSize", size)
+            Results.prepare(w)
+            local d = w.resultsData
+            if d.heroLine ~= "\"" .. Story.world.lines[l.map].radiant.tank .. "\" · Winifred" or d.top < 0 or d.top + d.sheetH > 720 then
+                wrong[#wrong + 1] = l.id .. " " .. size
+            end
+        end
+        require('systems.prefs').set("textSize", "standard")
+        w.victory = false
+        Results.prepare(w)
+        if w.resultsData.heroLine then wrong[#wrong + 1] = l.id .. " in defeat" end
+        worlds = worlds + 1
+    end
+    check(worlds == 9 and #wrong == 0, "it says the nine Radiant tank lines on maps 7 to 15: " .. table.concat(wrong, ", "))
     check(g.resultsData.heroLine == nil, "it has no lines yet, so the scroll quotes none")
 
     -- The arrow keys (the gamepad sends the same) walk the creator

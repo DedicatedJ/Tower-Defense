@@ -136,10 +136,11 @@ function Results.prepare(game)
     local own = victory and hs and hs.unique and game.level and hs.unique[game.level.id]
     if own then d.afterLine = "\"" .. own .. "\" · " .. (hd.name or "") end
     local said = hs and (victory and hs.victory or hs.defeat)
-    -- on the world maps they speak of the map, by faction and role;
-    -- the player's own champion has no lines
+    -- on the world maps they speak of the map, by faction and role; the
+    -- player's own champion only where the owner approved it
     local lines = victory and hd and game.level and game.level.faction == "world" and Story.world.lines[game.level.map]
-    if lines and lines[hd.faction] and not hd.custom then said = lines[hd.faction][WORLD_ROLE[hd.class] or "damage"] or said end
+    local approved = hd and require('data.hero_creator').worldLines[hd.faction]
+    if lines and lines[hd.faction] and (not hd.custom or approved and approved[hd.class]) then said = lines[hd.faction][WORLD_ROLE[hd.class] or "damage"] or said end
     if said and said ~= d.factionLine then
         d.heroLine = "\"" .. said .. "\" · " .. (hd.name or "")
     end
